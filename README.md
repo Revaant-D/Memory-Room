@@ -149,10 +149,11 @@ Memory-Room/
 
 **Documents:**
 
+- `docs/README.md`: the map of every document, what's current, and where new things go. Start here.
 - `docs/system-map.md`: what each built piece does, how a request flows through it, and why each decision was made.
 - `docs/features.md`: the product record: what is built, the AI features, what is planned, decisions, open questions.
 - `docs/design/2026-11-16-first-draft.md`: the first-draft design; §6 is the data model.
-- `docs/plans/`: the build plans.
-- `docs/reference/`: the class brief (condensed) and the research behind the idea.
+- `docs/plans/`: build plans in progress. Finished ones move to `docs/archive/`.
+- `docs/reference/`: the class brief (condensed) and the research behind the idea and the planned redesign.
 
 Made when the app runs, never in git: `.venv/`, `db.sqlite3`, `.secret_key`, `media/`.

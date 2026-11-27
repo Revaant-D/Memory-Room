@@ -485,7 +485,7 @@ If the GPU runs out of memory, the build is retried with 40, then 30 frames (`se
 
 ## Piece 7: Photos
 
-**Status, 18 Nov 2026:** applied from `prebuilt/django/chunk5-parts` and `prebuilt/django/chunk5-rest/D2a-D3a` (step C1 of `docs/plans/2026-11-18-first-draft-finish.md`). D2 and D3 are the builder's answers of 17 Nov. The plan's other calls for chunk 5 (listed under "Decisions and why") have not been read out to the builder yet, and the walk-through is folded into the combined walk-through (step B6).
+**Status, 18 Nov 2026:** applied from `prebuilt/django/chunk5-parts` and `prebuilt/django/chunk5-rest/D2a-D3a` (step C1 of `docs/archive/plans/2026-11-18-first-draft-finish.md`). D2 and D3 are the builder's answers of 17 Nov. The plan's other calls for chunk 5 (listed under "Decisions and why") have not been read out to the builder yet, and the walk-through is folded into the combined walk-through (step B6).
 
 ### What it does
 
@@ -697,7 +697,7 @@ On a place's page, each ready scan has a "View the room in 3D" link. One page pe
 
 ## Piece 10: The Dollhouse look (18 Nov 2026)
 
-**Built 18 Nov, by Claude, from the builder's decisions; not committed; walk-through owed.** Design: `docs/design/2026-11-18-dollhouse-site.md` (with its bug review). Plan: `docs/plans/2026-11-18-dollhouse-site.md`. Mockup the builder approved: `docs/design/mockups/a2-dollhouse-app.html`.
+**Built 18 Nov, by Claude, from the builder's decisions; not committed; walk-through owed.** Design: `docs/design/2026-11-18-dollhouse-site.md` (with its bug review). Plan: `docs/archive/plans/2026-11-18-dollhouse-site.md`. Mockup the builder approved: `docs/archive/mockups/a2-dollhouse-app.html`.
 
 ### What it does
 

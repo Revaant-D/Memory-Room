@@ -1,0 +1,1168 @@
+<title>Measured Room Pipeline</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&family=Space+Grotesk:wght@500;600;700&display=swap">
+<style>
+/* Layout: a surveyor's report. One reading column, wide figures, stage cards as the only boxed objects. */
+:root {
+  --bg: #F2F4F5;
+  --panel: #FFFFFF;
+  --panel-2: #E8ECEF;
+  --ink: #16212B;
+  --ink-soft: #33414D;
+  --muted: #5B6975;
+  --line: #D2D9DF;
+  --accent: #C0461B;
+  --accent-soft: #FBE8DF;
+  --seen: #2C8A66;
+  --rule: #B07A0C;
+  --gen: #7656BF;
+  --you: #2D69C8;
+  --hidden: #86919A;
+  --void-line: #2A353E;
+  --open: #2F93C2;
+  --font-display: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
+  --font-body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0F151A; --panel: #172028; --panel-2: #1E2933; --ink: #E5EBF0; --ink-soft: #C4CED6;
+    --muted: #94A2AE; --line: #2C3944; --accent: #F07B4B; --accent-soft: #3B2319;
+    --seen: #52C095; --rule: #E2AB3C; --gen: #A88DEB; --you: #6E9FF1; --hidden: #7E8A94;
+    --void-line: #A9B5BF; --open: #6DC1E7; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0F151A; --panel: #172028; --panel-2: #1E2933; --ink: #E5EBF0; --ink-soft: #C4CED6;
+  --muted: #94A2AE; --line: #2C3944; --accent: #F07B4B; --accent-soft: #3B2319;
+  --seen: #52C095; --rule: #E2AB3C; --gen: #A88DEB; --you: #6E9FF1; --hidden: #7E8A94;
+  --void-line: #A9B5BF; --open: #6DC1E7; color-scheme: dark;
+}
+
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font: 400 16px/1.6 var(--font-body);
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 0 64px;
+}
+.wrap { max-width: 1120px; margin: 0 auto; }
+h1, h2, h3, h4 { font-family: var(--font-display); text-wrap: balance; color: var(--ink); margin: 0; }
+h1 { font-size: clamp(2.2rem, 6vw, 3.6rem); line-height: 1.02; font-weight: 700; letter-spacing: -0.02em; }
+h2 { font-size: clamp(1.5rem, 3.2vw, 2rem); line-height: 1.15; font-weight: 600; letter-spacing: -0.01em; }
+h3 { font-size: 1.25rem; line-height: 1.25; font-weight: 600; }
+h4 { font-size: 1rem; font-weight: 600; }
+p { margin: 0; }
+a { color: var(--ink); text-decoration-color: var(--accent); text-underline-offset: 3px; }
+a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 3px; }
+code, .mono { font-family: var(--font-mono); font-size: 0.88em; }
+code { background: var(--panel-2); padding: 1px 5px; border-radius: 4px; }
+strong { font-weight: 600; }
+.prose { max-width: 68ch; display: grid; gap: 12px; }
+.muted { color: var(--muted); }
+.eyebrow { font: 500 12px/1.3 var(--font-mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+
+/* Header */
+header.top { padding-block: 48px 28px; display: grid; gap: 18px; }
+.lede { font-size: 1.15rem; line-height: 1.55; max-width: 62ch; color: var(--ink-soft); }
+.note { font-size: 0.92rem; color: var(--muted); max-width: 72ch; border-left: 3px solid var(--accent); padding-left: 12px; }
+.legend { display: flex; flex-wrap: wrap; gap: 8px; }
+.toc { display: flex; flex-wrap: wrap; gap: 6px 18px; padding-block: 14px; border-block: 1px solid var(--line); font-size: 0.94rem; }
+.toc a { text-decoration: none; color: var(--ink-soft); }
+.toc a:hover { color: var(--accent); }
+
+/* Chips */
+.chip { display: inline-flex; align-items: center; gap: 6px; font: 500 12.5px/1.2 var(--font-body); padding: 4px 9px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel); color: var(--ink-soft); white-space: nowrap; }
+.sw { width: 10px; height: 10px; border-radius: 3px; flex: none; }
+.sw-seen { background: var(--seen); } .sw-rule { background: var(--rule); } .sw-gen { background: var(--gen); }
+.sw-you { background: var(--you); } .sw-hidden { background: var(--hidden); } .sw-open { background: var(--open); }
+.sw-void { background: repeating-linear-gradient(45deg, var(--void-line) 0 1.5px, transparent 1.5px 4.5px); border: 1px solid var(--void-line); }
+.st-exists { border-color: var(--seen); color: var(--seen); }
+.st-partly { border-color: var(--rule); color: var(--rule); }
+.st-new { border-color: var(--you); color: var(--you); }
+.st-todo { border-color: var(--accent); color: var(--accent); }
+.runs { font-family: var(--font-mono); font-size: 12px; }
+
+/* Sections */
+section { padding-block: 44px 8px; display: grid; gap: 20px; }
+section + section { border-top: 1px solid var(--line); margin-top: 28px; }
+.sec-head { display: grid; gap: 10px; }
+
+/* Figures */
+figure { margin: 0; display: grid; gap: 10px; }
+.fig-scroll { overflow-x: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px; }
+.diagram { display: block; width: 100%; height: auto; color: var(--muted); }
+.pipeline { min-width: 860px; }
+.coverage { min-width: 640px; }
+figcaption { font-size: 0.92rem; color: var(--muted); max-width: 80ch; }
+.diagram text { font-family: var(--font-body); text-anchor: middle; }
+.d-box { fill: var(--panel-2); stroke: var(--ink-soft); stroke-width: 1.2; }
+.d-dash { stroke-dasharray: 5 4; }
+.d-accent { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1.6; }
+.d-name { font: 600 13.5px var(--font-display); fill: var(--ink); }
+.d-run { font-size: 11px; fill: var(--muted); font-family: var(--font-mono); }
+.d-out { font-size: 11.5px; fill: var(--ink-soft); }
+.d-lbl { font-size: 12px; fill: var(--ink-soft); }
+.d-small { font-size: 11px; fill: var(--muted); }
+.d-flag { font-size: 11.5px; fill: var(--accent); font-weight: 600; }
+.d-start { text-anchor: start; }
+.d-arrow { fill: none; stroke: var(--muted); stroke-width: 1.4; }
+.d-arrow-acc { fill: none; stroke: var(--accent); stroke-width: 1.4; }
+.ah { fill: var(--muted); }
+.c-room { fill: var(--panel-2); }
+.c-seen { fill: var(--seen); }
+.c-hidden { fill: var(--hidden); }
+.c-void { fill: url(#hatch); stroke: var(--void-line); stroke-width: 1; }
+.hatch-line { stroke: var(--void-line); stroke-width: 2; }
+.c-open { fill: none; stroke: var(--open); stroke-width: 1.5; stroke-dasharray: 3 3; }
+.c-obj { fill: var(--panel); stroke: var(--ink-soft); stroke-width: 1.2; }
+.cam { fill: var(--ink); }
+.cam-ghost { fill: none; stroke: var(--ink-soft); stroke-width: 1.2; stroke-dasharray: 3 2; }
+.ray { stroke: var(--muted); stroke-width: 1.3; }
+.ray-ghost { stroke-dasharray: 4 4; }
+.dot-seen { fill: var(--seen); } .dot-open { fill: var(--open); } .dot-block { fill: var(--accent); }
+.leader { stroke: var(--line); stroke-width: 1; }
+
+/* Layers of realism */
+.layers { list-style: none; margin: 0; padding: 0; display: grid; }
+.layer { display: grid; grid-template-columns: 52px minmax(0, 1.15fr) minmax(0, 1fr) minmax(0, 1fr) 118px; gap: 8px 22px; padding-block: 16px; border-top: 1px solid var(--line); align-items: start; }
+.layer:last-child { border-bottom: 1px solid var(--line); }
+.layer-n { font: 600 28px/1 var(--font-display); color: var(--accent); font-variant-numeric: tabular-nums; }
+.layer h3 { font-size: 1.05rem; margin-bottom: 4px; }
+.layer p { font-size: 0.94rem; color: var(--ink-soft); }
+.lbl { display: block; font: 500 11px/1.3 var(--font-mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); margin-bottom: 3px; }
+.layer .chip { justify-self: start; }
+@media (max-width: 860px) {
+  .layer { grid-template-columns: 40px minmax(0, 1fr); }
+  .layer > :not(.layer-n) { grid-column: 2; }
+}
+
+/* Stage cards */
+.stages { display: grid; gap: 18px; }
+.stage { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 22px 24px; display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 18px 34px; }
+.stage-head { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.stage-num { font: 700 34px/1 var(--font-display); color: var(--accent); font-variant-numeric: tabular-nums; min-width: 1.1em; }
+.stage-head h3 { font-size: 1.4rem; margin-right: 6px; }
+.stage-body { display: grid; gap: 12px; min-width: 0; }
+.steps { margin: 0; padding-left: 1.3em; display: grid; gap: 9px; }
+.steps li::marker { font-family: var(--font-mono); color: var(--muted); font-size: 0.85em; }
+.steps ul { margin: 6px 0 0; padding-left: 1.1em; display: grid; gap: 4px; }
+.stage aside { min-width: 0; border-left: 1px solid var(--line); padding-left: 22px; display: grid; gap: 14px; align-content: start; font-size: 0.93rem; }
+.stage aside p { color: var(--ink-soft); }
+.evidence { font-size: 0.9rem; color: var(--muted); background: var(--panel-2); border-radius: 8px; padding: 10px 12px; }
+@media (max-width: 800px) {
+  .stage { grid-template-columns: minmax(0, 1fr); padding: 18px; }
+  .stage aside { border-left: 0; padding-left: 0; border-top: 1px solid var(--line); padding-top: 14px; }
+}
+.levels { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+.lv { border: 1px solid var(--line); border-radius: 8px; padding: 10px; background: var(--bg); font-size: 0.88rem; display: grid; gap: 4px; align-content: start; }
+.lv b { font-family: var(--font-mono); font-weight: 500; color: var(--accent); }
+@media (max-width: 700px) { .levels { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* Data model table */
+.tbl-wrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; min-width: 560px; font-size: 0.93rem; }
+th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font: 500 11.5px/1.3 var(--font-mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+
+/* Trace */
+.traces { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 28px; }
+@media (max-width: 860px) { .traces { grid-template-columns: minmax(0, 1fr); } }
+.trace { display: grid; gap: 12px; align-content: start; }
+.trace ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; }
+.trace li { position: relative; padding: 0 0 16px 26px; border-left: 2px solid var(--line); margin-left: 6px; }
+.trace li:last-child { border-left-color: transparent; }
+.trace li::before { content: ""; position: absolute; left: -7px; top: 5px; width: 12px; height: 12px; border-radius: 50%; background: var(--bg); border: 2px solid var(--accent); }
+.trace .when { font: 500 12px/1.3 var(--font-mono); color: var(--muted); display: block; margin-bottom: 2px; }
+.trace p { font-size: 0.95rem; color: var(--ink-soft); }
+
+/* Features */
+.fgroup { display: grid; gap: 12px; }
+.fgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 14px; }
+.fcard { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 18px; display: grid; gap: 10px; align-content: start; min-width: 0; }
+.fcard.new { border-color: var(--accent); }
+.fcard p { font-size: 0.94rem; color: var(--ink-soft); }
+.fcard .needs { font-size: 0.86rem; color: var(--muted); }
+.tags { display: flex; flex-wrap: wrap; gap: 6px; }
+pre.sketch { margin: 0; font: 12.5px/1.55 var(--font-mono); background: var(--panel-2); color: var(--ink-soft); border-radius: 8px; padding: 12px 14px; overflow-x: auto; white-space: pre; }
+
+/* New add-ons */
+.addon { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 22px 24px; display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 16px 34px; }
+.addon-head { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
+.addon ul { margin: 0; padding-left: 1.15em; display: grid; gap: 7px; }
+.addon aside { border-left: 1px solid var(--line); padding-left: 22px; display: grid; gap: 14px; align-content: start; font-size: 0.93rem; }
+.pick { border-left: 3px solid var(--accent); padding-left: 10px; font-size: 0.95rem; }
+@media (max-width: 800px) {
+  .addon { grid-template-columns: minmax(0, 1fr); padding: 18px; }
+  .addon aside { border-left: 0; padding-left: 0; border-top: 1px solid var(--line); padding-top: 14px; }
+}
+
+/* Core list */
+.core { margin: 0; padding-left: 1.4em; display: grid; gap: 8px; max-width: 80ch; }
+.core li::marker { font-family: var(--font-mono); color: var(--accent); }
+.core .add { color: var(--accent); font-weight: 600; font-size: 0.82rem; font-family: var(--font-mono); margin-left: 4px; }
+
+/* Options */
+.options { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+@media (max-width: 860px) { .options { grid-template-columns: minmax(0, 1fr); } }
+.opt { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 18px; display: grid; gap: 8px; align-content: start; }
+.opt.rec { border: 2px solid var(--accent); }
+.opt .k { font: 700 26px/1 var(--font-display); color: var(--accent); }
+.opt p { font-size: 0.94rem; color: var(--ink-soft); }
+.decisions { margin: 0; padding-left: 1.3em; display: grid; gap: 10px; max-width: 78ch; }
+footer { margin-top: 48px; padding-top: 18px; border-top: 1px solid var(--line); font-size: 0.88rem; color: var(--muted); }
+@media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
+html { scroll-behavior: smooth; }
+</style>
+
+<div class="wrap">
+
+<header class="top">
+  <div class="eyebrow">Memory Room · design proposal · 27 Nov 2026</div>
+  <h1>The measured room</h1>
+  <p class="lede">What happens to a person's photos after they press upload, stage by stage, and what they can then do with the room. Every surface is drawn from what the photos show. Anything else carries a label saying where it came from.</p>
+  <div class="legend" aria-label="Where each part of the room comes from">
+    <span class="chip"><span class="sw sw-seen"></span>Seen in a photo</span>
+    <span class="chip"><span class="sw sw-rule"></span>Filled by a rule</span>
+    <span class="chip"><span class="sw sw-gen"></span>Generated</span>
+    <span class="chip"><span class="sw sw-you"></span>Stated by you</span>
+    <span class="chip"><span class="sw sw-hidden"></span>Hidden (nothing could see it)</span>
+    <span class="chip"><span class="sw sw-void"></span>Void (not seen yet)</span>
+  </div>
+  <p class="note">Nothing here is built, except where a stage says <em>exists today</em>. Numbers come from the research agents (mostly the authors' or vendors' own figures) or are starting guesses, marked as such. Decided on 27 Nov: the person never measures anything; objects start measured (A) and move to C later; furniture moving by itself between versions is the main motion. The four add-ons from 27 Nov (photos, versions, light, outdoor) are researched in <code>10</code>. A reference such as <code>08 §5</code> means section 5 of <code>docs/reference/08-…</code>. In the project, <code>docs/README.md</code> maps every document, and <code>docs/features.md</code> holds the decisions.</p>
+  <nav class="toc" aria-label="Sections">
+    <a href="#glance">At a glance</a>
+    <a href="#layers">Layers of realism</a>
+    <a href="#stages">Stage by stage</a>
+    <a href="#trace">One photo's path</a>
+    <a href="#features">Features</a>
+    <a href="#feedback">Where you tell the app things</a>
+    <a href="#new-addons">The four new add-ons</a>
+    <a href="#core">What the core must hold</a>
+    <a href="#decide">Open decisions</a>
+  </nav>
+</header>
+
+<!-- ============ AT A GLANCE ============ -->
+<section id="glance">
+  <div class="sec-head">
+    <h2>At a glance</h2>
+    <div class="prose">
+      <p>Two kinds of photo come in. <strong>Capture photos</strong> are taken to build the room, following a shot list. <strong>Memory photos</strong> are the person's own pictures, old or new, and get pinned into the finished room.</p>
+      <p>Django starts each build as a job. Every stage writes its results to files, so any stage can be re-run later without new photos. Each build produces a new room version, and no version is ever overwritten.</p>
+    </div>
+  </div>
+  <figure>
+    <div class="fig-scroll">
+      <svg class="diagram pipeline" viewBox="0 0 1084 412" role="img" aria-label="Capture photos pass through six stages into a room version. Held-back photos check stages 5 and 6. Memory photos are placed against the room, held fixed. The loop feeds corrections and new photos back and produces new versions.">
+        <defs>
+          <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="ah"/></marker>
+        </defs>
+        <!-- main row -->
+        <rect x="16" y="56" width="100" height="88" rx="8" class="d-box"/>
+        <text x="66" y="80" class="d-name">0 Capture</text><text x="66" y="97" class="d-run">browser</text>
+        <text x="66" y="117" class="d-out">photos, EXIF,</text><text x="66" y="131" class="d-out">shot list, light</text>
+
+        <rect x="152" y="56" width="100" height="88" rx="8" class="d-box"/>
+        <text x="202" y="80" class="d-name">1 Geometry</text><text x="202" y="97" class="d-run">GPU</text>
+        <text x="202" y="117" class="d-out">cameras, depth,</text><text x="202" y="131" class="d-out">scale ±</text>
+
+        <rect x="288" y="56" width="100" height="88" rx="8" class="d-box"/>
+        <text x="338" y="80" class="d-name">2 Shell</text><text x="338" y="97" class="d-run">CPU</text>
+        <text x="338" y="117" class="d-out">floor, walls,</text><text x="338" y="131" class="d-out">ceiling, ±</text>
+
+        <rect x="424" y="56" width="100" height="88" rx="8" class="d-box"/>
+        <text x="474" y="80" class="d-name">3 Things</text><text x="474" y="97" class="d-run">GPU</text>
+        <text x="474" y="117" class="d-out">objects: box,</text><text x="474" y="131" class="d-out">name, support</text>
+
+        <rect x="560" y="56" width="100" height="88" rx="8" class="d-box"/>
+        <text x="610" y="80" class="d-name">4 Coverage</text><text x="610" y="97" class="d-run">CPU</text>
+        <text x="610" y="117" class="d-out">seen, opening,</text><text x="610" y="131" class="d-out">hidden, void</text>
+
+        <rect x="696" y="56" width="100" height="88" rx="8" class="d-box"/>
+        <text x="746" y="80" class="d-name">5 Surfaces</text><text x="746" y="97" class="d-run">CPU</text>
+        <text x="746" y="117" class="d-out">textured parts,</text><text x="746" y="131" class="d-out">provenance</text>
+
+        <rect x="832" y="56" width="100" height="88" rx="8" class="d-box d-dash"/>
+        <text x="882" y="80" class="d-name">6 Detail</text><text x="882" y="97" class="d-run">GPU, optional</text>
+        <text x="882" y="117" class="d-out">better shapes,</text><text x="882" y="131" class="d-out">if they pass</text>
+
+        <rect x="968" y="56" width="100" height="88" rx="8" class="d-accent"/>
+        <text x="1018" y="80" class="d-name">Room version</text><text x="1018" y="97" class="d-run">one per build</text>
+        <text x="1018" y="117" class="d-out">glTF per part,</text><text x="1018" y="131" class="d-out">parts list</text>
+
+        <path d="M118 100 H150" class="d-arrow" marker-end="url(#ah)"/>
+        <path d="M254 100 H286" class="d-arrow" marker-end="url(#ah)"/>
+        <path d="M390 100 H422" class="d-arrow" marker-end="url(#ah)"/>
+        <path d="M526 100 H558" class="d-arrow" marker-end="url(#ah)"/>
+        <path d="M662 100 H694" class="d-arrow" marker-end="url(#ah)"/>
+        <path d="M798 100 H830" class="d-arrow" marker-end="url(#ah)"/>
+        <path d="M934 100 H966" class="d-arrow" marker-end="url(#ah)"/>
+
+        <!-- coverage feeds openings back to things -->
+        <path d="M600 54 C 600 24, 484 24, 484 52" class="d-arrow" marker-end="url(#ah)"/>
+        <text x="542" y="20" class="d-small">openings</text>
+
+        <!-- first test flag -->
+        <path d="M202 148 V176" class="d-arrow-acc"/>
+        <text x="210" y="168" class="d-flag d-start">first test: do the</text>
+        <text x="210" y="182" class="d-flag d-start">doubled walls halve?</text>
+
+        <!-- held-back photos -->
+        <rect x="730" y="196" width="170" height="46" rx="8" class="d-box d-dash"/>
+        <text x="815" y="215" class="d-name">Held-back photos</text>
+        <text x="815" y="232" class="d-run">5, used only to check</text>
+        <path d="M752 196 V148" class="d-arrow" marker-end="url(#ah)"/>
+        <path d="M878 196 V148" class="d-arrow" marker-end="url(#ah)"/>
+        <text x="758" y="180" class="d-small d-start">check</text>
+        <text x="884" y="180" class="d-small d-start">check</text>
+
+        <!-- room held fixed to placement -->
+        <path d="M990 146 V262 H455 V296" class="d-arrow" marker-end="url(#ah)"/>
+        <text x="720" y="256" class="d-lbl">room held fixed</text>
+
+        <!-- second row -->
+        <rect x="200" y="300" width="130" height="64" rx="8" class="d-box"/>
+        <text x="265" y="326" class="d-name">Memory photos</text><text x="265" y="344" class="d-run">old or new, any zoom</text>
+
+        <rect x="380" y="300" width="150" height="64" rx="8" class="d-box"/>
+        <text x="455" y="322" class="d-name">7 Placement</text><text x="455" y="338" class="d-run">GPU + CPU</text><text x="455" y="354" class="d-out">four-step cascade</text>
+
+        <rect x="580" y="300" width="140" height="64" rx="8" class="d-box"/>
+        <text x="650" y="322" class="d-name">Pins</text><text x="650" y="338" class="d-out">placed, suggested,</text><text x="650" y="354" class="d-out">approximate, unplaced</text>
+
+        <rect x="790" y="300" width="278" height="64" rx="8" class="d-box"/>
+        <text x="929" y="322" class="d-name">8 The loop</text><text x="929" y="338" class="d-out">your corrections, new photos,</text><text x="929" y="354" class="d-out">mismatch evidence, re-solves</text>
+
+        <path d="M332 336 H378" class="d-arrow" marker-end="url(#ah)"/>
+        <text x="355" y="328" class="d-small">photo</text>
+        <path d="M532 336 H578" class="d-arrow" marker-end="url(#ah)"/>
+        <text x="555" y="328" class="d-small">pose ±</text>
+
+        <!-- loop to new version -->
+        <path d="M1040 298 V148" class="d-arrow" marker-end="url(#ah)"/>
+        <text x="1058" y="222" class="d-lbl" transform="rotate(-90 1058 222)">new version</text>
+
+        <!-- loop: new photos back into geometry -->
+        <path d="M850 366 V400 H166 V148" class="d-arrow" marker-end="url(#ah)"/>
+        <text x="508" y="394" class="d-lbl">new photos, placed with the room held fixed</text>
+      </svg>
+    </div>
+    <figcaption>Capture photos flow left to right into a room version. Coverage (4) and things (3) feed each other, because the coverage votes find the openings. Five photos are held back and used only to check the surfaces and any generated shapes. Memory photos are placed against the finished room, held fixed. The loop takes corrections and new photos back in and makes a new version.</figcaption>
+  </figure>
+</section>
+
+<!-- ============ LAYERS OF REALISM ============ -->
+<section id="layers">
+  <div class="sec-head">
+    <h2>The layers of realism</h2>
+    <div class="prose">
+      <p>Realism here means a viewer can trust what they see. It comes from eleven layers. Each one rests on the layers above it in this list, so a fault low down shows up in everything after it. That is why the first experiment targets layer 1.</p>
+    </div>
+  </div>
+  <ol class="layers">
+    <li class="layer">
+      <div class="layer-n">1</div>
+      <div><h3>Consistent cameras</h3><p>Every photo's position, direction and zoom agree with every other photo's.</p></div>
+      <div><span class="lbl">If it fails</span><p>Walls in 2–4 layers up to 25 cm apart (the first room had this), ghosted textures, an object in two places.</p></div>
+      <div><span class="lbl">Checked by</span><p>The spread of points about each wall. Held-back photos placed within a median of 10 cm and 5°.</p></div>
+      <span class="chip">Stage 1</span>
+    </li>
+    <li class="layer">
+      <div class="layer-n">2</div>
+      <div><h3>True size</h3><p>The room's scale in metres.</p></div>
+      <div><span class="lbl">If it fails</span><p>The ceiling feels low at eye height, "does it fit" gives wrong answers, two rooms don't meet. The first room came out about 10% small.</p></div>
+      <div><span class="lbl">Checked by</span><p>Independent size clues agree (doors, beds, counters, camera height). If they don't, the room says "size uncertain". The builder checks the method against a tape; the person never measures.</p></div>
+      <span class="chip">Stage 1</span>
+    </li>
+    <li class="layer">
+      <div class="layer-n">3</div>
+      <div><h3>The shape of the shell</h3><p>Flat walls at their real angles, true corners, floor and ceiling at the right heights.</p></div>
+      <div><span class="lbl">If it fails</span><p>Wavy walls, an angled wall turned into a zigzag, a bed top taken for the floor (the first run did this).</p></div>
+      <div><span class="lbl">Checked by</span><p>Fit error per wall; angles against the room card; a closed floor outline.</p></div>
+      <span class="chip">Stage 2</span>
+    </li>
+    <li class="layer">
+      <div class="layer-n">4</div>
+      <div><h3>Openings</h3><p>Doors and windows cut into their walls where they really are.</p></div>
+      <div><span class="lbl">If it fails</span><p>A window painted flat onto a wall; a door that is solid.</p></div>
+      <div><span class="lbl">Checked by</span><p>"Seen through" votes agree with the door and window masks.</p></div>
+      <span class="chip">Stages 3–4</span>
+    </li>
+    <li class="layer">
+      <div class="layer-n">5</div>
+      <div><h3>Separate, grounded objects</h3><p>Each thing is its own piece, resting on whatever holds it.</p></div>
+      <div><span class="lbl">If it fails</span><p>Furniture melted into the walls, a chair floating 5 cm up, the bed and the wall as one blob.</p></div>
+      <div><span class="lbl">Checked by</span><p>Contact rules; each box's outline against its mask in every photo.</p></div>
+      <span class="chip">Stage 3</span>
+    </li>
+    <li class="layer">
+      <div class="layer-n">6</div>
+      <div><h3>Real surfaces</h3><p>Each patch is coloured from its best photo, and only from photos that actually see it.</p></div>
+      <div><span class="lbl">If it fails</span><p>The chair painted onto the wall behind it, visible seams, patchy brightness, smears as you move.</p></div>
+      <div><span class="lbl">Checked by</span><p>Render each held-back photo's view and compare it with the photo.</p></div>
+      <span class="chip">Stage 5</span>
+    </li>
+    <li class="layer">
+      <div class="layer-n">7</div>
+      <div><h3>Honest gaps</h3><p>Small gaps filled, large ones shown as not seen yet, unreachable ones marked hidden.</p></div>
+      <div><span class="lbl">If it fails</span><p>Holes everywhere, or invented wall passed off as seen.</p></div>
+      <div><span class="lbl">Checked by</span><p>Each surface's share of seen, filled, hidden and void in the build report.</p></div>
+      <span class="chip">Stage 4</span>
+    </li>
+    <li class="layer">
+      <div class="layer-n">8</div>
+      <div><h3>Shape detail, where earned</h3><p>A better shape replaces the measured one only where it matches the photos better.</p></div>
+      <div><span class="lbl">If it fails</span><p>Lumpy furniture up close, or neat furniture whose hidden sides are made up.</p></div>
+      <div><span class="lbl">Checked by</span><p>Held-back photos, object by object.</p></div>
+      <span class="chip">Stage 6</span>
+    </li>
+    <li class="layer">
+      <div class="layer-n">9</div>
+      <div><h3>Light</h3><p>The room looks the way it did at that time of day.</p></div>
+      <div><span class="lbl">If it fails</span><p>One frozen light; a night photo opens into a daytime room; day and night photos blended into blotches.</p></div>
+      <div><span class="lbl">Checked by</span><p>Each texture set uses one lighting state only.</p></div>
+      <span class="chip">Add-on</span>
+    </li>
+    <li class="layer">
+      <div class="layer-n">10</div>
+      <div><h3>Viewing</h3><p>Each photo appears from exactly where it was taken, with its own zoom. Walking happens at eye height.</p></div>
+      <div><span class="lbl">If it fails</span><p>A photo whose edges don't line up with the room around it.</p></div>
+      <div><span class="lbl">Checked by</span><p>The photo's edges against the room's edges at its pin.</p></div>
+      <span class="chip">Viewer</span>
+    </li>
+    <li class="layer">
+      <div class="layer-n">11</div>
+      <div><h3>Getting better over time</h3><p>New photos and corrections improve the room without losing anything.</p></div>
+      <div><span class="lbl">If it fails</span><p>Errors stay forever, or a re-run wipes the person's fixes.</p></div>
+      <div><span class="lbl">Checked by</span><p>A new version must be no worse on held-back photos; edits re-apply.</p></div>
+      <span class="chip">Stage 8</span>
+    </li>
+  </ol>
+</section>
+
+<!-- ============ STAGES ============ -->
+<section id="stages">
+  <div class="sec-head">
+    <h2>Stage by stage</h2>
+    <div class="prose">
+      <p>Each stage lists what happens, in order, then what goes in and comes out, how it is checked, and the tools with their licences. File names are proposals. <em>Exists today</em> means the first-draft app or the Colab notebook already does it.</p>
+    </div>
+  </div>
+
+  <div class="stages">
+
+    <!-- Stage 0 -->
+    <article class="stage" id="s0">
+      <div class="stage-head">
+        <span class="stage-num">0</span><h3>Capture</h3>
+        <span class="chip runs">browser + upload</span>
+        <span class="chip st-new">New · today it is one filmed video</span>
+      </div>
+      <div class="stage-body">
+        <ol class="steps">
+          <li><strong>Room card, optional, about 30 seconds.</strong> A shape picture (rectangle, L, alcove, one angled wall, several, other), the ceiling type, how many windows and doors, the bed's size if they know it (single, double, queen), and optional free text that an AI turns into chips the person confirms. Nobody measures anything. <span class="muted">(Add-on.)</span></li>
+          <li><strong>Shot list.</strong> A fixed core list, extended by the card when there is one:
+            <ul>
+              <li>each corner, looking across the room;</li>
+              <li>each wall straight on, from across the room;</li>
+              <li>each window and each door;</li>
+              <li>the ceiling, tilted up from the middle;</li>
+              <li>each large object in one clear view;</li>
+              <li>the doorway, if another room will be added later.</li>
+            </ul>
+            Each photo shares about two-thirds of its view with the one before (common photogrammetry advice; our starting guess). About 60 photos for a bedroom, the size of the agents' test. Plus <strong>5 extra photos from mixed spots</strong>, held back for checking (my call).</li>
+          <li><strong>Camera settings.</strong> The 1× lens only, because the ultra-wide bends lines and phones switch lenses as you zoom. Exposure and focus locked (a long press in most camera apps). Flash off. One kind of light per session: all daylight, or all lamps.</li>
+          <li><strong>Upload checks</strong>, seconds per photo, each with a fix the person can act on ("Photo 12 is blurred. Retake it from the same spot."):
+            <ul>
+              <li>EXIF read: focal length, its 35 mm equivalent, phone model, time, exposure, ISO;</li>
+              <li>blur, duplicates, a different lens, missing metadata.</li>
+            </ul></li>
+          <li><strong>Lighting tag.</strong> The time from EXIF, plus one question: daylight, lamps, or both. <span class="muted">(New on 27 Nov, for the lighting add-on.)</span></li>
+        </ol>
+      </div>
+      <aside>
+        <div><span class="lbl">Research</span><p><code>07 §1</code> · <code>08 core</code> · <code>08 §2</code> (room card) · <code>09 §A</code> (capture)</p></div>
+        <div><span class="lbl">In</span><p>The person and their phone.</p></div>
+        <div><span class="lbl">Out</span><p><code>photos/</code> as original files with EXIF; <code>capture.json</code> with shot-list ticks, the card, the lighting tag, the held-back list, the phone model, and the browser's language and time zone (which country's door and bed sizes to expect).</p></div>
+        <div><span class="lbl">Checked by</span><p>Every shot-list item ticked or skipped on purpose; no blurred or mixed-lens photo left.</p></div>
+        <div><span class="lbl">Tools</span><p>Pillow for EXIF, OpenCV for blur.</p></div>
+        <p class="evidence">Untested: some phone browsers may strip metadata on upload. If the focal length is missing, MapAnything estimates it and the build marks it as estimated.</p>
+      </aside>
+    </article>
+
+    <!-- Stage 1 -->
+    <article class="stage" id="s1">
+      <div class="stage-head">
+        <span class="stage-num">1</span><h3>Geometry</h3>
+        <span class="chip runs">GPU</span>
+        <span class="chip st-partly">Partly exists · MapAnything on video frames; floor levelling</span>
+      </div>
+      <div class="stage-body">
+        <ol class="steps">
+          <li><strong>Zoom to pixels.</strong> Focal length in pixels = the 35 mm-equivalent focal length × the image diagonal in pixels ÷ 43.27 mm (the diagonal of a 35 mm frame). With one lens, it is the same for every photo.</li>
+          <li><strong>First solve.</strong> MapAnything, Apache weights only, is given those intrinsics. It returns each photo's camera position and direction, a depth for every pixel, and a confidence.</li>
+          <li><strong>Matching.</strong> For photos that look at the same part of the room, judged by step 2's cameras, ALIKED finds features and LightGlue matches them. Matches chain into tracks: one physical point seen in several photos.</li>
+          <li><strong>Joint re-solve.</strong> COLMAP places the tracks in 3D from step 2's cameras. Bundle adjustment then moves all the cameras together until the tracks agree, using a robust loss so bad matches can't pull the solution.</li>
+          <li><strong>Second pass.</strong> MapAnything runs again with the adjusted cameras as input, so every photo's depth agrees with its neighbours'.</li>
+          <li><strong>Level.</strong> The floor is the lowest large flat layer (exists today: <code>floor_layer</code>, <code>floor_plane</code>), and "up" is its normal. The frame is fixed: floor at 0, metres, gravity up.</li>
+          <li><strong>Size, with nobody measuring.</strong> Independent clues each suggest a scale:
+            <ul>
+              <li>objects of standard size, measured top to bottom along "up": doors (2.03 m in the US, 1.98 m in England, about 2.1 m in India), counters (0.90 m), tables (0.74 m), bed length (190 cm UK, 200 cm EU, 203 cm US queen), switch plates;</li>
+              <li>the camera's height above the fitted floor (standing photos are taken at about 1.57 m, ±6%);</li>
+              <li>MapAnything's own scale, and other metric models, as weak clues.</li>
+            </ul>
+            They are fused in log scale with a robust weighted median. The country comes from the browser's language and time zone. Only objects seen end to end count, and outliers are dropped. Two independent kinds of clue must agree, or the room is marked "size uncertain". The result is a value and a range, stored separately and never baked into the points.</li>
+        </ol>
+      </div>
+      <aside>
+        <div><span class="lbl">Research</span><p><code>07 §1–2</code> · <code>08 core</code> (doubled walls) · <code>08 §1</code> · <code>09 §A</code> (size)</p></div>
+        <div><span class="lbl">In</span><p>Photos and their EXIF.</p></div>
+        <div><span class="lbl">Out</span><p><code>cameras.json</code> and <code>dense.npz</code> (both exist today), tracks, and <code>scale.json</code>: every size clue with its source, its ±, and whether it was used or rejected.</p></div>
+        <div><span class="lbl">Checked by</span><p><strong>The first test:</strong> the spread of points about each wall at least halves compared with the first room. Held-back photos land within a median of 10 cm and 5°. Photos that don't fit are listed. For size, the builder tape-checks 6–8 lengths in each of 3–5 rooms before any accuracy is claimed.</p></div>
+        <div><span class="lbl">Tools</span><p>MapAnything (Apache 2.0, <code>map-anything-apache</code>), COLMAP (BSD), LightGlue (Apache 2.0), ALIKED (BSD), and as extra size clues MoGe-2 (MIT) and Depth Anything 3 metric (Apache 2.0). Not SuperPoint (restrictive), Depth Pro (research only) or UniDepth v2 (non-commercial).</p></div>
+        <p class="evidence">In VGGT's paper, bundle adjustment after a feed-forward model raised camera accuracy (AUC@10) from 71.26 to 84.91. On five tape-checked phone scans, learned metric models alone were off by 35–71%, and fusing object-size clues brought the error to 7.7% (METRIC-GS, arXiv 2611.06020). Expected: about ±6–10% on a first build and ±3–5% as clues build up (an agent's synthesis, not measured).</p>
+      </aside>
+    </article>
+
+    <!-- Stage 2 -->
+    <article class="stage" id="s2">
+      <div class="stage-head">
+        <span class="stage-num">2</span><h3>Shell</h3>
+        <span class="chip runs">CPU</span>
+        <span class="chip st-partly">Partly exists · the floor only</span>
+      </div>
+      <div class="stage-body">
+        <ol class="steps">
+          <li><strong>Fuse.</strong> All depth becomes one set of points, keeping the confident ones.</li>
+          <li><strong>Find planes:</strong> the floor, the ceiling, and large upright planes at the room's edge. Small flat tops (a bed, a desk) are left for stage 3.</li>
+          <li><strong>A tolerance per wall:</strong> τ = max(3 cm, 3 × the measured scatter about the plane). Each photo's median offset is removed first, which absorbs leftover doubling.</li>
+          <li><strong>One wall per wall.</strong> Parallel planes within τ of each other that overlap are merged.</li>
+          <li><strong>Angles.</strong> A corner snaps to 90° only if it measures within a small tolerance (starting guess 2°) and the room card doesn't say otherwise. Angled walls stay angled. About 20% of room layouts in the ZInD dataset have them.</li>
+          <li><strong>Candidates.</strong> Where the points are ambiguous, several layouts are scored on the points, plus a penalty for disagreeing with the room card that can be switched off. A hint the photos contradict is flagged, not obeyed.</li>
+          <li><strong>Outline.</strong> Neighbouring walls meet at corners and the floor outline closes. A wall no photo saw is closed by a rule and marked.</li>
+          <li><strong>Ceiling.</strong> Its own plane if it was seen. Otherwise flat at the measured height, filled by a rule.</li>
+        </ol>
+      </div>
+      <aside>
+        <div><span class="lbl">Research</span><p><code>07 §3</code> · <code>08 §2</code> (hints) · <code>08 §7</code> (τ)</p></div>
+        <div><span class="lbl">In</span><p>Cameras, depth, scale.</p></div>
+        <div><span class="lbl">Out</span><p><code>shell.json</code>: each surface with a stable id, its type, plane, outline, ±, provenance, and links to the photos and points behind it.</p></div>
+        <div><span class="lbl">Checked by</span><p>Fit error per wall, a closed outline, angles against the card.</p></div>
+        <div><span class="lbl">Tools</span><p>Our own RANSAC, as today, or Open3D (MIT).</p></div>
+      </aside>
+    </article>
+
+    <!-- Stage 3 -->
+    <article class="stage" id="s3">
+      <div class="stage-head">
+        <span class="stage-num">3</span><h3>Things</h3>
+        <span class="chip runs">GPU</span>
+        <span class="chip st-new">New</span>
+      </div>
+      <div class="stage-body">
+        <ol class="steps">
+          <li><strong>List.</strong> Qwen3-VL-8B names the objects in each photo ("bed", "desk lamp", "macramé wall hanging"). The lists merge into one vocabulary for the room.</li>
+          <li><strong>Mask.</strong> SAM 3 masks every phrase in every photo. SAM 2's automatic masks catch anything nobody named.</li>
+          <li><strong>Lift.</strong> Each mask's pixels go into 3D through their depth. Points within τ of a wall are dropped, unless the thing sticks out of the wall.</li>
+          <li><strong>Group.</strong> Masks that cover the same 3D points across photos become one object, with a stable id (view consensus, as in MaskClustering).</li>
+          <li><strong>Name, in three tiers:</strong> a phrase SAM 3 confirms across views; else an AI caption of the best crop; else "unnamed object". Unusual things keep their measured shape whatever they are called.</li>
+          <li><strong>Support, from contact first.</strong> A bottom within a few cm of the floor means it stands on the floor. A back against a wall with no floor contact means it is mounted. Sitting on another object means it rests on that object. The name decides only when contact can't be seen.</li>
+          <li><strong>Fixed or movable</strong>, from a lookup table. Doors, windows, radiators and built-ins are fixed; anything unknown counts as movable. Stage 7 relies on this.</li>
+          <li><strong>Box.</strong> Upright, turned to match the nearest wall when it is within a few degrees of it, else along its own long side, and standing on its support.</li>
+          <li><strong>Openings.</strong> Door and window masks plus stage 4's "seen through" votes cut openings into their walls.</li>
+          <li><strong>Phantoms out, nothing deleted.</strong> People and pets are masked before fusion. Depth inside a mirror is replaced by the mirror's plane. Points behind a wall are traced back to their pixels: inside a mirror they are a phantom, inside a window the view outside, inside a doorway the next room. Phantoms are hidden with a reason and can be restored.</li>
+          <li><strong>Leftover points.</strong> Noise is dropped. Points within 2.5–3 cm of a surface or object join it. A cluster larger than about 10 cm and seen in 3 or more photos becomes an unnamed object.</li>
+        </ol>
+        <h4>What happens to things it can't name or can't see well</h4>
+        <div class="tbl-wrap">
+          <table>
+            <thead><tr><th>Case</th><th>In its place</th><th>What you see and can do</th></tr></thead>
+            <tbody>
+              <tr><td>A clear shape with no name</td><td>Its measured shape</td><td>"Unnamed object", with the AI's guess as a hint. Name it.</td></tr>
+              <tr><td>Seen in only 1–2 photos</td><td>The part that was seen, plus a see-through outline of its box</td><td>"Partly seen", and a suggested photo</td></tr>
+              <tr><td>Mirror, window, glass, TV</td><td>A flat panel in the wall's plane</td><td>"Is this a mirror?"</td></tr>
+              <tr><td>Very dark or blank</td><td>Its box, coloured from the photos</td><td>"Hazy: retake with more light"</td></tr>
+              <tr><td>Thin: legs, cables, plants</td><td>Legs stay inside the table's box; plants become crossed photo cut-outs (generated); cables are hidden</td><td>"Approximate plant"; replace or hide</td></tr>
+              <tr><td>Soft: blankets, clothes</td><td>Its measured shape</td><td>Nothing special</td></tr>
+              <tr><td>Clutter on a desk</td><td>One "things on the desk" object listing what is in it</td><td>Pull one item out, for example to pin a memory on it</td></tr>
+              <tr><td>Reflections, people walking through</td><td>Hidden, with the reason</td><td>A review list; restore</td></tr>
+              <tr><td>Two chairs as one, or one split in two</td><td>Re-grouped</td><td>Split or merge</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="muted">"Hazy" means at least two of: fewer than 3 photos, low confidence compared with the rest of the room, photos disagreeing on its depth, an unstable mask.</p>
+      </div>
+      <aside>
+        <div><span class="lbl">Research</span><p><code>08 §3</code> · <code>09 §C</code></p></div>
+        <div><span class="lbl">In</span><p>Photos, depth, cameras, the shell.</p></div>
+        <div><span class="lbl">Out</span><p><code>objects.json</code>: id, status (object, clutter group, phantom, not an object), name and its tier, material flags, haze signals, support, fixed or movable, box, ±, and links to masks and photos.</p></div>
+        <div><span class="lbl">Checked by</span><p>On our room, a hand list of 15–25 objects, at least 5 of them odd. Pass: 80% of the furniture and 50% of the odd items found and correctly supported, under 20% wrong names.</p></div>
+        <div><span class="lbl">Tools</span><p>Qwen3-VL-8B (Apache 2.0; confirm the model card), SAM 3 (SAM License: commercial use allowed, with use limits), SAM 2 (Apache 2.0). Not Qwen2.5-VL-3B (non-commercial).</p></div>
+        <p class="evidence">Naming rare objects in 3D reaches only about 22–24 AP, even on depth-camera scans. That is why names stay a light layer and shapes come from measurement.</p>
+      </aside>
+    </article>
+
+    <!-- Stage 4 -->
+    <article class="stage" id="s4">
+      <div class="stage-head">
+        <span class="stage-num">4</span><h3>Coverage</h3>
+        <span class="chip runs">CPU</span>
+        <span class="chip st-new">New</span>
+      </div>
+      <div class="stage-body">
+        <figure>
+          <div class="fig-scroll">
+            <svg class="diagram coverage" viewBox="0 0 860 330" role="img" aria-label="Plan view of one wall. A ray whose depth lands on the wall marks it seen; one that lands behind it marks an opening; one stopped by the wardrobe leaves the wall behind it unseen. The part behind the wardrobe is hidden; a part no photo saw is a void with a suggested photo.">
+              <defs>
+                <pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" class="hatch-line"/></pattern>
+              </defs>
+              <rect x="20" y="20" width="540" height="290" rx="4" class="c-room"/>
+              <text x="32" y="40" class="d-small d-start">room, seen from above</text>
+              <!-- wall segments -->
+              <rect x="560" y="20" width="12" height="50" class="c-void"/>
+              <rect x="560" y="70" width="12" height="55" class="c-seen"/>
+              <rect x="560" y="125" width="12" height="50" class="c-open"/>
+              <rect x="560" y="175" width="12" height="40" class="c-seen"/>
+              <rect x="560" y="215" width="12" height="70" class="c-hidden"/>
+              <rect x="560" y="285" width="12" height="25" class="c-seen"/>
+              <!-- wardrobe -->
+              <rect x="486" y="218" width="64" height="64" rx="3" class="c-obj"/>
+              <text x="518" y="254" class="d-small">wardrobe</text>
+              <text x="518" y="300" class="d-small">blocks the wall</text>
+              <!-- camera -->
+              <rect x="84" y="192" width="20" height="16" rx="2" class="cam"/>
+              <polygon points="104,196 114,191 114,209 104,204" class="cam"/>
+              <text x="99" y="230" class="d-small">photo 23</text>
+              <!-- rays -->
+              <line x1="114" y1="200" x2="560" y2="100" class="ray"/>
+              <circle cx="560" cy="100" r="4.5" class="dot-seen"/>
+              <line x1="114" y1="200" x2="606" y2="166" class="ray"/>
+              <circle cx="606" cy="166" r="4.5" class="dot-open"/>
+              <line x1="114" y1="200" x2="486" y2="246" class="ray"/>
+              <circle cx="486" cy="246" r="4.5" class="dot-block"/>
+              <line x1="490" y1="247" x2="558" y2="255" class="ray ray-ghost"/>
+              <!-- suggested photo -->
+              <rect x="320" y="38" width="20" height="16" rx="2" class="cam-ghost"/>
+              <polygon points="340,42 350,37 350,55 340,50" class="cam-ghost"/>
+              <line x1="350" y1="46" x2="556" y2="45" class="ray ray-ghost"/>
+              <text x="335" y="76" class="d-small">suggested photo</text>
+              <!-- labels -->
+              <path d="M576 45 H632" class="leader"/>
+              <text x="640" y="44" class="d-lbl d-start">Void: no photo saw it</text>
+              <text x="640" y="59" class="d-small d-start">gets a suggested photo</text>
+              <path d="M576 98 H632" class="leader"/>
+              <text x="640" y="102" class="d-lbl d-start">Seen: depth lands on the wall</text>
+              <path d="M576 150 H632" class="leader"/>
+              <text x="640" y="149" class="d-lbl d-start">Opening: depth lands behind it</text>
+              <text x="640" y="164" class="d-small d-start">a door, a window, or a mirror</text>
+              <path d="M576 195 H632" class="leader"/>
+              <text x="640" y="199" class="d-lbl d-start">Seen</text>
+              <path d="M576 250 H632" class="leader"/>
+              <text x="640" y="248" class="d-lbl d-start">Hidden: no spot could see it</text>
+              <text x="640" y="263" class="d-small d-start">filled, marked hidden</text>
+              <path d="M576 298 H632" class="leader"/>
+              <text x="640" y="302" class="d-lbl d-start">Seen</text>
+            </svg>
+          </div>
+          <figcaption>One wall from above. Every depth pixel of every photo is a ray that votes on the wall's 2 cm grid. Small gaps (not drawn) are filled by a rule.</figcaption>
+        </figure>
+        <ol class="steps">
+          <li><strong>Grid.</strong> Every surface gets a 2 cm grid.</li>
+          <li><strong>Votes.</strong> Where a ray meets a surface, it votes. <em>Seen</em>: the depth lands on the surface, within τ. <em>Seen through</em>: the depth lands behind it, which means an opening, glass or a mirror. <em>Blocked</em>: the depth lands in front, so something is in the way. A cell no ray reaches is <em>never in view</em>.</li>
+          <li><strong>Counts are kept</strong>, not final labels, so later photos simply add votes.</li>
+          <li><strong>Openings.</strong> Door- or window-sized patches of "seen through" votes, confirmed by masks. A mirror looks like an opening, so a "mirror" mask overrides.</li>
+          <li><strong>Gaps sorted</strong>, once stage 3 has run:
+            <ul>
+              <li><strong>Filled by a rule</strong> if the gap fits inside a 10 cm circle, is under 0.1 m², at least 90% of the ring around it is seen wall, and it touches no opening, edge, corner or object.</li>
+              <li><strong>Hidden</strong> if no spot in the room could see it, such as the wall behind the wardrobe. The test uses a 5 cm free-space grid and viewpoints 0.5–1.8 m up. Filled, and marked hidden.</li>
+              <li><strong>Void</strong> otherwise, with a suggested spot and direction for the photo that would fill it.</li>
+              <li>The <strong>ceiling</strong> is filled flat by a rule, unless ceiling voids are wanted.</li>
+            </ul></li>
+        </ol>
+      </div>
+      <aside>
+        <div><span class="lbl">Research</span><p><code>08 §7</code> · <code>07 §4</code></p></div>
+        <div><span class="lbl">In</span><p>Cameras, depth, the shell, then the objects.</p></div>
+        <div><span class="lbl">Out</span><p><code>coverage/</code> with vote grids per surface; <code>gaps.json</code>.</p></div>
+        <div><span class="lbl">Checked by</span><p>The build report shows each surface's share of seen, filled, hidden and void.</p></div>
+        <div><span class="lbl">Tools</span><p>Our own code (numpy).</p></div>
+        <p class="evidence">Adán &amp; Huber found 93.3% of openings with this kind of surface voting (10 cm voxels, 2 cm surface images).</p>
+      </aside>
+    </article>
+
+    <!-- Stage 5 -->
+    <article class="stage" id="s5">
+      <div class="stage-head">
+        <span class="stage-num">5</span><h3>Surfaces</h3>
+        <span class="chip runs">CPU</span>
+        <span class="chip st-new">New · today the room is a point cloud</span>
+      </div>
+      <div class="stage-body">
+        <ol class="steps">
+          <li><strong>Shell meshes.</strong> Each surface's outline, minus its openings, becomes a mesh.</li>
+          <li><strong>Object meshes.</strong> Each object's masked depth from all its photos is fused (TSDF) into a measured mesh, cleaned and clipped to its box. The box stays underneath for collisions and rules.</li>
+          <li><strong>Texture.</strong> mvs-texturing picks the best photo for each face: sharp, close, head-on. It paints a face only from photos that actually see it, so the chair never lands on the wall behind it. It then evens out seams and brightness between photos.</li>
+          <li><strong>Gaps.</strong> Cells filled by a rule take colour from their surroundings (OpenCV inpainting; LaMa's weights aren't cleared for commercial use). Hidden cells get a plain tone. Voids stay unknown.</li>
+          <li><strong>Provenance for every texel</strong>, stored as a small mask: seen, filled, generated, stated, hidden.</li>
+          <li><strong>Pack for phones.</strong> One glTF for the shell and one per object, KTX2 textures, meshopt, atlases of 2048² or smaller.</li>
+        </ol>
+      </div>
+      <aside>
+        <div><span class="lbl">Research</span><p><code>08 §5</code> · <code>09 §B</code> (footprints, clean cuts)</p></div>
+        <div><span class="lbl">In</span><p>Photos, cameras, depth, the shell, objects, gaps.</p></div>
+        <div><span class="lbl">Out</span><p><code>room.glb</code>, <code>objects/&lt;id&gt;.glb</code>, provenance masks, the build report.</p></div>
+        <div><span class="lbl">Checked by</span><p>Render each held-back photo's view and compare it with the photo, surface by surface. The exact measure is my call to make later.</p></div>
+        <div><span class="lbl">Tools</span><p>Open3D (MIT), mvs-texturing (BSD in its default build, not the research build; check its patent note first, <code>10 §C</code>), OpenCV.</p></div>
+      </aside>
+    </article>
+
+    <!-- Stage 6 -->
+    <article class="stage" id="s6">
+      <div class="stage-head">
+        <span class="stage-num">6</span><h3>Detail</h3>
+        <span class="chip runs">GPU · optional</span>
+        <span class="chip st-exists">Decided 27 Nov: A now, C later</span>
+      </div>
+      <div class="stage-body">
+        <p>Each object has a slot per level, each with a status and a score:</p>
+        <div class="levels">
+          <div class="lv"><b>M</b>The measured mesh from stage 5. Option A's default.</div>
+          <div class="lv"><b>L0</b>The box, in its median colour. Always kept.</div>
+          <div class="lv"><b>L1</b>A template for a common class (bed, desk, wardrobe, chair, shelf) sized to the box; a rounded block for anything else.</div>
+          <div class="lv"><b>L2</b>A SAM 3D Objects mesh (its mesh decoder; its default output is a splat), fitted to the box and refined against the masks in every photo.</div>
+          <div class="lv"><b>L3</b>L2 textured from the photos. Faces no photo saw are marked generated.</div>
+        </div>
+        <p><strong>The rule:</strong> render the held-back photos with each candidate, and show the best one that beats the level below it. A tie goes to the measured one.</p>
+        <p><strong>Decided 27 Nov:</strong> the first version builds M and L0 only, which is option A. L1–L3 and the photo test come with option C, the goal after that.</p>
+      </div>
+      <aside>
+        <div><span class="lbl">Research</span><p><code>08 §4</code></p></div>
+        <div><span class="lbl">In</span><p>Objects, masks, photos, the measured meshes.</p></div>
+        <div><span class="lbl">Out</span><p>One glTF per level per object, each with a score.</p></div>
+        <div><span class="lbl">Tools</span><p>SAM 3D Objects (SAM License), about 32 GB of GPU memory (a third-party figure). Not TRELLIS.2 (it needs nvdiffrast, which is non-commercial). Not Hunyuan3D (excludes the EU, UK and South Korea).</p></div>
+        <p class="evidence">SAM 3D's render-and-compare step raised mask overlap (IoU) from 0.514 to 0.649 and kept 554 of 1,027 refinements.</p>
+      </aside>
+    </article>
+
+    <!-- Stage 7 -->
+    <article class="stage" id="s7">
+      <div class="stage-head">
+        <span class="stage-num">7</span><h3>Placing memory photos</h3>
+        <span class="chip runs">GPU + CPU</span>
+        <span class="chip st-partly">Partly exists · placing by hand with a floor tap; the first automatic test placed 0 of 2</span>
+      </div>
+      <div class="stage-body">
+        <ol class="steps" start="0">
+          <li><strong>Sort the photo.</strong> Its tilt from the photo alone (GeoCalib: median 0.40° roll and 0.93° pitch indoors). The camera height from the photo's own depth (MoGe-2). SAM 3 splits fixed pixels from movable ones. With under about 15% fixed pixels, go straight to step 2.</li>
+          <li><strong>Automatic, with two independent answers.</strong>
+            <ul>
+              <li>A: MapAnything with the room's photos held at their known cameras, plus the memory photo. Self-check: the room's cameras must move less than 5 cm.</li>
+              <li>B: LightGlue and ALIKED on fixed pixels only, then PnP using gravity.</li>
+            </ul>
+            <strong>Placed</strong> if A and B agree within 15 cm and 5°, the tilt matches GeoCalib's within 3°, and the camera isn't inside a wall or an object.</li>
+          <li><strong>Hint.</strong> Tap where you stood and drag the way you faced; the search then covers 0.75 m and ±45° around it. Or line the photo up by eye over the room with a see-through slider.</li>
+          <li><strong>By hand.</strong> The floor tap, marked approximate, or 4–6 matching corners for an exact fit.</li>
+        </ol>
+        <pre class="sketch">placed       ▲ camera cone where it was taken
+suggested    ▲ cone + "Is this right?"   [Yes] [No]
+approximate  ◌ fuzzy disc on the floor
+unplaced     ▢ waits in a tray below the room</pre>
+      </div>
+      <aside>
+        <div><span class="lbl">Research</span><p><code>08 §9</code> · <code>07 §5</code></p></div>
+        <div><span class="lbl">In</span><p>A memory photo; the room version, held fixed.</p></div>
+        <div><span class="lbl">Out</span><p>A pin with its state, pose, uncertainty in metres and degrees, and the guesses behind it.</p></div>
+        <div><span class="lbl">Checked by</span><p>15–20 real old photos (5 wide, 5 medium, 5 close-up). The key number is how often a wrong pose is accepted. Target: zero.</p></div>
+        <div><span class="lbl">Tools</span><p>GeoCalib (Apache code, CC-BY weights), MoGe-2 (MIT), SAM 3, MapAnything, LightGlue, ALIKED. Not MASt3R or Reloc3r (non-commercial).</p></div>
+        <p class="evidence">What to expect: the best published method places about half of frames within 1 m where furniture moved (RIO10: 49.8%). For old bedroom photos, an agent's unverified guess is 20–40% placed automatically.</p>
+      </aside>
+    </article>
+
+    <!-- Stage 8 -->
+    <article class="stage" id="s8">
+      <div class="stage-head">
+        <span class="stage-num">8</span><h3>The loop</h3>
+        <span class="chip runs">all</span>
+        <span class="chip st-new">New</span>
+      </div>
+      <div class="stage-body">
+        <ol class="steps">
+          <li><strong>New capture photos</strong>, to fill a void or add views, are placed with the room held fixed (COLMAP's <code>image_registrator</code>, or MapAnything given the room's cameras). Their depth and votes are added, and what they see is re-textured.</li>
+          <li><strong>A photo that disagrees</strong> with a surface is stored as evidence, and never moves it on its own. Two photos from different spots, or one photo plus the person's confirmation, trigger a full re-solve of stages 1–5. The result is kept only if it is no worse overall, on the wall spread, and on the held-back photos.</li>
+          <li><strong>Corrections</strong> are typed edits on part ids: move, resize, snap to wall, merge walls, delete, set a known size, flag. They live in an edit log apart from the AI's output, and are applied again to every new version. An edit whose part no longer exists is flagged, never silently dropped.</li>
+          <li><strong>Every run makes a new version.</strong> The latest is shown; the older ones stay.</li>
+        </ol>
+      </div>
+      <aside>
+        <div><span class="lbl">Research</span><p><code>08 §1</code> · <code>08 §8</code></p></div>
+        <div><span class="lbl">In</span><p>New photos, mismatch evidence, the edit log.</p></div>
+        <div><span class="lbl">Out</span><p>A new room version, with what changed.</p></div>
+        <p class="evidence">More photos help the size only by adding new clues, such as another door or the bed seen end to end. Running MapAnything on more photos doesn't remove its own bias.</p>
+      </aside>
+    </article>
+  </div>
+
+  <div class="sec-head" style="margin-top:18px">
+    <h3>How it would be stored</h3>
+    <p class="muted" style="max-width:70ch">A proposal. Parts live in each build's files, and the database keeps what people refer to.</p>
+  </div>
+  <div class="tbl-wrap">
+    <table>
+      <thead><tr><th>Record</th><th>What it is</th><th>Today</th></tr></thead>
+      <tbody>
+        <tr><td><strong>Place</strong></td><td>A home or an area; one coordinate frame.</td><td>Exists</td></tr>
+        <tr><td><strong>Room</strong></td><td>One room in a place, with its <code>to_place</code> transform. A new scan of the same room is a version; a scan of a new room is an extension.</td><td>New</td></tr>
+        <tr><td><strong>Scan</strong></td><td>One capture session: its photos, lighting tag, card, phone model and locale.</td><td>Exists (<code>room_info</code>)</td></tr>
+        <tr><td><strong>Build</strong></td><td>One run of the pipeline: version number, status per stage, its files, and what changed since the last build.</td><td>New</td></tr>
+        <tr><td><strong>Size clue</strong></td><td>One clue: its source (a door, the bed, camera height, a model), the length in the model, the expected size and ±, the scale it implies, and whether it was used. Kept per build, so sizes can be re-solved when the expected sizes improve.</td><td>New</td></tr>
+        <tr><td><strong>Object pose</strong></td><td>Per version and object: position, turn, what it rests on, where the pose came from (scanned, estimated from photos, moved by you) and how sure it is.</td><td>New</td></tr>
+        <tr><td><strong>Memory, Pin</strong></td><td>The person's photo, and where it sits: pose, state, uncertainty, the guesses behind it.</td><td>Exist (<code>Pin.camera</code>); state and uncertainty are new</td></tr>
+        <tr><td><strong>Edit</strong></td><td>One correction: part id, operation, values, who and when.</td><td>New</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- ============ TRACE ============ -->
+<section id="trace">
+  <div class="sec-head">
+    <h2>One photo's path</h2>
+    <div class="prose"><p>Two examples followed through the pipeline. The numbers are for illustration only.</p></div>
+  </div>
+  <div class="traces">
+    <div class="trace">
+      <h3>Capture photo 23: the window wall, from the doorway</h3>
+      <ol>
+        <li><span class="when">Upload</span><p>Sharp, 1× lens, exposure locked. EXIF says 26 mm equivalent on a 4000 × 3000 photo: 26 × 5000 ÷ 43.27 ≈ 3,004 px focal length.</p></li>
+        <li><span class="when">Stage 1</span><p>MapAnything gives it a camera and a depth for each pixel. Its features match photos 22 and 24. Bundle adjustment nudges its camera, and the second pass makes its depth agree with theirs.</p></li>
+        <li><span class="when">Stage 2</span><p>Its points help fit the window wall. Its own offset from that wall goes into the wall's ±.</p></li>
+        <li><span class="when">Stage 3</span><p>SAM 3 masks a curtain, a radiator and a desk lamp in it. The radiator joins the radiator seen in photos 19 and 31: mounted on the wall, fixed.</p></li>
+        <li><span class="when">Stage 4</span><p>Its rays vote. Wall cells are seen. Window cells are seen through, because the depth outside lands metres behind the wall. Cells behind the radiator are blocked.</p></li>
+        <li><span class="when">Stage 5</span><p>It is the sharpest head-on photo of the left half of the wall, so it paints that half. Those texels are tagged "seen in photo 23".</p></li>
+        <li><span class="when">Later</span><p>You say "the window is too low". The edit raises the opening. The check projects the new window into photo 23 and compares it with the window's mask. They differ by 9 cm, so the app asks: "Photo 23 disagrees. Keep your change?"</p></li>
+      </ol>
+    </div>
+    <div class="trace">
+      <h3>Memory photo: a 2024 birthday on the bed</h3>
+      <ol>
+        <li><span class="when">Sort</span><p>Tilted 4° down, taken 1.2 m up. 28% of its pixels are fixed: the window and the door frame. The bed and the people are movable.</p></li>
+        <li><span class="when">Automatic</span><p>A, with the room held fixed, and B, matching only the window and the door frame, agree within 9 cm and 3°. The pin is <strong>placed</strong>.</p></li>
+        <li><span class="when">If not</span><p>You tap the spot by the wardrobe and drag toward the window. The search runs only there and returns a <strong>suggested</strong> pin: "Is this right?"</p></li>
+        <li><span class="when">Open it</span><p>The view flies to where it was taken, with the photo's own zoom, and the photo fades in over the room.</p></li>
+        <li><span class="when">Add-on</span><p>The bed's box slides across the floor until it matches the bed in the photo. The result is "the room as it was, 2024 (estimated)".</p></li>
+      </ol>
+    </div>
+  </div>
+</section>
+
+<!-- ============ FEATURES ============ -->
+<section id="features">
+  <div class="sec-head">
+    <h2>What the person can do</h2>
+    <div class="prose"><p>The first version is the smallest set that makes the room trustworthy and useful. The rest can be added later without a redesign, as long as the core holds.</p></div>
+  </div>
+
+  <div class="fgroup">
+    <h3>First version</h3>
+    <div class="fgrid">
+      <article class="fcard">
+        <h4>Guided capture</h4>
+        <p>A shot list that ticks itself off as photos arrive, and upload checks that say what to retake.</p>
+<pre class="sketch">Bedroom shot list          14 / 22
+✓ Corner by the door, across
+✓ Window wall, straight on
+→ Wardrobe, one clear view
+○ Ceiling, tilt up from the middle
+! Photo 12 is blurred. Retake it.</pre>
+        <p class="needs">Needs stage 0.</p>
+      </article>
+      <article class="fcard">
+        <h4>The room to turn and zoom</h4>
+        <p>Textured walls, floor and ceiling, with each object a separate piece in its measured shape (option A). Tap an object to see its name and rename it; renames survive re-runs.</p>
+        <p class="needs">Needs stages 1–5. Replaces today's point cloud.</p>
+      </article>
+      <article class="fcard">
+        <h4>Memory photos pinned</h4>
+        <p>Placed automatically where the app is sure, by hint or by hand otherwise, and shown in four states. Open a pin and the view flies to where the photo was taken while the photo fades in.</p>
+        <p class="needs">Needs stage 7. Hand placement exists today.</p>
+      </article>
+      <article class="fcard">
+        <h4>Check your room</h4>
+        <p>Tap a part, then delete it, merge two walls, move it, or set a known size ("this door is 2 m"). The photos check every edit.</p>
+        <p class="needs">Needs stable ids and the edit log.</p>
+      </article>
+      <article class="fcard">
+        <h4>Versions kept</h4>
+        <p>Each build is listed with its date and a line on what changed. Your corrections carry over to every new build.</p>
+        <p class="needs">Needs Build records. Showing them well is an add-on.</p>
+      </article>
+      <article class="fcard">
+        <h4>How sure is this room</h4>
+        <p>One summary per room, from the build report (illustrative):</p>
+<pre class="sketch">Walls seen in photos     92%
+Filled by a rule          5%
+Not seen yet              2 areas
+Size from 7 clues      ±5%</pre>
+        <p class="needs">Needs the build report. My addition.</p>
+      </article>
+    </div>
+  </div>
+
+  <div class="fgroup">
+    <h3>Later: add-ons</h3>
+    <div class="fgrid">
+      <article class="fcard">
+        <h4>Truth view and voids</h4>
+        <p>A toggle colours every surface by where it came from. Voids show hatched. Tap one to see where to stand, then take the photo.</p>
+        <div class="tags"><span class="chip st-exists">Research: 08 §7</span></div>
+      </article>
+      <article class="fcard">
+        <h4>Room card</h4>
+        <p>About 30 seconds before capture: shape, ceiling, window and door counts, and the bed's size if known. Mostly it shapes the shot list. Nobody measures.</p>
+        <div class="tags"><span class="chip st-exists">Research: 08 §2</span></div>
+      </article>
+      <article class="fcard">
+        <h4>Walking through</h4>
+        <p>Move anywhere through the room, not just turn from fixed spots. Tap the floor to glide there, or use an optional joystick. Eye height is about 1.55 m, and you can't pass through walls or furniture. At a pin, the real photo fades in. Recommended over jumping between fixed spots, because this room is real surfaces, not 360° photos.</p>
+        <div class="tags"><span class="chip st-exists">Research: 08 §5</span></div>
+      </article>
+      <article class="fcard">
+        <h4>More rooms</h4>
+        <p>Tap the connecting door and leave it open. Take 5–8 photos through it, 3–4 in the doorway, then the new room. The app works out the turn, shift, size, floor height and wall thickness. The fallback is snapping the doors together by hand.</p>
+        <div class="tags"><span class="chip st-exists">Research: 08 §6</span></div>
+      </article>
+      <article class="fcard">
+        <h4>Better shapes</h4>
+        <p>Stage 6. Generated shapes replace measured ones object by object, only where the photos say they are better. This is option C, the goal after A (decided 27 Nov).</p>
+        <div class="tags"><span class="chip st-exists">Research: 08 §4</span><span class="chip st-partly">Planned: the goal after A</span></div>
+      </article>
+      <article class="fcard">
+        <h4>Accuracy mode by voice</h4>
+        <p>Tap, then speak: "the bed is further from the wall". The words become a typed edit. You see the transcript and a preview before it applies, and the photos check it. For precise fixes, a "match my photo" overlay.</p>
+        <div class="tags"><span class="chip st-exists">Research: 08 §8</span></div>
+      </article>
+      <article class="fcard">
+        <h4>Recalibration from new photos</h4>
+        <p>Evidence builds up, then a full re-solve makes a new version, if it measures better.</p>
+        <div class="tags"><span class="chip st-exists">Research: 08 §1</span></div>
+      </article>
+      <article class="fcard">
+        <h4>The room as it was</h4>
+        <p>Furniture boxes fitted to placed old photos give a dated, estimated version of the room.</p>
+        <div class="tags"><span class="chip st-exists">Research: 08 §9</span></div>
+      </article>
+      <article class="fcard">
+        <h4>Physics</h4>
+        <p>Skip it. In a 2001 study, constrained moving took 32 s against 102 s for free 3D moving, and people preferred it. Collision and sliding are enough.</p>
+        <div class="tags"><span class="chip st-exists">Research: 08 §8 · 09 §B</span><span class="chip">Not planned</span></div>
+      </article>
+      <article class="fcard">
+        <h4>Moving things yourself</h4>
+        <p>Tap the table: it lifts and shows its footprint. Slide it with one finger and turn it with a ring. What sits on it comes along; it stops at walls and slides along them, and a soft shadow follows it. The uncovered floor comes from any photo that saw it, or else from the same floor, marked filled. Used to correct a version or make a new one, never saved over a scan.</p>
+        <div class="tags"><span class="chip st-exists">Research: 09 §B</span><span class="chip">Possible future (builder, 27 Nov)</span></div>
+      </article>
+      <article class="fcard">
+        <h4>A reference object</h4>
+        <p>An object of known size, for example one stuck to a wall, with its size given by the person. It is the strongest size clue there is, stronger than any door or bed.</p>
+        <div class="tags"><span class="chip st-exists">Research: 09 §A</span><span class="chip">Possible future (builder, 27 Nov)</span></div>
+      </article>
+      <article class="fcard new">
+        <h4>Photos shown more visually</h4>
+        <p>Frames in the room and a list strip first. Then a projector for placed photos, time on the frames, stories, and a footprint heatmap.</p>
+        <div class="tags"><span class="chip st-exists">Research: 10 §A</span></div>
+      </article>
+      <article class="fcard new">
+        <h4>Versions shown properly</h4>
+        <p>A date line of the room's states, with revisions under each. Switching states makes the furniture glide to where it was, which is the main way things move (builder, 27 Nov).</p>
+        <div class="tags"><span class="chip st-exists">Research: 10 §B · 09 §B</span></div>
+      </article>
+      <article class="fcard new">
+        <h4>Times of day and light</h4>
+        <p>Day, night, lamps on: a captured night state first, from about 25 photos. Relit views come later, labelled.</p>
+        <div class="tags"><span class="chip st-exists">Research: 10 §C</span></div>
+      </article>
+      <article class="fcard new">
+        <h4>Outdoor places</h4>
+        <p>Balconies, porches and small gardens can be measured. A street outside is partly measured; a campus spot becomes mostly backdrop.</p>
+        <div class="tags"><span class="chip st-exists">Research: 10 §D</span></div>
+      </article>
+    </div>
+  </div>
+</section>
+
+<!-- ============ FEEDBACK ============ -->
+<section id="feedback">
+  <div class="sec-head">
+    <h2>Where you tell the app things</h2>
+    <div class="prose">
+      <p>A language model never edits the room itself. It turns your words into one of three things: a <strong>hint</strong> that the fitting weighs against the photos, an <strong>edit</strong> to one part, or a <strong>flag</strong> that counts as evidence toward re-solving the room. Ordinary code applies it, the photos check it, and you see a preview first. Warnings go the other way, from the app to you.</p>
+      <p>Underneath, the model gets your words, the part you tapped and the parts list, and answers only with commands from a fixed list. Each command is logged with your original words, and the pipeline re-runs from the earliest stage it affects. Research: <code>08 §2</code>, <code>08 §8</code>.</p>
+    </div>
+  </div>
+  <div class="tbl-wrap">
+    <table>
+      <thead><tr><th>When</th><th>You might say</th><th>It becomes</th><th>What re-runs</th><th>When it comes</th></tr></thead>
+      <tbody>
+        <tr><td><strong>1.</strong> Before taking photos (room card)</td><td>"One wall slants under the stairs; big mirror on the wardrobe"</td><td>Hints, and extra shots on the list</td><td>Stages 2 and 4 use them</td><td>Add-on</td></tr>
+        <tr><td><strong>2.</strong> After upload</td><td>App: "Photo 12 is blurred." You: "Photo 14 is the hallway", "the wardrobe door was open in some"</td><td>Drop a photo; mark the object as changed in those photos</td><td>Stage 1 or 3</td><td>First version</td></tr>
+        <tr><td><strong>3.</strong> Outline check, before the slow stages</td><td>"The alcove is missing", "that's a curtain, not a wall"</td><td>A shell hint</td><td>Stage 2 only, in seconds</td><td>First version</td></tr>
+        <tr><td><strong>4.</strong> Object list</td><td>"Those are two chairs", "it's a guitar case", "that's a reflection", "the radiator is fixed"</td><td>Split, name, hide, mark fixed</td><td>Stage 3; a name allows better shapes</td><td>First version</td></tr>
+        <tr><td><strong>5.</strong> Unseen areas</td><td>"Nothing there, it's plain white wall"</td><td>Filled, marked "stated by you"</td><td>Stage 5</td><td>Add-on</td></tr>
+        <tr><td><strong>6.</strong> Size, with nobody measuring</td><td>"It's a double bed", "the doors are standard"</td><td>A size clue that narrows the expected size</td><td>Size fusion only</td><td>First version</td></tr>
+        <tr><td><strong>7.</strong> Placing an old photo</td><td>"I was on the bed, facing the door"</td><td>A starting position and direction near the bed</td><td>Stage 7 searches there</td><td>Add-on; tapping comes first</td></tr>
+        <tr><td><strong>8.</strong> Accuracy mode, any time</td><td>"The bed is further from the wall", "this wall looks bent"</td><td>A move edit; a re-solve flag</td><td>The edit at once; a re-solve when the evidence agrees</td><td>Add-on</td></tr>
+        <tr><td><strong>9.</strong> Adding a room</td><td>"This door goes to the living room"</td><td>Links the door for that room's photos</td><td>The extension step</td><td>Add-on</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- ============ NEW ADD-ONS ============ -->
+<section id="new-addons">
+  <div class="sec-head">
+    <h2>The four new add-ons</h2>
+    <div class="prose"><p>For each one: my first thinking, what the research found (<code>10 §A–D</code>), what the core has to hold now so it can be added later, and what is still uncertain.</p></div>
+  </div>
+
+  <article class="addon">
+    <div class="addon-head"><h3>Photos shown more visually</h3><span class="chip st-exists">Researched · 10 §A</span></div>
+    <div>
+      <ul>
+        <li><strong>Frames in the room.</strong> Each photo shows as a small picture floating where it was taken, facing the way the camera looked, so many can be seen at once.</li>
+        <li><strong>Projector.</strong> Opening a photo projects it onto the room from its own spot, like a slide projector. Where furniture has moved, the mismatch shows, which doubles as a "then and now" moment.</li>
+        <li><strong>Footprints.</strong> A soft glow on the surfaces each photo shows, so you can see where memories cluster.</li>
+        <li><strong>Stories.</strong> The view flies from photo to photo in date order.</li>
+      </ul>
+    </div>
+    <aside>
+      <p class="pick"><strong>My pick:</strong> frames as the default, and the projector when a photo is opened. Only placed photos project. An approximate one keeps its fuzzy disc, because projecting a wrong pose would smear the photo across the room.</p>
+      <div><span class="lbl">The core needs</span><p>Nothing new. Each pin's full camera exists today (<code>Pin.camera</code>); its state and uncertainty are already core.</p></div>
+      <div><span class="lbl">Research found</span><p>Frames with level of detail, plus a list strip, are the core: a dot or cluster far off, a framed thumbnail closer. The projector is the first add-on, for placed pins only. From its own pose a projected photo always lines up; pose errors show only as you orbit away, and a 2° error at 3 m shifts it about 10 cm. Suggested pins get a dashed frame and a "?"; approximate ones get a blurred disc sized to the error. Then come time on the frames, stories, and a footprint heatmap.</p></div>
+        <div><span class="lbl">Uncertain</span><p>The pose error people tolerate before a projection looks wrong; a test with people sets the threshold. Memory with hundreds of photos: as KTX2 thumbnails, about 11 MB for 500.</p></div>
+    </aside>
+  </article>
+
+  <article class="addon">
+    <div class="addon-head"><h3>Versions shown properly</h3><span class="chip st-exists">Researched · 10 §B, 09 §B</span></div>
+    <div>
+      <p style="margin-bottom:10px">Two different things change, and mixing them makes a history nobody can read. <strong>The room changes</strong>: furniture moves, a new scan, "as it was in 2024". <strong>The model improves</strong>: a re-solve, your correction.</p>
+      <ul>
+        <li>A date line of the room's states: "Aug 2024 (estimated from photos)", "Nov 2026 scan", "Mar 2027 scan".</li>
+        <li>Under each state, its revisions: "rebuilt after 3 new photos", "you merged two walls".</li>
+        <li>Compare two states with a split slider, or with ghost outlines where things used to be, plus a list of what changed ("bed moved 40 cm toward the window", "shelf added").</li>
+        <li><strong>Switching states moves the furniture by itself:</strong> a glide of about a second, slightly see-through, labelled "estimated from N photos". No product was found that does this.</li>
+      </ul>
+    </div>
+    <aside>
+      <p class="pick"><strong>My pick:</strong> the date line with revisions underneath, furniture gliding between states, and ghost outlines for comparing. Moving things by hand is how a state gets corrected or made.</p>
+      <div><span class="lbl">The core needs</span><p>Part ids that carry across scans, which means a matching step (same name, similar size and shape, nearby). Each build records what changed per part. A state's date comes from its photos.</p></div>
+      <div><span class="lbl">Research found</span><p>Keep two time axes. States (how the room was) sit on the date line. Revisions (what the model knew) go in a "How this model was made" sheet, so a correction never looks like the room changed. The glide: the camera holds still; leave, move, arrive in about 2 s; slow-in, slow-out; everything moves together. Doubtful matches don't glide. To compare, hold to see the other state, show ghosts, and list what changed.</p></div>
+        <div><span class="lbl">Uncertain</span><p>Matching objects across scans. One study found 71.8% recall overall and 87.5% on moved objects (Living Scenes, with masks given). Identical chairs get swapped, so the person confirms doubtful pairs.</p></div>
+    </aside>
+  </article>
+
+  <article class="addon">
+    <div class="addon-head"><h3>Times of day and light</h3><span class="chip st-exists">Researched · 10 §C</span></div>
+    <div>
+      <p style="margin-bottom:10px">Photos carry the light they were taken in. There are two ways to change it:</p>
+      <ul>
+        <li><strong>Captured light (seen).</strong> Photograph the room again in another light, for example at night with the lamps on. The geometry is already known, so the new photos are placed against it and paint a second set of textures. Switching from day to night swaps sets, and everything shown was seen.</li>
+        <li><strong>Relit (generated).</strong> Separate each surface's own colour from the light falling on it, then light the room with a virtual sun through the known windows and lamps at the lamp objects. Any time of day becomes possible. The result is generated, and marked so.</li>
+        <li>Opening a memory photo taken at night (from its EXIF time) switches the room to its night look.</li>
+      </ul>
+    </div>
+    <aside>
+      <p class="pick"><strong>My pick:</strong> captured light first; relighting later, labelled.</p>
+      <div><span class="lbl">The core needs</span><p>Each capture photo tagged with its light and its exposure data. One lighting state per texture set: day and night photos never blend in one texture. Cheap to add now; missing it means re-capturing later.</p></div>
+      <div><span class="lbl">Research found</span><p>Captured light comes first. Indoors, matching barely suffers at night: one indoor scene kept 70% of photos placed against 88% by day, while outdoor scenes fell to 15–20%. About 25 photos make a state. A memory photo opens in the state that matches the sun's height at its time, not its clock time. Relighting has usable parts (Marigold-IID, OpenRAIL++-M), but nothing does a whole room well, and the best models are non-commercial. North comes from you, not the compass.</p></div>
+        <div><span class="lbl">Uncertain</span><p>Whether MapAnything places night photos; phone night mode; how believable a relit room looks next to a captured one.</p></div>
+    </aside>
+  </article>
+
+  <article class="addon">
+    <div class="addon-head"><h3>Outdoor places</h3><span class="chip st-exists">Researched · 10 §D</span><span class="chip st-todo">Highest risk of the four</span></div>
+    <div>
+      <p style="margin-bottom:10px">Outside, there is no ceiling, the ground isn't flat, and the sky has no depth. Plants move between photos, far things are measured badly, the light shifts as clouds pass, and people and cars walk through.</p>
+      <ul>
+        <li>A place type chosen at capture: indoor room, outdoor area, or a mix such as a balcony.</li>
+        <li>An outdoor shell in stage 2: the ground as a height map instead of one plane, large façades, fences and walls as planes, and everything else as measured mesh.</li>
+        <li>The sky masked out and shown as a backdrop made from the photos, not as a void.</li>
+        <li>A radius around the capture area. Beyond it, things are backdrop and not measured.</li>
+        <li>People and cars masked out of the evidence.</li>
+        <li>GPS from EXIF puts the area roughly on the place's map and gives north, which relighting would use for the sun. It is too coarse to measure with.</li>
+      </ul>
+    </div>
+    <aside>
+      <p class="pick"><strong>My pick:</strong> treat it as its own branch, built after indoor works. Stages 1, 3, 4, 5, 7 and 8 mostly carry over; stage 2 is swapped. The order the research suggests: covered outdoor (a balcony, a porch), then a small garden, then joining indoor and outdoor zones.</p>
+      <div><span class="lbl">The core needs</span><p>Typed surfaces (floor or ground, wall or façade, ceiling, terrain), stage 2 as a module that can be swapped, and sky and moving-thing masks kept as evidence.</p></div>
+      <div><span class="lbl">Research found</span><p>Feasible as measured: balconies, porches, patios and small gardens, up to about 12 m. Partly: a backyard with trees, a street front. Not: a campus spot, dense plants, water. Measure within about 15–20 m. Beyond that comes a backdrop ring, with the sky on a dome. The place type belongs to a zone, not the whole scan, so a balcony can join a room.</p></div>
+        <div><span class="lbl">Uncertain</span><p>Plants look bad as measured meshes. The Apache weights' scale is weaker outdoors, because their training has little real outdoor data.</p></div>
+    </aside>
+  </article>
+</section>
+
+<!-- ============ CORE ============ -->
+<section id="core">
+  <div class="sec-head">
+    <h2>What the core must hold</h2>
+    <div class="prose"><p>The ten essentials from 26 Nov, plus five small additions from 27 Nov. Each addition costs little now and a redesign later.</p></div>
+  </div>
+  <ol class="core">
+    <li><strong>Single walls.</strong> The first test: re-solve all the photos together and check that the doubling at least halves.</li>
+    <li><strong>The room as a list of parts</strong> with stable ids, provenance, links to their evidence, and ±.</li>
+    <li><strong>All evidence kept:</strong> photos with EXIF, cameras, depth, confidence, masks.</li>
+    <li><strong>Versions never overwritten</strong>, and corrections in an edit log kept apart from the AI's output.</li>
+    <li><strong>One frame per place</strong> and a Room level. Size kept apart as a set of clues, each with its source and ±, so it can be re-solved as the clues get better.</li>
+    <li><strong>Surfaces textured from the photos</strong>, with each object a separate piece.</li>
+    <li><strong>Guided capture.</strong></li>
+    <li><strong>Pins with a state and an uncertainty</strong> in metres and degrees. Rotation can be empty for approximate pins, and the date records its precision.</li>
+    <li><strong>The pipeline as a job Django starts.</strong></li>
+    <li><strong>The coverage grid:</strong> seen, opening, blocked, never seen.</li>
+    <li><strong>A lighting tag on every capture photo</strong>, a lighting-state record, and one lighting state per texture set. Also the room's north and a city-level location. <span class="add">new · light</span></li>
+    <li><strong>Part ids matched across scans</strong>, with each build recording what changed, and two time fields never mixed: when the room was like this, and when the model learned it. <span class="add">new · versions</span></li>
+    <li><strong>Zones</strong> (indoor, outdoor, covered outdoor), typed surfaces and a swappable shell stage, with mask layers per photo and a measuring radius per zone. <span class="add">new · outdoor</span></li>
+    <li><strong>Object poses per version, kept outside the mesh</strong> (position, turn, support, source, confidence), each object's footprint, and meshes cut cleanly at their support. <span class="add">new · moving</span></li>
+    <li><strong>Each object's status</strong> (object, clutter group, phantom, not an object), naming tier, material flags and haze signals. Nothing is deleted, only hidden. <span class="add">new · unknown objects</span></li>
+  </ol>
+  <p class="muted" style="max-width:72ch">Showing photos more visually needs nothing new: each pin's full camera already exists.</p>
+</section>
+
+<!-- ============ DECISIONS ============ -->
+<section id="decide">
+  <div class="sec-head">
+    <h2>Open decisions</h2>
+    <div class="prose"><p>Decided on 27 Nov: objects start as A, measured, and move to C later. What is still open is listed below the options.</p></div>
+  </div>
+  <div class="options">
+    <div class="opt rec">
+      <span class="k">A</span><h4>Measured <span class="chip st-exists" style="margin-left:6px">Chosen: first</span></h4>
+      <p>Each object is its real shape, fused from the depth and textured from your photos. Everything shown was seen. It arrives first, but it is lumpy up close.</p>
+    </div>
+    <div class="opt">
+      <span class="k">B</span><h4>Generated <span class="chip" style="margin-left:6px">Not planned on its own</span></h4>
+      <p>Your idea as you described it: box, then template, then a generated mesh fitted to the box, coloured from your photos. It looks clean, but the shapes are invented, especially the hidden sides, and it needs about 32 GB of GPU memory.</p>
+    </div>
+    <div class="opt">
+      <span class="k">C</span><h4>Both, with a photo test <span class="chip st-partly" style="margin-left:6px">The goal, later</span></h4>
+      <p>Start with A. Generated shapes replace measured ones object by object, only where they match the held-back photos better. The box always sits underneath for the rules. Your blocks-to-detail layers stay, but each layer has to earn its place.</p>
+    </div>
+  </div>
+  <ol class="decisions">
+    <li><strong>How objects look: decided.</strong> A first, then C.</li>
+    <li><strong>Moving things: decided.</strong> Furniture moving by itself between versions is the main motion. You moving things yourself is a possible future feature. No physics engine either way.</li>
+    <li><strong>A reference object of known size:</strong> a possible future feature, for example an object stuck to a wall with its size given by you.</li>
+    <li><strong>The four new add-ons:</strong> researched on 27 Nov (<code>10 §A–D</code>). Their open points (parked cars, how far to measure outdoors, north and location for the sun) are in <code>docs/features.md</code>.</li>
+    <li><strong>How much goes into 8 Dec:</strong> open. You set 8 Dec aside while designing.</li>
+    <li><strong>Next step:</strong> the design document for this pipeline. Nothing gets built before you approve it.</li>
+  </ol>
+</section>
+
+<footer>
+  Memory Room design proposal, 27 Nov 2026. Research behind it: <code>docs/reference/07-…</code>, <code>08-pipeline-questions-research.md</code> and <code>09-no-measuring-moving-unknown-objects-research.md</code>. Most figures are the authors' or vendors' own; starting guesses and illustrative values are marked.
+</footer>
+
+</div>

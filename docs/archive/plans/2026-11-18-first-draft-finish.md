@@ -22,7 +22,7 @@ This is the single ordered list of everything left before the first draft: who d
 | B2 | B | Put the video, photos and code zip in Drive; run the Colab notebook | B1 | ☑ 18 Nov, 13:42 UTC (7:42 AM Chicago), `room-20261118-1342`. T4, fp16, 60 frames in one try, 393,033 points, no problems; build 63 s, peak 10.9 GB. Video 88.7 s. Only 2 photos in `photos/`, both old and landscape; both "ask" (anchors re-matched only to 1.16 m) |
 | B3 | B | Download the room zip to Downloads; tell Claude its path; copy the room video to the laptop | B2 | ◐ Zip `room-20261118-1342.zip` in the builder's Downloads (unpacked for reading in Claude's scratchpad, not in the project). Video not yet uploaded to the app as a scan |
 | B4 | B | Say in one sentence why Memory Room replaced Clearance | — | ☑ 18 Nov evening. The builder's reason, tidied into `FIRST_DRAFT.md` (Changes since P2-A2, "Why"). README's "Not built yet" line removed at the builder's request |
-| B5 | B | Decide how the instructor reaches the private repository | — | ☐ |
+| B5 | B | Decide how the instructor reaches the private repository | — | ☑ 18 Nov, late. The repository was made public |
 | C1 | C | Apply chunk 5 (photos) from the `D2a-D3a` kit | — | ☑ 18 Nov, ~00:05. Verify all `ok`; applied `chunk5-parts` + `chunk5-D2a-D3a`; no migration; **195 tests pass**; real server 14/14 + `/media/` path 404. Recorded: system map piece 7, plan "As built (chunk 5)", features.md |
 | C2 | C | `FIRST_DRAFT.md`, section 1: product scope (requirement 1) | B4 for one sentence | ◐ 18 Nov, by ~00:10. Written; the "Why" line holds a marked placeholder until B4 |
 | C3 | C | `FIRST_DRAFT.md`, section 3: progress and roadmap (requirement 4) | — | ☑ 18 Nov, by ~00:10. The brief's six rows plus a milestones table; dates are the proposal, for B7 to confirm. Update the status cells after C6/C7 |
@@ -40,7 +40,7 @@ This is the single ordered list of everything left before the first draft: who d
 | B6 | B, with C | One walk-through of the whole app, run by the builder | C1, C7 | ☐ |
 | B7 | B | Review `FIRST_DRAFT.md` and `README.md`; say "commit and push" | C2 to C8 | ☐ |
 | C10 | C | Final checks, the clean-copy check, commit by path, push | B7 | ☐ |
-| B8 | B | Give the instructor access; submit the URL on Canvas | C10, B5 | ☐ |
+| B8 | B | Give the instructor access; submit the URL on Canvas | C10, B5 | ☑ Done (builder, confirmed 26 Nov): the Canvas submission and every earlier required submission |
 
 ## Where things stand (17 Nov 2026, about 11:45 PM)
 

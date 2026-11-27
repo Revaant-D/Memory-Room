@@ -1,0 +1,95 @@
+# Documentation map
+
+What each document is for, whether it is current, and where new things go. A new session reads this file right after `CLAUDE.md`. `CLAUDE.md` lives only on the builder's machine.
+
+**Last updated:** 27 Nov 2026.
+
+## Start here, by task
+
+| You are about to… | Read, in this order |
+| --- | --- |
+| Work on **the measured room**, the redesign started 26 Nov | 1. [`features.md`, "The measured room"](features.md#the-measured-room-the-redesign-from-26-nov), for the decisions, the core, the plan and open questions. 2. The explainer [`design/2026-11-27-measured-room-pipeline.html`](design/2026-11-27-measured-room-pipeline.html), for the pipeline stage by stage. 3. Only the research sections linked from the item you are working on (see the research index below). 4. [`system-map.md`](system-map.md), for the code it will change. |
+| Change the app as it runs today | [`system-map.md`](system-map.md) (the piece you are touching), then [`features.md`, "Built"](features.md#built), then [`../README.md`](../README.md) |
+| Work on the AI notebook (video → points) | [`../ai/README.md`](../ai/README.md), [`system-map.md` piece 6](system-map.md#piece-6-building-the-room-colab-notebook), then [`reference/06-…`](reference/06-I-M2-technical-feasibility-check.md) |
+| Prepare the 8 Dec submission | [`reference/assignment.md`](reference/assignment.md), [`features.md`, "Planned for the final submission"](features.md#planned-for-the-final-submission-8-dec), [`../FIRST_DRAFT.md` §3](../FIRST_DRAFT.md) |
+| Film a room for the current app | [`filming-guide.md`](filming-guide.md) |
+
+## Where things go
+
+| Kind of thing | Goes in | Rule |
+| --- | --- | --- |
+| A product decision, a planned feature, an idea, an open question | [`features.md`](features.md) | One row each, with the date and who decided, and a link to the research behind it |
+| How a built piece works, and why | [`system-map.md`](system-map.md) | Updated at the end of every piece |
+| A design (what to build and why), before building | `design/YYYY-MM-DD-topic.md` | The builder approves it before any plan is written |
+| A visual explainer | `design/*.html`, also published as a claude.ai page | A companion to a design. If the two disagree, the markdown design wins |
+| A build plan | `plans/YYYY-MM-DD-topic.md` | Moves to `archive/plans/` once built |
+| Research (papers, products, licences) | `reference/NN-topic.md`, numbered in order | Never rewritten. A note at the top says what was later superseded, and by what |
+| Finished or superseded work | [`archive/`](archive/README.md) | Kept for history; not read by default |
+| Session state, rules, how the builder works | `CLAUDE.md` | Never committed |
+
+## Every document
+
+### Current
+
+| Document | What it is |
+| --- | --- |
+| [`../README.md`](../README.md) | Set up, run and test the app |
+| [`../FIRST_DRAFT.md`](../FIRST_DRAFT.md) | The first-draft write-up, as submitted. Only link fixes since |
+| [`features.md`](features.md) | **The product record and main planning document**: built, planned (8 Dec and the measured room), set aside, decisions, open questions |
+| [`system-map.md`](system-map.md) | Every built piece, how a request flows through it, and the reason for each decision (the app as of commit `bf06cce`) |
+| [`filming-guide.md`](filming-guide.md) | How to film for the current video pipeline. To be replaced by a photo shot list when the measured room's capture is built |
+| [`../ai/README.md`](../ai/README.md) | The Colab notebook and the AI code it loads |
+| [`design/2026-11-16-first-draft.md`](design/2026-11-16-first-draft.md) | The design of the app as first built; §6 is the data model. Code comments point here |
+| [`design/2026-11-18-dollhouse-site.md`](design/2026-11-18-dollhouse-site.md) | The design of the site's look, as built |
+| [`design/2026-11-27-measured-room-pipeline.html`](design/2026-11-27-measured-room-pipeline.html) | Explainer of the measured room: the stages, the layers of realism, the features, the open decisions. Published at https://claude.ai/artifact/7qp5zU59KC7Bd7FZ9MTN94 (shared by link) |
+| [`reference/assignment.md`](reference/assignment.md) | The class brief, condensed |
+
+### Research (`reference/`)
+
+| Document | What it is | Status |
+| --- | --- | --- |
+| [`05-I-M2-memory-room.md`](reference/05-I-M2-memory-room.md) (+ PDF) | The original idea: users, competitors, risks | Background |
+| [`06-I-M2-technical-feasibility-check.md`](reference/06-I-M2-technical-feasibility-check.md) | A sceptical check of the video → MapAnything design | Current for the notebook; for the measured room, 07–09 supersede it |
+| [`07-structured-room-from-photos-research.md`](reference/07-structured-room-from-photos-research.md) | First verdict on the measured room: products, papers, licences | Current, except the tape length (superseded by 09 §A) |
+| [`08-pipeline-questions-research.md`](reference/08-pipeline-questions-research.md) | Nine questions: recalibration, room card, naming, detail levels, walking, extending, voids, voice, old photos | Current, except the tape lengths in §2 and §6 (superseded by 09 §A) |
+| [`09-no-measuring-moving-unknown-objects-research.md`](reference/09-no-measuring-moving-unknown-objects-research.md) | Size without measuring; moving furniture, by the person and between versions; unnamed and hazy objects | Current |
+| [`10-four-addons-research.md`](reference/10-four-addons-research.md) | The four add-ons of 27 Nov: photos shown more visually, versions shown properly, times of day and light, outdoor places | Current |
+| `T0-…pdf`, `T5-…pdf` | Earlier technical research, as PDFs | Background |
+| [`stage1.py`](reference/stage1.py), `reconstruct_colab.ipynb` | The first reconstruction code, only ever run on synthetic rooms. `ai/` replaced it | Background; code comments point here |
+
+### Other
+
+| Document | What it is | Status |
+| --- | --- | --- |
+| `Clearance_Project_Idea_Description (older idea).pdf` | The P2-A2 submission (the earlier idea) | History, cited by `FIRST_DRAFT.md` and `features.md` |
+| [`../prebuilt/README.md`](../prebuilt/README.md) | Code kits built ahead of time | **Outdated:** every kit is applied. Removing `prebuilt/` is code, so it is the builder's call |
+| `../.superpowers/sdd/…` | The build ledger of the Dollhouse look | History |
+| [`archive/`](archive/README.md) | The finished first-draft plans and the site mockups | History |
+
+## Research index: which section answers what
+
+Read only the section you need.
+
+| Topic | Section |
+| --- | --- |
+| Photos instead of video; the known zoom | [07 §1](reference/07-structured-room-from-photos-research.md#1-still-photos-with-a-known-zoom) |
+| The room's size, with nobody measuring | [09 §A](reference/09-no-measuring-moving-unknown-objects-research.md#a-size-from-photos-alone) (07 §2 is superseded) |
+| Doubled walls; re-solving all photos together | [08, "Across all nine"](reference/08-pipeline-questions-research.md#across-all-nine-what-the-core-design-must-hold), [08 §1](reference/08-pipeline-questions-research.md#1-correcting-the-room-from-new-photos-that-dont-line-up) |
+| Walls, floor, ceiling by rules; tolerances | [07 §3](reference/07-structured-room-from-photos-research.md#3-recognise-the-parts-and-build-by-rules), [08 §7](reference/08-pipeline-questions-research.md#7-the-void-for-large-gaps-only) (τ) |
+| Describing the room first; hints | [08 §2](reference/08-pipeline-questions-research.md#2-describing-the-room-before-it-is-built) |
+| Naming objects, odd objects, support, fixed or movable | [08 §3](reference/08-pipeline-questions-research.md#3-recognising-what-is-in-the-room-unusual-things-included) |
+| Unnamed or hazy objects; mirrors; phantoms; leftover points | [09 §C](reference/09-no-measuring-moving-unknown-objects-research.md#c-things-stage-3-cant-name-or-sees-only-hazily) |
+| Blocks to detail; generated shapes and their licences (options A, B, C) | [08 §4](reference/08-pipeline-questions-research.md#4-furniture-that-starts-as-blocks-and-gains-detail) |
+| Walking through the room; texturing | [08 §5](reference/08-pipeline-questions-research.md#5-walking-freely-through-the-room-without-splats) |
+| Adding more rooms | [08 §6](reference/08-pipeline-questions-research.md#6-extending-a-place-with-another-room) |
+| Voids: what's seen, opening, blocked, hidden | [08 §7](reference/08-pipeline-questions-research.md#7-the-void-for-large-gaps-only), [07 §4](reference/07-structured-room-from-photos-research.md#4-voids-and-filling-them) |
+| Voice corrections, typed edits, physics | [08 §8](reference/08-pipeline-questions-research.md#8-interacting-with-objects-and-the-spoken-accuracy-mode) |
+| Moving furniture; motion between versions; matching objects across scans | [09 §B](reference/09-no-measuring-moving-unknown-objects-research.md#b-moving-furniture-by-the-person-or-between-versions) |
+| Placing old photos in a changed room | [08 §9](reference/08-pipeline-questions-research.md#9-old-photos-in-a-room-that-has-changed), [07 §5](reference/07-structured-room-from-photos-research.md#5-pinning-photos) |
+| Licences at a glance | [07, "Parts whose licences allow a product"](reference/07-structured-room-from-photos-research.md#parts-whose-licences-allow-a-product), plus each section |
+| Products closest to the idea | [07, "Products closest to the idea"](reference/07-structured-room-from-photos-research.md#products-closest-to-the-idea) |
+| Photos shown in the room: frames, projector, footprints, stories; uncertain pins | [10 §A](reference/10-four-addons-research.md#a-photos-shown-more-visually) |
+| Versions: states vs revisions, the date line, the glide spec, compare views, the versioned data model | [10 §B](reference/10-four-addons-research.md#b-versions-shown-properly) |
+| Times of day and light: captured night state, relighting and its licences, the sun and north | [10 §C](reference/10-four-addons-research.md#c-times-of-day-and-light) |
+| Outdoor places: what's feasible, the shell swap, sky, vegetation, scale clues outdoors, where to stop measuring | [10 §D](reference/10-four-addons-research.md#d-outdoor-places) |
+| mvs-texturing's licence and patent note | [10 §C](reference/10-four-addons-research.md#c-times-of-day-and-light), last paragraph |

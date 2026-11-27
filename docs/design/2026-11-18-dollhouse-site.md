@@ -1,7 +1,7 @@
 # The Dollhouse look: design
 
 **Date:** 18 Nov 2026. **Status:** waiting for the builder's approval.
-**Mockup it comes from:** `docs/design/mockups/a-dollhouse.html` (direction A, chosen by the builder on 18 Nov over B "Plan" and C "Window"). **Mockup of this design:** `docs/design/mockups/a2-dollhouse-app.html`, every page below, clickable (the builder asked to see it before approving).
+**Mockup it comes from:** `docs/archive/mockups/a-dollhouse.html` (direction A, chosen by the builder on 18 Nov over B "Plan" and C "Window"). **Mockup of this design:** `docs/archive/mockups/a2-dollhouse-app.html`, every page below, clickable (the builder asked to see it before approving).
 
 ## Why
 

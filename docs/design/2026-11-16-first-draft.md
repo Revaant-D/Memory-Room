@@ -1,6 +1,6 @@
 # Memory Room: first-draft design
 
-**Written 16 Nov 2026. Covers the work up to Wednesday 18 Nov 2026, 11:59 PM.** The builder approved the target, the order and the calls in §5 in conversation on 16 Nov. The builder decided the data model in §6 on 16 Nov. The build plan for the Django foundation is `docs/plans/2026-11-16-django-foundation.md`.
+**Written 16 Nov 2026. Covers the work up to Wednesday 18 Nov 2026, 11:59 PM.** The builder approved the target, the order and the calls in §5 in conversation on 16 Nov. The builder decided the data model in §6 on 16 Nov. The build plan for the Django foundation is `docs/archive/plans/2026-11-16-django-foundation.md`.
 
 ## 1. Intent
 

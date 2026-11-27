@@ -1,14 +1,16 @@
 # Memory Room: features, plans and ideas
 
-This file records what is built, what is planned, what is set aside for later, and the product decisions behind them. Read it when you want to know what Memory Room does, where an idea went, or what to build next. For how a built piece works, see `docs/system-map.md`.
+This file is the main planning document. It records what is built, what is planned, what is set aside for later, and the product decisions behind them. Read it when you want to know what Memory Room does, where an idea went, or what to build next. For how a built piece works, see `docs/system-map.md`. For where every document lives, see [`docs/README.md`](README.md).
 
-Update it whenever something is built, decided or set aside.
+Update it whenever something is built, decided or set aside. Link every planned item to the research behind it, so nobody reads the same source twice.
 
-**Last updated:** 18 Nov 2026 (the Dollhouse look; hand placement; first real run; floor fix; AI features 6 and 7 planned).
+**Last updated:** 27 Nov 2026 (the measured room: decisions, core, first version, add-ons; the four add-ons researched, in `reference/10`). Before that: 18 Nov (the Dollhouse look; hand placement; first real run; floor fix; AI features 6 and 7 planned).
 
 ## The product, as of 17 Nov 2026
 
 Film a place you have memories in, once, on your phone. It becomes a 3D room you can turn and zoom around. Your photos from that place show up as dots at the spots where they were taken. The app places them with AI. You place the ones it can't, and later the app refines your placement.
+
+This describes the app as built. Since 26 Nov, a redesign has been in planning: [the measured room](#the-measured-room-the-redesign-from-26-nov), built from still photos.
 
 | | |
 | --- | --- |
@@ -66,14 +68,16 @@ Django tests passing on 18 Nov 2026: 281 of 281.
 | 3 | **Refine a hand-placed photo** | A photo plus the spot the user tapped → the exact spot | Search only the frames near the tapped spot, then match and solve as in 2. If nothing matches (a selfie against a bare wall), keep the user's spot | Idea, 17 Nov. **Important; to discuss** |
 | 4 | **Find a room's photos** | A large batch of photos → the ones taken in this room | Photo date (when the person lived there), GPS (the right building) and visual likeness to the room's frames (an image model such as DINOv2) | Planned for after 18 Nov |
 | 5 | **Line up two scans** | A new scan plus an older one → both in the same coordinates | MapAnything or matching, as in 2, on frames from both scans | Needed for core feature 3 (versions) and for growing a place; not started |
-| 6 | **Recognise the room's parts and build its shell** | The room's points (and frames) → each point marked floor, wall, ceiling or furniture top (later by name: bed, desk); a clean shell: the floor's outline, each wall as one surface from floor to ceiling, the ceiling | **First, geometry rules, no new model:** flat surfaces found as the floor is found now (RANSAC); the room rules: walls upright, running floor to ceiling, meeting at corners; floor and ceiling level. **Then, if time allows:** an image model labels each frame, and the labels are carried onto the 3D points through `dense.npz` (the point behind every pixel); its licence is checked first, as MapAnything's was | Idea, 18 Nov; **planned for 8 Dec (builder)**. Fixes the doubled walls, fills in the ceiling (barely filmed), allows measurements the first room could not give (ceiling height, bed length), and gives hand placement solid surfaces to tap. Cautions: no square corners forced (rooms like the builder's have angled walls); anything filled in that the camera did not see is drawn differently; it does not correct scale |
-| 7 | **Photos add to the room** | A placed photo → its 3D points added to the room, filling gaps (such as the bed top) | The placement pass already gives each photo's camera and a 3D point for every pixel, in the room's coordinates; those points are added | Idea, 18 Nov; **planned for 8 Dec (builder)**. Needs placement to work first: it placed 0 of 2 photos on 18 Nov. Only photos taken for the room, such as the paper-sheet photos: old photos show the room as it was (furniture moved, people), so they stay pins and are not merged. A whole new recording is "grow a place" (AI feature 5) |
+| 6 | **Recognise the room's parts and build its shell** | The room's points (and frames) → each point marked floor, wall, ceiling or furniture top (later by name: bed, desk); a clean shell: the floor's outline, each wall as one surface from floor to ceiling, the ceiling | **First, geometry rules, no new model:** flat surfaces found as the floor is found now (RANSAC); the room rules: walls upright, running floor to ceiling, meeting at corners; floor and ceiling level. **Then, if time allows:** an image model labels each frame, and the labels are carried onto the 3D points through `dense.npz` (the point behind every pixel); its licence is checked first, as MapAnything's was | Idea, 18 Nov; **planned for 8 Dec (builder)**. Fixes the doubled walls, fills in the ceiling (barely filmed), allows measurements the first room could not give (ceiling height, bed length), and gives hand placement solid surfaces to tap. Cautions: no square corners forced (rooms like the builder's have angled walls); anything filled in that the camera did not see is drawn differently; it does not correct scale. **27 Nov: absorbed into the measured room** (stages 2 and 3) |
+| 7 | **Photos add to the room** | A placed photo → its 3D points added to the room, filling gaps (such as the bed top) | The placement pass already gives each photo's camera and a 3D point for every pixel, in the room's coordinates; those points are added | Idea, 18 Nov; **planned for 8 Dec (builder)**. Needs placement to work first: it placed 0 of 2 photos on 18 Nov. Only photos taken for the room, such as the paper-sheet photos: old photos show the room as it was (furniture moved, people), so they stay pins and are not merged. A whole new recording is "grow a place" (AI feature 5). **27 Nov: absorbed into the measured room** (stage 8, the loop) |
 
 Running the AI costs GPU time only. The models are free and open; there is no paid AI service. The Colab notebook runs on a free Colab GPU. A rented L4 GPU costs about $0.80 an hour (Modal's price page, checked 17 Nov 2026). The first real run (18 Nov, a free T4) took under 5 minutes from picking frames to saving the room, loading the model included and installing the software not.
 
 ## Planned for the final submission (8 Dec)
 
 The class requires these whatever the product. Points are out of 100 for the final.
+
+On 26 Nov the builder set 8 Dec aside while designing the measured room. How much of the redesign, if any, goes into 8 Dec is an open question (below).
 
 | Item | Class part (points) | Notes |
 | --- | --- | --- |
@@ -90,6 +94,147 @@ The class requires these whatever the product. Points are out of 100 for the fin
 | The room's shell (AI feature 6) | AI (25), Testing (15) | Added by the builder, 18 Nov. Geometry rules first; image-model labels if time allows. A clear before and after for the evaluation: wall lengths against the tape, one wall instead of two to four lines |
 | Photos add to the room (AI feature 7) | AI (25) | Added by the builder, 18 Nov. After placement works reliably. Only photos taken for the room |
 
+## The measured room (the redesign, from 26 Nov)
+
+**Status: designing; nothing built.** A redesign of how a room is captured and built.
+- The pipeline, stage by stage, is in the explainer [`design/2026-11-27-measured-room-pipeline.html`][explainer], also published at https://claude.ai/artifact/7qp5zU59KC7Bd7FZ9MTN94.
+- The research is in [07][r07], [08][r08], [09][r09] and [10][r10]. The index in [`README.md`](README.md#research-index-which-section-answers-what) says which section answers what.
+- Next comes the design document, then a plan (see "Next steps" below).
+
+### What the builder asked for, and why
+
+The builder's ideas, summarised (26–27 Nov):
+- Still photos at a known zoom instead of a carefully filmed video.
+- Recognise the room's elements first, then build the room realistically by physical rules, as the photos show it.
+- No Gaussian splats, and no approximated look.
+- Visual accuracy matters more than exact dimensions.
+- Areas with no information show as a void. The person photographs them or points at them, and the model adds them.
+- The person never measures anything. The pipeline learns the size from the photos and gets better over time.
+- Furniture starts as blocks and gains detail in layers.
+- Move freely through the room, not only turn from one point.
+- Extend the place with more rooms.
+- Correct the room by speaking: an "accuracy development mode".
+- Place old photos in a room that has changed since.
+
+Claude's verdict ([07][r07]): feasible as a **measured room**.
+- Surfaces are fitted where the photos agree, each with its own uncertainty.
+- Anything a rule filled in is marked as such.
+- Space no photo saw is shown as unknown.
+
+"Nothing approximated" is not achievable as stated. Error that is small, measured and labelled is.
+
+**Anti-goals:** Gaussian splats; a guess shown as if it were seen; asking the person to measure; full physics.
+
+### Decisions
+
+| Date | Decision | By | Research |
+| --- | --- | --- | --- |
+| 26 Nov | Photos at a known zoom replace the video. The room is built from recognised parts by rules, with no splats. Unseen areas become voids | Builder (idea); Claude (verdict: "a measured room") | [07][r07] |
+| 26 Nov | Visual accuracy over exact dimensions. Size still shows when walking, joining rooms and checking fit | Builder | [08 §5][r08-5] |
+| 27 Nov | **The person never measures anything.** Size comes from clues in the photos and improves over time | Builder | [09 §A][r09-a] |
+| 27 Nov | "Walking freely" means moving anywhere through the room, not turning from fixed spots | Builder | [08 §5][r08-5] |
+| 27 Nov | **Objects: start with A, measured shapes**: each object fused from the photos' depth and textured from the photos. **Move to C later**: a generated shape replaces the measured one, object by object, only where it matches held-back photos better. The box always stays underneath for the rules | Builder (Claude recommended C, starting from A) | [08 §4][r08-4] |
+| 27 Nov | **Automatic motion is the main one**: switching versions makes the furniture glide to where it was. **The person moving things is a possible future feature** | Builder (Claude recommended) | [09 §B][r09-b] |
+| 27 Nov | A reference object of known size, for example stuck to a wall with its size given by the person, is a possible future feature for more accurate size | Builder | [09 §A][r09-a] (capture) |
+| 27 Nov | Four add-ons added: photos shown more visually, versions shown properly, times of day and light, outdoor places | Builder | [10][r10] |
+
+### What the core must hold
+
+Each item costs little now and would mean a redesign later.
+
+| # | Core item | Research |
+| --- | --- | --- |
+| 1 | **Single walls.** Re-solve all photos together; the first experiment checks that the doubling at least halves | [08, core][r08-core] |
+| 2 | The room as a list of parts with stable ids, provenance (seen / filled by a rule / generated / stated by you / hidden), evidence links and ± | [08, core][r08-core] |
+| 3 | All evidence kept: photos with EXIF, cameras, depth, confidence, masks | [08, core][r08-core] |
+| 4 | Versions never overwritten; corrections in an edit log kept apart from the AI's output | [08, core][r08-core], [08 §8][r08-8] |
+| 5 | One frame per place and a Room level. Size kept apart, as a set of clues each with its source and ± | [08 §6][r08-6], [09 §A][r09-a] |
+| 6 | Surfaces textured from the photos, with each object a separate piece | [08 §5][r08-5] |
+| 7 | Guided capture, from the phone's own camera app | [08, core][r08-core], [09 §A][r09-a] |
+| 8 | **Pins.** Each pin has a state and an uncertainty: position (m) and direction (°), with what the numbers mean and where they came from. Rotation and field of view can be empty, for approximate pins. A pin also records the image size after EXIF rotation, plus `taken_at`, its precision and its source | [08 §9][r08-9], [10 §A][r10-a] |
+| 9 | The pipeline as a job Django starts | [08, core][r08-core] |
+| 10 | The coverage grid: seen, opening, blocked, never seen | [08 §7][r08-7] |
+| 11 | **Light.** Every capture photo is tagged with its light and keeps its exposure data. A `LightingState` record holds: captured or relit, the conditions, which lamps were on, coverage. One lighting state per texture set, never blended. Also stored: the room's north (from the person), a city-level location, and each photo's time-zone offset | [10 §C][r10-c] |
+| 12 | **Versions.** Part ids are matched across scans, with a "confirmed by the person" flag. Each build records what changed. Two time fields are never mixed: the state's world time and the revision's record time. Meshes are stored by content hash | [09 §B][r09-b], [10 §B][r10-b] |
+| 13 | **Ready for outdoor places:** <br>– zones (indoor, outdoor, covered outdoor), joined through openings <br>– typed surfaces: ground height field, façade, fence, vegetation, sky, backdrop, reflective <br>– a swappable shell stage <br>– mask layers per photo <br>– a measuring radius per zone <br>– provenance that includes "simplified" and "backdrop" | [10 §D][r10-d] |
+| 14 | Object poses per version, kept outside the mesh; each object's footprint; meshes cut cleanly at their support | [09 §B][r09-b] |
+| 15 | Each object's status, naming tier, material flags and haze signals. Nothing is deleted, only hidden | [09 §C][r09-c] |
+
+### The first version
+
+| Feature | What the person does | Research |
+| --- | --- | --- |
+| Guided capture | Follows a shot list that ticks itself off; upload checks say what to retake | [07 §1][r07-1], [09 §A][r09-a] |
+| The room to turn and zoom | Sees textured walls, floor and ceiling, with objects in their measured shapes (A); taps an object to name it | [08 §5][r08-5], [08 §3][r08-3] |
+| Size without measuring | Gets the size from clues (doors, beds, counters, camera height), or "size uncertain" when the clues disagree; can add "it's a double bed" | [09 §A][r09-a] |
+| Memory photos pinned | Photos are placed automatically where the app is sure, otherwise by hint or by hand, in four states; opening one flies to it and fades the photo in | [08 §9][r08-9] |
+| Check your room | Checks the outline before the slow stages; works through the object list (split, name, hide, mark fixed); makes typed edits that are checked against the photos | [08 §2][r08-2], [08 §8][r08-8], [09 §C][r09-c] |
+| Unnamed and hazy things | Sees them kept with honest geometry and flagged, never deleted | [09 §C][r09-c] |
+| Versions kept | Sees each build listed with what changed; corrections carry over | [08, core][r08-core] |
+| How sure is this room | Reads a summary from the build report | [08 §7][r08-7] |
+
+### Add-ons
+
+| Add-on | Priority | Notes | Research |
+| --- | --- | --- | --- |
+| Furniture glides between versions | **Planned: the main way things move** | The camera holds still. Leave, move, arrive, about 2 s in all, slow-in and slow-out, with everything moving together. Doubtful matches don't glide. Labelled "estimated from N photos". Reduced motion gets a cross-fade | [09 §B][r09-b], [10 §B][r10-b] |
+| Detail level C | **Planned: the goal after A** | Generated shapes (SAM 3D Objects) replace measured ones only where they match held-back photos better. Needs about 32 GB of GPU memory | [08 §4][r08-4] |
+| Walking through the room | Add-on | Tap to glide, eye height about 1.55 m, collisions; the photo fades in at its pin | [08 §5][r08-5] |
+| Truth view and voids | Add-on | Every surface coloured by where it came from; tap a void for a suggested photo | [08 §7][r08-7] |
+| More rooms | Add-on | Photos through the doorway; a door-snap fallback | [08 §6][r08-6] |
+| Room card | Add-on | About 30 s; counts and shape, never sizes; it drives the shot list | [08 §2][r08-2] |
+| Voice accuracy mode | Add-on | Words become typed edits; a "match my photo" overlay | [08 §8][r08-8] |
+| Recalibration from new photos | Add-on | Evidence builds up, then a re-solve, kept only if it is better | [08 §1][r08-1] |
+| The room as it was | Add-on | Furniture boxes fitted to placed old photos | [08 §9][r08-9] |
+| Photos shown more visually | Frames and a list strip in the first version; the rest are add-ons | **Core:** frames in the room with level of detail (dot or cluster far off, framed thumbnail closer), plus a list strip synced with the 3D view. **Add-ons, in order:** the projector with a then-and-now wipe (placed pins only), time on the frames and a timeline scrubber, stories, a footprint heatmap. Uncertain pins: suggested ones get a dashed frame with "?", approximate ones a blurred disc sized to the error | [10 §A][r10-a] |
+| Versions shown properly | Add-on | States sit on a date line: solid for scanned, dashed for estimated. Revisions go in a "How this model was made" sheet, never on the date line. Comparing: hold to see the other state, ghost outlines, and a "What changed" list | [10 §B][r10-b] |
+| Times of day and light | Add-on; a captured night state is near core | First, a captured night state: about 25 photos against the fixed day cameras, cross-faded. A memory photo opens in the state that matches the sun at its time. Relighting comes later, labelled "Relit (computed)" | [10 §C][r10-c] |
+| Outdoor places | Add-on, after indoors works | Feasible as measured: balconies, porches, patios and small gardens (up to about 12 m). Order: covered outdoor, then a small garden, then joining zones. Streets later; campuses only as backdrop | [10 §D][r10-d] |
+| The person moving things | Possible future | Constrained dragging with collision; things on top come along; the uncovered floor comes from photos or from the same floor | [09 §B][r09-b] |
+| A reference object of known size | Possible future | For example stuck to a wall, with its size given by the person; the strongest size clue | [09 §A][r09-a] |
+| Physics | Not planned | Constrained moving beat free 3D moving (32 s vs 102 s per task) | [08 §8][r08-8], [09 §B][r09-b] |
+
+### Open questions
+
+- [ ] How much of the measured room, if any, goes into 8 Dec.
+- [ ] Outdoor places: whether parked cars are kept or removed, and how far to measure (about 15–20 m is suggested; [10 §D][r10-d]).
+- [ ] Light: whether to ask the person for the room's north (an arrow on the plan) and, once, a city-level location ([10 §C][r10-c]).
+- [ ] mvs-texturing: build it without its research flag, and check its patent note before any commercial use ([10 §C][r10-c]).
+- [ ] Which language model turns words into commands: its licence and cost.
+- [ ] Where the GPU stages run. Modal was recommended on 26 Nov; not decided.
+- [ ] The exact acceptance tests and thresholds. The starting guesses are in [08][r08] and [09][r09].
+
+### Next steps
+
+1. **The design document** (`design/YYYY-MM-DD-measured-room.md`): intent, goals, anti-goals, constraints, approaches, the decisions above, and the pipeline from the explainer. The builder approves it before any plan.
+2. **A plan** (`plans/`), then the first experiments, on the builder's room:
+   - the doubled-walls test ([08, core][r08-core]; E3 in [08 §1][r08-1]);
+   - the size test, with the builder (never a user) checking 6–8 lengths with a tape ([09 §A][r09-a]).
+
+[explainer]: design/2026-11-27-measured-room-pipeline.html
+[r07]: reference/07-structured-room-from-photos-research.md
+[r07-1]: reference/07-structured-room-from-photos-research.md#1-still-photos-with-a-known-zoom
+[r08]: reference/08-pipeline-questions-research.md
+[r08-core]: reference/08-pipeline-questions-research.md#across-all-nine-what-the-core-design-must-hold
+[r08-1]: reference/08-pipeline-questions-research.md#1-correcting-the-room-from-new-photos-that-dont-line-up
+[r08-2]: reference/08-pipeline-questions-research.md#2-describing-the-room-before-it-is-built
+[r08-3]: reference/08-pipeline-questions-research.md#3-recognising-what-is-in-the-room-unusual-things-included
+[r08-4]: reference/08-pipeline-questions-research.md#4-furniture-that-starts-as-blocks-and-gains-detail
+[r08-5]: reference/08-pipeline-questions-research.md#5-walking-freely-through-the-room-without-splats
+[r08-6]: reference/08-pipeline-questions-research.md#6-extending-a-place-with-another-room
+[r08-7]: reference/08-pipeline-questions-research.md#7-the-void-for-large-gaps-only
+[r08-8]: reference/08-pipeline-questions-research.md#8-interacting-with-objects-and-the-spoken-accuracy-mode
+[r08-9]: reference/08-pipeline-questions-research.md#9-old-photos-in-a-room-that-has-changed
+[r09]: reference/09-no-measuring-moving-unknown-objects-research.md
+[r09-a]: reference/09-no-measuring-moving-unknown-objects-research.md#a-size-from-photos-alone
+[r09-b]: reference/09-no-measuring-moving-unknown-objects-research.md#b-moving-furniture-by-the-person-or-between-versions
+[r09-c]: reference/09-no-measuring-moving-unknown-objects-research.md#c-things-stage-3-cant-name-or-sees-only-hazily
+[r10]: reference/10-four-addons-research.md
+[r10-a]: reference/10-four-addons-research.md#a-photos-shown-more-visually
+[r10-b]: reference/10-four-addons-research.md#b-versions-shown-properly
+[r10-c]: reference/10-four-addons-research.md#c-times-of-day-and-light
+[r10-d]: reference/10-four-addons-research.md#d-outdoor-places
+
 ## Set aside for later
 
 | Idea | Why later | Notes |
@@ -97,10 +242,10 @@ The class requires these whatever the product. Points are out of 100 for the fin
 | **Find photos in the gallery** | Builder, 17 Nov: after 18 Nov | A web page only receives the files a person picks, so a web version would be "pick a batch, the AI keeps this room's photos" (AI feature 4). Scanning the whole gallery needs a native app. Google Photos reportedly limited outside apps to photos the user picks in 2025; check before relying on it |
 | **Refine hand-placed photos** | Builder, 17 Nov: important, discuss later | AI feature 3. Fine for the first draft, where the builder is the only user and picks the photos |
 | **Sharing** | Builder, 17 Nov: design later | Sharing is wanted. See "Open questions" |
-| **Grow a place with more recordings** | Builder, 17 Nov: one room for now | Needs AI feature 5. Open question: how a scan that adds a new part of a place differs from a scan that is a later version |
+| **Grow a place with more recordings** | Builder, 17 Nov: one room for now | Needs AI feature 5. 27 Nov: now the measured room's "More rooms" add-on; a Room level answers how an extension differs from a version ([08 §6][r08-6]) |
 | **Show how to film, before filming** | Builder, 17 Nov: later | An example video or short guide in the app. The written version exists: `docs/filming-guide.md` |
-| **How photos look in the room** | Builder, 17 Nov: dots for now | Later options: a small camera cone pointing where the photo looked, which flies you to that view when tapped ("then and now"); floating thumbnails. Cones need the camera's direction, which a Pin does not store yet |
-| **A more photo-like room** | After the first real run | Dots first. Then a mesh built from the model's depth, or a Gaussian splat (MapAnything documents an export for it) |
+| **How photos look in the room** | Builder, 17 Nov: dots for now | Later options: a small camera cone pointing where the photo looked, which flies you to that view when tapped ("then and now"); floating thumbnails. Cones need the camera's direction, which a Pin does not store yet. 27 Nov: now the measured room's "Photos shown more visually" add-on (`Pin.camera` exists since 18 Nov) |
+| **A more photo-like room** | After the first real run | Dots first. Then a mesh built from the model's depth, or a Gaussian splat (MapAnything documents an export for it). **27 Nov: replaced by the measured room** (textured surfaces; no splats, by the builder's choice) |
 | **Native mobile app** | After the class | Brings gallery access, the phone's own position tracking while filming (ARCore), and uploads that continue in the background |
 | **Privacy work** | Fine while the builder is the only user | Remove GPS from stored photos; consent for photos of friends; deletion. Must come before sharing |
 | **Smaller items** | Later | iPhone HEIC photos; password reset; a limit on login attempts; voice notes; captions are already in the model |
@@ -128,16 +273,18 @@ Technical decisions and their reasons are in `docs/system-map.md`. These are the
 | 17 Nov 2026 | A built room reaches the app through a command run on the downloaded room folder; it attaches the room to its scan and marks it ready | Builder (recommended) |
 | 17 Nov 2026 | Film in portrait, so the photos to place (mostly portrait) are not cropped when run with the room's frames | Recommended in the notebook review; see `docs/filming-guide.md` |
 | 18 Nov 2026 | Two more AI features planned for 8 Dec: recognising the room's parts and building its shell (AI feature 6), and photos adding to the room (AI feature 7). The 8 Dec plan was already full; what to shrink is open | Builder |
-| 18 Nov 2026 | The site's look: direction A, "Dollhouse", from three mockups (`docs/design/mockups/`); Django's pages stay, the place page becomes the room | Builder |
+| 18 Nov 2026 | The site's look: direction A, "Dollhouse", from three mockups (`docs/archive/mockups/`); Django's pages stay, the place page becomes the room | Builder |
 | 18 Nov 2026 | The front page shows the builder's own room, thinned, with no photos | Builder |
 | 18 Nov 2026 | `Pin.camera` added; photos placed by hand from the room page | Builder |
 | 18 Nov 2026 | The floor is the lowest flat layer, and the room is levelled by the floor's own plane; the first real room was corrected on the laptop, not rebuilt | Builder (recommended); details in `docs/system-map.md`, piece 6 |
+| 26 Nov 2026 | The Canvas submission and every earlier required submission are done | Builder |
+| 26–27 Nov 2026 | The measured room: still photos, built by rules, no splats, voids, no measuring by the person; objects A now, C later; automatic motion between versions is the main motion. The full list is in [The measured room, Decisions](#decisions) | Builder |
 
 ## Open questions
 
 - [ ] Sharing and export. The builder's first thought: rooms are viewed only in the app, but can be shared with other people. Should a share link open in any browser without an account? Should people be able to take their own photos and captions out of the app?
 - [ ] How AI feature 3 (refining a hand-placed photo) behaves when it disagrees with the user.
-- [ ] How a scan that extends a place differs, in the data, from a scan that is a later version.
+- [ ] How a scan that extends a place differs, in the data, from a scan that is a later version. Proposed 26 Nov: a Room level between Place and Scan ([08 §6][r08-6]); not yet decided.
 - [ ] Whether the instructor accepts a rented GPU as part of the deployment.
 - [ ] What to shrink or drop in the 8 Dec plan to make room for AI features 6 and 7.
 
@@ -155,7 +302,7 @@ From the system guide (16 Nov) and the critical review (17 Nov). None of these i
 - **Uploads:** send videos straight to file storage (Cloudflare R2) with a progress bar; later, pick frames in the browser so the video never leaves the phone.
 - **Phone tracking in the browser:** Chrome on Android can expose the phone's position through WebXR. iPhone Safari cannot.
 - **Another model if the room disappoints:** Depth Anything 3 (Base, Small and Metric-Large are Apache-licensed).
-- **Correct the room's scale from one known length** (18 Nov): the first real room came out about 10% small against a tape. The user enters one length (the bed's height, a wall), and the whole room is scaled by it. Cheaper than AI feature 6, and the leading candidate for the evaluation's "one improvement".
+- ~~**Correct the room's scale from one known length**~~ (18 Nov): the first real room came out about 10% small against a tape. The user enters one length (the bed's height, a wall), and the whole room is scaled by it. **Ruled out 27 Nov: the person never measures.** Size comes from clues in the photos instead ([09 §A][r09-a]).
 
 Added 18 Nov, evening (builder's go-ahead; to choose among after the first draft, once AI placement runs in the app):
 
@@ -170,3 +317,5 @@ Added 18 Nov, evening (builder's go-ahead; to choose among after the first draft
 - `docs/reference/05-I-M2-memory-room.md`: the full Memory Room idea, with competitors and risks.
 - `docs/reference/06-I-M2-technical-feasibility-check.md`: a skeptical check of the technical design.
 - `docs/design/2026-11-16-first-draft.md`: what the first draft builds and why.
+- [`reference/07`][r07], [`08`][r08] and [`09`][r09]: the research behind the measured room (26–27 Nov).
+- [`design/2026-11-27-measured-room-pipeline.html`][explainer]: the measured room explained, stage by stage.
