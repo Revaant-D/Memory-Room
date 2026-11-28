@@ -232,7 +232,7 @@ html { scroll-behavior: smooth; }
     <span class="chip"><span class="sw sw-hidden"></span>Hidden (nothing could see it)</span>
     <span class="chip"><span class="sw sw-void"></span>Void (not seen yet)</span>
   </div>
-  <p class="note">Nothing here is built, except where a stage says <em>exists today</em>. Numbers come from the research agents (mostly the authors' or vendors' own figures) or are starting guesses, marked as such. Decided on 27 Nov: the person never measures anything; objects start measured (A) and move to C later; furniture moving by itself between versions is the main motion. The four add-ons from 27 Nov (photos, versions, light, outdoor) are researched in <code>10</code>. A reference such as <code>08 §5</code> means section 5 of <code>docs/reference/08-…</code>. In the project, <code>docs/README.md</code> maps every document, and <code>docs/features.md</code> holds the decisions.</p>
+  <p class="note">Nothing here is built, except where a stage says <em>exists today</em>. Numbers come from the research agents (mostly the authors' or vendors' own figures) or are starting guesses, marked as such. Decided on 27 Nov: the person never measures anything; objects start measured (A) and move to C later; furniture moving by itself between versions is the main motion. The four add-ons from 27 Nov (photos, versions, light, outdoor) are researched in <code>10</code>. A reference such as <code>08 §5</code> means section 5 of <code>docs/reference/08-…</code>. In the project, <code>docs/README.md</code> maps every document, and <code>docs/features.md</code> holds the decisions. On the evening of 27 Nov the design document was written (<code>docs/design/2026-11-27-measured-room.md</code>). Where this page and the design disagree, the design wins. Its decisions are in the last section.</p>
   <nav class="toc" aria-label="Sections">
     <a href="#glance">At a glance</a>
     <a href="#layers">Layers of realism</a>
@@ -515,7 +515,8 @@ html { scroll-behavior: smooth; }
               <li>the camera's height above the fitted floor (standing photos are taken at about 1.57 m, ±6%);</li>
               <li>MapAnything's own scale, and other metric models, as weak clues.</li>
             </ul>
-            They are fused in log scale with a robust weighted median. The country comes from the browser's language and time zone. Only objects seen end to end count, and outliers are dropped. Two independent kinds of clue must agree, or the room is marked "size uncertain". The result is a value and a range, stored separately and never baked into the points.</li>
+            They are fused in log scale with a robust weighted median. The country comes from the browser's language and time zone. Only objects seen end to end count, and outliers are dropped. Two independent kinds of clue must agree, or the room is marked "size uncertain". The result is a value and a range, stored separately and never baked into the points.
+            <br><em>Changed in the design (27 Nov):</em> the fusion moves to its own step after stage 3, because doors, beds and counters need stage 3's objects. Stage 1 collects the camera height and the models' clues. Until stage 3 exists, the size is provisional.</li>
         </ol>
       </div>
       <aside>
@@ -808,7 +809,7 @@ unplaced     ▢ waits in a tray below the room</pre>
 
   <div class="sec-head" style="margin-top:18px">
     <h3>How it would be stored</h3>
-    <p class="muted" style="max-width:70ch">A proposal. Parts live in each build's files, and the database keeps what people refer to.</p>
+    <p class="muted" style="max-width:70ch">A proposal. Parts live in each build's files, and the database keeps what people refer to. The design (27 Nov) keeps size clues and object poses in each build's files rather than as database records, and adds records for capture photos, lighting states and placement attempts.</p>
   </div>
   <div class="tbl-wrap">
     <table>
@@ -892,7 +893,7 @@ unplaced     ▢ waits in a tray below the room</pre>
       </article>
       <article class="fcard">
         <h4>Check your room</h4>
-        <p>Tap a part, then delete it, merge two walls, move it, or set a known size ("this door is 2 m"). The photos check every edit.</p>
+        <p>Tap a part, then delete it, merge two walls, move it, or say what kind it is ("it's a double bed", "the doors are standard"). Nobody types a length. The photos check every edit.</p>
         <p class="needs">Needs stable ids and the edit log.</p>
       </article>
       <article class="fcard">
@@ -977,7 +978,7 @@ Size from 7 clues      ±5%</pre>
       </article>
       <article class="fcard new">
         <h4>Versions shown properly</h4>
-        <p>A date line of the room's states, with revisions under each. Switching states makes the furniture glide to where it was, which is the main way things move (builder, 27 Nov).</p>
+        <p>A date line of the room's states, with revisions under each. Switching states makes the furniture glide to where it was, which is the main way things move (builder, 27 Nov). A second capture of the same room comes with this add-on (builder, 27 Nov).</p>
         <div class="tags"><span class="chip st-exists">Research: 10 §B · 09 §B</span></div>
       </article>
       <article class="fcard new">
@@ -1119,7 +1120,7 @@ Size from 7 clues      ±5%</pre>
     <li><strong>One frame per place</strong> and a Room level. Size kept apart as a set of clues, each with its source and ±, so it can be re-solved as the clues get better.</li>
     <li><strong>Surfaces textured from the photos</strong>, with each object a separate piece.</li>
     <li><strong>Guided capture.</strong></li>
-    <li><strong>Pins with a state and an uncertainty</strong> in metres and degrees. Rotation can be empty for approximate pins, and the date records its precision.</li>
+    <li><strong>Pins with a state and an uncertainty</strong> in metres and degrees. Rotation and field of view can be empty for approximate pins, and the date records its precision.</li>
     <li><strong>The pipeline as a job Django starts.</strong></li>
     <li><strong>The coverage grid:</strong> seen, opening, blocked, never seen.</li>
     <li><strong>A lighting tag on every capture photo</strong>, a lighting-state record, and one lighting state per texture set. Also the room's north and a city-level location. <span class="add">new · light</span></li>
@@ -1135,7 +1136,7 @@ Size from 7 clues      ±5%</pre>
 <section id="decide">
   <div class="sec-head">
     <h2>Open decisions</h2>
-    <div class="prose"><p>Decided on 27 Nov: objects start as A, measured, and move to C later. What is still open is listed below the options.</p></div>
+    <div class="prose"><p>Decided on 27 Nov: objects start as A, measured, and move to C later. That evening, the design conversation settled the rest of the list below the options.</p></div>
   </div>
   <div class="options">
     <div class="opt rec">
@@ -1156,13 +1157,18 @@ Size from 7 clues      ±5%</pre>
     <li><strong>Moving things: decided.</strong> Furniture moving by itself between versions is the main motion. You moving things yourself is a possible future feature. No physics engine either way.</li>
     <li><strong>A reference object of known size:</strong> a possible future feature, for example an object stuck to a wall with its size given by you.</li>
     <li><strong>The four new add-ons:</strong> researched on 27 Nov (<code>10 §A–D</code>). Their open points (parked cars, how far to measure outdoors, north and location for the sun) are in <code>docs/features.md</code>.</li>
-    <li><strong>How much goes into 8 Dec:</strong> open. You set 8 Dec aside while designing.</li>
-    <li><strong>Next step:</strong> the design document for this pipeline. Nothing gets built before you approve it.</li>
+    <li><strong>Product work: decided.</strong> The measured room is built as a product. 8 Dec is a separate track, looked at later when needed.</li>
+    <li><strong>Who the first version is for: decided.</strong> You plus a handful of people you invite, about 3–5 rooms. It is hosted, and a build starts from a button. GPS is removed from stored photos, and there is a way to delete everything. No open sign-up or billing.</li>
+    <li><strong>How it gets built: decided.</strong> Two experiments on your room first (doubled walls, size), then a thin working version of the whole app, then each stage added when it works.</li>
+    <li><strong>Where it runs: decided.</strong> Modal for every pipeline stage, Cloudflare R2 for photos and room files, and Fly.io's Free plan for the web app and database (researched in <code>11</code>).</li>
+    <li><strong>A second capture of the same room: later,</strong> with versions shown properly. The first version's versions are rebuilds of one capture.</li>
+    <li><strong>Who writes the code: decided.</strong> Claude writes all of it. You test, come up with ideas and give feedback.</li>
+    <li><strong>Next step:</strong> the design document is written and you approved it on 27 Nov (<code>docs/design/2026-11-27-measured-room.md</code>). Next comes the plan. Nothing gets built before you approve the plan.</li>
   </ol>
 </section>
 
 <footer>
-  Memory Room design proposal, 27 Nov 2026. Research behind it: <code>docs/reference/07-…</code>, <code>08-pipeline-questions-research.md</code> and <code>09-no-measuring-moving-unknown-objects-research.md</code>. Most figures are the authors' or vendors' own; starting guesses and illustrative values are marked.
+  Memory Room design proposal, 27 Nov 2026; updated that evening with the design conversation's decisions. Research behind it: <code>docs/reference/07-…</code>, <code>08-pipeline-questions-research.md</code>, <code>09-no-measuring-moving-unknown-objects-research.md</code>, <code>10-four-addons-research.md</code> and <code>11-where-the-pipeline-runs-research.md</code>. Most figures are the authors' or vendors' own; starting guesses and illustrative values are marked.
 </footer>
 
 </div>

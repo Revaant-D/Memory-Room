@@ -4,7 +4,7 @@ This file is the main planning document. It records what is built, what is plann
 
 Update it whenever something is built, decided or set aside. Link every planned item to the research behind it, so nobody reads the same source twice.
 
-**Last updated:** 27 Nov 2026 (the measured room: decisions, core, first version, add-ons; the four add-ons researched, in `reference/10`). Before that: 18 Nov (the Dollhouse look; hand placement; first real run; floor fix; AI features 6 and 7 planned).
+**Last updated:** 27 Nov 2026, evening (the measured room's design written; decisions on who the first version is for, how it gets built, where it runs, and the second capture; hosting researched, in `reference/11`). Earlier on 27 Nov: the measured room's decisions, core, first version and add-ons; the four add-ons researched, in `reference/10`. Before that: 18 Nov (the Dollhouse look; hand placement; first real run; floor fix; AI features 6 and 7 planned).
 
 ## The product, as of 17 Nov 2026
 
@@ -96,10 +96,11 @@ On 26 Nov the builder set 8 Dec aside while designing the measured room. How muc
 
 ## The measured room (the redesign, from 26 Nov)
 
-**Status: designing; nothing built.** A redesign of how a room is captured and built.
-- The pipeline, stage by stage, is in the explainer [`design/2026-11-27-measured-room-pipeline.html`][explainer], also published at https://claude.ai/artifact/7qp5zU59KC7Bd7FZ9MTN94.
-- The research is in [07][r07], [08][r08], [09][r09] and [10][r10]. The index in [`README.md`](README.md#research-index-which-section-answers-what) says which section answers what.
-- Next comes the design document, then a plan (see "Next steps" below).
+**Status: designed; nothing built.** A redesign of how a room is captured and built, worked on as the product, not as coursework (builder, 27 Nov).
+- **The design of the first version is [`design/2026-11-27-measured-room.md`][design-mr]** (27 Nov), **approved by the builder on 27 Nov**. It says what the first version builds, in what order, and why.
+- The pipeline, stage by stage, is in the explainer [`design/2026-11-27-measured-room-pipeline.html`][explainer], also published at https://claude.ai/artifact/TA5puuGYxgCX2hM3T6qPYg (updated 27 Nov evening). The older link, https://claude.ai/artifact/7qp5zU59KC7Bd7FZ9MTN94, shows the version from before the design conversation.
+- The research is in [07][r07], [08][r08], [09][r09], [10][r10] and [11][r11] (where it runs). The index in [`README.md`](README.md#research-index-which-section-answers-what) says which section answers what.
+- Next: a plan (see "Next steps" below).
 
 ### What the builder asked for, and why
 
@@ -137,6 +138,12 @@ Claude's verdict ([07][r07]): feasible as a **measured room**.
 | 27 Nov | **Automatic motion is the main one**: switching versions makes the furniture glide to where it was. **The person moving things is a possible future feature** | Builder (Claude recommended) | [09 §B][r09-b] |
 | 27 Nov | A reference object of known size, for example stuck to a wall with its size given by the person, is a possible future feature for more accurate size | Builder | [09 §A][r09-a] (capture) |
 | 27 Nov | Four add-ons added: photos shown more visually, versions shown properly, times of day and light, outdoor places | Builder | [10][r10] |
+| 27 Nov | **Product work.** The measured room is designed as the product, not as coursework. The 8 Dec submission is a separate track, looked at later when needed | Builder | — |
+| 27 Nov | **The first version is for the builder plus a handful of invited people** (about 3–5 rooms). Hosted; a build starts from a button; the builder can watch every build. In: GPS removed from stored photos, and deleting everything. Out: open sign-up, billing, rate limits | Builder (Claude recommended) | [design §2][design-mr] |
+| 27 Nov | **How it gets built: approach A.** Two experiments first (doubled walls, size), then a thin working version of the whole app, then each remaining stage added and shown in the app when it works | Builder (Claude recommended) | [design §5, §10][design-mr] |
+| 27 Nov | **Where it runs:** Modal for every pipeline stage; Cloudflare R2 for photos and room files; Fly.io's Free plan for the web app and its Postgres. Fly has no spending cap, so its bill is watched by hand. Modal's spend limit is set to $0 out of pocket while building | Builder (Claude recommended Modal and R2; Fly chosen from the free options) | [11][r11] |
+| 27 Nov | **A second capture of the same room comes later**, with versions shown properly and the glide. The first version's versions are rebuilds of one capture; the data is ready for a second capture from the start | Builder (Claude recommended) | [10 §B][r10-b] |
+| 27 Nov | **Claude writes all the code.** The builder tests, comes up with ideas, gives feedback and makes the decisions | Builder | — |
 
 ### What the core must hold
 
@@ -187,6 +194,7 @@ Each item costs little now and would mean a redesign later.
 | Recalibration from new photos | Add-on | Evidence builds up, then a re-solve, kept only if it is better | [08 §1][r08-1] |
 | The room as it was | Add-on | Furniture boxes fitted to placed old photos | [08 §9][r08-9] |
 | Photos shown more visually | Frames and a list strip in the first version; the rest are add-ons | **Core:** frames in the room with level of detail (dot or cluster far off, framed thumbnail closer), plus a list strip synced with the 3D view. **Add-ons, in order:** the projector with a then-and-now wipe (placed pins only), time on the frames and a timeline scrubber, stories, a footprint heatmap. Uncertain pins: suggested ones get a dashed frame with "?", approximate ones a blurred disc sized to the error | [10 §A][r10-a] |
+| A second capture of the same room | Later, with "versions shown properly" (builder, 27 Nov) | A new state, lined up with the first; parts matched across the two, with doubtful pairs asked of the person (one study: 71.8% recall). The data holds it from the first version | [10 §B][r10-b], [09 §B][r09-b] |
 | Versions shown properly | Add-on | States sit on a date line: solid for scanned, dashed for estimated. Revisions go in a "How this model was made" sheet, never on the date line. Comparing: hold to see the other state, ghost outlines, and a "What changed" list | [10 §B][r10-b] |
 | Times of day and light | Add-on; a captured night state is near core | First, a captured night state: about 25 photos against the fixed day cameras, cross-faded. A memory photo opens in the state that matches the sun at its time. Relighting comes later, labelled "Relit (computed)" | [10 §C][r10-c] |
 | Outdoor places | Add-on, after indoors works | Feasible as measured: balconies, porches, patios and small gardens (up to about 12 m). Order: covered outdoor, then a small garden, then joining zones. Streets later; campuses only as backdrop | [10 §D][r10-d] |
@@ -196,22 +204,27 @@ Each item costs little now and would mean a redesign later.
 
 ### Open questions
 
-- [ ] How much of the measured room, if any, goes into 8 Dec.
+- [ ] How much of the measured room, if any, goes into 8 Dec. **27 Nov: a separate track, looked at later when needed (builder).**
 - [ ] Outdoor places: whether parked cars are kept or removed, and how far to measure (about 15–20 m is suggested; [10 §D][r10-d]).
 - [ ] Light: whether to ask the person for the room's north (an arrow on the plan) and, once, a city-level location ([10 §C][r10-c]).
 - [ ] mvs-texturing: build it without its research flag, and check its patent note before any commercial use ([10 §C][r10-c]).
-- [ ] Which language model turns words into commands: its licence and cost.
-- [ ] Where the GPU stages run. Modal was recommended on 26 Nov; not decided.
+- [ ] Which language model turns words into commands: its licence and cost. Not needed for the first version, whose corrections are taps and pickers ([design §9][design-mr]).
+- [x] Where the GPU stages run. **27 Nov: Modal** (builder), with R2 and Fly.io ([11][r11]).
 - [ ] The exact acceptance tests and thresholds. The starting guesses are in [08][r08] and [09][r09].
 
 ### Next steps
 
-1. **The design document** (`design/YYYY-MM-DD-measured-room.md`): intent, goals, anti-goals, constraints, approaches, the decisions above, and the pipeline from the explainer. The builder approves it before any plan.
-2. **A plan** (`plans/`), then the first experiments, on the builder's room:
-   - the doubled-walls test ([08, core][r08-core]; E3 in [08 §1][r08-1]);
-   - the size test, with the builder (never a user) checking 6–8 lengths with a tape ([09 §A][r09-a]).
+1. ~~**The design document**~~: written and approved 27 Nov, [`design/2026-11-27-measured-room.md`][design-mr].
+2. **A plan** (`plans/`), on the new branch `measured-room` (builder, 27 Nov). Then the three steps of approach A ([design §10][design-mr]):
+   1. The two experiments, on Modal, on the builder's room:
+      - the doubled-walls test ([08, core][r08-core]; E3 in [08 §1][r08-1]);
+      - the size test, with the builder (never a user) checking 6–8 lengths with a tape ([09 §A][r09-a]).
+   2. The thin working version: deploy to Fly.io, the new records, uploads to R2, the job runner, stages 1–2, the outline check, the plain shell in the viewer.
+   3. Each remaining stage, shown in the app when it works; then the invited people's rooms.
 
+[design-mr]: design/2026-11-27-measured-room.md
 [explainer]: design/2026-11-27-measured-room-pipeline.html
+[r11]: reference/11-where-the-pipeline-runs-research.md
 [r07]: reference/07-structured-room-from-photos-research.md
 [r07-1]: reference/07-structured-room-from-photos-research.md#1-still-photos-with-a-known-zoom
 [r08]: reference/08-pipeline-questions-research.md
@@ -284,7 +297,7 @@ Technical decisions and their reasons are in `docs/system-map.md`. These are the
 
 - [ ] Sharing and export. The builder's first thought: rooms are viewed only in the app, but can be shared with other people. Should a share link open in any browser without an account? Should people be able to take their own photos and captions out of the app?
 - [ ] How AI feature 3 (refining a hand-placed photo) behaves when it disagrees with the user.
-- [ ] How a scan that extends a place differs, in the data, from a scan that is a later version. Proposed 26 Nov: a Room level between Place and Scan ([08 §6][r08-6]); not yet decided.
+- [ ] How a scan that extends a place differs, in the data, from a scan that is a later version. Proposed 26 Nov: a Room level between Place and Scan ([08 §6][r08-6]). 27 Nov: the measured room's approved design includes it ([design §8][design-mr]).
 - [ ] Whether the instructor accepts a rented GPU as part of the deployment.
 - [ ] What to shrink or drop in the 8 Dec plan to make room for AI features 6 and 7.
 

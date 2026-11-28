@@ -2,13 +2,13 @@
 
 What each document is for, whether it is current, and where new things go. A new session reads this file right after `CLAUDE.md`. `CLAUDE.md` lives only on the builder's machine.
 
-**Last updated:** 27 Nov 2026.
+**Last updated:** 27 Nov 2026, evening (the measured room's design and research 11 added).
 
 ## Start here, by task
 
 | You are about to… | Read, in this order |
 | --- | --- |
-| Work on **the measured room**, the redesign started 26 Nov | 1. [`features.md`, "The measured room"](features.md#the-measured-room-the-redesign-from-26-nov), for the decisions, the core, the plan and open questions. 2. The explainer [`design/2026-11-27-measured-room-pipeline.html`](design/2026-11-27-measured-room-pipeline.html), for the pipeline stage by stage. 3. Only the research sections linked from the item you are working on (see the research index below). 4. [`system-map.md`](system-map.md), for the code it will change. |
+| Work on **the measured room**, the redesign started 26 Nov | 1. **The design, [`design/2026-11-27-measured-room.md`](design/2026-11-27-measured-room.md)**: what the first version builds, in what order, and why. 2. [`features.md`, "The measured room"](features.md#the-measured-room-the-redesign-from-26-nov), for the decisions, add-ons and open questions. 3. The explainer [`design/2026-11-27-measured-room-pipeline.html`](design/2026-11-27-measured-room-pipeline.html), for a stage's step-by-step detail. 4. Only the research sections linked from the item you are working on (see the research index below). 5. [`system-map.md`](system-map.md), for the code it will change. |
 | Change the app as it runs today | [`system-map.md`](system-map.md) (the piece you are touching), then [`features.md`, "Built"](features.md#built), then [`../README.md`](../README.md) |
 | Work on the AI notebook (video → points) | [`../ai/README.md`](../ai/README.md), [`system-map.md` piece 6](system-map.md#piece-6-building-the-room-colab-notebook), then [`reference/06-…`](reference/06-I-M2-technical-feasibility-check.md) |
 | Prepare the 8 Dec submission | [`reference/assignment.md`](reference/assignment.md), [`features.md`, "Planned for the final submission"](features.md#planned-for-the-final-submission-8-dec), [`../FIRST_DRAFT.md` §3](../FIRST_DRAFT.md) |
@@ -41,7 +41,8 @@ What each document is for, whether it is current, and where new things go. A new
 | [`../ai/README.md`](../ai/README.md) | The Colab notebook and the AI code it loads |
 | [`design/2026-11-16-first-draft.md`](design/2026-11-16-first-draft.md) | The design of the app as first built; §6 is the data model. Code comments point here |
 | [`design/2026-11-18-dollhouse-site.md`](design/2026-11-18-dollhouse-site.md) | The design of the site's look, as built |
-| [`design/2026-11-27-measured-room-pipeline.html`](design/2026-11-27-measured-room-pipeline.html) | Explainer of the measured room: the stages, the layers of realism, the features, the open decisions. Published at https://claude.ai/artifact/7qp5zU59KC7Bd7FZ9MTN94 (shared by link) |
+| [`design/2026-11-27-measured-room.md`](design/2026-11-27-measured-room.md) | **The design of the measured room's first version**: intent, who it is for, goals, constraints, approaches, the stages, what is stored, the pages, the order of work, risks, and Claude's calls. Approved by the builder on 27 Nov |
+| [`design/2026-11-27-measured-room-pipeline.html`](design/2026-11-27-measured-room-pipeline.html) | Explainer of the measured room: the stages, the layers of realism, the features, the open decisions. Published at https://claude.ai/artifact/TA5puuGYxgCX2hM3T6qPYg (updated 27 Nov evening). The older link, https://claude.ai/artifact/7qp5zU59KC7Bd7FZ9MTN94, shows the version from before the design conversation |
 | [`reference/assignment.md`](reference/assignment.md) | The class brief, condensed |
 
 ### Research (`reference/`)
@@ -54,6 +55,7 @@ What each document is for, whether it is current, and where new things go. A new
 | [`08-pipeline-questions-research.md`](reference/08-pipeline-questions-research.md) | Nine questions: recalibration, room card, naming, detail levels, walking, extending, voids, voice, old photos | Current, except the tape lengths in §2 and §6 (superseded by 09 §A) |
 | [`09-no-measuring-moving-unknown-objects-research.md`](reference/09-no-measuring-moving-unknown-objects-research.md) | Size without measuring; moving furniture, by the person and between versions; unnamed and hazy objects | Current |
 | [`10-four-addons-research.md`](reference/10-four-addons-research.md) | The four add-ons of 27 Nov: photos shown more visually, versions shown properly, times of day and light, outdoor places | Current |
+| [`11-where-the-pipeline-runs-research.md`](reference/11-where-the-pipeline-runs-research.md) | Where the measured room runs: GPU hosts, GPU memory and time per stage, cost, the web host and storage, terms and privacy (§1–6); free web and database options (§7) | Current |
 | `T0-…pdf`, `T5-…pdf` | Earlier technical research, as PDFs | Background |
 | [`stage1.py`](reference/stage1.py), `reconstruct_colab.ipynb` | The first reconstruction code, only ever run on synthetic rooms. `ai/` replaced it | Background; code comments point here |
 
@@ -93,3 +95,8 @@ Read only the section you need.
 | Times of day and light: captured night state, relighting and its licences, the sun and north | [10 §C](reference/10-four-addons-research.md#c-times-of-day-and-light) |
 | Outdoor places: what's feasible, the shell swap, sky, vegetation, scale clues outdoors, where to stop measuring | [10 §D](reference/10-four-addons-research.md#d-outdoor-places) |
 | mvs-texturing's licence and patent note | [10 §C](reference/10-four-addons-research.md#c-times-of-day-and-light), last paragraph |
+| Where the pipeline runs: Modal vs others, GPU memory per stage, cost per build | [11 §1–3](reference/11-where-the-pipeline-runs-research.md#1-the-gpu-job-host) |
+| The web host, storage, uploads, GPS stripping, storage per room | [11 §4](reference/11-where-the-pipeline-runs-research.md#4-the-web-app-and-storage) |
+| Hosts' terms, privacy, what "delete everything" must reach | [11 §5](reference/11-where-the-pipeline-runs-research.md#5-terms-and-privacy) |
+| What hosting changes in the pipeline (FP8 Qwen, resumable stages, own logs) | [11 §6](reference/11-where-the-pipeline-runs-research.md#6-recommendation) |
+| Free web and database hosts (Fly.io, Render + Neon, others) | [11 §7](reference/11-where-the-pipeline-runs-research.md#7-free-options-for-the-web-app-and-database-added-27-nov-at-the-builders-question) |
