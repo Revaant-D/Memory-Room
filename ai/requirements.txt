@@ -6,3 +6,7 @@ opencv-python-headless==5.1.0.95
 pillow==13.0.0
 matplotlib==3.11.2
 ipython==9.18.1  # only for rehearse_notebook.py
+# stage1/ (the measured room's step 1), added 28 Nov 2026
+pycolmap==4.2.1     # CPU wheel, BSD-3: the re-solve and the independent solve
+modal==1.6.4        # the client that runs stage1/modal_app.py on Modal
+pillow-heif==1.9.0  # reads iPhone HEIC originals in stage1 prepare (installed 28 Nov)

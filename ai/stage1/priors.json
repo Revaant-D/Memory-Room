@@ -1,0 +1,27 @@
+{
+  "version": "2026-11-28",
+  "door_m": {"US": 2.032, "GB": 1.981, "IN": 2.10},
+  "door_sigma": 0.05,
+  "bed_m": {
+    "US": {"twin": 1.905, "twin_xl": 2.032, "full": 1.905, "queen": 2.032, "king": 2.032, "cal_king": 2.134},
+    "GB": {"single": 1.90, "double": 1.90, "king": 2.00, "superking": 2.00},
+    "EU": 2.00
+  },
+  "bed_sigma": 0.03,
+  "camera_height_m": 1.57,
+  "camera_height_sigma": 0.06,
+  "learned_sigma": 0.30,
+  "agree_sigmas": 2.0,
+  "reject_sigmas": 3.0,
+  "notes": {
+    "door_m": "Standard interior door heights, from the explainer's stage 1 evidence; the US at 80 in (2.032 m).",
+    "door_sigma": "09 §A gives 2.03 ± 0.10 m for doors, about ±5%; the 27 Nov value, 0.02, was 2.5 times tighter than its source.",
+    "bed_m": "Standard mattress lengths: US twin to California king, GB single to superking, the EU's 2.00 m.",
+    "bed_sigma": "±3%, a starting value (the plan's call 10, 28 Nov), until the 3-5 invited rooms calibrate it.",
+    "camera_height_m": "The explainer's figure for the height a standing person holds the phone at.",
+    "camera_height_sigma": "±6%, with the explainer's 1.57 m (the plan's call 10), until the invited rooms calibrate it.",
+    "learned_sigma": "A guess, from 'off by 35-71%' in the explainer's evidence on phone captures; reported only when other kinds exist.",
+    "agree_sigmas": "Two clues of different kinds agree within 2σ, with both σ combined.",
+    "reject_sigmas": "A clue more than 3σ from the others (leave-one-out, both σ combined) is dropped, worst first, while at least two others remain."
+  }
+}
