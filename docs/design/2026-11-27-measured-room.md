@@ -1,6 +1,6 @@
 # Memory Room: the measured room, first version
 
-**Written 27 Nov 2026. Status: approved by the builder on 27 Nov 2026.** Nothing in it is built. The next step is the plan, in `docs/plans/`. It turns the measured-room section of [`features.md`][features] and the pipeline explainer ([`2026-11-27-measured-room-pipeline.html`][explainer]) into one design a builder can plan from.
+**Written 27 Nov 2026. Status: approved by the builder on 27 Nov 2026; revised 28 Nov after a review of the whole pipeline, whose recommendations the builder accepted (section 14).** Nothing in it is built. The plan for step 1 is [`plans/2026-11-27-measured-room-step1.md`](../plans/2026-11-27-measured-room-step1.md). It turns the measured-room section of [`features.md`][features] and the pipeline explainer ([`2026-11-27-measured-room-pipeline.html`][explainer]) into one design a builder can plan from.
 
 How to read it:
 - It links to the research instead of repeating it. A link such as [09 §A][r09-a] goes to the section that holds the evidence, the figures and the sources.
@@ -49,7 +49,7 @@ The reason for this choice: the shot list and the upload checks have to work for
    - how sure is this room.
 
    Plus **frames and a list strip** for memory photos ([features.md, "Add-ons"][features-addons], "Photos shown more visually"; [10 §A][r10-a]).
-2. **The core holds all 15 items** in [features.md, "What the core must hold"][features-core], even where no first-version feature uses them yet. Each costs little now and would mean a redesign later. Section 8 says where each one lives.
+2. **The core holds what would be costly to add later** (revised 28 Nov). Four things are: keeping the raw evidence; keeping the size apart from the geometry; stable part ids with the edit log; and never overwriting a build. The 15 items in [features.md, "What the core must hold"][features-core] stay the list of what the core must eventually hold. Records and fields that only an add-on reads wait for that add-on, because adding them later is a database migration, not a redesign. Section 8 says where each item lives, and which wait.
 3. **The builder understands every component** by the end. Each piece goes through decide, build, walk through and record (`CLAUDE.md`, "How the builder wants to work").
 
 ### What success looks like
@@ -58,9 +58,10 @@ The research's starting thresholds, checked on real rooms. They are starting gue
 
 | Layer ([explainer][explainer-layers]) | The check | Starting target | Research |
 | --- | --- | --- | --- |
-| 1. Consistent cameras | Spread of points about each wall, against the first room | At least halves | [08, core][r08-core] |
-| 1. Consistent cameras | The 5 held-back photos placed against the room | Median within 10 cm and 5° | [08 §1][r08-1] (E1) |
-| 2. True size | The builder tape-checks 6–8 lengths in each of 3–5 rooms | About ±6–10% on a first build, or the room says "size uncertain". No accuracy is claimed before 3–5 rooms | [09 §A][r09-a] |
+| 1. Consistent cameras | About each wall, how far apart the photos' own points sit (the spread of each photo's median distance from the wall) | At most 2 cm. The wall's thickness is reported against the first room, not judged (revised 28 Nov) | [08, core][r08-core]; [step-1 plan, D1][plan-d1] |
+| 1. Consistent cameras | The re-solve's mean reprojection error | At most 1 px, at 2,048 px on the long side (added 28 Nov) | [step-1 plan, D1][plan-d1] |
+| 1. Consistent cameras | The 5 held-back photos placed against the room | Median within 10 cm and 5°, and a median reprojection error of at most 2 px | [08 §1][r08-1] (E1) |
+| 2. True size | The builder tape-checks 6–8 lengths in each of 3–5 rooms | About ±6–10% on a first build, or the room says "size uncertain". The range shown always reaches every clue used. No accuracy is claimed before 3–5 rooms | [09 §A][r09-a] |
 | 3. Shell shape | Fit error per wall; the floor outline closes | Every wall within its tolerance τ | [07 §3][r07-3], [08 §7][r08-7] |
 | 5. Objects | A hand list of 15–25 objects in one room, at least 5 of them odd | 80% of furniture and 50% of odd items found and correctly supported; under 20% wrong names | [explainer, stage 3][explainer-s3], [09 §C][r09-c] |
 | 6. Surfaces | Render each held-back photo's view and compare | The measure is chosen at stage 5's decide step | [08 §5][r08-5] |
@@ -97,8 +98,8 @@ Added here:
   - The licence list is in [07, "Parts whose licences allow a product"][r07-licences]; each stage in the explainer names its tools and their licences.
   - Added by [11 §5][r11-5]:
     - GeoCalib's weights are CC BY 4.0, so the app credits them.
-    - Of Depth Anything 3, only `DA3METRIC-LARGE` is loaded.
-  - **mvs-texturing's patent note is unchecked** ([10 §C][r10-c], last paragraph). It is checked before stage 5 is built (section 11).
+    - Of Depth Anything 3, only `DA3METRIC-LARGE` may be loaded. Since 28 Nov the first version doesn't use it.
+  - **mvs-texturing's patent note is unchecked** ([10 §C][r10-c], last paragraph). It is checked before stage 5 is built (section 11). If it is used, it is built without its research option, which turns on a patented graph cut ([12 §A][r12-a]).
 - **Hosting** ([11][r11]):
   - **Modal** runs every pipeline stage (builder, 27 Nov), on one 24 GB L4 GPU with an L40S as the fallback.
   - **Cloudflare R2** holds the photos and the finished room files (builder, 27 Nov).
@@ -113,12 +114,13 @@ Added here:
 - **What Modal implies** ([11 §6][r11-6]):
   - one model per process;
   - stages that resume after Modal stops a job;
-  - Qwen3-VL-8B in Qwen's FP8 build, through vLLM;
   - CPU-only `pycolmap`;
-  - SAM 2 at 64 points per batch;
   - the surface stages as a separate CPU job;
   - each build's own log in storage.
+
+  Qwen3-VL-8B through vLLM and SAM 2 are no longer in the first version (28 Nov; stage 3 below). If they come back, 11 §6's settings apply: Qwen's FP8 build, and SAM 2 at 64 points per batch.
 - **Phones.** Photos come from the phone's own camera app, at the 1× lens, with exposure and focus locked ([09 §A][r09-a], "Capture"; [07 §1][r07-1]). The pipeline needs the EXIF focal length. iPhones remove GPS on upload but keep the rest.
+  - **The lock is not enough for even colour** ([12 §A][r12-a]). It fixes shutter time and ISO. It doesn't fix white balance on an iPhone, and every phone still applies its own local tone mapping, which changes with what is in the frame. Apple says local tone mapping "is still active even when your exposure is locked". So the lock stays, because it is one gesture and removes the large swings, and stage 5 corrects colour per photo.
 - **The person never measures anything** (builder, 27 Nov). No tape and no typed lengths. Statements are allowed: "it's a double bed", "the doors are standard".
 - **Who does what (builder, 27 Nov).** Claude writes all the code and its tests. The builder tests, comes up with ideas and gives feedback, and makes the decisions. The things only the builder can do: the photo captures, the tape checks for the experiments, testing on their phone, inviting people, and creating the accounts that need a card (Fly.io, Modal, Cloudflare).
 - **Machine.** Windows, Python 3.14. The `modal` client supports 3.10–3.15 ([11 §1][r11-1]). There is no usable local GPU.
@@ -165,6 +167,7 @@ All are by the builder, with the research behind each in [features.md, "Decision
   - **a second capture of the same room comes later**, with "versions shown properly" and the glide. The first version's versions are rebuilds of one capture, and the data is ready for a second capture from the start;
   - the work goes on a new branch, `measured-room`;
   - Claude writes all the code; the builder tests, comes up with ideas and gives feedback.
+- On 28 Nov: the recommendations of the pipeline review, listed in section 14.
 
 ## 7. The system
 
@@ -175,8 +178,8 @@ All are by the builder, with the research behind each in [features.md, "Decision
                                   │
                                   ▼
  Django: a Scan and a Build ──starts──▶ Modal job, one stage after another
-                                          intake ─▶ 1 geometry ─▶ 2 shell ─▶ [outline check: waits for the person]
-                                          ─▶ 3 things ─▶ size ─▶ 4 coverage ─▶ 5 surfaces (CPU job) ─▶ report
+                                          intake ─▶ 1 geometry ─▶ masks ─▶ 2 shell ─▶ [outline check: waits for the person]
+                                          ─▶ 4a votes ─▶ 3 things ─▶ 4b gaps ─▶ size ─▶ 5 surfaces (CPU job) ─▶ report
                                   ◀──progress after every stage──┘
  room page ◀── room.glb, objects/*.glb, manifest.json, report.json from R2
  memory photo ──▶ Modal placement job (stage 7) ──▶ a pin in one of four states
@@ -194,17 +197,21 @@ All are by the builder, with the research behind each in [features.md, "Decision
 
 The explainer describes each stage step by step, with its inputs, outputs, checks and tools. This table says only what the first version builds.
 
+**The order changed on 28 Nov** (builder, on Claude's recommendation; section 14). Mirrors, windows, open doorways and people all put points where no wall is, so they are masked before stage 2 fits the walls, not recognised after it. Stage 3 cuts openings using stage 4's "seen through" votes, so the votes come before stage 3. The gap sorting needs stage 3's objects, so it comes after.
+
 | Stage | First version | Runs on | Explainer | Research |
 | --- | --- | --- | --- | --- |
 | 0. Capture | The core shot list, the upload checks and the lighting tag. **No room card** (an add-on). Section 9 describes the pages | Phone and browser; checks in an intake step on Modal CPU | [stage 0][explainer-s0] | [07 §1][r07-1], [09 §A][r09-a] |
 | Intake (new name, Claude's call) | Reads each photo's EXIF into the build. Writes a copy without GPS that keeps the focal length, then deletes the original. Runs the checks for blur, duplicates, a different lens and missing metadata | Modal CPU | stage 0 | [11 §4][r11-4] |
-| 1. Geometry | All of it: zoom to pixels, MapAnything, ALIKED + LightGlue, the joint re-solve with `pycolmap`, the second pass, and levelling (today's floor rule). It also collects the size clues that need no objects: the camera height above the floor, MapAnything's own scale, MoGe-2 and DA3-metric. The geometry stays in model units | Modal GPU | [stage 1][explainer-s1] | [08 §1][r08-1], [09 §A][r09-a] |
-| 2. Shell | All of it: planes, τ per wall, one wall per wall, angles kept unless within about 2° of square, the closed outline, the ceiling. Hints come only from the outline check | Modal CPU | [stage 2][explainer-s2] | [07 §3][r07-3], [08 §7][r08-7] |
+| 1. Geometry | All of it: zoom to pixels, MapAnything, ALIKED + LightGlue on **every pair** of photos, the joint re-solve with `pycolmap`, the second pass, and levelling (today's floor rule). Its report includes the depth check (each photo's depth against the triangulated points) and the floor coverage. It also collects the size clues that need no objects: the camera height above the floor, and MapAnything's own scale. The geometry stays in model units | Modal GPU | [stage 1][explainer-s1] | [08 §1][r08-1], [09 §A][r09-a], [step-1 plan][plan] |
+| Masks (new, 28 Nov) | SAM 3, once per photo, prompted with a fixed list of words: the things that put points where no wall is (person, pet, mirror, window, glass door, screen, open doorway), and the household list that stage 3 uses. Every mask is kept per photo | Modal GPU | [stage 3][explainer-s3], "Mask" | [09 §C][r09-c] |
+| 2. Shell | All of it: planes, τ per wall, one wall per wall, angles kept unless within about 2° of square, the closed outline, the ceiling. Points under the masks of people, pets, mirrors, windows, glass, screens and doorways are left out. **No per-photo offset is removed**: if walls still come out in layers, the build report says so, and the fix belongs in stage 1. Hints come only from the outline check | Modal CPU | [stage 2][explainer-s2] | [07 §3][r07-3], [08 §7][r08-7] |
 | Outline check | The build **waits** after stage 2 until the person confirms the floor plan or flags it. A flag re-runs stage 2 in seconds. The Modal job ends here, so nothing is paid for while the build waits; Django starts the next job when the person answers | Django page | [features.md, "Check your room"][features-first] | [08 §2][r08-2] |
-| 3. Things | All of it: naming in three tiers, masks, lift, group, support from contact, fixed or movable, boxes, openings, phantoms hidden, leftover points | Modal GPU | [stage 3][explainer-s3] | [08 §3][r08-3], [09 §C][r09-c] |
-| Size (moved here from stage 1, Claude's call) | Fuses every clue: the object clues from stage 3 (doors, beds, counters, tables, switch plates, each seen end to end, measured along "up") plus stage 1's, in log scale with a robust weighted median. Two independent kinds of clue must agree, or the room says "size uncertain". It writes `scale.json`. Before stage 3 exists (the thin version), the size comes from stage 1's clues alone and is labelled provisional | Modal CPU | [stage 1][explainer-s1], "Size, with nobody measuring" | [09 §A][r09-a] |
-| 4. Coverage | All of it: 2 cm vote grids, openings confirmed, gaps sorted into filled, hidden or void. Voids show as unknown; tapping one for a suggested photo is the truth-view add-on | Modal CPU | [stage 4][explainer-s4] | [08 §7][r08-7], [07 §4][r07-4] |
-| 5. Surfaces | All of it: shell meshes, measured object meshes (TSDF), mvs-texturing, inpainting of filled cells, provenance per texel, glTF + KTX2 for phones | Modal CPU, a separate job | [stage 5][explainer-s5] | [08 §5][r08-5] |
+| 4a. Votes (moved before stage 3, 28 Nov) | The 2 cm vote grids on every shell surface: seen, seen through, blocked, never in view | Modal CPU | [stage 4][explainer-s4] | [08 §7][r08-7] |
+| 3. Things | Lift, group, support from contact, fixed or movable, boxes, openings (door and window masks plus 4a's "seen through" votes), phantoms hidden, leftover points. **Names come from the masks step's word list only** (28 Nov): a leftover cluster is an "unnamed object" until the person names it. Qwen3-VL and SAM 2 wait until the names prove too weak on real rooms | Modal CPU | [stage 3][explainer-s3] | [08 §3][r08-3], [09 §C][r09-c] |
+| 4b. Gaps (after stage 3, 28 Nov) | Gaps sorted into filled, hidden (behind an object) or void. Voids show as unknown; tapping one for a suggested photo is the truth-view add-on | Modal CPU | [stage 4][explainer-s4] | [08 §7][r08-7], [07 §4][r07-4] |
+| Size (moved here from stage 1, Claude's call) | Fuses every clue: the object clues from stage 3 (doors, beds, counters, tables, switch plates, each seen end to end, measured along "up") plus stage 1's, in log scale with a robust weighted median. **Revised 28 Nov:** a clue is dropped only when it is far from the *other* clues, both uncertainties combined (leave-one-out, [09 §A][r09-a]); two clues that disagree never drop each other. Learned clues are reported but never count toward "two kinds agree". Doors are ±5%. The range always reaches every clue used. Two independent kinds of clue must agree, or the room says "size uncertain". It writes `scale.json`. Before stage 3 exists (the thin version), the size comes from stage 1's clues alone, is labelled provisional, and is always "size uncertain" | Modal CPU | [stage 1][explainer-s1], "Size, with nobody measuring" | [09 §A][r09-a], [step-1 plan, Task 9][plan] |
+| 5. Surfaces | All of it: shell meshes, measured object meshes (TSDF), inpainting of filled cells, provenance per texel, glTF + KTX2 for phones. **Texturing** (28 Nov): mvs-texturing, or, for flat walls, projecting the photos onto each plane; chosen at stage 5's decide step. Either way, stage 3's masks keep objects' pixels off the walls behind them, and colour is corrected per photo: one gain per colour channel first, then a smooth correction across each photo if seams remain ([12 §A][r12-a]) | Modal CPU, a separate job | [stage 5][explainer-s5] | [08 §5][r08-5], [12 §A][r12-a] |
 | 6. Detail | **Not built.** The first version shows M, the measured mesh, with L0, the box, kept underneath. That is option A | — | [stage 6][explainer-s6] | [08 §4][r08-4] |
 | Part ids carried over (new, Claude's call) | After stages 2 and 3, each part is matched to the same part in the previous build of the same scan, so ids stay stable and the edits re-apply. Section 8 explains why | Modal CPU | — | [10 §B][r10-b], "The data model" |
 | 7. Placing memory photos | Automatic, with the two answers A and B, which must agree. **A hint:** tap where you stood and drag the way you faced. **By hand:** the floor tap, as today. Four states | Modal GPU, a job per batch of photos | [stage 7][explainer-s7] | [08 §9][r08-9] |
@@ -216,16 +223,16 @@ The rule: **the database keeps what people refer to, and each build's files keep
 
 ### Records in the database
 
-The first column marks each record: **exists** (built today), **changed** (exists, with new fields) or **new**.
+The first column marks each record: **exists** (built today), **changed** (exists, with new fields), **new**, or **waits** (for the add-on that reads it; 28 Nov).
 
 | | Record | What it holds | Core items ([features.md][features-core]) |
 | --- | --- | --- | --- |
-| exists | **Place** | A home or an area, and its frame. Gains the place's north and a city-level location, both empty in the first version | 5, 11 |
-| new | **Room** | One room or zone of a place. Its kind (indoor, outdoor, covered outdoor; only indoor is used) and its transform into the place (identity for the first room). It also holds the person's statements, such as "double bed" or "standard doors" | 5, 13 |
+| exists | **Place** | A home or an area, and its frame. Its north and a city-level location wait for "times of day and light" | 5 |
+| new | **Room** | One room of a place. Its transform into the place (identity for the first room), and the person's statements, such as "double bed" or "standard doors". Its kind (indoor, outdoor, covered outdoor) waits for "outdoor places" | 5 |
 | changed | **Scan** | One capture session, which is one **state** of the room in time. Gains its room, a kind (photos, or the old video), the phone model and the browser's locale and time zone, the lighting tag, and which photos are held back. `taken_on` is the state's world time | 3, 7, 11, 12 |
 | new | **CapturePhoto** | One capture photo: the stored file (GPS removed), its EXIF (focal length and its 35 mm equivalent, phone, time, exposure, ISO), its size after EXIF rotation, the check results, and whether it is held back | 3, 11 |
 | new | **Build** | One run of the pipeline on a scan, which is one **revision**. Its number, its parent build, its cause (first build, rebuild, edit), its status per stage, where its files are, and its record time. Also the solved size (value, range, or "size uncertain"), the "what changed" lines, and the report's summary | 4, 5, 9, 12 |
-| new | **LightingState** | Captured or relit, the conditions, which lamps were on, and coverage. In the first version, one captured state per scan. Each texture set names its lighting state | 11 |
+| waits | **LightingState** | Captured or relit, the conditions, which lamps were on, and coverage. Waits for "times of day and light". The first version keeps what can't be recovered later: the lighting tag on Scan, and each photo's exposure in its EXIF | 11 |
 | exists | **Memory** | The person's photo. Gains `taken_at`, its precision (exact, day, year, decade) and its source (EXIF, the person, a guess) | 8 |
 | changed | **Pin** | Where a memory sits in one scan. Gains a state (placed, suggested, approximate), an uncertainty (position in metres and direction in degrees, as 1σ, with its source), the build it was placed against, and the image size. Its camera (rotation and field of view) can be empty. An unplaced photo has no pin, as today | 8 |
 | new | **PlacementAttempt** | Every automatic or hinted placement: answers A and B, whether they agreed, and the verdict. Kept apart from the pin ([features.md, "Ideas worth a look"][features-ideas]) | 8 |
@@ -238,11 +245,12 @@ The names come from the explainer, which proposed them; the exact layout is left
 | File | Written by | Holds |
 | --- | --- | --- |
 | `capture.json` | intake | Shot-list ticks, the lighting tag, the held-back list, the phone model, the locale |
-| `cameras.json`, `dense.npz`, tracks | 1 | Every photo's camera, the depth for every pixel, confidence |
+| `cameras.json`, `dense.npz`, tracks | 1 | Every photo's camera, the depth for every pixel, confidence; the depth check |
+| `masks/` | masks | Every photo's masks, each with its word and score, kept per photo |
 | `scale.json` | size | Every size clue: its source, the length in the model, the expected size and its ±, the scale it implies, used or rejected and why, and the priors' version ([09 §A][r09-a], "What the core must store") |
 | `shell.json` | 2 | Each surface: id, type, plane, outline, ±, provenance, evidence links |
 | `objects.json` | 3 | Each object: id, status, name and naming tier, material flags, haze signals, support, fixed or movable, box, ±, its masks ([09 §C][r09-c], "What the core must hold") |
-| `coverage/`, `gaps.json` | 4 | Vote counts per surface, and the gaps sorted |
+| `coverage/`, `gaps.json` | 4a, 4b | Vote counts per surface (4a), and the gaps sorted (4b) |
 | `room.glb`, `objects/<content hash>.glb`, provenance masks | 5 | The meshes and textures. Object meshes are stored by content hash, so unchanged objects share one file |
 | `manifest.json` | 5 | For every part id: its mesh hash, pose (kept outside the mesh), support, source, confidence, whether it is present, and the match to the previous build ([10 §B][r10-b], "The data model") |
 | `report.json`, `log.txt` | every stage | The build report, behind "how sure is this room", and the build's own log |
@@ -259,18 +267,13 @@ The names come from the explainer, which proposed them; the exact layout is left
 8. **Pins with state and uncertainty:** Pin, Memory and PlacementAttempt.
 9. **The pipeline as a job Django starts:** section 7.
 10. **The coverage grid:** stage 4.
-11. **Light:** LightingState, the lighting tag on Scan, exposure in CapturePhoto, north and location on Place.
+11. **Light:** the lighting tag on Scan, and exposure in CapturePhoto. LightingState, and north and location on Place, wait for "times of day and light".
 12. **Versions:**
     - Scan is the state (world time) and Build is the revision (record time), so the two times are never mixed.
     - Matches live in `manifest.json`.
     - A person's "this is the same object" is an Edit.
     - Meshes are stored by content hash.
-13. **Ready for outdoor places:**
-    - Room's kind is the zone.
-    - The surface types include ground, façade, fence, vegetation, sky, backdrop and reflective, though only floor, wall and ceiling are produced.
-    - Stage 2 sits behind one interface, so it can be swapped.
-    - Masks are kept per photo.
-    - Provenance allows "simplified" and "backdrop".
+13. **Ready for outdoor places:** masks are kept per photo (the masks step), and stage 2 sits behind one interface, so it can be swapped. The rest waits for "outdoor places": Room's kind as the zone, the outdoor surface types (ground, façade, fence, vegetation, sky, backdrop, reflective), and the provenance values "simplified" and "backdrop". Each is a new field or a new allowed value, a migration rather than a redesign.
 14. **Object poses per build outside the mesh, footprints, clean cuts:** `manifest.json`, and stage 5.
 15. **Object status, naming tier, material flags, haze; nothing deleted:** `objects.json`. Hidden things carry their reason.
 
@@ -367,14 +370,15 @@ Approach A, in three steps. Each piece goes through decide, build, walk through 
 
 ### Step 1: two experiments, on Modal
 
-- **Capture.** The builder takes about 60 photos of their room plus 5 held back, following the core shot list. They also tape-measure 6–8 lengths. The builder measures; a person using the app never does.
+- **Capture.** The builder takes about 60 photos of their room plus 5 held back, following the core shot list (changes to it, such as photos of the floor and upright photos, are proposed in [12 §A–B][r12] for the builder to review). They also tape-measure 6–8 lengths. The builder measures; a person using the app never does. Optionally, a second room, with no tape, for experiment 1 only.
 - **Experiment 1, doubled walls** (E3 in [08 §1][r08-1]):
-  - Re-solve all photos together: MapAnything, then ALIKED + LightGlue, `pycolmap` bundle adjustment, and MapAnything again with the refined cameras.
-  - Measure the spread of points about each wall.
+  - Re-solve all photos together: MapAnything, then ALIKED + LightGlue on every pair, `pycolmap` bundle adjustment, and MapAnything again with the refined cameras.
+  - Measure, about each wall, how far apart the photos' own points sit, and each wall's thickness. Check each photo's depth against the triangulated points, to tell wrong cameras from depth that is off photo by photo, and try each photo's depth aligned to those points as a fallback.
   - Run it on the first room's 60 video frames, so there is a fair before and after against 18 Nov, and on the new photos.
-  - Pass: the spread at least halves, and the held-back photos land within a median of 10 cm and 5°.
+  - Pass (revised 28 Nov, [the plan's D1][plan-d1]): the photos' layers within 2 cm of each other, a reprojection error of at most 1 px, and the held-back photos within a median of 10 cm and 5° with a reprojection error of at most 2 px. The halving against 18 Nov is reported, not judged.
 - **Experiment 2, size** ([09 §A][r09-a], "Smallest test"):
   - The object clues come from the builder marking each door's and the bed's two ends in a few photos by hand. Stage 3's automatic masks don't exist yet, and hand marks test the fusion on its own, apart from detection (Claude's call). This is the builder running an experiment, not a person measuring.
+  - It tests the fusion rule, the easy part; finding whole doors automatically is tested when stage 3 exists. MoGe-2 and DA3-metric are not run (28 Nov): under the revised rule a learned clue can't change the result while other kinds exist.
   - Each kind of clue alone, the fused result, and each kind left out in turn, against the tape.
   - Repeat with 20, 40 and 60 photos.
   - The figure is reported, not passed or failed. The 3–5-room accuracy comes later, from the invited rooms.
@@ -407,15 +411,17 @@ Approach A, in three steps. Each piece goes through decide, build, walk through 
 
 | Risk | What happens if it hits | What the design does |
 | --- | --- | --- |
-| The re-solve doesn't halve the doubled walls | Shell, coverage, texturing and placement all suffer | Experiment 1 comes first, with a decision point |
-| Size clues disagree, or an object only partly in view outvotes the right clue | The room is the wrong size | Only objects seen end to end count; outliers are dropped; two independent kinds of clue must agree, or the room says "size uncertain" ([09 §A][r09-a]) |
+| The re-solve leaves the photos' layers apart | Shell, coverage, texturing and placement all suffer | Experiment 1 comes first, with a decision point. The depth check says whether the cameras or the per-photo depth cause it; the depth-aligned arm is the fallback. Stage 2 never hides layers by removing per-photo offsets |
+| Size clues disagree, or an object only partly in view outvotes the right clue | The room is the wrong size | Only objects seen end to end count; a clue is dropped only when the *other* clues disagree with it; learned clues never vouch for the result; two independent kinds of clue must agree, or the room says "size uncertain", with a range reaching every clue ([09 §A][r09-a]). A standard that doesn't fit the house (8-ft doors read against 80 in) shows as "size uncertain", not as a confident wrong size |
+| The phone's own processing changes colour and brightness from photo to photo, even with exposure locked ([12 §A][r12-a]) | Visible seams in the textures | Stage 5 corrects colour per photo; its decide step measures the seams |
+| Matching every pair finds false matches on repeated patterns (tiles, two similar posters) | A wrong pull in the re-solve | Triangulating against the first pass's cameras rejects matches whose rays don't meet; the 4 px filter drops the rest; step 1 reports how many pairs were verified |
 | Old memory photos rarely place automatically | Most photos need a hint or a tap | The hint and the floor tap are in the first version; the target is zero wrong poses accepted, not a high placement rate |
 | mvs-texturing's patent note blocks product use | No texturing stage | Checked before stage 5 is built; the alternative is chosen at that decide step |
 | Untimed stages cost or take 2–3× the estimate | Slow builds, a higher bill | Timing in step 1; even at 3× the cost stays inside the free credit ([11 §3][r11-3]) |
 | Modal's free credit ends | About $7–20 a month (an estimate) | Acceptable at this size |
 | A phone or browser strips the EXIF focal length | Stage 1 loses its known zoom | MapAnything estimates it, and the build marks it as estimated ([explainer, stage 0][explainer-s0]) |
 | An invited person ignores the shot list | A bad build | The intake checks name the exact photo to retake; the outline check catches missing walls before the slow stages |
-| Naming odd objects is weak (about 22–24 AP in the literature) | Wrong names | Names stay a light layer; shapes come from measurement; unnamed objects are honest ([explainer, stage 3][explainer-s3]) |
+| Naming odd objects is weak (about 22–24 AP in the literature) | Wrong names | Names stay a light layer; shapes come from measurement; unnamed objects are honest ([explainer, stage 3][explainer-s3]). The first version names only from a fixed word list, so an odd object is "unnamed" until the person names it |
 
 ## 12. Open questions
 
@@ -424,6 +430,9 @@ Approach A, in three steps. Each piece goes through decide, build, walk through 
 - [ ] mvs-texturing's patent note ([10 §C][r10-c]).
 - [ ] The exact measure for "render the held-back photo and compare" (stage 5's decide step).
 - [ ] Outdoor places: parked cars, and how far to measure. Not the first version.
+- [ ] Texturing flat walls: mvs-texturing, or projecting the photos onto each plane (stage 5's decide step).
+- [ ] Whether a person's statement of their own height counts as a statement or as measuring. It would sharpen the camera-height clue (raised 28 Nov).
+- [ ] Whether the 18 Nov video's in-camera stabilisation weakens the video arm of experiment 1. Stabilisation crops and shifts each frame, so a frame's camera is not quite the lens's (raised 28 Nov, unverified).
 
 ## 13. Claude's calls, and where this departs from the explainer
 
@@ -456,6 +465,22 @@ Approach A, in three steps. Each piece goes through decide, build, walk through 
 2. A pin's field of view, as well as its rotation, can be empty ([features.md][features-core], item 8; [10 §A][r10-a]). The explainer mentions only rotation.
 3. Size clues and object poses are build files, not database records (call 8).
 4. Size fusion moves out of stage 1 into its own step after stage 3 (call 19).
+
+## 14. The review of 28 Nov
+
+A review of the whole pipeline, run on 28 Nov at the builder's request. **The builder accepted its recommendations** ("go ahead with your suggestions"). The step-1 plan's "What changed on 28 Nov" holds the step-1 details, and [12][r12] holds the research it needed.
+
+What changed in this design:
+1. **Size fusion** (section 7, "Size"). Run as first planned, one door outweighed every other clue, and the camera height, the one independent check, was the clue dropped. An 8-ft door read against the 80-in standard gave a room 16.7% off, shown as ±2% and "certain". Now: leave-one-out rejection, as [09 §A][r09-a] recommends; learned clues never count toward agreement; doors ±5%; the range reaches every clue.
+2. **Experiment 1 passes on absolute numbers** (sections 3 and 10): the photos' layers, the reprojection error, and the held-back photos' reprojection error. Halving a broken baseline that was never measured proved little, and two solves by the same pipeline agree almost by construction.
+3. **Every pair of photos is matched** (stage 1). Choosing pairs from the first pass skips the pairs that see one wall in two layers.
+4. **A masks step before stage 2, and stage 4 split around stage 3** (section 7). Phantoms are left out before the walls are fitted, and stage 3's openings have the votes they need.
+5. **No per-photo offsets in stage 2.** Removing them hid leftover layers. The cameras then disagreed with the shell, so the textures would ghost while the report called the walls fine.
+6. **Stage 3 names from a fixed word list with SAM 3, in the masks step.** Qwen3-VL through vLLM and SAM 2 wait. "Unnamed object" was already an honest answer, and the leftover points already find what SAM 2 would.
+7. **Texturing:** a choice at stage 5's decide step between mvs-texturing and projecting the photos onto each flat wall, which is code the builder can follow end to end and avoids the patent question for walls. Masks keep objects off the walls either way, and colour is corrected per photo, because the phone's lock doesn't fix it ([12 §A][r12-a]).
+8. **The core holds what is costly to add later** (section 3, goal 2; section 8). LightingState, Place's north and location, Room's kind and the outdoor surface types wait for their add-ons.
+9. **MoGe-2 and DA3-metric leave stage 1.** MoGe-2 stays in stage 7, for the camera height of a memory photo.
+10. **The floor coverage is reported.** The shot list has no photos of the floor, though the floor carries the levelling, the camera height, the outline and the door heights. Changes to the list (floor photos, upright photos, the lock's wording) are proposed in [12 §A–B][r12]; the builder reviews them before capturing (28 Nov).
 
 [features]: ../features.md
 [features-built]: ../features.md#built
@@ -503,3 +528,7 @@ Approach A, in three steps. Each piece goes through decide, build, walk through 
 [r11-5]: ../reference/11-where-the-pipeline-runs-research.md#5-terms-and-privacy
 [r11-6]: ../reference/11-where-the-pipeline-runs-research.md#6-recommendation
 [r11-7]: ../reference/11-where-the-pipeline-runs-research.md#7-free-options-for-the-web-app-and-database-added-27-nov-at-the-builders-question
+[r12]: ../reference/12-capture-and-independent-solve-research.md
+[r12-a]: ../reference/12-capture-and-independent-solve-research.md#a-does-locking-exposure-make-photos-consistent
+[plan]: ../plans/2026-11-27-measured-room-step1.md
+[plan-d1]: ../plans/2026-11-27-measured-room-step1.md#d1-what-counts-as-passing-experiment-1-revised-28-nov

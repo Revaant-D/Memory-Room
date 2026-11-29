@@ -232,7 +232,7 @@ html { scroll-behavior: smooth; }
     <span class="chip"><span class="sw sw-hidden"></span>Hidden (nothing could see it)</span>
     <span class="chip"><span class="sw sw-void"></span>Void (not seen yet)</span>
   </div>
-  <p class="note">Nothing here is built, except where a stage says <em>exists today</em>. Numbers come from the research agents (mostly the authors' or vendors' own figures) or are starting guesses, marked as such. Decided on 27 Nov: the person never measures anything; objects start measured (A) and move to C later; furniture moving by itself between versions is the main motion. The four add-ons from 27 Nov (photos, versions, light, outdoor) are researched in <code>10</code>. A reference such as <code>08 §5</code> means section 5 of <code>docs/reference/08-…</code>. In the project, <code>docs/README.md</code> maps every document, and <code>docs/features.md</code> holds the decisions. On the evening of 27 Nov the design document was written (<code>docs/design/2026-11-27-measured-room.md</code>). Where this page and the design disagree, the design wins. Its decisions are in the last section.</p>
+  <p class="note">Nothing here is built, except where a stage says <em>exists today</em>. Numbers come from the research agents (mostly the authors' or vendors' own figures) or are starting guesses, marked as such. Decided on 27 Nov: the person never measures anything; objects start measured (A) and move to C later; furniture moving by itself between versions is the main motion. The four add-ons from 27 Nov (photos, versions, light, outdoor) are researched in <code>10</code>. A reference such as <code>08 §5</code> means section 5 of <code>docs/reference/08-…</code>. In the project, <code>docs/README.md</code> maps every document, and <code>docs/features.md</code> holds the decisions. On the evening of 27 Nov the design document was written (<code>docs/design/2026-11-27-measured-room.md</code>). Where this page and the design disagree, the design wins. Its decisions are in the last section. <strong>Revised 28 Nov</strong> after a review of the whole pipeline, whose recommendations the builder accepted (design §14): the changes are marked <em>Changed 28 Nov</em> in the stages below, and the research behind them is <code>12</code>.</p>
   <nav class="toc" aria-label="Sections">
     <a href="#glance">At a glance</a>
     <a href="#layers">Layers of realism</a>
@@ -309,7 +309,7 @@ html { scroll-behavior: smooth; }
         <!-- first test flag -->
         <path d="M202 148 V176" class="d-arrow-acc"/>
         <text x="210" y="168" class="d-flag d-start">first test: do the</text>
-        <text x="210" y="182" class="d-flag d-start">doubled walls halve?</text>
+        <text x="210" y="182" class="d-flag d-start">walls one layer?</text>
 
         <!-- held-back photos -->
         <rect x="730" y="196" width="170" height="46" rx="8" class="d-box d-dash"/>
@@ -351,7 +351,7 @@ html { scroll-behavior: smooth; }
         <text x="508" y="394" class="d-lbl">new photos, placed with the room held fixed</text>
       </svg>
     </div>
-    <figcaption>Capture photos flow left to right into a room version. Coverage (4) and things (3) feed each other, because the coverage votes find the openings. Five photos are held back and used only to check the surfaces and any generated shapes. Memory photos are placed against the finished room, held fixed. The loop takes corrections and new photos back in and makes a new version.</figcaption>
+    <figcaption>Capture photos flow left to right into a room version. Coverage (4) and things (3) feed each other, because the coverage votes find the openings. <em>Changed 28 Nov:</em> a masks step runs between 1 and 2, so mirrors, windows, doorways and people are left out before the walls are fitted; stage 4's votes run before stage 3, and its gap sorting after. Five photos are held back and used only to check the surfaces and any generated shapes. Memory photos are placed against the finished room, held fixed. The loop takes corrections and new photos back in and makes a new version.</figcaption>
   </figure>
 </section>
 
@@ -491,6 +491,7 @@ html { scroll-behavior: smooth; }
         <div><span class="lbl">Checked by</span><p>Every shot-list item ticked or skipped on purpose; no blurred or mixed-lens photo left.</p></div>
         <div><span class="lbl">Tools</span><p>Pillow for EXIF, OpenCV for blur.</p></div>
         <p class="evidence">Untested: some phone browsers may strip metadata on upload. If the focal length is missing, MapAnything estimates it and the build marks it as estimated.</p>
+        <p class="evidence"><em>Found 28 Nov (<code>12 §A</code>):</em> the lock fixes shutter time and ISO, but not white balance on an iPhone, and not the phone's own local tone mapping, which "is still active even when your exposure is locked" (Apple). So stage 5 corrects colour per photo. Changes to the shot list (photos of the floor, upright photos) are proposed in <code>12 §A–B</code>, for the builder to review.</p>
       </aside>
     </article>
 
@@ -505,9 +506,10 @@ html { scroll-behavior: smooth; }
         <ol class="steps">
           <li><strong>Zoom to pixels.</strong> Focal length in pixels = the 35 mm-equivalent focal length × the image diagonal in pixels ÷ 43.27 mm (the diagonal of a 35 mm frame). With one lens, it is the same for every photo.</li>
           <li><strong>First solve.</strong> MapAnything, Apache weights only, is given those intrinsics. It returns each photo's camera position and direction, a depth for every pixel, and a confidence.</li>
-          <li><strong>Matching.</strong> For photos that look at the same part of the room, judged by step 2's cameras, ALIKED finds features and LightGlue matches them. Matches chain into tracks: one physical point seen in several photos.</li>
+          <li><strong>Matching.</strong> ALIKED finds features and LightGlue matches them, across <strong>every pair of photos</strong> (2,080 pairs for 65 photos, about a minute). Matches chain into tracks: one physical point seen in several photos. <em>Changed 28 Nov:</em> pairs were going to be chosen from step 2's cameras and depth, which skips exactly the pairs that see one wall in two layers.</li>
           <li><strong>Joint re-solve.</strong> COLMAP places the tracks in 3D from step 2's cameras. Bundle adjustment then moves all the cameras together until the tracks agree, using a robust loss so bad matches can't pull the solution.</li>
           <li><strong>Second pass.</strong> MapAnything runs again with the adjusted cameras as input, so every photo's depth agrees with its neighbours'.</li>
+          <li><strong>Depth check</strong> <em>(new, 28 Nov)</em>. Each photo's depth is compared with the triangulated tracks seen from its own camera, and a scale and a shift are fitted per photo. If the photos' scales differ by more than about 3%, their depths disagree on their own, which no camera fix removes; each photo's depth can then be aligned to the tracks before the shell is built.</li>
           <li><strong>Level.</strong> The floor is the lowest large flat layer (exists today: <code>floor_layer</code>, <code>floor_plane</code>), and "up" is its normal. The frame is fixed: floor at 0, metres, gravity up.</li>
           <li><strong>Size, with nobody measuring.</strong> Independent clues each suggest a scale:
             <ul>
@@ -516,15 +518,16 @@ html { scroll-behavior: smooth; }
               <li>MapAnything's own scale, and other metric models, as weak clues.</li>
             </ul>
             They are fused in log scale with a robust weighted median. The country comes from the browser's language and time zone. Only objects seen end to end count, and outliers are dropped. Two independent kinds of clue must agree, or the room is marked "size uncertain". The result is a value and a range, stored separately and never baked into the points.
-            <br><em>Changed in the design (27 Nov):</em> the fusion moves to its own step after stage 3, because doors, beds and counters need stage 3's objects. Stage 1 collects the camera height and the models' clues. Until stage 3 exists, the size is provisional.</li>
+            <br><em>Changed in the design (27 Nov):</em> the fusion moves to its own step after stage 3, because doors, beds and counters need stage 3's objects. Stage 1 collects the camera height and the models' clues. Until stage 3 exists, the size is provisional.
+            <br><em>Changed 28 Nov:</em> as first written, one door outweighed every other clue, and the camera height was the clue thrown out; an 8-ft door read against the 80-in standard gave a room 16.7% off, shown as ±2% and "certain". Now a clue is dropped only when it is far from the <em>other</em> clues, with both uncertainties combined, and two clues that disagree never drop each other. Learned clues (MapAnything's own scale) are reported but never count toward "two kinds agree". Doors are ±5%. The range always reaches every clue used. MoGe-2 and DA3-metric are no longer run here.</li>
         </ol>
       </div>
       <aside>
         <div><span class="lbl">Research</span><p><code>07 §1–2</code> · <code>08 core</code> (doubled walls) · <code>08 §1</code> · <code>09 §A</code> (size)</p></div>
         <div><span class="lbl">In</span><p>Photos and their EXIF.</p></div>
         <div><span class="lbl">Out</span><p><code>cameras.json</code> and <code>dense.npz</code> (both exist today), tracks, and <code>scale.json</code>: every size clue with its source, its ±, and whether it was used or rejected.</p></div>
-        <div><span class="lbl">Checked by</span><p><strong>The first test:</strong> the spread of points about each wall at least halves compared with the first room. Held-back photos land within a median of 10 cm and 5°. Photos that don't fit are listed. For size, the builder tape-checks 6–8 lengths in each of 3–5 rooms before any accuracy is claimed.</p></div>
-        <div><span class="lbl">Tools</span><p>MapAnything (Apache 2.0, <code>map-anything-apache</code>), COLMAP (BSD), LightGlue (Apache 2.0), ALIKED (BSD), and as extra size clues MoGe-2 (MIT) and Depth Anything 3 metric (Apache 2.0). Not SuperPoint (restrictive), Depth Pro (research only) or UniDepth v2 (non-commercial).</p></div>
+        <div><span class="lbl">Checked by</span><p><strong>The first test</strong> <em>(revised 28 Nov)</em>: about each wall, the photos' own points sit within 2 cm of each other; the re-solve's reprojection error is at most 1 px; the held-back photos land within a median of 10 cm and 5°, with a reprojection error of at most 2 px. Each wall's thickness is reported against the first room. Photos that don't fit are listed. For size, the builder tape-checks 6–8 lengths in each of 3–5 rooms before any accuracy is claimed.</p></div>
+        <div><span class="lbl">Tools</span><p>MapAnything (Apache 2.0, <code>map-anything-apache</code>), COLMAP (BSD), LightGlue (Apache 2.0), ALIKED (BSD). Not SuperPoint (restrictive), Depth Pro (research only) or UniDepth v2 (non-commercial). MoGe-2 (MIT) is used in stage 7, not here (28 Nov).</p></div>
         <p class="evidence">In VGGT's paper, bundle adjustment after a feed-forward model raised camera accuracy (AUC@10) from 71.26 to 84.91. On five tape-checked phone scans, learned metric models alone were off by 35–71%, and fusing object-size clues brought the error to 7.7% (METRIC-GS, arXiv 2611.06020). Expected: about ±6–10% on a first build and ±3–5% as clues build up (an agent's synthesis, not measured).</p>
       </aside>
     </article>
@@ -538,9 +541,9 @@ html { scroll-behavior: smooth; }
       </div>
       <div class="stage-body">
         <ol class="steps">
-          <li><strong>Fuse.</strong> All depth becomes one set of points, keeping the confident ones.</li>
+          <li><strong>Fuse.</strong> All depth becomes one set of points, keeping the confident ones. <em>Changed 28 Nov:</em> points under the masks of people, pets, mirrors, windows, glass, screens and open doorways are left out. Those masks come from a new <strong>masks step</strong> between stages 1 and 2: SAM 3, once per photo, prompted with a fixed list of words, the same list stage 3 names things from.</li>
           <li><strong>Find planes:</strong> the floor, the ceiling, and large upright planes at the room's edge. Small flat tops (a bed, a desk) are left for stage 3.</li>
-          <li><strong>A tolerance per wall:</strong> τ = max(3 cm, 3 × the measured scatter about the plane). Each photo's median offset is removed first, which absorbs leftover doubling.</li>
+          <li><strong>A tolerance per wall:</strong> τ = max(3 cm, 3 × the measured scatter about the plane). <em>Changed 28 Nov:</em> no per-photo offset is removed first. Removing it would hide leftover layers while the cameras still disagreed with the shell, so the textures would ghost. Layers left over are reported in the build, and fixed in stage 1.</li>
           <li><strong>One wall per wall.</strong> Parallel planes within τ of each other that overlap are merged.</li>
           <li><strong>Angles.</strong> A corner snaps to 90° only if it measures within a small tolerance (starting guess 2°) and the room card doesn't say otherwise. Angled walls stay angled. About 20% of room layouts in the ZInD dataset have them.</li>
           <li><strong>Candidates.</strong> Where the points are ambiguous, several layouts are scored on the points, plus a penalty for disagreeing with the room card that can be switched off. A hint the photos contradict is flagged, not obeyed.</li>
@@ -561,21 +564,21 @@ html { scroll-behavior: smooth; }
     <article class="stage" id="s3">
       <div class="stage-head">
         <span class="stage-num">3</span><h3>Things</h3>
-        <span class="chip runs">GPU</span>
+        <span class="chip runs">CPU (its masks: GPU)</span>
         <span class="chip st-new">New</span>
       </div>
       <div class="stage-body">
         <ol class="steps">
-          <li><strong>List.</strong> Qwen3-VL-8B names the objects in each photo ("bed", "desk lamp", "macramé wall hanging"). The lists merge into one vocabulary for the room.</li>
-          <li><strong>Mask.</strong> SAM 3 masks every phrase in every photo. SAM 2's automatic masks catch anything nobody named.</li>
+          <li><strong>List.</strong> A fixed household word list ("bed", "desk", "lamp", "wardrobe", …). <em>Changed 28 Nov:</em> Qwen3-VL-8B naming the objects in each photo waits until the fixed list proves too weak on real rooms; "unnamed object" was already an honest answer.</li>
+          <li><strong>Mask.</strong> The masks step (before stage 2) has already run SAM 3 on every word in every photo. <em>Changed 28 Nov:</em> SAM 2's automatic masks wait too; the leftover points (below) already find what nobody named.</li>
           <li><strong>Lift.</strong> Each mask's pixels go into 3D through their depth. Points within τ of a wall are dropped, unless the thing sticks out of the wall.</li>
           <li><strong>Group.</strong> Masks that cover the same 3D points across photos become one object, with a stable id (view consensus, as in MaskClustering).</li>
-          <li><strong>Name, in three tiers:</strong> a phrase SAM 3 confirms across views; else an AI caption of the best crop; else "unnamed object". Unusual things keep their measured shape whatever they are called.</li>
+          <li><strong>Name, in three tiers:</strong> a phrase SAM 3 confirms across views; else an AI caption of the best crop; else "unnamed object". Unusual things keep their measured shape whatever they are called. <em>Changed 28 Nov:</em> the first version has the first and last tiers only, and the person names an unnamed object.</li>
           <li><strong>Support, from contact first.</strong> A bottom within a few cm of the floor means it stands on the floor. A back against a wall with no floor contact means it is mounted. Sitting on another object means it rests on that object. The name decides only when contact can't be seen.</li>
           <li><strong>Fixed or movable</strong>, from a lookup table. Doors, windows, radiators and built-ins are fixed; anything unknown counts as movable. Stage 7 relies on this.</li>
           <li><strong>Box.</strong> Upright, turned to match the nearest wall when it is within a few degrees of it, else along its own long side, and standing on its support.</li>
-          <li><strong>Openings.</strong> Door and window masks plus stage 4's "seen through" votes cut openings into their walls.</li>
-          <li><strong>Phantoms out, nothing deleted.</strong> People and pets are masked before fusion. Depth inside a mirror is replaced by the mirror's plane. Points behind a wall are traced back to their pixels: inside a mirror they are a phantom, inside a window the view outside, inside a doorway the next room. Phantoms are hidden with a reason and can be restored.</li>
+          <li><strong>Openings.</strong> Door and window masks plus stage 4's "seen through" votes cut openings into their walls. (Since 28 Nov the votes run before this stage, so they exist when it needs them.)</li>
+          <li><strong>Phantoms out, nothing deleted.</strong> People and pets are masked before fusion, by the masks step. Depth inside a mirror is replaced by the mirror's plane. Points behind a wall are traced back to their pixels: inside a mirror they are a phantom, inside a window the view outside, inside a doorway the next room. Phantoms are hidden with a reason and can be restored.</li>
           <li><strong>Leftover points.</strong> Noise is dropped. Points within 2.5–3 cm of a surface or object join it. A cluster larger than about 10 cm and seen in 3 or more photos becomes an unnamed object.</li>
         </ol>
         <h4>What happens to things it can't name or can't see well</h4>
@@ -602,7 +605,7 @@ html { scroll-behavior: smooth; }
         <div><span class="lbl">In</span><p>Photos, depth, cameras, the shell.</p></div>
         <div><span class="lbl">Out</span><p><code>objects.json</code>: id, status (object, clutter group, phantom, not an object), name and its tier, material flags, haze signals, support, fixed or movable, box, ±, and links to masks and photos.</p></div>
         <div><span class="lbl">Checked by</span><p>On our room, a hand list of 15–25 objects, at least 5 of them odd. Pass: 80% of the furniture and 50% of the odd items found and correctly supported, under 20% wrong names.</p></div>
-        <div><span class="lbl">Tools</span><p>Qwen3-VL-8B (Apache 2.0; confirm the model card), SAM 3 (SAM License: commercial use allowed, with use limits), SAM 2 (Apache 2.0). Not Qwen2.5-VL-3B (non-commercial).</p></div>
+        <div><span class="lbl">Tools</span><p>SAM 3 (SAM License: commercial use allowed, with use limits), in the masks step. Waiting since 28 Nov: Qwen3-VL-8B (Apache 2.0; confirm the model card) and SAM 2 (Apache 2.0). Not Qwen2.5-VL-3B (non-commercial).</p></div>
         <p class="evidence">Naming rare objects in 3D reaches only about 22–24 AP, even on depth-camera scans. That is why names stay a light layer and shapes come from measurement.</p>
       </aside>
     </article>
@@ -672,7 +675,7 @@ html { scroll-behavior: smooth; }
           <figcaption>One wall from above. Every depth pixel of every photo is a ray that votes on the wall's 2 cm grid. Small gaps (not drawn) are filled by a rule.</figcaption>
         </figure>
         <ol class="steps">
-          <li><strong>Grid.</strong> Every surface gets a 2 cm grid.</li>
+          <li><strong>Grid.</strong> Every surface gets a 2 cm grid. <em>Changed 28 Nov:</em> steps 1–4, the votes, run right after the outline check and before stage 3, so stage 3 can cut openings from them; step 5, the gap sorting, runs after stage 3.</li>
           <li><strong>Votes.</strong> Where a ray meets a surface, it votes. <em>Seen</em>: the depth lands on the surface, within τ. <em>Seen through</em>: the depth lands behind it, which means an opening, glass or a mirror. <em>Blocked</em>: the depth lands in front, so something is in the way. A cell no ray reaches is <em>never in view</em>.</li>
           <li><strong>Counts are kept</strong>, not final labels, so later photos simply add votes.</li>
           <li><strong>Openings.</strong> Door- or window-sized patches of "seen through" votes, confirmed by masks. A mirror looks like an opening, so a "mirror" mask overrides.</li>
@@ -706,7 +709,7 @@ html { scroll-behavior: smooth; }
         <ol class="steps">
           <li><strong>Shell meshes.</strong> Each surface's outline, minus its openings, becomes a mesh.</li>
           <li><strong>Object meshes.</strong> Each object's masked depth from all its photos is fused (TSDF) into a measured mesh, cleaned and clipped to its box. The box stays underneath for collisions and rules.</li>
-          <li><strong>Texture.</strong> mvs-texturing picks the best photo for each face: sharp, close, head-on. It paints a face only from photos that actually see it, so the chair never lands on the wall behind it. It then evens out seams and brightness between photos.</li>
+          <li><strong>Texture.</strong> mvs-texturing picks the best photo for each face: sharp, close, head-on. It paints a face only from photos that actually see it, so the chair never lands on the wall behind it. It then evens out seams and brightness between photos. <em>Changed 28 Nov:</em> for flat walls, projecting the photos onto each plane is weighed against it at this stage's decide step (code the builder can follow end to end, and no patent question). Either way, stage 3's masks keep an object's pixels off the wall behind it, even where its mesh came out too thin. Colour is corrected per photo, one gain per colour channel first and then a smooth correction across each photo if seams remain, because the phone's exposure lock doesn't hold colour or local tone mapping (<code>12 §A</code>).</li>
           <li><strong>Gaps.</strong> Cells filled by a rule take colour from their surroundings (OpenCV inpainting; LaMa's weights aren't cleared for commercial use). Hidden cells get a plain tone. Voids stay unknown.</li>
           <li><strong>Provenance for every texel</strong>, stored as a small mask: seen, filled, generated, stated, hidden.</li>
           <li><strong>Pack for phones.</strong> One glTF for the shell and one per object, KTX2 textures, meshopt, atlases of 2048² or smaller.</li>
@@ -1113,7 +1116,7 @@ Size from 7 clues      ±5%</pre>
     <div class="prose"><p>The ten essentials from 26 Nov, plus five small additions from 27 Nov. Each addition costs little now and a redesign later.</p></div>
   </div>
   <ol class="core">
-    <li><strong>Single walls.</strong> The first test: re-solve all the photos together and check that the doubling at least halves.</li>
+    <li><strong>Single walls.</strong> The first test: re-solve all the photos together and check that the photos' own layers sit within 2 cm of each other, with cameras that agree to the pixel (revised 28 Nov; it was "the doubling at least halves").</li>
     <li><strong>The room as a list of parts</strong> with stable ids, provenance, links to their evidence, and ±.</li>
     <li><strong>All evidence kept:</strong> photos with EXIF, cameras, depth, confidence, masks.</li>
     <li><strong>Versions never overwritten</strong>, and corrections in an edit log kept apart from the AI's output.</li>
@@ -1130,6 +1133,7 @@ Size from 7 clues      ±5%</pre>
     <li><strong>Each object's status</strong> (object, clutter group, phantom, not an object), naming tier, material flags and haze signals. Nothing is deleted, only hidden. <span class="add">new · unknown objects</span></li>
   </ol>
   <p class="muted" style="max-width:72ch">Showing photos more visually needs nothing new: each pin's full camera already exists.</p>
+  <p class="muted" style="max-width:72ch"><em>Changed 28 Nov:</em> the first version builds what would be costly to add later: the raw evidence, the size kept apart, stable part ids with the edit log, and builds never overwritten. Records and fields that only an add-on reads wait for it: the lighting-state record, north and location (item 11), and the zones, outdoor surface types and measuring radius (item 13). The lighting tag, exposure data and mask layers per photo stay, because they can't be recovered later.</p>
 </section>
 
 <!-- ============ DECISIONS ============ -->
@@ -1163,12 +1167,13 @@ Size from 7 clues      ±5%</pre>
     <li><strong>Where it runs: decided.</strong> Modal for every pipeline stage, Cloudflare R2 for photos and room files, and Fly.io's Free plan for the web app and database (researched in <code>11</code>).</li>
     <li><strong>A second capture of the same room: later,</strong> with versions shown properly. The first version's versions are rebuilds of one capture.</li>
     <li><strong>Who writes the code: decided.</strong> Claude writes all of it. You test, come up with ideas and give feedback.</li>
-    <li><strong>Next step:</strong> the design document is written and you approved it on 27 Nov (<code>docs/design/2026-11-27-measured-room.md</code>). Next comes the plan. Nothing gets built before you approve the plan.</li>
+    <li><strong>The pipeline review: accepted, 28 Nov.</strong> The size rule, experiment 1's pass test, matching every pair, the masks step and the new stage order, no per-photo offsets, naming from a fixed word list, the texturing choice and colour correction, and the trimmed core (design §14). The shot list stays as it is until you review the proposed changes in <code>12 §A–B</code>.</li>
+    <li><strong>Next step:</strong> the design document is written and you approved it on 27 Nov (<code>docs/design/2026-11-27-measured-room.md</code>). The plan for step 1 is written and revised (<code>docs/plans/2026-11-27-measured-room-step1.md</code>). Nothing gets built before you approve it.</li>
   </ol>
 </section>
 
 <footer>
-  Memory Room design proposal, 27 Nov 2026; updated that evening with the design conversation's decisions. Research behind it: <code>docs/reference/07-…</code>, <code>08-pipeline-questions-research.md</code>, <code>09-no-measuring-moving-unknown-objects-research.md</code>, <code>10-four-addons-research.md</code> and <code>11-where-the-pipeline-runs-research.md</code>. Most figures are the authors' or vendors' own; starting guesses and illustrative values are marked.
+  Memory Room design proposal, 27 Nov 2026; updated that evening with the design conversation's decisions, and on 28 Nov with the pipeline review's. Research behind it: <code>docs/reference/07-…</code>, <code>08-pipeline-questions-research.md</code>, <code>09-no-measuring-moving-unknown-objects-research.md</code>, <code>10-four-addons-research.md</code> and <code>11-where-the-pipeline-runs-research.md</code>. Most figures are the authors' or vendors' own; starting guesses and illustrative values are marked.
 </footer>
 
 </div>

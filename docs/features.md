@@ -144,14 +144,16 @@ Claude's verdict ([07][r07]): feasible as a **measured room**.
 | 27 Nov | **Where it runs:** Modal for every pipeline stage; Cloudflare R2 for photos and room files; Fly.io's Free plan for the web app and its Postgres. Fly has no spending cap, so its bill is watched by hand. Modal's spend limit is set to $0 out of pocket while building | Builder (Claude recommended Modal and R2; Fly chosen from the free options) | [11][r11] |
 | 27 Nov | **A second capture of the same room comes later**, with versions shown properly and the glide. The first version's versions are rebuilds of one capture; the data is ready for a second capture from the start | Builder (Claude recommended) | [10 §B][r10-b] |
 | 27 Nov | **Claude writes all the code.** The builder tests, comes up with ideas, gives feedback and makes the decisions | Builder | — |
+| 28 Nov | **The pipeline review's recommendations** ([design §14][design-mr-14]): size fusion by leave-one-out, with learned clues never vouching and doors ±5%; experiment 1 judged on absolute numbers (photos' layers within 2 cm, reprojection ≤ 1 px, held-back ≤ 2 px) instead of halving 18 Nov; every pair of photos matched; a depth check and a depth-aligned arm in place of MoGe-2 and DA3-metric in step 1; door ends from rays onto the floor and walls; floor coverage reported (the shot list itself is left for the builder to review, with proposals in [12 §A–B][r12]); an optional second room; a masks step before stage 2, with stage 4 split around stage 3; no per-photo offsets in stage 2; stage 3 naming from a fixed word list with SAM 3 (Qwen3-VL and SAM 2 wait); a texturing choice at stage 5, with masks and per-photo colour correction; the core trimmed to what is costly to add later | Builder ("go ahead with your suggestions"; Claude recommended) | [12][r12], [09 §A][r09-a], [step-1 plan][plan-step1] |
+| 28 Nov | **The step-1 plan is approved.** D1, what passes experiment 1: option A, absolute thresholds on the photos' layers, the reprojection error and the held-back photos. D2, how wall thickness is measured: option A, the middle-80% thickness, reported. **Execution: native**, one session building every task, then one whole-branch review by a fresh reviewer. Building starts in a fresh session. The shot list is still under the builder's review | Builder (Claude recommended A and A) | [step-1 plan][plan-step1] |
 
 ### What the core must hold
 
-Each item costs little now and would mean a redesign later.
+Each item would mean a redesign if added later, except where the table says it waits. Since 28 Nov, records and fields that only an add-on reads wait for that add-on, because adding them is a migration ([design §8][design-mr]).
 
 | # | Core item | Research |
 | --- | --- | --- |
-| 1 | **Single walls.** Re-solve all photos together; the first experiment checks that the doubling at least halves | [08, core][r08-core] |
+| 1 | **Single walls.** Re-solve all photos together; the first experiment checks that the photos' own layers sit within 2 cm of each other (28 Nov; it was "the doubling at least halves") | [08, core][r08-core], [step-1 plan, D1][plan-step1] |
 | 2 | The room as a list of parts with stable ids, provenance (seen / filled by a rule / generated / stated by you / hidden), evidence links and ± | [08, core][r08-core] |
 | 3 | All evidence kept: photos with EXIF, cameras, depth, confidence, masks | [08, core][r08-core] |
 | 4 | Versions never overwritten; corrections in an edit log kept apart from the AI's output | [08, core][r08-core], [08 §8][r08-8] |
@@ -161,9 +163,9 @@ Each item costs little now and would mean a redesign later.
 | 8 | **Pins.** Each pin has a state and an uncertainty: position (m) and direction (°), with what the numbers mean and where they came from. Rotation and field of view can be empty, for approximate pins. A pin also records the image size after EXIF rotation, plus `taken_at`, its precision and its source | [08 §9][r08-9], [10 §A][r10-a] |
 | 9 | The pipeline as a job Django starts | [08, core][r08-core] |
 | 10 | The coverage grid: seen, opening, blocked, never seen | [08 §7][r08-7] |
-| 11 | **Light.** Every capture photo is tagged with its light and keeps its exposure data. A `LightingState` record holds: captured or relit, the conditions, which lamps were on, coverage. One lighting state per texture set, never blended. Also stored: the room's north (from the person), a city-level location, and each photo's time-zone offset | [10 §C][r10-c] |
+| 11 | **Light.** Every capture photo is tagged with its light and keeps its exposure data, and each photo's time-zone offset. **Waits for "times of day and light"** (28 Nov): a `LightingState` record (captured or relit, the conditions, which lamps were on, coverage; one lighting state per texture set, never blended), the room's north and a city-level location | [10 §C][r10-c] |
 | 12 | **Versions.** Part ids are matched across scans, with a "confirmed by the person" flag. Each build records what changed. Two time fields are never mixed: the state's world time and the revision's record time. Meshes are stored by content hash | [09 §B][r09-b], [10 §B][r10-b] |
-| 13 | **Ready for outdoor places:** <br>– zones (indoor, outdoor, covered outdoor), joined through openings <br>– typed surfaces: ground height field, façade, fence, vegetation, sky, backdrop, reflective <br>– a swappable shell stage <br>– mask layers per photo <br>– a measuring radius per zone <br>– provenance that includes "simplified" and "backdrop" | [10 §D][r10-d] |
+| 13 | **Ready for outdoor places:** <br>– a swappable shell stage <br>– mask layers per photo <br>**Waits for "outdoor places"** (28 Nov): <br>– zones (indoor, outdoor, covered outdoor), joined through openings <br>– typed surfaces: ground height field, façade, fence, vegetation, sky, backdrop, reflective <br>– a measuring radius per zone <br>– provenance that includes "simplified" and "backdrop" | [10 §D][r10-d] |
 | 14 | Object poses per version, kept outside the mesh; each object's footprint; meshes cut cleanly at their support | [09 §B][r09-b] |
 | 15 | Each object's status, naming tier, material flags and haze signals. Nothing is deleted, only hidden | [09 §C][r09-c] |
 
@@ -207,7 +209,9 @@ Each item costs little now and would mean a redesign later.
 - [ ] How much of the measured room, if any, goes into 8 Dec. **27 Nov: a separate track, looked at later when needed (builder).**
 - [ ] Outdoor places: whether parked cars are kept or removed, and how far to measure (about 15–20 m is suggested; [10 §D][r10-d]).
 - [ ] Light: whether to ask the person for the room's north (an arrow on the plan) and, once, a city-level location ([10 §C][r10-c]).
-- [ ] mvs-texturing: build it without its research flag, and check its patent note before any commercial use ([10 §C][r10-c]).
+- [ ] mvs-texturing: build it without its research flag, and check its patent note before any commercial use ([10 §C][r10-c]). Since 28 Nov, projecting the photos onto each flat wall is the alternative weighed at stage 5's decide step.
+- [ ] Whether a person's statement of their own height is a statement or measuring; it would sharpen the camera-height clue (28 Nov).
+- [ ] Whether the 18 Nov video's in-camera stabilisation weakens the video arm of experiment 1 (28 Nov, unverified).
 - [ ] Which language model turns words into commands: its licence and cost. Not needed for the first version, whose corrections are taps and pickers ([design §9][design-mr]).
 - [x] Where the GPU stages run. **27 Nov: Modal** (builder), with R2 and Fly.io ([11][r11]).
 - [ ] The exact acceptance tests and thresholds. The starting guesses are in [08][r08] and [09][r09].
@@ -215,7 +219,7 @@ Each item costs little now and would mean a redesign later.
 ### Next steps
 
 1. ~~**The design document**~~: written and approved 27 Nov, [`design/2026-11-27-measured-room.md`][design-mr].
-2. **A plan** (`plans/`), on the new branch `measured-room` (builder, 27 Nov). Then the three steps of approach A ([design §10][design-mr]):
+2. **A plan** (`plans/`), on the new branch `measured-room` (builder, 27 Nov): [`plans/2026-11-27-measured-room-step1.md`][plan-step1], written 27 Nov, revised 28 Nov with the review's recommendations, and approved 28 Nov (D1 A, D2 A, native execution; the shot list still under review). Then the three steps of approach A ([design §10][design-mr]):
    1. The two experiments, on Modal, on the builder's room:
       - the doubled-walls test ([08, core][r08-core]; E3 in [08 §1][r08-1]);
       - the size test, with the builder (never a user) checking 6–8 lengths with a tape ([09 §A][r09-a]).
@@ -223,8 +227,11 @@ Each item costs little now and would mean a redesign later.
    3. Each remaining stage, shown in the app when it works; then the invited people's rooms.
 
 [design-mr]: design/2026-11-27-measured-room.md
+[design-mr-14]: design/2026-11-27-measured-room.md#14-the-review-of-28-nov
+[plan-step1]: plans/2026-11-27-measured-room-step1.md
 [explainer]: design/2026-11-27-measured-room-pipeline.html
 [r11]: reference/11-where-the-pipeline-runs-research.md
+[r12]: reference/12-capture-and-independent-solve-research.md
 [r07]: reference/07-structured-room-from-photos-research.md
 [r07-1]: reference/07-structured-room-from-photos-research.md#1-still-photos-with-a-known-zoom
 [r08]: reference/08-pipeline-questions-research.md

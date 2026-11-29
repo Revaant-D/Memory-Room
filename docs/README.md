@@ -2,7 +2,7 @@
 
 What each document is for, whether it is current, and where new things go. A new session reads this file right after `CLAUDE.md`. `CLAUDE.md` lives only on the builder's machine.
 
-**Last updated:** 27 Nov 2026, evening (the measured room's design and research 11 added).
+**Last updated:** 28 Nov 2026 (the pipeline review: the design, the step-1 plan and the explainer revised; research 12 added).
 
 ## Start here, by task
 
@@ -41,8 +41,9 @@ What each document is for, whether it is current, and where new things go. A new
 | [`../ai/README.md`](../ai/README.md) | The Colab notebook and the AI code it loads |
 | [`design/2026-11-16-first-draft.md`](design/2026-11-16-first-draft.md) | The design of the app as first built; §6 is the data model. Code comments point here |
 | [`design/2026-11-18-dollhouse-site.md`](design/2026-11-18-dollhouse-site.md) | The design of the site's look, as built |
-| [`design/2026-11-27-measured-room.md`](design/2026-11-27-measured-room.md) | **The design of the measured room's first version**: intent, who it is for, goals, constraints, approaches, the stages, what is stored, the pages, the order of work, risks, and Claude's calls. Approved by the builder on 27 Nov |
-| [`design/2026-11-27-measured-room-pipeline.html`](design/2026-11-27-measured-room-pipeline.html) | Explainer of the measured room: the stages, the layers of realism, the features, the open decisions. Published at https://claude.ai/artifact/TA5puuGYxgCX2hM3T6qPYg (updated 27 Nov evening). The older link, https://claude.ai/artifact/7qp5zU59KC7Bd7FZ9MTN94, shows the version from before the design conversation |
+| [`design/2026-11-27-measured-room.md`](design/2026-11-27-measured-room.md) | **The design of the measured room's first version**: intent, who it is for, goals, constraints, approaches, the stages, what is stored, the pages, the order of work, risks, and Claude's calls. Approved by the builder on 27 Nov; revised 28 Nov with the pipeline review's recommendations, which the builder accepted (its §14) |
+| [`plans/2026-11-27-measured-room-step1.md`](plans/2026-11-27-measured-room-step1.md) | **The plan for step 1 of the measured room**: the capture, experiment 1 (doubled walls), experiment 2 (size) and the stage timings, all on Modal; the builder's tasks; decisions D1 and D2; steps 2 and 3 as milestones. Written 27 Nov; revised 28 Nov (its "What changed on 28 Nov"); approved 28 Nov (D1 A, D2 A, native execution). The shot list is unchanged until the builder reviews the proposals in research 12 |
+| [`design/2026-11-27-measured-room-pipeline.html`](design/2026-11-27-measured-room-pipeline.html) | Explainer of the measured room: the stages, the layers of realism, the features, the open decisions. Published at https://claude.ai/artifact/TA5puuGYxgCX2hM3T6qPYg (updated 27 Nov evening; the local file has the 28 Nov changes, marked "Changed 28 Nov"). The older link, https://claude.ai/artifact/7qp5zU59KC7Bd7FZ9MTN94, shows the version from before the design conversation |
 | [`reference/assignment.md`](reference/assignment.md) | The class brief, condensed |
 
 ### Research (`reference/`)
@@ -56,6 +57,7 @@ What each document is for, whether it is current, and where new things go. A new
 | [`09-no-measuring-moving-unknown-objects-research.md`](reference/09-no-measuring-moving-unknown-objects-research.md) | Size without measuring; moving furniture, by the person and between versions; unnamed and hazy objects | Current |
 | [`10-four-addons-research.md`](reference/10-four-addons-research.md) | The four add-ons of 27 Nov: photos shown more visually, versions shown properly, times of day and light, outdoor places | Current |
 | [`11-where-the-pipeline-runs-research.md`](reference/11-where-the-pipeline-runs-research.md) | Where the measured room runs: GPU hosts, GPU memory and time per stage, cost, the web host and storage, terms and privacy (§1–6); free web and database options (§7) | Current |
+| [`12-capture-and-independent-solve-research.md`](reference/12-capture-and-independent-solve-research.md) | Three questions from the 28 Nov pipeline review: what the exposure lock really fixes (§A); which lens and which way up, and MapAnything's one-shape rule (§B); pycolmap's global and incremental mappers as an independent solve (§C) | Current. Its shot-list proposals are for the builder to review |
 | `T0-…pdf`, `T5-…pdf` | Earlier technical research, as PDFs | Background |
 | [`stage1.py`](reference/stage1.py), `reconstruct_colab.ipynb` | The first reconstruction code, only ever run on synthetic rooms. `ai/` replaced it | Background; code comments point here |
 
@@ -75,6 +77,9 @@ Read only the section you need.
 | Topic | Section |
 | --- | --- |
 | Photos instead of video; the known zoom | [07 §1](reference/07-structured-room-from-photos-research.md#1-still-photos-with-a-known-zoom) |
+| What the exposure lock fixes; phones' own processing; colour correction | [12 §A](reference/12-capture-and-independent-solve-research.md#a-does-locking-exposure-make-photos-consistent) |
+| Lens and orientation; MapAnything's one-shape rule; photos of the floor | [12 §B](reference/12-capture-and-independent-solve-research.md#b-which-lens-and-which-way-up) |
+| An independent camera solve (pycolmap's global and incremental mappers); comparing two solves | [12 §C](reference/12-capture-and-independent-solve-research.md#c-a-second-independent-camera-solve) |
 | The room's size, with nobody measuring | [09 §A](reference/09-no-measuring-moving-unknown-objects-research.md#a-size-from-photos-alone) (07 §2 is superseded) |
 | Doubled walls; re-solving all photos together | [08, "Across all nine"](reference/08-pipeline-questions-research.md#across-all-nine-what-the-core-design-must-hold), [08 §1](reference/08-pipeline-questions-research.md#1-correcting-the-room-from-new-photos-that-dont-line-up) |
 | Walls, floor, ceiling by rules; tolerances | [07 §3](reference/07-structured-room-from-photos-research.md#3-recognise-the-parts-and-build-by-rules), [08 §7](reference/08-pipeline-questions-research.md#7-the-void-for-large-gaps-only) (τ) |
