@@ -12,6 +12,36 @@
 
 **Written 27 Nov 2026; revised 28 Nov after a review of the whole pipeline. Status: approved by the builder on 28 Nov**, with D1 and D2 as option A and native execution. On 28 Nov the builder also accepted the review's recommendations ("go ahead with your suggestions"), and they are written in below. **Still open: the shot list (B3)**, which the builder is reviewing against the proposals in [12 §A–B](../reference/12-capture-and-independent-solve-research.md). It is needed only before the capture, so Tasks 1–14 don't wait for it. Building starts in a fresh session.
 
+**Built 28 Nov: Tasks 1–13** (commit `b90ab54`), then one fresh reviewer checked the whole branch. **Next: Task 14**, which needs B1 and B2. What changed while building is in "While building (28 Nov)" below.
+
+### While building (28 Nov)
+
+Every choice made while building, with its reason and its cost if wrong, is in the build ledger, `.superpowers/sdd/2026-11-27-measured-room-step1/progress.md` (on the builder's laptop only). The ones that change behaviour:
+
+| Change | Why | Where |
+| --- | --- | --- |
+| Task 7's tests compare the re-solve with the truth carried into the starting cameras' frame; thresholds unchanged | Call 6 brings the result back by a Sim3 fitted on the noisy starting cameras, so even an exact solve is 0.002 of the camera spread and 0.1° off the raw truth (a scratch run: exact after a Sim3 onto the truth) | `test_stage1_resolve.py` |
+| The first triangulation accepts up to 64 px and 5° off; then the 4 px drop and a second bundle adjustment | COLMAP's 4 px and 2° kept 10 of 400 points when the starting cameras were 1° off | `resolve.py` |
+| Wall lines are refitted away from the corners; extents use every point; the floor coverage leaves out a 10 cm rim | One fit tilted 4 m walls 0.4° and moved them 1 cm; walls' own bottoms counted as floor | `walls.py` |
+| A photo of another shape than most (a 16:9 among 4:3) is flagged and not usable | MapAnything crops every photo to one shape | `photos.py` |
+| The depth check: the robust fit repeats until it settles; the depth is read between four pixels (inverse depth, exact on a plane); keypoints go to the view by MapAnything's resize and crop, not by its predicted intrinsics; the spread is judged on photos whose scale is well determined | The plan's single refit failed its own test; the nearest pixel gave 0.5% scale errors; the model's output intrinsics come from its predicted rays; head-on photos can't tell scale from shift | `depth_check.py`, `mapanything_views.py` |
+| Each pass records how far the model's intrinsics are from those it was given (`K_view_gap`), and a GPU step refuses to run without a GPU | The smoke run measures the first; the second stops a CPU fallback billed as an L4 | `pipeline.py` |
+| `pipeline.py` holds every step and a laptop rehearsal runs the whole chain against a stand-in; `modal_app.py` only wraps it, and has a 13th function, `report` | The paid smoke run is no longer the first test of the chain | `pipeline.py`, `test_stage1_pipeline.py`, `modal_app.py` |
+| Pins: Python 3.12, torch 2.14.1 (what the 18 Nov run used with MapAnything `3d10cf7`), torchvision 0.29.1, LightGlue `5a650c4`, kornia 0.9.2, pycolmap 4.2.1 | Read on build day, each with its licence | `pins.py` |
+
+**Open for the builder:** D1's camera test (`features.md`, Open questions).
+
+**Known limits.** The depth check also measures the re-solve's own tracks: with cameras bunched in the middle of the room the rehearsal read a false 4.7% "disagreement", with the shot list's corners under 1%. Deferred small fixes:
+- later steps recompute each solve's names instead of freezing pass1's (a change fails loudly);
+- pass1's "before" figures include photos that don't fit;
+- a mark on such a photo says "photo not in this solve";
+- "only N tracks" counts usable tracks only;
+- the video's independent solve keeps MapAnything's own focal length;
+- the cost table counts GPU seconds only;
+- matplotlib is unpinned in the image;
+- `_K_from_views` approximates the crop;
+- our intrinsics are half a pixel off MapAnything's convention (0.13 view px).
+
 ### What changed on 28 Nov, and why
 
 | Change | Why | Where |

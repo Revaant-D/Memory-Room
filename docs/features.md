@@ -215,11 +215,13 @@ Each item would mean a redesign if added later, except where the table says it w
 - [ ] Which language model turns words into commands: its licence and cost. Not needed for the first version, whose corrections are taps and pickers ([design §9][design-mr]).
 - [x] Where the GPU stages run. **27 Nov: Modal** (builder), with R2 and Fly.io ([11][r11]).
 - [ ] The exact acceptance tests and thresholds. The starting guesses are in [08][r08] and [09][r09].
+- [ ] **D1's camera test (raised by the final code review, 28 Nov; needed before Task 15).** The re-solve's mean reprojection error must be at most 1.0 px at the prepared size (2,048 px). The keypoints are found at 1,600 px, so their own noise is scaled ×1.28, and part of the error measured is keypoint noise rather than cameras that disagree. Options: **A** keep it (≤ 1.0 px at 2,048 px); **B, recommended,** judge at the scale the keypoints were found (≤ 1.0 px at 1,600 px, which is 1.28 px at 2,048), at no extra cost; **C** find the keypoints at 2,048 px (a few more GPU seconds; whether ALIKED does better at that size is unverified). The median error is now reported beside the mean. See the plan's "While building (28 Nov)".
 
 ### Next steps
 
 1. ~~**The design document**~~: written and approved 27 Nov, [`design/2026-11-27-measured-room.md`][design-mr].
 2. **A plan** (`plans/`), on the new branch `measured-room` (builder, 27 Nov): [`plans/2026-11-27-measured-room-step1.md`][plan-step1], written 27 Nov, revised 28 Nov with the review's recommendations, and approved 28 Nov (D1 A, D2 A, native execution; the shot list still under review). Then the three steps of approach A ([design §10][design-mr]):
+   **28 Nov: Tasks 1–13 are built** (`ai/stage1/`, commit `b90ab54`; 289 AI tests pass, Django's 281 unchanged), and checked by one fresh reviewer. Nothing has run on Modal yet. Next is Task 14, the smoke run, which needs the builder's Modal setup (B1) and the 18 Nov video (B2). The build's choices are in the plan's "While building (28 Nov)".
    1. The two experiments, on Modal, on the builder's room:
       - the doubled-walls test ([08, core][r08-core]; E3 in [08 §1][r08-1]);
       - the size test, with the builder (never a user) checking 6–8 lengths with a tape ([09 §A][r09-a]).
