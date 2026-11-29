@@ -1,5 +1,7 @@
 # Memory Room
 
+> **Changes needed (28 Nov):** the test counts below are from 18 Nov. The AI tests are now 289 (`ai/stage1/` added on branch `measured-room`); say so, and point to `ai/stage1/`, when `measured-room` is merged.
+
 Film a room once on your phone. It becomes a 3D room you can turn and zoom around, and the photos you took in that room show up where they were taken.
 
 A Django web app for INFO 490, Project 2, by Revaant Daga. **This is the first draft (18 Nov 2026).** The write-up for the draft (product scope, AI plan and evidence, progress and roadmap) is [`FIRST_DRAFT.md`](FIRST_DRAFT.md).

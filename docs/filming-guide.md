@@ -1,5 +1,7 @@
 # How to film a room for Memory Room
 
+> **Changes needed (28 Nov):** this guide is for the old video app only. The measured room uses photos (the step-1 plan's B3 shot list); a photo guide replaces this when the measured room's capture is built. Keep it while the 8 Dec app exists.
+
 Written 17 Nov 2026 for the first real run, on a Galaxy S23 FE. The 3D room is built from about 60 frames picked from your video, so the video has to show every part of the room, sharply, from several positions. Later this becomes the in-app "how to film" guide (`docs/features.md`).
 
 Filming takes about 15 minutes, including setting up and the placement-test photos.

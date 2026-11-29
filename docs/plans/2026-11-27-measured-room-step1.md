@@ -1,5 +1,7 @@
 # The measured room, step 1: two experiments on Modal — Implementation Plan
 
+> **Changes still needed (28 Nov):** B3, the shot list, waits for the builder's yes to research 12's proposals (upright photos at 1×, floor photos). After Task 19 this plan moves to `archive/plans/`.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. **The builder chose native execution (28 Nov):** one session implements every task itself, then one fresh reviewer, on the most capable model, checks the whole branch. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Find out, on the builder's own room, whether re-solving all the photos together gives single walls, and how well size clues from photos alone match a tape, with every stage that exists timed on Modal.
@@ -29,7 +31,9 @@ Every choice made while building, with its reason and its cost if wrong, is in t
 | `pipeline.py` holds every step and a laptop rehearsal runs the whole chain against a stand-in; `modal_app.py` only wraps it, and has a 13th function, `report` | The paid smoke run is no longer the first test of the chain | `pipeline.py`, `test_stage1_pipeline.py`, `modal_app.py` |
 | Pins: Python 3.12, torch 2.14.1 (what the 18 Nov run used with MapAnything `3d10cf7`), torchvision 0.29.1, LightGlue `5a650c4`, kornia 0.9.2, pycolmap 4.2.1 | Read on build day, each with its licence | `pins.py` |
 
-**Open for the builder:** D1's camera test (`features.md`, Open questions).
+**Photos only, decided 28 Nov by the builder.** The 18 Nov video is not used: no `video-60` solve and no B2. The smoke run uses 4 of the builder's photos through the photo path (Task 14). The stored 18 Nov room stays as a reported comparison. The code keeps its video path (`frames`, `video-60`), unused.
+
+**D1's camera test, decided 28 Nov by the builder: option C.** ALIKED finds keypoints at the prepared photos' full 2,048 px (`matching.extract_features`, `long_side=2048`; Task 6 said 1,600), so the 1.0 px test isn't scaled-up keypoint noise. The extra GPU time is an estimate of seconds per solve; Task 17 times it.
 
 **Known limits.** The depth check also measures the re-solve's own tracks: with cameras bunched in the middle of the room the rehearsal read a false 4.7% "disagreement", with the shot list's corners under 1%. Deferred small fixes:
 - later steps recompute each solve's names instead of freezing pass1's (a change fails loudly);
@@ -189,7 +193,7 @@ These are inputs the spec implies but no ordinary test would meet, most likely f
 | | When | What |
 | --- | --- | --- |
 | **B1. Set up Modal** | Before Task 14 | 1. Sign up at modal.com (the Starter plan) and add a card. 2. On the Usage & Billing page, set the spend limit to **$0 out of pocket**. 3. In this terminal, type `! & "$env:TEMP\ai-venv\Scripts\modal.exe" setup`. It signs this laptop in through your browser and saves the token in your user folder (`.modal.toml`), outside the repository. 4. Tell Claude; Claude creates the two Volumes |
-| **B2. Find the 18 Nov video** | Before Task 14 (the smoke run uses 4 of its frames) | Download the room video used on 18 Nov (Google Drive, `My Drive/MemoryRoom/`) into `~\MemoryRoom\step1\video\`. Check that `room-20261118-1342-relevelled` is still in Downloads. If the video is gone, Claude uses the frames inside that room folder instead; they are smaller (518 px), and the results say so |
+| ~~**B2. Find the 18 Nov video**~~ | **Dropped 28 Nov: photos only (builder)** | Download the room video used on 18 Nov (Google Drive, `My Drive/MemoryRoom/`) into `~\MemoryRoom\step1\video\`. Check that `room-20261118-1342-relevelled` is still in Downloads. If the video is gone, Claude uses the frames inside that room folder instead; they are smaller (518 px), and the results say so |
 | **B3. Capture your room** | Any time before Task 15 | The shot list below |
 | **B3b. A second room (optional)** | Any time before Task 15 | If it's easy: the same shot list in another room (the kitchen, a hallway), with its own 5 held-back photos. No tape. It is used for experiment 1 only. Put the photos in `~\MemoryRoom\step1\originals\room2\capture\` and `…\room2\held\` |
 | **B4. Check the photo report** | After Claude prepares the photos | Claude lists any flagged photo. Retake flagged ones from the same spot |
@@ -232,9 +236,9 @@ Claude makes the two files for you to fill in (Task 16).
 ## The order of work
 
 ```
- laptop, no accounts:  Tasks 1–12 (code and tests)        builder: B1, B2, B3, B3b (any time)
- Modal:                Task 13 (the app) ─▶ Task 14 (smoke run)          needs B1, B2
- experiment 1:         Task 15 (video, photos, held-back, walls,         needs B2, B3, B4, B6
+ laptop, no accounts:  Tasks 1–12 (code and tests)        builder: B1, B3, B3b (any time)
+ Modal:                Task 13 (the app) ─▶ Task 14 (smoke run)          needs B1, and 4 photos (B3)
+ experiment 1:         Task 15 (photos, held-back, walls,                needs B3, B4, B6
                                 second room if taken)                    (B3b optional)
  experiment 2:         Task 16 (tape truth, clues, 20/40/60)             needs B5, B7
  timing:               Task 17 (L4 numbers, one L40S solve, cost)        then B8
@@ -1251,7 +1255,7 @@ def test_second_room_solves_keep_its_held_back_out(self):
 **Files:** none new; fixes go where they belong, each with a test where the fix is in pure code.
 
 - [ ] **Step 1: Create the Volumes.** Run `modal volume create memory-room-step1` and `modal volume create memory-room-weights`. Expected: both appear in `modal volume list`.
-- [ ] **Step 2: Upload 4 frames for the smoke run.** Run `python -m stage1 frames` on the 18 Nov video (B2), keep 4 evenly spaced frames, and `modal volume put` them to `/inputs/smoke/`.
+- [ ] **Step 2: Upload 4 photos for the smoke run** (changed 28 Nov: photos only). Prepare 4 overlapping photos from the capture (or 4 test photos taken with the shot list's settings) with `python -m stage1 prepare`, and upload them with their `photos.json` to `/inputs/photos/`. Run `solve --name photos-60` on them, so the smoke run goes through the photo path, EXIF intrinsics and the camera clue included. Afterwards remove `/solves/photos-60` and `/inputs/photos` before Task 15's real upload.
 - [ ] **Step 3: Run it.** Run, from `ai/`: `& $env:TEMP\ai-venv\Scripts\modal.exe run -m stage1.modal_app::smoke`.
   Expected: the first image build takes a while (record how long). Then one line per step with `ok`, seconds and GPU GB. `pass1` gives 4 cameras and `dense.npz` with 4 views. `match` matches all 6 pairs. `resolve` writes stats, with an error per image. `pass2` writes `pose_drift`, and `depth_check` writes a row per frame (with 4 frames, some may read "only N tracks").
 - [ ] **Step 4: Fix what the first run shows.** The expected suspects are: MapAnything's view keys, LightGlue's pixel convention, and the keypoint-to-view-pixel mapping in `depth_check`. Rerun until every step reads `ok`. Reruns resume, so only the broken step runs again.
@@ -1260,14 +1264,14 @@ def test_second_room_solves_keep_its_held_back_out(self):
 
 ---
 
-### Task 15: Experiment 1 (needs B2, B3, B4 and B6)
+### Task 15: Experiment 1 (needs B3, B4 and B6)
 
-- [ ] **Step 1: Prepare the video frames.** Run `python -m stage1 frames --video <the 18 Nov video> --out ~\MemoryRoom\step1\frames`. Expected: 60 frames, the same count as the 18 Nov room's `frames/`.
+- [ ] ~~**Step 1: Prepare the video frames.**~~ Dropped 28 Nov: photos only (builder). The stored 18 Nov room is still uploaded in step 3, as a reported comparison that needs nothing from the builder.
 - [ ] **Step 2: Prepare the photos.** Run `python -m stage1 prepare --capture ~\MemoryRoom\step1\originals\capture --held ~\MemoryRoom\step1\originals\held --out ~\MemoryRoom\step1\prepared`. Expected: a table with no unusable photo. The builder retakes any flagged photo (B4), and prepare runs again. If the builder took the second room (B3b), prepare it the same way into `~\MemoryRoom\step1\prepared-room2`.
 - [ ] **Step 3: Upload.** `modal volume put` the frames to `/inputs/frames`, the prepared photos to `/inputs/photos` (and the second room's to `/inputs/room2`), and the stored 18 Nov room's `points.ply` and `room.json` to `/inputs/first-room/`.
-- [ ] **Step 4: Run the solves.** In order: `solve --name video-60`, `solve --name photos-60`, `solve --name photos-65`, then `heldback` and `first_room`. With the second room: `solve --name room2-60`, `solve --name room2-65` and `heldback --room room2`. Expected: every step `ok`. `resolve` lists any photos that don't fit. `depth_check` prints its summary.
-- [ ] **Step 5: The builder chooses the walls (B6).** Download the `walls.png` pictures (first room, video-60, photos-60, and room2-60 if it exists) to `~\MemoryRoom\step1\pictures\`. The builder names the walls that count, and Claude writes `/inputs/walls.json`.
-- [ ] **Step 6: Run `experiment1`.** Expected: `/results/experiment1.json` and a printed table. Per chosen wall: the layer spread and the D2 thickness, for the photos' first pass, second pass and aligned arm; the thickness for the first room and the video before and after. Then the re-solve's reprojection error; the independent solve's agreement with it; the held-back distances, angles and reprojection errors; the depth summary; the floor coverage; and the drift of the second pass. The same for the second room, labelled in MapAnything's metres. Until s\* exists (Task 16, step 4), the photos' figures are in MapAnything's metres and labelled so. The verdict waits for s\*.
+- [ ] **Step 4: Run the solves.** In order: `solve --name photos-60`, `solve --name photos-65`, then `heldback` and `first_room`. With the second room: `solve --name room2-60`, `solve --name room2-65` and `heldback --room room2`. Expected: every step `ok`. `resolve` lists any photos that don't fit. `depth_check` prints its summary.
+- [ ] **Step 5: The builder chooses the walls (B6).** Download the `walls.png` pictures (first room, photos-60, and room2-60 if it exists) to `~\MemoryRoom\step1\pictures\`. The builder names the walls that count, and Claude writes `/inputs/walls.json`.
+- [ ] **Step 6: Run `experiment1`.** Expected: `/results/experiment1.json` and a printed table. Per chosen wall: the layer spread and the D2 thickness, for the photos' first pass, second pass and aligned arm; the thickness for the first room. Then the re-solve's reprojection error; the independent solve's agreement with it; the held-back distances, angles and reprojection errors; the depth summary; the floor coverage; and the drift of the second pass. The same for the second room, labelled in MapAnything's metres. Until s\* exists (Task 16, step 4), the photos' figures are in MapAnything's metres and labelled so. The verdict waits for s\*.
 
 ---
 

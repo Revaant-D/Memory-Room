@@ -106,9 +106,12 @@ def _extractor_and_matcher(max_keypoints: int):
     return _models["extractor"], _models["matcher"], device
 
 
-def extract_features(image_paths: list[Path], *, long_side: int = 1600, max_keypoints: int = 4096
+def extract_features(image_paths: list[Path], *, long_side: int = 2048, max_keypoints: int = 4096
                      ) -> tuple[Features, dict[str, np.ndarray], dict[str, tuple[int, int]]]:
     """ALIKED on each image, resized to `long_side` for extraction. GPU.
+
+    2,048 px, the prepared photos' own size (the builder's D1 choice C, 28 Nov): keypoints are found
+    where the reprojection error is measured, not on a 1,600 px copy whose noise is scaled x1.28.
 
     Returns (keypoints in COLMAP pixels on the prepared image, descriptors, image sizes).
     LightGlue's Extractor.extract resizes, and scales the keypoints back to the
@@ -154,7 +157,7 @@ def match_features(features: Features, descriptors: dict[str, np.ndarray], sizes
     return matches
 
 
-def extract_and_match(image_paths: list[Path], pairs: list[tuple[str, str]], *, long_side: int = 1600,
+def extract_and_match(image_paths: list[Path], pairs: list[tuple[str, str]], *, long_side: int = 2048,
                       max_keypoints: int = 4096) -> tuple[Features, Matches]:
     """ALIKED(max_num_keypoints) + LightGlue(features="aliked") on the given pairs. GPU."""
     features, descriptors, sizes = extract_features(image_paths, long_side=long_side, max_keypoints=max_keypoints)

@@ -1,5 +1,7 @@
 # Memory Room: the measured room, first version
 
+> **Changes needed (28 Nov):** step 1 now uses photos only, not the 18 Nov video; D1's camera test is option C (keypoints at 2,048 px); the shot list may change (B3, research 12). See the step-1 plan's "While building (28 Nov)" and `features.md`, Decisions.
+
 **Written 27 Nov 2026. Status: approved by the builder on 27 Nov 2026; revised 28 Nov after a review of the whole pipeline, whose recommendations the builder accepted (section 14).** Nothing in it is built. The plan for step 1 is [`plans/2026-11-27-measured-room-step1.md`](../plans/2026-11-27-measured-room-step1.md). It turns the measured-room section of [`features.md`][features] and the pipeline explainer ([`2026-11-27-measured-room-pipeline.html`][explainer]) into one design a builder can plan from.
 
 How to read it:

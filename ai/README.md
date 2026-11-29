@@ -1,5 +1,7 @@
 # ai/: building the 3D room
 
+> **Changes needed (28 Nov):** a `stage1/` section (step-1 plan, Task 19): its tests, `prepare`, `mark`, the Modal commands. The AI tests are now 289 (109 here plus 180 for `stage1/`), and `requirements.txt` adds pycolmap, modal and pillow-heif.
+
 The AI part of Memory Room, kept apart from the Django app. Django does not import anything here yet; for the first draft the room is built in Google Colab and its result is brought into the app afterwards.
 
 **Status, 18 Nov 2026:** written and rehearsed; **first real run on 18 Nov at 13:42 UTC** on a Colab T4 (`room-20261118-1342`). The model ran cleanly, but the levelling step took the bed top for the floor. That was fixed the same day, and the room was corrected on the laptop with `python -m roompipe relevel` (see "Changes after the first real run").

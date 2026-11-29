@@ -1,5 +1,7 @@
 # prebuilt/ : work done ahead, waiting for the builder
 
+> **Changes needed (28 Nov):** remove `prebuilt/` on the 8 Dec track (the builder's call; it duplicates app code, gap 6.4 in `docs/features.md`).
+
 > **Archive.** Everything the app uses from here has been copied into `ai/`, `rooms/` and `static/viewer/`; the app loads nothing from this folder. It is kept as a record of the work built ahead on 16 Nov 2026.
 
 **Read this first if you are a new Claude session.** Then read `CLAUDE.md` as usual.

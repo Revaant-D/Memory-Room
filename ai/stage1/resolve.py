@@ -271,7 +271,7 @@ def joint_resolve(names, image_wh: tuple[int, int], K_init, cam2world_init, feat
         "observations_dropped": int(dropped),
         "mean_error_px_before": before,
         "mean_error_px_after": _mean(errors),
-        # Reported beside D1's mean: keypoints found at 1,600 px carry their own noise x1.28 at 2,048 px.
+        # Reported beside D1's mean (the final review, 28 Nov).
         "median_error_px_after": _median(errors),
         "error_px_by_image": by_image,
         "pairs_given": len(pairs),

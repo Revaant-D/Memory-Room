@@ -1,5 +1,7 @@
 # Memory Room: system map
 
+> **Changes needed (28 Nov):** add Piece 11, stage 1 (`ai/stage1/`), after the step-1 plan's Task 19 walk-through: what it does, how one solve flows, every decision and why, and the known gaps (the plan's "While building (28 Nov)").
+
 What has been built, where it lives, how a request moves through it, and why each decision was made. One section per piece. Each section is added when its piece is built, so anything described here exists and has been run.
 
 **Last updated:** 18 Nov 2026: the Dollhouse look (piece 10), which replaces piece 9's page; before that chunk 5 (photos, piece 7), the room import (piece 8) and the 3D room page (piece 9).
