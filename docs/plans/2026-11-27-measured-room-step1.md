@@ -1,6 +1,6 @@
 # The measured room, step 1: two experiments on Modal — Implementation Plan
 
-> **Changes still needed (28 Nov):** B3, the shot list, waits for the builder's yes to research 12's proposals (upright photos at 1×, floor photos). After Task 19 this plan moves to `archive/plans/`.
+> **Changes still needed (28 Nov):** after Task 19 this plan moves to `archive/plans/`. (B3, the shot list, was settled on 28 Nov: upright at 1×, with floor photos, and the walls taken in one pass around the room from about 1.5 m.)
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. **The builder chose native execution (28 Nov):** one session implements every task itself, then one fresh reviewer, on the most capable model, checks the whole branch. Steps use checkbox (`- [ ]`) syntax for tracking.
 
@@ -12,9 +12,9 @@
 
 **Spec:** [`docs/design/2026-11-27-measured-room.md`](../design/2026-11-27-measured-room.md), section 10, "Step 1". Stage 1's step-by-step detail is in the [explainer, stage 1](../design/2026-11-27-measured-room-pipeline.html#s1). The research is [08 §1](../reference/08-pipeline-questions-research.md#1-correcting-the-room-from-new-photos-that-dont-line-up) (E1, E3), [09 §A, "Smallest test"](../reference/09-no-measuring-moving-unknown-objects-research.md#a-size-from-photos-alone), and [11 §2](../reference/11-where-the-pipeline-runs-research.md#2-gpu-memory-and-time-per-stage) and [§6](../reference/11-where-the-pipeline-runs-research.md#6-recommendation). The code it builds on is described in [`system-map.md`, piece 6](../system-map.md#piece-6-building-the-room-colab-notebook) and [`ai/README.md`](../../ai/README.md).
 
-**Written 27 Nov 2026; revised 28 Nov after a review of the whole pipeline. Status: approved by the builder on 28 Nov**, with D1 and D2 as option A and native execution. On 28 Nov the builder also accepted the review's recommendations ("go ahead with your suggestions"), and they are written in below. **Still open: the shot list (B3)**, which the builder is reviewing against the proposals in [12 §A–B](../reference/12-capture-and-independent-solve-research.md). It is needed only before the capture, so Tasks 1–14 don't wait for it. Building starts in a fresh session.
+**Written 27 Nov 2026; revised 28 Nov after a review of the whole pipeline. Status: approved by the builder on 28 Nov**, with D1 and D2 as option A and native execution. On 28 Nov the builder also accepted the review's recommendations ("go ahead with your suggestions"), and they are written in below. **The shot list (B3) was settled by the builder on 28 Nov**, from the proposals in [12 §A–B](../reference/12-capture-and-independent-solve-research.md) and the builder's own pass around the room. Building starts in a fresh session.
 
-**Built 28 Nov: Tasks 1–13** (commit `b90ab54`), then one fresh reviewer checked the whole branch. **Next: Task 14**, which needs B1 and B2. What changed while building is in "While building (28 Nov)" below.
+**Built 28 Nov: Tasks 1–13** (commit `b90ab54`), then one fresh reviewer checked the whole branch. **Next: Task 14**, which needs B1 and 4 of the builder's photos (B2 was dropped). What changed while building is in "While building (28 Nov)" below.
 
 ### While building (28 Nov)
 
@@ -206,25 +206,38 @@ These are inputs the spec implies but no ordinary test would meet, most likely f
 
 ### B3. The shot list for step 1
 
-This list serves the two experiments. The product's shot list is decided in step 2.
+This list serves the two experiments. The product's shot list is decided in step 2. **Changed 28 Nov, the builder's choice:** research 12's proposals ([§A–B](../reference/12-capture-and-independent-solve-research.md)): every photo upright at 1×, and floor photos added. **Changed again 28 Nov, the builder's own pass:** the walls are taken in one pass around the room, square-on from about 1.5 m, turning each corner in a curve. It replaces "Walls" and "The rest". The reasons for the numbers are under the list.
+
+**Before you start:** charge the phone, wipe the lens, and make room for about 70 photos. Switch the lights on as usual, and keep them the same until you finish. Nobody in the room, and nothing moved (doors included) during the capture.
 
 **Phone settings:**
-- The phone's own camera app, in Photo mode (not Portrait). The **1× lens**, flash off.
-- Hold the phone **sideways (landscape)** for every photo.
-- **Lock focus and exposure once, at the start.** Point at a wall 2–3 m away, then press and hold until "AE/AF LOCK" shows (iPhone), or use your camera app's lock (Android). Keep it locked for the whole set. If the lock is lost, lock again the same way.
-- Stand for every photo. Lights as they usually are, nobody in the room, nothing moved during the capture.
+- The phone's own camera app, in **Photo** mode (not Portrait). Tap **1×** and never pinch-zoom. Aspect **4:3** (not 16:9 or square). Flash off. Night mode off (if the moon icon turns yellow, tap it off, or add light).
+- iPhone: Settings → Camera → **Photographic Styles: Standard**, and **Grid** on. Settings → Photos → Transfer to Mac or PC: **Keep Originals**. Samsung: Scene optimiser off.
+- **Lock focus and exposure once, at the start.** Point at a plain wall 2–3 m away, not a window or a lamp. iPhone: press and hold until **AE/AF LOCK** shows. Pixel: tap, then tap Lock. Samsung: press and hold. Don't touch the screen again: take every photo with the **volume button**. If the lock is lost, lock again on the same wall.
+- Hold the phone **upright** for every photo. Never mix upright and sideways.
+- Stand still for each photo. Let each photo overlap the last by about two thirds. Don't stand in the middle turning on the spot.
 
-**About 60 photos, in this order:**
-1. **Corners (12):** stand in each corner and take three photos across the room: to the left, the middle, and the right.
-2. **Walls (16):** from the middle of the room, sweep each wall left to right in 4 photos, each overlapping the last by about two thirds.
-3. **Doors (6):** each door whole, top to bottom, from 2–3 spots.
-4. **The bed (4):** the whole mattress, end to end, from 2–3 spots.
-5. **Ceiling (4):** from the middle, tilted up, facing each wall in turn.
-6. **The rest (about 18):** walk slowly around the middle of the room, facing outward, one photo per step.
+**About 65 photos:**
+1. **The pass around the room (about 35 for a 3 × 4 m room):**
+   - Face a wall square-on, about **1.5 m** from it (1.4 m at the least; further is fine). Hold the phone at eye height, aimed slightly down, so the floor line is just inside the bottom of the frame and the height of a door's top (about 2 m) is inside the top. The ceiling line doesn't need to be in these.
+   - Take a photo, then step right about **a third of your distance** from the wall (0.5 m at 1.5 m). Carry on to the end of the wall.
+   - At the end of the wall, turn toward the next wall, **15–20° per photo**, walking round the corner in a curve so you stay about as far from the corner as you were (about 4 photos per corner). Don't turn on one spot. Stop when you face the next wall square-on, at the same distance.
+   - Carry on round the whole room. Where furniture is in the way, stand behind it and take the wall above it.
+2. **Corners (8):** in each corner, 2 photos across the room, about 20° apart.
+3. **Floor (8):** from each corner, about 40° down toward the opposite corner (4); one at each door's threshold and one on each side of the bed (4). Never straight down at bare floor; keep a skirting board or a furniture leg in the frame.
+4. **Doors (6):** each door whole, threshold included, from at least 1.5 m, from 2–3 spots.
+5. **The bed (4):** the whole mattress, end to end, from 2–3 spots.
+6. **Ceiling (4):** from each corner, about 40° up toward the opposite corner, each with the top of a wall in it.
 
-**Then 5 more, from 5 spots you haven't stood on, facing anywhere.** These are the held-back photos: never used to build, only to check.
+**Why these numbers:**
+- **1.5 m:** the walls are found and measured between 1.0 and 2.0 m above the floor (`walls.py`, `heights=(1.0, 2.0)`), and the floor carries the levelling. So a wall photo needs the floor line and the wall up to 2 m, not the ceiling. An upright 1× photo is about 67° tall: from eye height (1.5 m), the floor line and 2 m both fit from about 1.4 m back. The ceiling and the tops of the walls come from the ceiling and corner photos.
+- **A third of the distance:** an upright 1× photo is about as wide as you are far from the wall (53° across), so a step of a third keeps about 70% overlap, which capture guides ask for ([12 §B](../reference/12-capture-and-independent-solve-research.md#b-which-lens-and-which-way-up)).
+- **15–20° turns, with a step:** a 15–20° turn keeps 62–72% of a 53°-wide photo; 30° would keep about 45%. Turning on one spot gives pairs with no baseline, which Pix4D's indoor test found "unsatisfactory" (12 §B).
+- **About 65 in all:** every pair is matched, about 2,100 pairs for 65 photos. The matching refuses more than 100 photos in one solve (`all_pairs`), and the 65-photo solve includes the 5 held-back ones, so keep the total under about 90.
 
-**Copy the originals to the laptop.** Use a USB cable (on an iPhone: the Windows Photos app, Import; or File Explorer, Apple iPhone, DCIM). Don't use WhatsApp, email or a messaging app, because they remove the focal length. Put the 60 in `~\MemoryRoom\step1\originals\capture\` and the 5 in `~\MemoryRoom\step1\originals\held\`. HEIC or JPEG are both fine.
+**Then 5 more, from 5 spots you haven't stood on, facing anywhere,** with the same settings and still upright. These are the held-back photos: never used to build, only to check.
+
+**Copy the originals to the laptop.** Use a USB cable (on an iPhone: the Windows Photos app, Import; or File Explorer, Apple iPhone, DCIM). Don't use WhatsApp, email or a messaging app, because they remove the focal length. Don't edit, crop or rotate any photo. Put the 60 in `~\MemoryRoom\step1\originals\capture\` and the 5 in `~\MemoryRoom\step1\originals\held\`. HEIC or JPEG are both fine.
 
 ### B5. Tape lengths and statements
 
