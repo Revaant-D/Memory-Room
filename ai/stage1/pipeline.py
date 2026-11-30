@@ -34,7 +34,7 @@ from roomgeom.pointsfile import read_ply
 
 from .cameras import align_cameras, frame_intrinsics, intrinsics, move_poses, pose_errors
 from .depth_check import aligned_points, depth_summary, depth_vs_tracks
-from .mapanything_views import intrinsics_gap, load_pass, pose_drift, save_pass
+from .mapanything_views import given_view_K, intrinsics_gap, load_pass, pose_drift, save_pass
 from .marks import item_lengths
 from .matching import load_descriptors, load_features, save_descriptors, save_features
 from .pairs import all_pairs, cross_pairs
@@ -422,8 +422,11 @@ def size_step(root, solve):
         marks = _read(root_ / "inputs" / "marks.json")["marks"]
         priors = load_priors()
         walls_json = _read(d / "level_walls" / "walls.json")
-        lengths, rejected = item_lengths(marks, load_pass(d / "pass2"), to_room_of(walls_json),
-                                         walls_from(walls_json))
+        p2 = load_pass(d / "pass2")
+        view_wh = tuple(np.shape(p2.points[0])[1::-1])
+        room_K = np.asarray(load_resolve(root_, solve).K, float)
+        K_rays = np.stack([given_view_K(room_K, tuple(np.asarray(wh).tolist()), view_wh) for wh in p2.image_size])
+        lengths, rejected = item_lengths(marks, p2, to_room_of(walls_json), walls_from(walls_json), K_rays=K_rays)
 
         taped = [r for r in tape["lengths"] if r.get("cm") is not None]
         tape_rows = [{"id": r["id"], "where": r.get("where", ""), "cm": r["cm"],

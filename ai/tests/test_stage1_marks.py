@@ -156,6 +156,24 @@ class MarksTest(unittest.TestCase):
         self.assertEqual(rejected, [])
         self.assertAlmostEqual(lengths["door-1"][0], 2.1, places=9)
 
+    def test_door_rays_are_the_cameras_not_the_models(self):
+        # 30 Nov: the model's own field of view was about 21% wider than the camera's. The same door as
+        # above, with the pass carrying a model K that is too wide: given the camera's K, still 2.1 m.
+        def to_room(x):
+            x = np.atleast_2d(x)
+            return np.c_[x[:, 2], -x[:, 0], -x[:, 1] + 1.5]
+
+        wall = Wall(id=0, normal_xy=np.array([1.0, 0]), offset=2.0, extent=(-5.0, 5.0), n_points=1000)
+        p = tiny_pass()
+        p.mask[:] = True
+        p.K_view = np.array([[[16.0, 0, 8.0], [0, 16.0, 6.0], [0, 0, 1]]])  # replaced, not written into:
+        # tiny_pass's K_view is a view of the module's K_VIEW
+        marks = [{"item": "door-1", "end": "top", "photo": "a.jpg", "u": 8, "v": 0},
+                 {"item": "door-1", "end": "bottom", "photo": "a.jpg", "u": 8, "v": 11}]
+        lengths, rejected = item_lengths(marks, p, to_room, walls=[wall], K_rays=K_VIEW[None])
+        self.assertEqual(rejected, [])
+        self.assertAlmostEqual(lengths["door-1"][0], 2.1, places=9)
+
 
 class SessionTest(unittest.TestCase):
     def setUp(self):

@@ -110,10 +110,14 @@ def length(a: np.ndarray, b: np.ndarray, how: str) -> float:
     raise ValueError(f"how must be '3d', 'up' or 'flat', not {how!r}")
 
 
-def item_lengths(marks: list[dict], p, to_room: Callable, walls: list[Wall]
+def item_lengths(marks: list[dict], p, to_room: Callable, walls: list[Wall], K_rays=None
                  ) -> tuple[dict[str, list[float]], list[dict]]:
     """(item -> lengths, rejections). A photo holding both of an item's ends gives one length; an
-    item with no such photo gives one length from its first two ends. A rejected mark is never read as zero."""
+    item with no such photo gives one length from its first two ends. A rejected mark is never read as zero.
+
+    K_rays (one 3 x 3 per view, in the view's pixels) are the cameras' own intrinsics for door rays;
+    without them the pass's K_view is used, which is the model's own and was about 21% too wide on
+    the builder's room (30 Nov)."""
     index = {name: i for i, name in enumerate(p.names)}
     ends: dict[str, list[tuple[str, str, np.ndarray]]] = {}
     rejected = []
@@ -132,7 +136,7 @@ def item_lengths(marks: list[dict], p, to_room: Callable, walls: list[Wall]
             reject(m, "outside the picture")
             continue
         if kind_of(m["item"]) == "door":
-            origin, d = ray_through(u, v, p.K_view[i], p.cam2world[i], to_room)
+            origin, d = ray_through(u, v, (p.K_view if K_rays is None else K_rays)[i], p.cam2world[i], to_room)
             point = door_end(m["end"], origin, d, walls)
             if point is None:
                 reject(m, "the ray meets no floor or wall")
