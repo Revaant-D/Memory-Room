@@ -75,7 +75,47 @@ def _fit_line(xy):
     return n / np.linalg.norm(n), float(n @ c)
 
 
-def _ransac_line(xy, band, rng, tries=400):
+def _runs(t: np.ndarray, gap: float, bin_size: float = 0.05, dense: float = 0.1) -> list[tuple[float, float, int]]:
+    """Where points lie along a line, as runs: (start, end, count) each.
+
+    The line is cut in `bin_size` bins; a bin counts when it holds at least `dense` of a busy bin's
+    points (the 90th percentile of the bins that hold any), so scattered points between walls don't
+    join them into one run. Runs break where counted bins are more than `gap` apart.
+    """
+    t = np.asarray(t, float)
+    if len(t) == 0:
+        return []
+    k = np.floor(t / bin_size).astype(np.int64)
+    k0 = int(k.min())
+    counts = np.bincount(k - k0)
+    bar = max(1.0, dense * float(np.percentile(counts[counts > 0], 90)))
+    dense_bins = np.flatnonzero(counts >= bar)
+    if len(dense_bins) == 0:
+        return []
+    jumps = np.flatnonzero((np.diff(dense_bins) - 1) * bin_size > gap)
+    edges = np.r_[0, jumps + 1, len(dense_bins)]
+    out = []
+    for a, b in zip(edges[:-1], edges[1:]):
+        first, last = int(dense_bins[a]), int(dense_bins[b - 1])
+        out.append(((first + k0) * bin_size, (last + k0 + 1) * bin_size, int(counts[first:last + 1].sum())))
+    return out
+
+
+def _span_holding(t: np.ndarray, span: tuple[float, float], gap: float) -> tuple[float, float]:
+    """The stretch of the runs of `t` (split at gaps over `gap`) that overlap `span`; `span` if none do."""
+    held = [(a, b) for a, b, _ in _runs(t, gap) if b >= span[0] and a <= span[1]]
+    if not held:
+        return span
+    return min(a for a, _ in held), max(b for _, b in held)
+
+
+def _ransac_line(xy, band, rng, tries=400, gap=0.5):
+    """The line whose longest unbroken run of points within `band` holds the most points.
+
+    Scoring only the longest run (no two neighbours more than `gap` apart along the line) means a line
+    across the room, which meets several walls in short stretches, loses to a wall seen along its length
+    (the builder's room, 30 Nov). Returns ((normal, offset, (start, end) of that run), its count).
+    """
     best, best_count = None, 0
     n_pts = len(xy)
     for _ in range(tries):
@@ -85,9 +125,12 @@ def _ransac_line(xy, band, rng, tries=400):
         if length < 0.2:
             continue
         n = np.array([-d[1], d[0]]) / length
-        count = int((np.abs(xy @ n - n @ xy[i]) < band).sum())
+        near = np.abs(xy @ n - n @ xy[i]) < band
+        if near.sum() <= best_count:  # the longest run can't beat the best
+            continue
+        start, end, count = max(_runs(xy[near] @ _tangent(n), gap), key=lambda r: r[2])
         if count > best_count:
-            best, best_count = (n, float(n @ xy[i])), count
+            best, best_count = (n, float(n @ xy[i]), (start, end)), count
     return best, best_count
 
 
@@ -112,14 +155,18 @@ def _refine_line(xy, n, off, band, rounds=3, end_trim=0.30):
     return n, off
 
 
-def find_walls(room_points, *, heights=(1.0, 2.0), find_band=0.15, max_walls=8, min_share=0.03, merge_deg=10.0,
-               merge_offset=0.30, seed=0) -> list[Wall]:
+def find_walls(room_points, *, heights=(1.0, 2.0), find_band=0.15, score_band=0.05, run_gap=0.5, extent_gap=1.0,
+               max_walls=10, min_share=0.03, merge_deg=10.0, merge_offset=0.30, seed=0) -> list[Wall]:
     """Walls as lines found one after another by RANSAC in the top view of the points between `heights`.
 
-    Lines within merge_deg and merge_offset of each other merge. Each wall's
-    offset is the median signed distance of the points within 0.30 of its line,
-    away from its ends (corners would pull it). Ids go round the room's middle,
-    starting from +x.
+    A line is scored on its longest unbroken run of points within `score_band` (no gap over `run_gap`),
+    so lines across the room lose to walls; then the points within `find_band` of that run are its own.
+    Lines within merge_deg and merge_offset of each other, whose runs are within `extent_gap` along
+    them, merge (two layers of one wall). A wall's extent is the stretch of points on its line that
+    holds its own run, gaps up to `extent_gap` (a door) included: a wall that meets this one's line
+    further on is not part of it. Each wall's offset is the median signed distance of the points
+    within 0.30 of it, away from its ends (corners would pull it). Ids go round the room's middle,
+    starting from +x. (Scoring, extents and merging by runs: 30 Nov, after the builder's room.)
     """
     rng = np.random.default_rng(seed)
     xy_all = _band(np.asarray(room_points, float), heights)[:, :2]
@@ -127,17 +174,23 @@ def find_walls(room_points, *, heights=(1.0, 2.0), find_band=0.15, max_walls=8, 
         return []
     middle = xy_all.mean(0)
     remaining = xy_all
-    found = []  # (normal, offset, inlier points)
+    found = []  # (normal, offset, its own points)
     for _ in range(max_walls):
         if len(remaining) < max(10, min_share * len(xy_all)):
             break
-        line, count = _ransac_line(remaining, find_band, rng)
+        line, count = _ransac_line(remaining, score_band, rng, gap=run_gap)
         if line is None or count < min_share * len(xy_all):
             break
-        n, off = _refine_line(remaining, *line, find_band)
-        near = np.abs(remaining @ n - off) < find_band
-        found.append([n, off, remaining[near]])
-        remaining = remaining[~near]
+        n0, off0, span = line
+        along = remaining @ _tangent(n0)
+        in_span = (along >= span[0] - find_band) & (along <= span[1] + find_band)
+        n, off = _refine_line(remaining[in_span], n0, off0, find_band)
+        along = remaining @ _tangent(n)
+        on_line = np.abs(remaining @ n - off) < find_band
+        lo, hi = _span_holding(along[on_line], span, run_gap)
+        own = on_line & (along >= lo - find_band) & (along <= hi + find_band)
+        found.append([n, off, remaining[own]])
+        remaining = remaining[~own]
 
     # Merge lines that are the same wall (two layers far apart can come out as two lines).
     merged = []
@@ -146,6 +199,10 @@ def find_walls(room_points, *, heights=(1.0, 2.0), find_band=0.15, max_walls=8, 
         for m in merged:
             sign = np.sign(m[0] @ n) or 1.0
             if abs(m[0] @ n) >= cos_merge and abs(m[1] - sign * off) <= merge_offset:
+                t = _tangent(m[0])
+                a, b = m[2] @ t, pts @ t
+                if b.min() - a.max() > extent_gap or a.min() - b.max() > extent_gap:
+                    continue  # the same line further on: another wall (the far side of an alcove's opening)
                 m[2] = np.concatenate([m[2], pts])
                 m[0], m[1] = _refine_line(m[2], m[0], m[1], find_band + merge_offset)
                 break
@@ -153,19 +210,38 @@ def find_walls(room_points, *, heights=(1.0, 2.0), find_band=0.15, max_walls=8, 
             merged.append([n, off, pts])
 
     walls = []
-    for n, off, _ in merged:
+    for n, off, own_pts in merged:
         if n @ middle - off > 0:  # make the normal point away from the middle
             n, off = -n, -off
         t = _tangent(n)
         d_all = xy_all @ n - off
         t_all = xy_all @ t
-        # The extent from every point on the line, not only those left when it was found.
-        lo, hi = np.percentile(t_all[np.abs(d_all) < find_band], [0.5, 99.5])
-        near = np.abs(d_all) <= 0.30
+        # The extent from every point on the line, not only those left when it was found, but only the
+        # stretch that holds the wall's own points.
+        on_line = np.abs(d_all) < find_band
+        own_t = own_pts @ t
+        lo, hi = _span_holding(t_all[on_line], (float(own_t.min()), float(own_t.max())), extent_gap)
+        held = on_line & (t_all >= lo) & (t_all <= hi)
+        lo, hi = np.percentile(t_all[held], [0.5, 99.5])
+        near = (np.abs(d_all) <= 0.30) & (t_all >= lo) & (t_all <= hi)
         inside = near & (t_all >= lo + 0.30) & (t_all <= hi - 0.30)
         use = inside if inside.sum() >= 50 else near
         off = off + float(np.median(d_all[use]))
         walls.append((n, off, (float(lo), float(hi)), int(near.sum())))
+
+    # Each offset again, now that every wall is known, without the points at its corners with the others.
+    known = [Wall(id=i, normal_xy=n, offset=float(off), extent=ext, n_points=k)
+             for i, (n, off, ext, k) in enumerate(walls)]
+    redone = []
+    for i, (n, off, (lo, hi), k) in enumerate(walls):
+        d_all = xy_all @ n - off
+        t_all = xy_all @ _tangent(n)
+        inside = (np.abs(d_all) <= 0.30) & (t_all >= lo + 0.30) & (t_all <= hi - 0.30)
+        inside[inside] &= _not_at_corners(xy_all[inside], n, [w for w in known if w.id != i], 0.30)
+        if inside.sum() >= 50:
+            off = off + float(np.median(d_all[inside]))
+        redone.append((n, off, (lo, hi), k))
+    walls = redone
 
     def angle(w):
         n, off, (lo, hi), _ = w
@@ -179,21 +255,43 @@ def find_walls(room_points, *, heights=(1.0, 2.0), find_band=0.15, max_walls=8, 
             for i, (n, off, ext, k) in enumerate(walls)]
 
 
-def _near_wall(points, wall, band, heights, end_trim):
-    """Signed distances of the points near a wall, between heights, away from its ends."""
+CORNER_DEG = 30.0  # another wall meeting this one at more than this makes a corner
+
+
+def _not_at_corners(xy, wall_n, others, band):
+    """Points that aren't within `band` of another wall meeting this one (inside that wall's extent).
+
+    A corner at a wall's end is trimmed with its ends; a corner inside its extent (a partition, the
+    sides of an alcove whose opening is bridged) isn't, and its points belong to the other wall.
+    """
+    keep = np.ones(len(xy), bool)
+    for o in others:
+        no = np.asarray(o.normal_xy, float)
+        if abs(no @ wall_n) > np.cos(np.radians(90.0 - CORNER_DEG)):
+            continue  # about parallel: not a corner
+        along = xy @ _tangent(no)
+        keep &= ~((np.abs(xy @ no - o.offset) <= band) & (along >= o.extent[0] - band) & (along <= o.extent[1] + band))
+    return keep
+
+
+def _near_wall(points, wall, band, heights, end_trim, others=()):
+    """Signed distances of the points near a wall, between heights, away from its ends and its corners."""
     p = _band(np.asarray(points, float), heights)
     n = np.asarray(wall.normal_xy, float)
     d = p[:, :2] @ n - wall.offset
     t = p[:, :2] @ _tangent(n)
     lo, hi = wall.extent
     keep = (np.abs(d) <= band) & (t >= lo + end_trim) & (t <= hi - end_trim)
+    if len(others):
+        keep[keep] &= _not_at_corners(p[keep, :2], n, others, band)
     return d[keep]
 
 
-def thickness(room_points, wall: Wall, *, band=0.30, heights=(1.0, 2.0), end_trim=0.30) -> float | None:
+def thickness(room_points, wall: Wall, *, band=0.30, heights=(1.0, 2.0), end_trim=0.30, others=()) -> float | None:
     """D2, option A: the width that holds the middle 80% of the points near the wall
-    (the 90th minus the 10th percentile of their signed distances). None under 200 points."""
-    d = _near_wall(room_points, wall, band, heights, end_trim)
+    (the 90th minus the 10th percentile of their signed distances). None under 200 points.
+    `others` are the room's other walls; points at their corners with this one are left out."""
+    d = _near_wall(room_points, wall, band, heights, end_trim, others)
     if len(d) < 200:
         return None
     p10, p90 = np.percentile(d, [10, 90])
@@ -205,7 +303,8 @@ def measure(walls: list[Wall], before_points, after_points, scale_before: float 
     """Per wall: its thickness before and after, in metres via the scales, and after ÷ before."""
     rows = []
     for w in walls:
-        b, a = thickness(before_points, w), thickness(after_points, w)
+        others = [o for o in walls if o.id != w.id]
+        b, a = thickness(before_points, w, others=others), thickness(after_points, w, others=others)
         b = b * scale_before if b is not None else None
         a = a * scale_after if a is not None else None
         rows.append({"id": w.id, "before_m": b, "after_m": a,
@@ -214,7 +313,7 @@ def measure(walls: list[Wall], before_points, after_points, scale_before: float 
 
 
 def layer_spread(view_points: list[np.ndarray], wall: Wall, *, band=0.30, heights=(1.0, 2.0), end_trim=0.30,
-                 least=200) -> float | None:
+                 least=200, others=()) -> float | None:
     """D1's layer test: how far apart the photos' own layers sit about one wall.
 
     For each photo with at least `least` points near the wall (as `thickness`
@@ -223,7 +322,7 @@ def layer_spread(view_points: list[np.ndarray], wall: Wall, *, band=0.30, height
     """
     medians = []
     for pts in view_points:
-        d = _near_wall(pts, wall, band, heights, end_trim)
+        d = _near_wall(pts, wall, band, heights, end_trim, others)
         if len(d) >= least:
             medians.append(float(np.median(d)))
     if len(medians) < 3:
@@ -232,18 +331,19 @@ def layer_spread(view_points: list[np.ndarray], wall: Wall, *, band=0.30, height
     return float(p90 - p10)
 
 
-def _photos_counted(view_points, wall, least=200, **kw):
+def _photos_counted(view_points, wall, least=200, others=(), **kw):
     return sum(len(_near_wall(p, wall, kw.get("band", 0.30), kw.get("heights", (1.0, 2.0)),
-                              kw.get("end_trim", 0.30))) >= least for p in view_points)
+                              kw.get("end_trim", 0.30), others)) >= least for p in view_points)
 
 
 def measure_layers(walls: list[Wall], view_points: list[np.ndarray], scale: float = 1.0) -> list[dict]:
     """Per wall: its layer spread in metres via the scale, and how many photos counted."""
     rows = []
     for w in walls:
-        spread = layer_spread(view_points, w)
+        others = [o for o in walls if o.id != w.id]
+        spread = layer_spread(view_points, w, others=others)
         rows.append({"id": w.id, "layer_m": spread * scale if spread is not None else None,
-                     "photos": int(_photos_counted(view_points, w))})
+                     "photos": int(_photos_counted(view_points, w, others=others))})
     return rows
 
 

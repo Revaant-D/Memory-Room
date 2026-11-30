@@ -229,6 +229,19 @@ class DepthCheckTest(unittest.TestCase):
         rows = depth_vs_tracks(p2, room)
         np.testing.assert_allclose(aligned_points(p2, room, rows)[0][p2.mask[0]], truth[0][p2.mask[0]], atol=1e-6)
 
+    def test_aligned_points_lie_on_the_resolved_cameras_rays_not_the_models(self):
+        # The model's own field of view can be wider than the camera's (30 Nov: about 21% on the builder's
+        # room). Its depth here is right, so laid along the re-solved camera's rays the points are exact.
+        p2, room, truth = scene()
+        K_pred = K_SMALL.copy()
+        K_pred[0, 0] = K_pred[1, 1] = 40.0
+        c2w = p2.cam2world[0]
+        depth = camera_depth(p2.points[0], c2w)
+        p2.points[0] = ((rays(K_pred) * depth[..., None]).reshape(-1, 3) @ c2w[:3, :3].T + c2w[:3, 3]).reshape(H, W, 3)
+        p2.K_view[0] = K_pred
+        rows = depth_vs_tracks(p2, room)
+        np.testing.assert_allclose(aligned_points(p2, room, rows)[0], truth[0], atol=1e-6)
+
     def test_a_photo_without_a_fit_keeps_its_depth_moved_into_the_resolve(self):
         move = (1.2, rot_z(10), np.array([1.0, 0.5, 0]))
         p2, room, truth = scene(n_views=3, scale=1.05, shift=0.02, room_move=move, few=("v2",))

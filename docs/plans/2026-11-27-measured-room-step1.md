@@ -14,7 +14,26 @@
 
 **Written 27 Nov 2026; revised 28 Nov after a review of the whole pipeline. Status: approved by the builder on 28 Nov**, with D1 and D2 as option A and native execution. On 28 Nov the builder also accepted the review's recommendations ("go ahead with your suggestions"), and they are written in below. **The shot list (B3) was settled by the builder on 28 Nov**, from the proposals in [12 §A–B](../reference/12-capture-and-independent-solve-research.md) and the builder's own pass around the room. Building starts in a fresh session.
 
-**Built 28 Nov: Tasks 1–13** (commit `b90ab54`), then one fresh reviewer checked the whole branch. **Next: Task 14**, which needs B1 and 4 of the builder's photos (B2 was dropped). What changed while building is in "While building (28 Nov)" below.
+**Built 28 Nov: Tasks 1–13** (commit `b90ab54`), then one fresh reviewer checked the whole branch. **Run 30 Nov:**
+- Task 14, the smoke run;
+- Task 15 up to B6;
+- Task 16, steps 1–2;
+- Task 17, steps 1–3.
+
+**Next:** the builder's B6 (the walls), B5 (tape), B7 (marks) and B8 (the bill). What changed while building is in "While building (28 Nov)", and while running in "While running (30 Nov)", below.
+
+### While running (30 Nov)
+
+Every figure and ruling is in the build ledger (on the builder's laptop only). The changes:
+
+| Change | Why | Where |
+| --- | --- | --- |
+| The smoke run is `solve --name photos-60` on 4 of the builder's photos, not `smoke` | `smoke` still read video frames from `/inputs/smoke/`, the video path that photos-only dropped | Task 14 |
+| **The wall finder:** a line is scored on its longest unbroken, dense run of points, and a wall's extent is the stretch of its line that holds its own points. Points at a corner with another wall are left out of thickness, layer spread and the wall's offset | On the builder's room, lines across the room were found as walls and short real walls were missed. A wall's extent ran on to walls meeting its line further along, whose points entered its measures: a clean 2.6 cm wall read 17.3 cm in a test | `walls.py`, 4 new tests |
+| **The aligned arm** lays each photo's corrected depth along the re-solved camera's rays, not the model's own | The model's field of view came out about 21% wider than the camera's, so its rays spread the points sideways; the plan's call 17 means the camera's rays | `depth_check.py`, 1 new test |
+| The held-back photos were taken about 7 h after the capture, after things in the room changed. All 5 are used, and the results say so | The builder aimed them at unchanged areas and allowed leaving them out. The rule was set before any result | Task 15, Task 18 |
+| No retakes (B4). 37 photos carry warnings only: the exposure lock didn't hold on the phone, and plain walls score as "may be blurred" | Both are warnings; 100% crops show sharp walls | Task 15 |
+| `prices.json`'s "CPU" is one CPU step's whole container (8 cores and 32 GiB) | The timings table prices a CPU step with that one figure | Task 17 |
 
 ### While building (28 Nov)
 

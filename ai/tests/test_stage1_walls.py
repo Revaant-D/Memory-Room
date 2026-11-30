@@ -56,12 +56,55 @@ def box_room(sigma=0.01, doubled_wall=None, furniture=False, floor_share=1.0, se
     return np.concatenate(parts)
 
 
+# The builder's room has this shape (30 Nov): a main room with an alcove off one side.
+ALCOVE_SEGMENTS = (((0.0, 0.0), (1.7, 0.0)), ((1.7, 0.0), (1.7, -1.4)), ((1.7, -1.4), (3.0, -1.4)),
+                   ((3.0, -1.4), (3.0, 0.0)), ((3.0, 0.0), (4.2, 0.0)), ((4.2, 0.0), (4.2, 2.6)),
+                   ((4.2, 2.6), (0.0, 2.6)), ((0.0, 2.6), (0.0, 0.0)))
+
+
+# A 4 x 2.6 room with a partition meeting the wall y = 0 in its middle, at x = 2.
+T_SEGMENTS = (((0.0, 0.0), (4.0, 0.0)), ((2.0, 0.0), (2.0, -1.4)), ((4.0, 0.0), (4.0, 2.6)),
+              ((4.0, 2.6), (0.0, 2.6)), ((0.0, 2.6), (0.0, 0.0)))
+
+
+def alcove_room(sigma=0.01, layers=0.0, clutter=0, seed=0):
+    """Walls only, 2.5 m high, every 2 cm: a 4.2 x 2.6 room with a 1.3 x 1.4 alcove below y = 0.
+
+    `layers` puts each wall in two layers that far apart, as photos that disagree do;
+    `clutter` scatters that many points 1-2 m up inside the main room (shelves, a lamp, a poster's edge).
+    """
+    return segment_room(ALCOVE_SEGMENTS, sigma, layers, clutter, seed)
+
+
+def segment_room(segments, sigma=0.01, layers=0.0, clutter=0, seed=0):
+    """Walls along the given segments, as alcove_room describes."""
+    rng = np.random.default_rng(seed)
+    parts = []
+    for a, b in segments:
+        a, b = np.array(a), np.array(b)
+        length = np.hypot(*(b - a))
+        along = (b - a) / length
+        normal = np.array([-along[1], along[0]])
+        T, Z = _grid(np.arange(0, length + 1e-9, STEP), np.arange(0, 2.5 + 1e-9, STEP))
+        for off in ((-layers / 2, layers / 2) if layers else (0.0,)):
+            across = off + rng.normal(0, sigma, len(T))
+            parts.append(np.c_[a + np.outer(T, along) + np.outer(across, normal), Z])
+    if clutter:
+        parts.append(np.c_[rng.uniform(0.3, 3.9, clutter), rng.uniform(0.3, 2.3, clutter), rng.uniform(1, 2, clutter)])
+    return np.concatenate(parts)
+
+
 def wall_at(walls, which):
     """The wall nearest the plane x = 0 ("x0") or y = 0 ("y0")."""
     axis = 0 if which[0] == "x" else 1
     value = float(which[1:])
     along = [w for w in walls if abs(w.normal_xy[axis]) > 0.9]
     return min(along, key=lambda w: abs(w.offset / w.normal_xy[axis] - value))
+
+
+def _tangent_of(n):
+    """The direction along a wall whose normal is n, as stage1.walls takes it."""
+    return np.array([-n[1], n[0]])
 
 
 def views_of(points, wall, offsets, seed=0):
@@ -156,6 +199,50 @@ class WallsTest(unittest.TestCase):
         rows = {r["id"]: r for r in measure_layers(walls, views_of(pts, w, offsets=[-0.05, 0.05] * 6), scale=2.0)}
         self.assertAlmostEqual(rows[w.id]["layer_m"], 0.2, delta=0.01)
         self.assertEqual(rows[w.id]["photos"], 12)
+
+    def test_an_alcove_room_with_doubled_walls_gives_only_its_walls(self):
+        # On the builder's room (30 Nov) lines across the room were found as walls, and short real walls were
+        # missed: a line scored on every point within 15 cm of it crossed several doubled walls.
+        pts = alcove_room(sigma=0.02, layers=0.16, clutter=3000)
+        walls = find_walls(pts)
+        for w in walls:
+            self.assertGreater(np.abs(w.normal_xy).max(), np.cos(np.radians(5)), f"wall {w.id} lies across the room")
+        for a, b in ALCOVE_SEGMENTS:
+            a, b = np.array(a), np.array(b)
+            covered = False
+            for w in walls:
+                n = np.asarray(w.normal_xy)
+                if abs(n @ a - w.offset) > 0.06 or abs(n @ b - w.offset) > 0.06:
+                    continue
+                t = sorted([_tangent_of(n) @ a, _tangent_of(n) @ b])
+                overlap = min(t[1], w.extent[1]) - max(t[0], w.extent[0])
+                covered = covered or overlap >= 0.8 * (t[1] - t[0])
+            self.assertTrue(covered, f"no wall found along {a.tolist()} to {b.tolist()}")
+
+    def test_a_walls_extent_stops_at_its_own_corners(self):
+        # The alcove's side wall x = 3 runs from y = -1.4 to 0; its line goes on and meets the far wall at y = 2.6.
+        walls = find_walls(alcove_room())
+        side = [w for w in walls if abs(abs(w.offset) - 3.0) < 0.05 and abs(w.normal_xy[0]) > 0.99][0]
+        ys = sorted(np.array([_tangent_of(side.normal_xy) * e for e in side.extent])[:, 1])
+        self.assertAlmostEqual(ys[0], -1.4, delta=0.2)
+        self.assertAlmostEqual(ys[1], 0.0, delta=0.2)
+
+    def test_a_wall_meeting_this_one_partway_along_its_line_doesnt_thicken_it(self):
+        pts = alcove_room()
+        side = [w for w in find_walls(pts) if abs(abs(w.offset) - 3.0) < 0.05 and abs(w.normal_xy[0]) > 0.99][0]
+        self.assertAlmostEqual(thickness(pts, side), 0.0256, delta=0.003)
+
+    def test_a_wall_meeting_this_one_in_its_middle_doesnt_thicken_or_move_it(self):
+        # A corner inside a wall's extent (a partition, or an alcove's sides when its opening is narrow)
+        # isn't trimmed with the wall's ends; its points belong to the other wall.
+        pts = segment_room(T_SEGMENTS)
+        walls = find_walls(pts)
+        long = [w for w in walls if abs(w.normal_xy[1]) > 0.99 and abs(w.offset) < 0.05][0]
+        self.assertAlmostEqual(long.offset, 0.0, delta=0.005)
+        row = {r["id"]: r for r in measure(walls, pts, pts)}[long.id]
+        self.assertAlmostEqual(row["after_m"], 0.0256, delta=0.003)
+        layers = {r["id"]: r for r in measure_layers(walls, views_of(pts, long, offsets=[0.0] * 12))}[long.id]
+        self.assertLess(layers["layer_m"], 0.005)
 
     def test_floor_coverage(self):
         self.assertGreater(floor_coverage(box_room())["covered"], 0.97)

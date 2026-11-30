@@ -29,7 +29,7 @@ import numpy as np
 from roomgeom.fit import apply_fit
 
 from .cameras import align_cameras
-from .mapanything_views import view_mapping
+from .mapanything_views import given_view_K, view_mapping
 
 DISAGREE = 1.03
 WELL_DETERMINED = 0.01  # a photo's scale counts toward the spread when its standard error is at most 1%
@@ -188,7 +188,10 @@ def depth_summary(rows: list[dict]) -> dict:
 def aligned_points(p2, room, rows: list[dict]) -> np.ndarray:
     """V x H x W x 3, in the re-solve's frame: each fitted photo's depth corrected as (d − b) / a and laid
     back out along its pixels' rays from its re-solved camera. A photo without a fit keeps its
-    second-pass points, moved into the re-solve's frame by the second pass's Sim3."""
+    second-pass points, moved into the re-solve's frame by the second pass's Sim3.
+
+    The rays are the re-solved camera's (its K carried through MapAnything's resize and crop), not
+    the model's own: on the builder's room (30 Nov) the model's field of view was about 21% wider."""
     index = {n: i for i, n in enumerate(room.names)}
     fits = {r["name"]: r for r in rows if "scale" in r}
     sim3 = None
@@ -202,7 +205,8 @@ def aligned_points(p2, room, rows: list[dict]) -> np.ndarray:
             depth = (camera_depth(p2.points[v], p2.cam2world[v]) - b) / a
             h, w = depth.shape
             yy, xx = np.mgrid[0:h, 0:w].astype(float)
-            ray = np.stack([xx, yy, np.ones_like(xx)], axis=-1) @ np.linalg.inv(np.asarray(p2.K_view[v], float)).T
+            K_true = given_view_K(np.asarray(room.K, float), tuple(np.asarray(p2.image_size[v]).tolist()), (w, h))
+            ray = np.stack([xx, yy, np.ones_like(xx)], axis=-1) @ np.linalg.inv(K_true).T
             ray = ray / ray[..., 2:3]  # z = 1, so depth along the view direction lays it out
             c2w = room.cam2world[index[name]]
             out[v] = (ray * depth[..., None]) @ c2w[:3, :3].T + c2w[:3, 3]
