@@ -1,0 +1,93 @@
+<h1 id="ch6">6. Running it on Modal</h1>
+<p class="chapter-intro">The laptop has no usable GPU, so every heavy step runs on Modal. This chapter explains how the code is packaged there, how a run works, what it costs, and what we learned operating it.</p>
+
+<h2>6.1 Why Modal, and the rules it implies</h2>
+<p>Modal runs Python functions in containers in the cloud, with GPUs on demand, billed per second, with $30 of free credit a month on the Starter plan (you chose it on 27 Nov over RunPod, which had no free credit, needed Docker images, and took a broader licence to the content). Its consequences, from research 11 §6:</p>
+<ul>
+  <li><b>One model per function</b> (one container loads MapAnything, another ALIKED + LightGlue), so memory stays predictable.</li>
+  <li><b>Steps that resume after a stop</b>: Modal can pre-empt a container, the spend limit can stop a run, a timeout can hit. Every step writes its own folder and <code>done.json</code> last; rerunning the same command skips finished steps and redoes a half-written one.</li>
+  <li><b>CPU-only pycolmap</b> (licence, chapter 1.6).</li>
+  <li><b>Each run's own log on the Volume</b>, because Modal's Starter plan keeps logs for only one day.</li>
+  <li><b>Every function has a 30-minute timeout</b>, so nothing runs away.</li>
+</ul>
+
+<h2>6.2 The image: what is installed, pinned and why</h2>
+<table>
+  <tr><th>Part</th><th>Version</th><th>Why this one</th></tr>
+  <tr><td>Python</td><td>3.12</td><td>Torch publishes wheels for it; MapAnything's README creates its environment with 3.12. The laptop keeps 3.14.</td></tr>
+  <tr><td>torch / torchvision</td><td>2.14.1 (CUDA 13) / 0.29.1</td><td>What the 18 Nov run used with MapAnything at the same commit; MapAnything pins no torch</td></tr>
+  <tr><td>MapAnything</td><td>commit <code>3d10cf7</code>, weights revision <code>00f9c24</code></td><td>Installed from its repository as the 18 Nov notebook did; Apache weights only</td></tr>
+  <tr><td>LightGlue</td><td>commit <code>5a650c4</code>, installed with <code>--no-deps</code></td><td>Its own opencv-python would clash with MapAnything's pinned opencv-python-headless</td></tr>
+  <tr><td>kornia, pycolmap</td><td>0.9.2, 4.2.1 (CPU wheel)</td><td>LightGlue needs kornia; pycolmap's CPU wheel avoids non-commercial parts</td></tr>
+</table>
+<p>The local packages (<code>stage1</code>, <code>roompipe</code>, <code>roomgeom</code>) are added to the image on every run, including non-Python files such as <code>priors.json</code>. Model weights live on a second Volume, <code>memory-room-weights</code>, so they download once. MapAnything also fetches DINOv2's code from GitHub via torch hub on first load (cached on the Volume; that part isn't pinned).</p>
+
+<h2>6.3 The functions</h2>
+<table>
+  <tr><th>Kind</th><th>Resources</th><th>Functions</th></tr>
+  <tr><td>GPU</td><td>L4 (24 GB), 32 GiB memory, 30 min</td><td><code>mapanything_pass</code>, <code>match</code>, <code>heldback_match</code>, <code>probe</code></td></tr>
+  <tr><td>CPU</td><td>8 cores, 32 GiB, 30 min</td><td><code>pairs</code>, <code>resolve</code>, <code>independent</code>, <code>depth_check</code>, <code>level_walls</code>, <code>camera_clue</code>, <code>size</code>, <code>heldback_register</code>, <code>first_room_walls</code></td></tr>
+  <tr><td>Report</td><td>2 cores</td><td><code>report</code> (experiment1, experiment2, timings, call times)</td></tr>
+</table>
+<p>Every GPU step first checks that torch sees a GPU, so a CPU fallback can't grind for 30 minutes while an L4 is billed. Each function body is one <code>run_step</code>, which reloads the Volume before and commits it after.</p>
+<h3>Entry points (run from <code>ai/</code>)</h3>
+<pre>modal run -m stage1.modal_app::solve --name photos-60          a whole solve, pass1 ... camera_clue
+modal run -m stage1.modal_app::solve --name photos-60 --gpu L40S
+modal run -m stage1.modal_app::heldback --room photos
+modal run -m stage1.modal_app::first_room
+modal run -m stage1.modal_app::experiment1                     needs /inputs/walls.json (B6)
+modal run -m stage1.modal_app::size_run --name photos-60       needs tape, statements, marks (B5, B7)
+modal run -m stage1.modal_app::experiment2
+modal run -m stage1.modal_app::timings
+modal run -m stage1.modal_app::calibration_probe               the 30 Nov probes
+modal run -m stage1.modal_app::chunks_probe
+modal run -m stage1.modal_app::level_walls --solve photos-60 --redo   one CPU step, redone</pre>
+<p><b>From Git Bash on this laptop</b>, prefix with <code>PYTHONUTF8=1 PYTHONIOENCODING=utf-8 MSYS_NO_PATHCONV=1</code> and run <code>"$TEMP/ai-venv/Scripts/python.exe" -u -m modal …</code>. Without <code>MSYS_NO_PATHCONV</code>, Git Bash rewrites <code>/inputs/…</code> into a Windows path; without <code>-u</code>, step lines appear only at the end; plain <code>modal.exe</code> crashed on the console's encoding.</p>
+
+<h2>6.4 What a run costs</h2>
+<h3>Prices (read 30 Nov from modal.com/pricing)</h3>
+<table>
+  <tr><th>Resource</th><th class="num">Per second</th><th class="num">Per hour</th></tr>
+  <tr><td>L4 GPU</td><td class="num">$0.000222</td><td class="num">$0.80</td></tr>
+  <tr><td>L40S GPU</td><td class="num">$0.000542</td><td class="num">$1.95</td></tr>
+  <tr><td>CPU, per physical core</td><td class="num">$0.0000131</td><td class="num">$0.047</td></tr>
+  <tr><td>Memory, per GiB</td><td class="num">$0.00000222</td><td class="num">$0.008</td></tr>
+  <tr><td>One of our CPU containers (8 cores + 32 GiB)</td><td class="num">$0.000176</td><td class="num">$0.63</td></tr>
+</table>
+<h3>Time inside each step (first timings table, 30 Nov)</h3>
+<table>
+  <tr><th>Step</th><th class="num">L4, 71 photos</th><th class="num">L40S, same solve</th><th class="num">GPU memory</th></tr>
+  <tr><td>pass1 (MapAnything)</td><td class="num">101 s</td><td class="num">54 s</td><td class="num">16.2 / 27.8 GB</td></tr>
+  <tr><td>match (2,485 pairs)</td><td class="num">97 s</td><td class="num">52 s</td><td class="num">5.1 GB</td></tr>
+  <tr><td>resolve (CPU)</td><td class="num">51 s</td><td class="num">47 s</td><td></td></tr>
+  <tr><td>independent (CPU)</td><td class="num">15 s</td><td class="num">22 s</td><td></td></tr>
+  <tr><td>pass2 (MapAnything)</td><td class="num">84 s</td><td class="num">54 s</td><td class="num">16.1 / 29.2 GB</td></tr>
+  <tr><td>level_walls (CPU)</td><td class="num">101 s</td><td class="num">100 s</td><td></td></tr>
+  <tr><td><b>Whole solve</b></td><td class="num"><b>457 s, $0.093</b></td><td class="num"><b>335 s, $0.118</b></td><td></td></tr>
+</table>
+<p>The L40S is about 1.8× faster on the GPU steps but about 27% dearer per solve. It also used more GPU memory simply because it had more.</p>
+<h3>Why the bill was $1.17 when the steps came to about $0.35</h3>
+<p>Research on Modal's billing (30 Nov) found that Modal bills:</p>
+<ul>
+  <li><b>load time</b>: container start, image load, and our model loading inside each step;</li>
+  <li><b>a 60-second idle tail</b> after every call, while the container stays warm ("which we also bill for", Modal's FAQ);</li>
+  <li><b>CPU and memory at whichever is higher, the request or the use</b>, and GPU containers pay for their CPU and memory too: our 32 GiB on an L4 adds about 32% to the L4 rate.</li>
+</ul>
+<p>With about 45 calls, idle tails alone plausibly make up about half the bill <span class="tag t-est">ESTIMATE</span>. Waiting in the queue for a GPU is not billed. The $1.17 covered about 3½ full solves plus the smoke run, the held-back check, the 18 Nov room twice, the walls redone and the timings: <b>about $0.30–0.35 of real cost per solve</b>.</p>
+<h3>The levers, for step 2</h3>
+<ul>
+  <li><code>scaledown_window=2</code> on every function: removes most of the idle tails (the next call to the same function may start cold).</li>
+  <li><b>One GPU class</b> (<code>@app.cls</code> with <code>@modal.enter</code>) that loads MapAnything once and serves pass 1, pass 2 and placement from the same warm container.</li>
+  <li><b>Right-size</b> memory and CPU to what the steps use; merge the small CPU steps into one function.</li>
+  <li>Avoid region selection (1.15–1.75×) and non-preemptible pricing (3×, not for GPUs).</li>
+</ul>
+<p>With these, roughly $0.10–0.15 a room <span class="tag t-est">ESTIMATE</span>: about 200–300 rooms a month inside the free credit.</p>
+
+<h2>6.5 What operating it taught us</h2>
+<ul>
+  <li><b>The spend limit:</b> Modal has a <i>budget</i> (all use, before credits) and a <i>spend limit</i> (only what reaches the card). A setting of $0 blocked every run until it was changed; the documented default spend limit is "the usage limit minus credits".</li>
+  <li><b>GPU queues:</b> at 07:30–10:00 UTC on 30 Nov, an L4 took 10–30 minutes to be scheduled for some calls ("we are actively working on acquiring more capacity"). Queue time isn't billed, but it dominates wall-clock time.</li>
+  <li><b>Pre-emption happens:</b> one pass 2 container was pre-empted and Modal restarted it on the same input; the resumable step design handled it.</li>
+  <li><b>Redo one CPU step by calling its function directly</b>; the <code>solve</code> entry point starts an L4 container just to skip each finished GPU step.</li>
+  <li><b><code>modal volume get</code> of a folder into a missing local path</b> writes every file to that one path; fetch into a parent folder instead.</li>
+</ul>

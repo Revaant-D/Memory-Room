@@ -1,0 +1,92 @@
+<h1 id="ch9">9. The reading list</h1>
+<p class="chapter-intro">The papers and sources behind each part of the system, what to read in each, and why it matters to us. Identifiers marked "arXiv" are cited in our research documents (07–12) or in the research of 30 Nov; the classics are standard references. Read with one question in mind each time (chapter 10): it is far more useful than reading broadly.</p>
+
+<h2>9.1 Start here: the ten that matter most</h2>
+<ol class="refs">
+  <li><b>MapAnything: Universal Feed-Forward Metric 3D Reconstruction</b>. Meta, 2025. arXiv 2509.13414; code github.com/facebookresearch/map-anything.<span class="what">Read the method (the factored output: ray directions, depth along the ray, pose, metric scale), Table 2 (what giving intrinsics buys: ray error 0.85° → 0.19° on two views), Table S.1 (50 views), Fig. S.5 (duplicated structure at 100 views), and <code>train.md</code>. It is the model at the heart of stage 1, and the source of our layers.</span></li>
+  <li><b>MapAnything's issue tracker</b>. github.com/facebookresearch/map-anything/issues.<span class="what">#10 ("perfect pass through is not guaranteed"), #147 (point maps that don't line up: "a lack of correspondence objective in our training"), #150 (inputs can be refined by the model's prior), #93 and #67 (intrinsics not followed), #38 (resolution and intrinsics), #8 (aspect ratios). Real-world behaviour the paper doesn't show.</span></li>
+  <li><b>VGGT: Visual Geometry Grounded Transformer</b>. Wang et al., CVPR 2025. arXiv 2503.11651.<span class="what">The many-view feed-forward model MapAnything builds on. Read the bundle-adjustment result (camera AUC@10 71.26 → 84.91): the reason our stage 1 adds a classical re-solve.</span></li>
+  <li><b>Structure-from-Motion Revisited</b>. Schönberger &amp; Frahm, CVPR 2016 (COLMAP).<span class="what">How classical SfM works: verification, triangulation, incremental registration, bundle adjustment. Our re-solve is built from its pieces through pycolmap.</span></li>
+  <li><b>Bundle Adjustment: A Modern Synthesis</b>. Triggs, McLauchlan, Hartley &amp; Fitzgibbon, 2000.<span class="what">What bundle adjustment minimises, robust losses, gauge freedom (why a solve is only defined up to a Sim3). Pair it with Hartley &amp; Zisserman's <i>Multiple View Geometry in Computer Vision</i> (2nd ed., 2004): the chapters on camera models, epipolar geometry, triangulation and bundle adjustment.</span></li>
+  <li><b>LightGlue: Local Feature Matching at Light Speed</b>. Lindenberger, Sarlin &amp; Pollefeys, ICCV 2023. arXiv 2306.13643.<span class="what">How the matcher attends across two photos and stops early. With <b>ALIKED</b> (Zhao et al., IEEE TIM 2023, arXiv 2304.03608) for the keypoints.</span></li>
+  <li><b>A Volumetric Method for Building Complex Models from Range Images</b>. Curless &amp; Levoy, SIGGRAPH 1996.<span class="what">TSDF fusion: averaging many depth maps into one surface. Planned for object meshes, and a leading candidate for merging our layered walls. KinectFusion (Newcombe et al., 2011) shows it in real time.</span></li>
+  <li><b>METRIC-GS</b>. arXiv 2611.06020.<span class="what">Five tape-checked phone captures: learned metric models alone 35–71% off; fusing object-size clues brought the error to 7.7%. The evidence behind "size from clues, never from the model alone".</span></li>
+  <li><b>SAM 3</b>. Meta, ICLR 2026. arXiv 2511.16719.<span class="what">Text-prompted segmentation of every instance. The planned masks step and stage 3 rest on it.</span></li>
+  <li><b>Let There Be Color! Large-Scale Texturing of 3D Reconstructions</b>. Waechter, Moehrle &amp; Goesele, ECCV 2014 (mvs-texturing).<span class="what">View selection per face and seam levelling. Stage 5's main candidate; check its patent note first.</span></li>
+</ol>
+
+<h2>9.2 Learned 3D reconstruction</h2>
+<ul class="refs">
+  <li><b>DUSt3R: Geometric 3D Vision Made Easy</b>. Wang et al., CVPR 2024. arXiv 2312.14132.<span class="what">The pointmap idea that started the family; its "global alignment" of many pairs is one way to make per-view geometry agree. Non-commercial weights.</span></li>
+  <li><b>MASt3R: Grounding Image Matching in 3D</b>. Leroy et al., ECCV 2024. arXiv 2406.09756.<span class="what">Dense matching from pointmaps. Non-commercial.</span></li>
+  <li><b>DINOv2</b>. Oquab et al., 2023. arXiv 2304.07193.<span class="what">The image encoder inside MapAnything (ViT-g, 683M parameters).</span></li>
+  <li><b>A Calibration Audit of Confidence in Feed-Forward 3D Reconstruction Models</b>. arXiv 2608.29705.<span class="what">Why a model's confidence can't be read as its uncertainty.</span></li>
+  <li><b>Phantoms</b>: mirrors read as false geometry (arXiv 2509.20607); artifacts through glass (arXiv 2607.11118); ghost geometry from moving hands (arXiv 2603.22450).<span class="what">Why the masks step comes before the shell.</span></li>
+</ul>
+
+<h2>9.3 Making many depth maps agree (the problem we now face)</h2>
+<ul class="refs">
+  <li><b>Consistent Video Depth Estimation</b>. Luo et al., SIGGRAPH 2020. arXiv 2004.15021.<span class="what">Fine-tunes a depth network on each video, using its own SfM cameras, until depths agree across frames. The closest classic to our problem.</span></li>
+  <li><b>LoRA3D</b>. arXiv 2412.07746.<span class="what">Self-calibrating DUSt3R/MASt3R on one scene with a small LoRA from their own global alignment: ~5 minutes on one GPU; gains on strong models were small.</span></li>
+  <li><b>Test3R</b>. arXiv 2506.13750, and <b>Self-Geometry</b>, arXiv 2608.10708.<span class="what">Test-time adaptation of feed-forward 3D models per scene; small gains on the strongest models.</span></li>
+  <li><b>VGGT-X</b>. arXiv 2509.25191.<span class="what">Alignment with epipolar constraints after a feed-forward model.</span></li>
+  <li><b>Fisheye3R</b>. arXiv 2603.28896.<span class="what">An adaptation of MapAnything (to fisheye lenses): evidence that fine-tuning it is possible.</span></li>
+  <li><b>Pixelwise View Selection for Unstructured Multi-View Stereo</b>. Schönberger et al., ECCV 2016.<span class="what">COLMAP's dense PatchMatch stereo: classical dense depth from known cameras, consistent by construction.</span></li>
+</ul>
+
+<h2>9.4 Classical geometry</h2>
+<ul class="refs">
+  <li><b>Global Structure-from-Motion Revisited</b> (GLOMAP). Pan et al., ECCV 2024. arXiv 2407.20219.<span class="what">Rotation averaging then global positioning: our independent solve.</span></li>
+  <li><b>Least-squares estimation of transformation parameters between two point patterns</b>. Umeyama, IEEE TPAMI 1991.<span class="what">The Sim3 alignment used everywhere we compare solves.</span></li>
+  <li><b>Random Sample Consensus</b>. Fischler &amp; Bolles, Comm. ACM 1981.<span class="what">RANSAC: robust fitting despite outliers (verification, PnP, wall lines).</span></li>
+  <li><b>EPnP</b>. Lepetit, Moreno-Noguer &amp; Fua, IJCV 2009.<span class="what">Background on placing a photo from 2D–3D matches.</span></li>
+</ul>
+
+<h2>9.5 Size and scale</h2>
+<ul class="refs">
+  <li><b>UniMetric</b>. arXiv 2610.16945.<span class="what">Object-size priors as a fallback for scale.</span></li>
+  <li><b>Learning camera height from rooms</b>. arXiv 2312.04530.<span class="what">The idea behind learning a person's camera height from well-pinned rooms.</span></li>
+  <li><b>VSI-Bench</b>. arXiv 2412.14171.<span class="what">People count well but judge sizes badly: why size is never asked of the person.</span></li>
+  <li><b>MoGe-2</b> (github.com/microsoft/MoGe, MIT), <b>Depth Anything 3</b> (github.com/ByteDance-Seed/Depth-Anything-3; only some weights Apache), <b>GeoCalib</b> (github.com/cvg/GeoCalib; CC BY weights).<span class="what">Monocular depth and tilt: planned for stage 7, out of stage 1.</span></li>
+</ul>
+
+<h2>9.6 The shell, objects and openings</h2>
+<ul class="refs">
+  <li><b>SpatialLM</b>. NeurIPS 2025. arXiv 2506.07491.<span class="what">Walls, doors, windows and boxes from a point cloud by a language model: a possible alternative shell.</span></li>
+  <li>A hard Manhattan prior turns a sloping wall into a zigzag. arXiv 2303.00236.<span class="what">Why angles snap only within about 2°.</span></li>
+  <li><b>Adán &amp; Huber</b>, 3D reconstruction of interior wall surfaces under occlusion and clutter, 2011.<span class="what">Surface voting found 93.3% of openings: stage 4's method.</span></li>
+  <li><b>MaskClustering</b>. arXiv 2401.07745.<span class="what">Grouping masks across views by view consensus: stage 3.</span></li>
+  <li><b>SAM 3D Objects</b>. arXiv 2511.16624.<span class="what">Generated object shapes (stage 6, later).</span></li>
+  <li><b>Mirror3D</b>. arXiv 2106.06629.<span class="what">Mirrors as flat panels with the depth inside replaced by the plane.</span></li>
+  <li><b>FastCAD</b>. arXiv 2403.15161.<span class="what">CAD alignment is about 48% correct even at loose limits: why shapes are measured, not retrieved.</span></li>
+  <li><b>SuperDec</b>. arXiv 2504.00992; <b>ConceptGraphs</b>, arXiv 2309.16650; <b>ScanNet++</b>, arXiv 2308.11417.<span class="what">Superquadric templates; open-vocabulary 3D scene graphs; the benchmark (non-commercial data).</span></li>
+</ul>
+
+<h2>9.7 Surfaces, colour and gaps</h2>
+<ul class="refs">
+  <li><b>Urban Radiance Fields</b>. arXiv 2111.14643; a per-image bilateral grid, Wang et al., SIGGRAPH 2024, arXiv 2406.00448.<span class="what">Colour correction per photo: a gain or affine per image, or a smooth local correction.</span></li>
+  <li>Plane rectification for inpainting (IKEA's eraser). arXiv 2210.15796; "No Shadow Left Behind", arXiv 2012.10565.<span class="what">Filling gaps on flat walls and floors.</span></li>
+</ul>
+
+<h2>9.8 Placing photos, and versions</h2>
+<ul class="refs">
+  <li><b>RIO10</b>. arXiv 2008.02004; the HLoc table in arXiv 2609.21804; <b>Z-FLoc</b>, arXiv 2606.04788.<span class="what">Relocalising in rooms whose furniture moved: about half of frames within 1 m; match walls, doors and windows, not furniture.</span></li>
+  <li><b>Living Scenes</b>. arXiv 2312.09138; <b>3RScan</b>, arXiv 1908.06109; <b>SGAligner</b>, arXiv 2304.14880.<span class="what">Matching objects across scans (71.8% recall): why the second capture comes later.</span></li>
+  <li><b>ScanEdit</b>. ICCV 2025, arXiv 2504.15049.<span class="what">A language model writing edits as constraints: the later voice add-on.</span></li>
+</ul>
+
+<h2>9.9 Our own documents</h2>
+<table>
+  <tr><th>Document</th><th>What to read it for</th></tr>
+  <tr><td><code>docs/design/2026-11-27-measured-room.md</code></td><td>The authority: what the first version builds and why</td></tr>
+  <tr><td><code>docs/design/2026-11-27-measured-room-pipeline.html</code></td><td>Each stage step by step; the layers of realism; one photo's path</td></tr>
+  <tr><td><code>docs/plans/2026-11-27-measured-room-step1.md</code></td><td>Step 1's tasks, decisions D1 and D2, calls 1–21, the shot list, "While building" and "While running"</td></tr>
+  <tr><td><code>docs/features.md</code></td><td>Every product decision with its date and research link</td></tr>
+  <tr><td><code>docs/reference/07-…</code></td><td>A structured room from photos: feasibility, licences, the verdict</td></tr>
+  <tr><td><code>docs/reference/08-…</code></td><td>Nine pipeline questions: doubled walls, hints, recognition, detail, walking, voids, interaction, old photos</td></tr>
+  <tr><td><code>docs/reference/09-…</code></td><td>Size from photos alone (§A), moving objects (§B), unknown and hazy objects (§C)</td></tr>
+  <tr><td><code>docs/reference/10-…</code></td><td>The four add-ons: photos shown visually, versions, light, outdoor places</td></tr>
+  <tr><td><code>docs/reference/11-…</code></td><td>Where the pipeline runs: hosts, GPU memory per stage, cost, free web hosts</td></tr>
+  <tr><td><code>docs/reference/12-…</code></td><td>Capture: does locking exposure make photos consistent; which lens and which way up; an independent solve</td></tr>
+  <tr><td><code>docs/system-map.md</code></td><td>The submitted app (video → points → Dollhouse site), piece by piece</td></tr>
+</table>

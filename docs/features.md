@@ -98,7 +98,7 @@ On 26 Nov the builder set 8 Dec aside while designing the measured room. How muc
 
 **Status: designed; nothing built.** A redesign of how a room is captured and built, worked on as the product, not as coursework (builder, 27 Nov).
 - **The design of the first version is [`design/2026-11-27-measured-room.md`][design-mr]** (27 Nov), **approved by the builder on 27 Nov**. It says what the first version builds, in what order, and why.
-- The pipeline, stage by stage, is in the explainer [`design/2026-11-27-measured-room-pipeline.html`][explainer], also published at https://claude.ai/artifact/TA5puuGYxgCX2hM3T6qPYg (updated 27 Nov evening). The older link, https://claude.ai/artifact/7qp5zU59KC7Bd7FZ9MTN94, shows the version from before the design conversation.
+- The pipeline, stage by stage, is in the explainer [`design/2026-11-27-measured-room-pipeline.html`][explainer].
 - The research is in [07][r07], [08][r08], [09][r09], [10][r10] and [11][r11] (where it runs). The index in [`README.md`](README.md#research-index-which-section-answers-what) says which section answers what.
 - Next: a plan (see "Next steps" below).
 

@@ -1,0 +1,136 @@
+<h1 id="ch10">10. Thinking about improvements</h1>
+<p class="chapter-intro">A method for evaluating the system as a whole, the open directions at each layer, and the questions to ask of any idea. This is where your ideas come in.</p>
+
+<h2>10.1 A method that works for systems like this</h2>
+<ol>
+  <li><b>Understand it by running it.</b> Trace one room through every stage on your own data, opening each stage's files (Task 19's walk-through). This guide is the map; the files are the territory.</li>
+  <li><b>Build a scorecard before having ideas.</b> One command that gives every aspect a number on fixed test rooms with ground truth (your room, a second room, the 3–5 invited rooms). Every idea is then judged by the same numbers, not by eye.</li>
+  <li><b>Find which layer limits each number.</b> Check each layer against an independent reference, as on 30 Nov: cameras against bundle adjustment and a second solver; depth against triangulated points; rays against the true camera; walls against the tape. Improving a layer that isn't the bottleneck changes nothing downstream.</li>
+  <li><b>Then read, aimed at the bottleneck.</b> One research question at a time ("given accurate cameras, how do we turn 70 inconsistent depth maps into one surface?"). Reading broadly without a question rarely yields something usable.</li>
+  <li><b>Then cheap probes, then decide, then build.</b> Each idea gets the smallest test that could prove it wrong, like the two probes of 30 Nov (about $0.15 and $0.50).</li>
+</ol>
+
+<h2>10.2 A scorecard</h2>
+<table>
+  <tr><th>Aspect</th><th>Measure</th><th>Reference (ground truth)</th><th>Today</th></tr>
+  <tr><td>Cameras</td><td>Reprojection error (mean, median); agreement with an independent solve</td><td>Bundle adjustment; global mapper</td><td>1.03 / 0.62 px; 1.7°</td></tr>
+  <tr><td>Wall consistency</td><td>Layer spread and thickness on chosen walls</td><td>Triangulated tracks; D1's 2 cm</td><td>~7–10 cm</td></tr>
+  <tr><td>Wall position</td><td>Distance between opposite walls against the tape</td><td>Your tape (B5)</td><td>Not measured yet</td></tr>
+  <tr><td>Size</td><td>% off the tape, per clue and fused</td><td>s* from the tape</td><td>Waiting for B5/B7</td></tr>
+  <tr><td>Generalisation</td><td>Held-back photos: distance, angle, reprojection</td><td>The all-photo solve</td><td>1.6 cm, 0.43°, 3.0 px</td></tr>
+  <tr><td>Completeness</td><td>Floor coverage; later seen/filled/hidden/void shares</td><td>The outline</td><td>Floor 0.61 (pass 1)</td></tr>
+  <tr><td>Visual quality (later)</td><td>Render each held-back view and compare</td><td>The held-back photos</td><td>Stage 5</td></tr>
+  <tr><td>Placement (later)</td><td>Wrong poses accepted; share placed</td><td>15–20 real old photos placed by hand</td><td>Stage 7</td></tr>
+  <tr><td>Cost and time</td><td>$ and minutes per room</td><td>Modal's bill</td><td>~$0.30, ~8 min of steps</td></tr>
+  <tr><td>Robustness</td><td>Share of rooms that build without help</td><td>The invited rooms</td><td>One room so far</td></tr>
+</table>
+
+<h2>10.3 Where the system can improve, layer by layer</h2>
+<p>Directions, not decisions. Each says what it would change and the cheapest test that would tell.</p>
+
+<h3>Layer 1: making the photos' depths agree (the bottleneck today)</h3>
+<table>
+  <tr><th>Direction</th><th>The idea</th><th>Cheapest test</th><th>Notes</th></tr>
+  <tr><td>Fuse, don't trust each photo</td><td>TSDF fusion of all depths with the good cameras, band wider than the layers; the averaged surface becomes the wall</td><td>Fuse photos-60's aligned arm (CPU, Open3D) and measure the walls against the tracks and the tape</td><td>Gives one surface by construction; the question is whether it is in the right place</td></tr>
+  <tr><td>Fit walls to the tracks</td><td>Use MapAnything only for where things are roughly; fit each wall plane to the triangulated points (single-layer, 2–5 cm thick)</td><td>Fit planes to the tracks on your chosen walls; compare with the tape</td><td>Plain walls have few tracks; textured walls many</td></tr>
+  <tr><td>Classical dense depth</td><td>Multi-view stereo from our accurate cameras</td><td>A CPU PatchMatch on a few photos</td><td>COLMAP's dense needs CUDA; licences to check (OpenMVS is AGPL)</td></tr>
+  <tr><td>A consistency filter</td><td>Drop each photo's points that its neighbours disagree with</td><td>Filter the second pass, measure layers</td><td>Thins walls by removing evidence, not correcting it</td></tr>
+  <tr><td>Correct each photo more richly</td><td>Beyond one scale and shift: a tilt or a smooth correction per photo, fitted to the tracks</td><td>Fit and measure on your room</td><td>Risk of over-fitting where tracks are sparse</td></tr>
+  <tr><td>Per-room adaptation</td><td>A small LoRA on MapAnything per room, supervised by our cameras and tracks</td><td>A few dollars of GPU per trial</td><td>Untried on MapAnything; small gains on similar models</td></tr>
+  <tr><td>Another model</td><td>A newer feed-forward model with a correspondence objective, if licensed</td><td>Swap it into pass 2</td><td>Watch MapAnything's next version (#147)</td></tr>
+</table>
+
+<h3>Layer 2: size</h3>
+<ul>
+  <li>Make the truth independent of MapAnything: triangulate tape ends from 2+ photos (the open decision).</li>
+  <li>More clues of independent kinds: counters, tables, switch plates (stage 3); learn your camera height from earlier rooms.</li>
+  <li>Measure object clues on fused or track-fitted geometry, not raw per-photo depth.</li>
+</ul>
+
+<h3>Capture</h3>
+<ul>
+  <li>Exposure didn't lock on the S25 FE: test the phone's Pro mode (fixed ISO and shutter) for colour consistency in stage 5.</li>
+  <li>Plain walls give few keypoints: test whether a few more oblique photos of plain walls raise their tracks.</li>
+  <li>The held-back photos should be taken in the same session as the capture.</li>
+</ul>
+
+<h3>Cost and speed</h3>
+<ul>
+  <li>The levers in chapter 6.4: short idle windows, one warm GPU container per build, right-sized resources. About $0.10–0.15 a room <span class="tag t-est">ESTIMATE</span>.</li>
+</ul>
+
+<h2>10.4 Questions to ask of any idea</h2>
+<ol>
+  <li><b>Which layer and which number</b> does it move? If the answer is "it looks better", it needs a measure first.</li>
+  <li><b>Is that layer the bottleneck?</b> If not, the number downstream won't move.</li>
+  <li><b>What is the cheapest test that could prove it wrong?</b> Run that before building it.</li>
+  <li><b>Is it allowed?</b> Code licence, weights licence, training data licence.</li>
+  <li><b>What does it cost per room</b>, and does it fit the free credit for 3–5 rooms?</li>
+  <li><b>How does it fail?</b> Does it fail honestly ("size uncertain", a void) or confidently wrong?</li>
+  <li><b>Does it keep the core rules?</b> The person never measures; a guess is never shown as seen; nothing overwritten; size kept apart.</li>
+  <li><b>Can you explain it end to end?</b> If not, it isn't ready.</li>
+</ol>
+
+<h2>10.5 How we can work on this together</h2>
+<ul>
+  <li>You bring ideas as unverified thoughts; Claude verifies each one (a research agent per question, then a probe where possible), and reports what holds and what doesn't, with sources.</li>
+  <li>Decisions that change how the system behaves are yours, with options and a recommendation laid out; small calls are Claude's and are listed.</li>
+  <li>Every result is real and measured; estimates are marked; nothing is claimed before it is measured.</li>
+  <li>The natural moment for a full re-think is the decision point (Task 18). If experiment 1 fails, the design review can be run as this evaluation: scorecard, attribution, targeted research, probes.</li>
+</ul>
+
+<h1 id="appendix-a">Appendix A. Glossary</h1>
+<dl class="gloss">
+  <dt>Aligned arm</dt><dd>The depth-aligned version of the second pass: each photo's depth corrected by its own fitted scale and shift against the tracks, laid along the camera's rays.</dd>
+  <dt>Bundle adjustment (BA)</dt><dd>Adjusting all cameras and 3D points together to minimise reprojection error.</dd>
+  <dt>Camera clue</dt><dd>The size clue from how high the photos were taken above the floor (prior 1.57 m ±6%).</dd>
+  <dt>cam2world</dt><dd>A 4×4 matrix placing a camera in the world: its rotation (axes) and its centre.</dd>
+  <dt>Cauchy loss</dt><dd>A robust loss that grows only logarithmically for large errors, so wrong matches can't dominate.</dd>
+  <dt>D1, D2</dt><dd>The step-1 plan's decisions: what passes experiment 1 (D1) and how wall thickness is measured (D2).</dd>
+  <dt>Depth check</dt><dd>Each photo's depth against the triangulated tracks, fitted as a scale and a shift per photo.</dd>
+  <dt>Descriptor</dt><dd>A vector describing the patch around a keypoint, for matching.</dd>
+  <dt>EXIF</dt><dd>Metadata stored in a photo: focal length, phone, exposure, time, GPS.</dd>
+  <dt>Essential matrix</dt><dd>The 3×3 matrix linking matching pixels in two calibrated photos (the epipolar constraint).</dd>
+  <dt>Field of view</dt><dd>The angle a photo covers: 2·atan(width ÷ 2f).</dd>
+  <dt>Focal length in pixels (f)</dt><dd>How many pixels a unit of sideways offset at a unit of distance covers.</dd>
+  <dt>Held-back photos</dt><dd>Capture photos never used to build, only to check.</dd>
+  <dt>Intrinsics (K)</dt><dd>The focal length and principal point of a camera.</dd>
+  <dt>K_view_gap</dt><dd>How far MapAnything's own focal length is from the one it was given (19–21% on your room).</dd>
+  <dt>Keypoint</dt><dd>A distinctive pixel location found in a photo.</dd>
+  <dt>Layer spread</dt><dd>D1's measure: how far apart the photos' own median distances from a wall sit (10th–90th percentile).</dd>
+  <dt>Levelling</dt><dd>Finding "up" and the floor, and moving the room so the floor is at height 0.</dd>
+  <dt>Model units</dt><dd>The 3D model's units before its true size is known.</dd>
+  <dt>Pass 1, pass 2</dt><dd>MapAnything over all photos: given only K (pass 1), and given K and the corrected cameras (pass 2).</dd>
+  <dt>PnP</dt><dd>Finding a photo's pose from 2D–3D matches.</dd>
+  <dt>Pointmap</dt><dd>A 3D point predicted for every pixel of a photo.</dd>
+  <dt>Probe</dt><dd>A small, cheap experiment that tests one idea (the calibration and group-size probes of 30 Nov).</dd>
+  <dt>RANSAC</dt><dd>Robust fitting by repeated random minimal samples, keeping the model most points agree with.</dd>
+  <dt>Re-solve</dt><dd>The classical joint correction of all cameras from matched points (pycolmap).</dd>
+  <dt>Reprojection error</dt><dd>The distance in pixels between where a 3D point projects and where it was observed.</dd>
+  <dt>s*</dt><dd>The scale from model units to metres, from your tape: the experiment's truth.</dd>
+  <dt>Sim3</dt><dd>A similarity transform: scale, rotation, shift (7 degrees of freedom).</dd>
+  <dt>Solve</dt><dd>One run of stage 1 on a set of photos (photos-60, photos-65, photos-40, photos-20).</dd>
+  <dt>Thickness</dt><dd>D2's measure: the width holding the middle 80% of points near a wall.</dd>
+  <dt>Track</dt><dd>One physical point seen in several photos, chained from matches.</dd>
+  <dt>TSDF</dt><dd>Truncated signed distance function: a voxel grid that averages many depth maps into one surface.</dd>
+  <dt>τ (tau)</dt><dd>A wall's tolerance in stage 2: max(3 cm, 3 × the scatter about the plane).</dd>
+  <dt>Void</dt><dd>An area no photo saw, shown as unknown, never invented.</dd>
+</dl>
+
+<h1 id="appendix-b">Appendix B. Key numbers</h1>
+<table>
+  <tr><th>What</th><th>Value</th></tr>
+  <tr><td>Photos</td><td>71 + 5 held back; prepared 1,536 × 2,048; MapAnything view 392 × 518</td></tr>
+  <tr><td>Focal length</td><td>EXIF 23 mm → 1,360.8 px; re-solve 1,422.5 px (24.1 mm); in the view 363 px; MapAnything's own ~278–297 px</td></tr>
+  <tr><td>Matching</td><td>4,096 keypoints per photo at 2,048 px; 2,485 pairs; 403,343 matches</td></tr>
+  <tr><td>Re-solve</td><td>22,216 tracks; mean 25.40 → 1.034 px; median 0.62 px; 1 photo doesn't fit</td></tr>
+  <tr><td>Held back</td><td>median 1.6 cm (model units), 0.43°, 3.02 px</td></tr>
+  <tr><td>Walls (medians, all walls, after fixes)</td><td>layers pass 1 8.3, pass 2 9.6, aligned 6.9 cm; thickness 16.8, 13.8, 12.9 cm</td></tr>
+  <tr><td>Depth check</td><td>scales spread 18.8% over 64 photos</td></tr>
+  <tr><td>Camera height</td><td>1.460 model units against 1.57 m (model ~7.5% small by this clue)</td></tr>
+  <tr><td>D1 limits</td><td>layers ≤ 2 cm; mean reprojection ≤ 1.0 px; held-back ≤ 10 cm, 5°, 2.0 px</td></tr>
+  <tr><td>Size priors</td><td>US door 2.032 m ±5%; beds ±3%; camera height 1.57 m ±6%; learned ±30%; agree 2σ; reject 3σ</td></tr>
+  <tr><td>Cost</td><td>L4 $0.80/h; one solve ~$0.093 of step time, ~$0.30–0.35 real; bill $1.17 mid-day 30 Nov</td></tr>
+  <tr><td>Tests</td><td>302 AI tests pass (30 Nov); Django 281</td></tr>
+</table>
+<p class="small">End of the guide. Its source is <code>docs/design/guide-src/</code>; rebuild with <code>python docs/design/guide-src/build_guide.py</code>.</p>

@@ -1,0 +1,77 @@
+<h1 id="ch5">5. The experiments, and your part in them</h1>
+<p class="chapter-intro">Step 1 exists to answer two questions on your own room before anything else is built: are the walls single, and how well can the size be found from photos alone? This chapter explains how each is measured and judged, and what you contribute.</p>
+
+<h2>5.1 Experiment 1: are the walls single?</h2>
+<p>The question: after the joint re-solve and the second pass, do the photos agree on where each wall is? If not, the shell, the coverage, the texturing and the placement all suffer, so the plan stops there and returns to the design.</p>
+
+<h3>D1: what counts as passing (you chose option A, 28 Nov)</h3>
+<p>All three must hold, on the 71-photo re-solve:</p>
+<ol>
+  <li><b>Layers:</b> about each wall you choose, each photo's own points sit at a median distance from the wall; those per-photo distances spread by at most <b>2 cm</b> (10th to 90th percentile; the median over your chosen walls).</li>
+  <li><b>Cameras:</b> the re-solve's mean reprojection error is at most <b>1.0 px</b>, at 2,048 px on the long side.</li>
+  <li><b>Held back:</b> the 5 held-back photos land within a median of <b>10 cm and 5°</b> of where the 76-photo solve puts them, and their median reprojection error is at most <b>2.0 px</b>. A held-back photo that can't be placed fails it.</li>
+</ol>
+<p>Reported but not deciding: each wall's thickness (D2), its ratio to the 18 Nov room's and to the photos' own first pass, the depth check, the aligned arm, the independent solve, the floor coverage.</p>
+<table>
+  <tr><th>Option</th><th>Passes when</th><th>Trade-off</th></tr>
+  <tr><td><b>A (chosen)</b></td><td>Absolute thresholds on layers, reprojection and held-back photos</td><td>Measures the doubling itself, not noise, and asks what textures need: cameras that agree to the pixel</td></tr>
+  <tr><td>B (the original)</td><td>Walls at most half as thick as the 18 Nov room's, and held-back within 10 cm and 5°</td><td>Judged against a broken baseline never measured; halving 12 cm still leaves 6 cm; the held-back test passes almost by construction</td></tr>
+  <tr><td>C</td><td>The re-solve at least halves the thickness of one pass over the same photos</td><td>If one pass over sharp photos already gives thin walls, a fine room fails</td></tr>
+</table>
+
+<h3>Why 2 cm</h3>
+<p>The design's wall tolerance τ is at least 3 cm, which assumes about 1 cm of scatter. Computed with D2's measure on 400,000 random points:</p>
+<table>
+  <tr><th>Wall</th><th class="num">Thickness (D2)</th><th class="num">Layer spread (D1)</th></tr>
+  <tr><td>One layer, noise 1.0 cm</td><td class="num">2.6 cm</td><td class="num">about 0</td></tr>
+  <tr><td>One layer, noise 2.0 cm</td><td class="num">5.1 cm</td><td class="num">about 0</td></tr>
+  <tr><td>Two layers 2 cm apart, noise 1 cm</td><td class="num">3.7 cm</td><td class="num">2 cm</td></tr>
+  <tr><td>Two layers 3 cm apart, noise 1 cm</td><td class="num">4.7 cm</td><td class="num">3 cm</td></tr>
+  <tr><td>Two layers 10 cm apart, noise 1 cm</td><td class="num">11.7 cm</td><td class="num">10 cm</td></tr>
+</table>
+<p>So 2 cm of layer spread is about what a 4 cm thickness allows, without failing a wall for noise alone. This is why D1 uses the layer spread and not the thickness: a single noisy wall is fine (stage 2 fits it as one plane), two layers are not.</p>
+
+<h3>D2: how thickness is measured (option A, chosen)</h3>
+<p>The middle-80% thickness: the points within 30 cm of the wall, between 1.0 and 2.0 m up (above beds, desks and chairs), at least 30 cm in from each end; the thickness is the 10th-to-90th-percentile width of their distances. Rejected: the standard deviation (a few stray points inflate it), and counting layers (finding peaks is fragile; two layers 3 cm apart read as one). It is the only measure that works on the 18 Nov room, whose stored points no longer say which frame each came from.</p>
+
+<h3>Units</h3>
+<p>The 2 cm threshold is in metres, via your tape's s*. Until s* exists, the figures are in model units (MapAnything's metres, about 10% off on 18 Nov; the camera clue says about 7.5% small on your room), and labelled so.</p>
+
+<h2>5.2 Experiment 2: size without measuring</h2>
+<p>The question: how close do size clues from photos alone come to the truth? It is reported, not passed or failed; no accuracy is claimed from one room (3–5 rooms come later).</p>
+<ul>
+  <li><b>The truth, s*</b>, comes from your tape: 6–8 lengths (each at least 1 m), marked at both ends in the photos. Tape length ÷ model length gives the scale; the fit over all lengths is s*.</li>
+  <li><b>The clues:</b> each door's height (you mark bottom and top), the bed's length (head and foot), the camera height, MapAnything's own scale.</li>
+  <li><b>The rows:</b> each kind of clue alone, the fused result, and each kind left out in turn, against s*.</li>
+  <li><b>With 20, 40 and 60 photos</b> (<code>photos-20</code>, <code>photos-40</code> keep every photo you marked, so the object clues exist in each; their s* comes from <code>photos-60</code>'s through the Sim3 of their shared cameras).</li>
+  <li>The doors and the bed are taped separately, only to show how far the standard sizes are from your room; taping them as "truth" would check a clue against itself (call 16).</li>
+</ul>
+<div class="box decision"><span class="label">Open decision before you mark (B7)</span>As built, a tape end's 3D point is read from the second pass's depth at the pixel you click. On 30 Nov we learned that depth is off by up to about 19% from photo to photo, so the "truth" would carry the model's error. The alternative: mark each tape end in at least 2 photos taken from different spots, and triangulate it from the re-solved cameras (accurate to the pixel), which makes the truth independent of MapAnything. Claude recommends triangulating; it needs about 30 minutes of code with tests and a little more clicking.</div>
+
+<h2>5.3 Timing and cost</h2>
+<p>Every step's time and peak GPU memory is recorded on the L4; one 60-photo solve repeats on an L40S to settle L4 against L40S with numbers; Modal's prices are recorded with the date; and you read the real bill (B8). Chapter 6 has the figures.</p>
+
+<h2>5.4 The decision point</h2>
+<p>From the design (§10): <b>if experiment 1 fails, stop and come back to the design before step 2</b>. Stage 1 is layer 1, and everything rests on it. "Fails" means D1 is not met. Experiment 2 doesn't pass or fail; its figures go to the size step's decide step in step 3. At the decision point (Task 18) the results are written up as <code>docs/reference/13-step1-experiment-results.md</code>, numbers only, and you choose: passed (step 2 starts), failed (back to the design with what the numbers point at), or mixed (you choose).</p>
+
+<h2>5.5 Your part: B1 to B10</h2>
+<table>
+  <tr><th></th><th>What you do</th><th>What it feeds</th><th>Status (30 Nov)</th></tr>
+  <tr><td>B1</td><td>Set up Modal: Starter plan, card, spend limit</td><td>Everything on Modal</td><td>Done</td></tr>
+  <tr><td>B2</td><td>Find the 18 Nov video</td><td>The video arm</td><td>Dropped (photos only, 28 Nov)</td></tr>
+  <tr><td>B3</td><td>Capture your room from the shot list</td><td>Every solve</td><td>Done: 71 + 5 photos</td></tr>
+  <tr><td>B3b</td><td>Optionally, a second room (no tape)</td><td>Experiment 1 on a second room</td><td>Not taken</td></tr>
+  <tr><td>B4</td><td>Check the photo report; retake flagged photos</td><td>Photo quality</td><td>Done: no retakes (warnings only)</td></tr>
+  <tr><td><b>B5</b></td><td>Fill <code>tape.json</code> (6–8 lengths in cm, plus the door and bed as checks) and <code>statements.json</code> (country, bed size)</td><td>s* (the truth), experiment 1's units, the door and bed clues' expected sizes</td><td><b>Waiting</b></td></tr>
+  <tr><td><b>B6</b></td><td>Look at the top-view pictures and name the walls that are real walls seen along most of their length</td><td>Which walls experiment 1's layer test and thickness use</td><td><b>Waiting</b></td></tr>
+  <tr><td><b>B7</b></td><td>Mark the ends in the click tool: each tape length's two ends, each door's bottom and top in 2–3 photos, the bed's head and foot in 2–3 photos</td><td>Model lengths for s* and every object clue</td><td><b>Waiting</b> (after B5, and the decision above)</td></tr>
+  <tr><td><b>B8</b></td><td>Read Modal's Usage page</td><td>The real cost beside the estimate</td><td>$1.17 read mid-way; final reading waiting</td></tr>
+  <tr><td>B9</td><td>Decide at the decision point</td><td>Whether step 2 starts</td><td>After the results</td></tr>
+  <tr><td>B10</td><td>Run the smoke run yourself, as part of the walk-through</td><td>Your understanding</td><td>Task 19</td></tr>
+</table>
+<h3>B5 in detail</h3>
+<p><b>Good tape lengths</b> (each ≥ 1 m, between points the photos show clearly): floor to ceiling in a corner; ceiling corner to the next ceiling corner; the corners of a window frame; the top corners of a wardrobe. <b>Not</b> the doors and <b>not</b> the bed. Write each in centimetres with a few words saying where. Under <code>checks</code>: the door's height (floor to the top of the opening) and the mattress's length. In <code>statements.json</code>: your country (for the standard door height) and the bed size (twin, twin XL, full, queen, king, California king, or don't know). These statements are what a person using the app may say; they aren't measurements.</p>
+<h3>B6 in detail</h3>
+<p>Open <code>~\MemoryRoom\step1\pictures\photos-60-walls.png</code> and <code>first-room-walls.png</code>. Each red line is a numbered wall the finder found. Name the numbers that are real walls you can see along most of their length, not hidden behind a wardrobe. The pictures show no thickness on purpose. On photos-60, wall 0 is a short false line in a messy corner, and wall 1 (your right wall) came out 11° off because its two layers diverge.</p>
+<h3>B7 in detail</h3>
+<p>Run <code>python -m stage1 mark --views ~\MemoryRoom\step1\views --tape ~\MemoryRoom\step1\tape.json --out ~\MemoryRoom\step1\marks.json --doors 2</code> from <code>ai/</code>. Keys: ← and → change the picture; a number key picks the item and the same number again marks the other end; <code>u</code> undoes. The file saves after every click. About 15–30 minutes.</p>

@@ -1,0 +1,99 @@
+<section class="cover">
+  <h1 class="notoc" id="cover">The measured room</h1>
+  <div class="sub">A complete guide to how Memory Room turns a set of phone photos into a room: every stage, every decision, and the papers behind them</div>
+  <div class="meta">
+    <p><b>Written for:</b> the builder, to understand the whole system well enough to question it, ideate on it and decide on it as an equal.</p>
+    <p><b>As of:</b> 30 November 2026, after the first real runs of step 1 on Modal (branch <code>measured-room</code>, commits up to <code>e001e0a</code>).</p>
+    <p><b>Sources:</b> the design (<code>docs/design/2026-11-27-measured-room.md</code>), the pipeline explainer, the step-1 plan, research documents 07–12, the code in <code>ai/stage1/</code>, the build ledger, and the runs and research of 30 November.</p>
+    <p><b>How to trust what you read:</b> a number is either measured (and says where), from the research (the authors' or vendors' own figure), or an estimate, marked <span class="tag t-est">ESTIMATE</span>. Nothing is invented.</p>
+  </div>
+</section>
+
+<!--TOC-->
+
+<h1 id="read-first">Read this first</h1>
+<p class="chapter-intro">What this guide is, how it is organised, and where the project stands today in one page.</p>
+
+<h2>How the guide is organised</h2>
+<p>The guide goes from the outside in, and then back out to the future:</p>
+<ol>
+  <li><b>The product and its rules</b> (chapter 1): what Memory Room is for, who the first version is for, what counts as success, and the constraints that shape every technical choice (licences, hosting, "the person never measures anything").</li>
+  <li><b>Foundations</b> (chapter 2): the ideas from computer vision and geometry that the pipeline is built from, explained from first principles: cameras and focal lengths, poses, matching, triangulation, bundle adjustment, learned 3D models, depth, point clouds, surfaces, segmentation. If a later chapter uses a word you are unsure of, it is explained here or in the glossary (appendix A).</li>
+  <li><b>The whole pipeline</b> (chapter 3): every stage of the designed system, from the shot list to pinned memory photos, with what goes in and out, how each is checked, the tools and their licences, and whether it exists yet.</li>
+  <li><b>Stage 1 as built</b> (chapter 4): the code that exists today in <code>ai/stage1/</code>, step by step, with the real parameters and the reasons for each.</li>
+  <li><b>The experiments</b> (chapter 5): what experiment 1 (doubled walls) and experiment 2 (size) measure, how they pass or are reported, and what you (B1–B10) feed into them.</li>
+  <li><b>Running on Modal</b> (chapter 6): how the steps run in the cloud, what they cost, and why.</li>
+  <li><b>What we found on 30 November</b> (chapter 7): every measured result so far, the four bugs found and fixed, and what the numbers say.</li>
+  <li><b>The decisions record</b> (chapter 8): every decision, who made it, when, and why.</li>
+  <li><b>The reading list</b> (chapter 9): the papers and sources behind each part, what to read in each, and why it matters to us.</li>
+  <li><b>Thinking about improvements</b> (chapter 10): a method for evaluating the system as a whole, and the open directions at each layer.</li>
+</ol>
+<p>Boxes mark the things worth stopping on:</p>
+<div class="box decision"><span class="label">Decision</span>A choice that changes how the system behaves, with who made it and when.</div>
+<div class="box why"><span class="label">Why</span>The reasoning behind a step: what would go wrong without it.</div>
+<div class="box finding"><span class="label">Finding</span>Something measured on your room that changed our understanding.</div>
+<div class="box idea"><span class="label">Open question / idea</span>Somewhere you could push the design further.</div>
+<p>Status tags: <span class="tag t-built">BUILT</span> code exists and is tested; <span class="tag t-run">RUN</span> it has run on your photos; <span class="tag t-designed">DESIGNED</span> decided in the design, no code yet; <span class="tag t-later">LATER</span> an add-on or a future stage.</p>
+
+<h2>Where the project stands (30 November 2026)</h2>
+<table>
+  <tr><th>Part</th><th>Status</th><th>In one line</th></tr>
+  <tr><td>The design of the measured room</td><td><span class="tag t-built">APPROVED</span></td><td>Approved by you on 27 Nov; revised after the pipeline review on 28 Nov.</td></tr>
+  <tr><td>Step 1: stage 1 (geometry) and the two experiments</td><td><span class="tag t-built">BUILT</span> <span class="tag t-run">RUN</span></td><td>Tasks 1–13 built on 28 Nov (289 tests then, 302 now). Run on your 76 photos on 30 Nov.</td></tr>
+  <tr><td>Experiment 1 (doubled walls)</td><td><span class="tag t-run">RUN, VERDICT PENDING</span></td><td>Waiting for your wall choice (B6) and the tape scale (B5, B7). Every reading so far points to a fail on the layer test.</td></tr>
+  <tr><td>Experiment 2 (size without measuring)</td><td><span class="tag t-designed">WAITING</span></td><td>Needs your tape lengths (B5) and marks (B7).</td></tr>
+  <tr><td>Stages 2–8, the web app's new records, the job runner</td><td><span class="tag t-designed">DESIGNED</span></td><td>Step 2 (a thin working version) and step 3 (each stage in turn) start only if experiment 1 passes, or after a design change if it fails.</td></tr>
+  <tr><td>The app as submitted (video → points → Dollhouse site)</td><td><span class="tag t-built">BUILT</span></td><td>Unchanged on <code>master</code>; a separate track for 8 Dec.</td></tr>
+</table>
+
+<div class="box finding"><span class="label">The one thing to know from 30 November</span>
+The cameras are good (the re-solve's median reprojection error is 0.62 px), but walls still come out in layers about 10 cm apart against a 2 cm target. Every test we ran points at the same cause: <b>MapAnything's depth for each photo disagrees with the other photos' depth</b>, in a way that correct cameras, correct rays, a per-photo scale and shift, or a different number of photos at once cannot remove. MapAnything also ignores the focal length it is given. Chapter 7 holds the evidence; chapter 10 the directions this opens.</div>
+
+<h2>The whole system on one page</h2>
+<figure>
+<svg viewBox="0 0 760 430" width="100%" xmlns="http://www.w3.org/2000/svg">
+  <defs><marker id="ar" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 z" fill="#555"/></marker></defs>
+  <style>.b{fill:#fff;stroke:#888;stroke-width:1.2}.bb{fill:#dff1e6;stroke:#2f7d4f;stroke-width:1.4}.bd{fill:#eee7f8;stroke:#6a4aa5;stroke-width:1.2}.bl{fill:#f2f2f2;stroke:#999;stroke-dasharray:4 3}.t{font-size:11px;fill:#1d1f23}.ts{font-size:9px;fill:#555}.h{font-size:12px;font-weight:700}</style>
+  <!-- row 1 -->
+  <rect class="bd" x="10" y="20" width="110" height="52" rx="6"/><text class="t h" x="65" y="40" text-anchor="middle">0 Capture</text><text class="ts" x="65" y="56" text-anchor="middle">shot list, phone</text>
+  <rect class="bd" x="140" y="20" width="100" height="52" rx="6"/><text class="t h" x="190" y="40" text-anchor="middle">Intake</text><text class="ts" x="190" y="56" text-anchor="middle">EXIF, checks, no GPS</text>
+  <rect class="bb" x="260" y="20" width="130" height="52" rx="6"/><text class="t h" x="325" y="40" text-anchor="middle">1 Geometry</text><text class="ts" x="325" y="56" text-anchor="middle">cameras, depth, level</text>
+  <rect class="bd" x="410" y="20" width="100" height="52" rx="6"/><text class="t h" x="460" y="40" text-anchor="middle">Masks</text><text class="ts" x="460" y="56" text-anchor="middle">SAM 3 word list</text>
+  <rect class="bd" x="530" y="20" width="100" height="52" rx="6"/><text class="t h" x="580" y="40" text-anchor="middle">2 Shell</text><text class="ts" x="580" y="56" text-anchor="middle">floor, walls, ceiling</text>
+  <rect class="bd" x="650" y="20" width="100" height="52" rx="6"/><text class="t h" x="700" y="40" text-anchor="middle">Outline check</text><text class="ts" x="700" y="56" text-anchor="middle">you confirm the plan</text>
+  <line x1="120" y1="46" x2="138" y2="46" stroke="#555" marker-end="url(#ar)"/><line x1="240" y1="46" x2="258" y2="46" stroke="#555" marker-end="url(#ar)"/><line x1="390" y1="46" x2="408" y2="46" stroke="#555" marker-end="url(#ar)"/><line x1="510" y1="46" x2="528" y2="46" stroke="#555" marker-end="url(#ar)"/><line x1="630" y1="46" x2="648" y2="46" stroke="#555" marker-end="url(#ar)"/>
+  <!-- row 2 -->
+  <rect class="bd" x="650" y="110" width="100" height="52" rx="6"/><text class="t h" x="700" y="130" text-anchor="middle">4a Votes</text><text class="ts" x="700" y="146" text-anchor="middle">seen / through / blocked</text>
+  <rect class="bd" x="530" y="110" width="100" height="52" rx="6"/><text class="t h" x="580" y="130" text-anchor="middle">3 Things</text><text class="ts" x="580" y="146" text-anchor="middle">objects, openings</text>
+  <rect class="bd" x="410" y="110" width="100" height="52" rx="6"/><text class="t h" x="460" y="130" text-anchor="middle">4b Gaps</text><text class="ts" x="460" y="146" text-anchor="middle">filled, hidden, void</text>
+  <rect class="bd" x="290" y="110" width="100" height="52" rx="6"/><text class="t h" x="340" y="130" text-anchor="middle">Size</text><text class="ts" x="340" y="146" text-anchor="middle">clues fused, ±</text>
+  <rect class="bd" x="150" y="110" width="120" height="52" rx="6"/><text class="t h" x="210" y="130" text-anchor="middle">5 Surfaces</text><text class="ts" x="210" y="146" text-anchor="middle">meshes, textures, glTF</text>
+  <rect class="bl" x="10" y="110" width="120" height="52" rx="6"/><text class="t h" x="70" y="130" text-anchor="middle">6 Detail</text><text class="ts" x="70" y="146" text-anchor="middle">later (option C)</text>
+  <line x1="700" y1="72" x2="700" y2="108" stroke="#555" marker-end="url(#ar)"/><line x1="650" y1="136" x2="632" y2="136" stroke="#555" marker-end="url(#ar)"/><line x1="530" y1="136" x2="512" y2="136" stroke="#555" marker-end="url(#ar)"/><line x1="410" y1="136" x2="392" y2="136" stroke="#555" marker-end="url(#ar)"/><line x1="290" y1="136" x2="272" y2="136" stroke="#555" marker-end="url(#ar)"/><line x1="150" y1="136" x2="132" y2="136" stroke="#999" stroke-dasharray="3 3" marker-end="url(#ar)"/>
+  <!-- row 3 -->
+  <rect class="b" x="150" y="210" width="150" height="56" rx="6"/><text class="t h" x="225" y="232" text-anchor="middle">Room version</text><text class="ts" x="225" y="248" text-anchor="middle">room.glb, objects, manifest</text>
+  <line x1="210" y1="162" x2="215" y2="208" stroke="#555" marker-end="url(#ar)"/>
+  <rect class="bd" x="380" y="210" width="160" height="56" rx="6"/><text class="t h" x="460" y="232" text-anchor="middle">7 Placing memory photos</text><text class="ts" x="460" y="248" text-anchor="middle">automatic A+B, hint, by hand</text>
+  <rect class="b" x="600" y="210" width="150" height="56" rx="6"/><text class="t h" x="675" y="232" text-anchor="middle">Your memory photos</text><text class="ts" x="675" y="248" text-anchor="middle">old or new, any zoom</text>
+  <line x1="600" y1="238" x2="542" y2="238" stroke="#555" marker-end="url(#ar)"/><line x1="300" y1="238" x2="378" y2="238" stroke="#555" marker-end="url(#ar)"/>
+  <rect class="bd" x="150" y="300" width="390" height="50" rx="6"/><text class="t h" x="345" y="320" text-anchor="middle">8 The loop</text><text class="ts" x="345" y="336" text-anchor="middle">your corrections (edit log), new photos, evidence → a new build, never overwriting</text>
+  <line x1="225" y1="266" x2="225" y2="298" stroke="#555" marker-end="url(#ar)"/>
+  <rect class="b" x="10" y="210" width="120" height="56" rx="6"/><text class="t h" x="70" y="232" text-anchor="middle">5 held-back</text><text class="ts" x="70" y="248" text-anchor="middle">photos: only to check</text>
+  <!-- legend -->
+  <rect class="bb" x="10" y="380" width="18" height="12"/><text class="ts" x="34" y="390">built and run (stage 1)</text>
+  <rect class="bd" x="170" y="380" width="18" height="12"/><text class="ts" x="194" y="390">designed, not built</text>
+  <rect class="bl" x="320" y="380" width="18" height="12"/><text class="ts" x="344" y="390">later</text>
+  <text class="ts" x="10" y="415">Since 28 Nov the order is: masks before the shell; stage 4's votes before stage 3 and its gap sorting after. Size is fused after stage 3, which finds doors and beds.</text>
+</svg>
+<figcaption>Figure 0.1. The designed pipeline. Capture photos flow through the stages into a room version; memory photos are placed against a finished version; corrections and new photos come back in through the loop as a new build. Only stage 1 (and its experiments) exists in code today.</figcaption>
+</figure>
+
+<h2>The vocabulary you need for the rest</h2>
+<ul>
+  <li><b>Capture photos</b> are taken to build the room, following a shot list. <b>Held-back photos</b> are five capture photos never used to build, only to check. <b>Memory photos</b> are your own pictures, placed into a finished room.</li>
+  <li><b>A solve</b> (in step 1) is one run of stage 1 on a set of photos, for example <code>photos-60</code> (your 71 room photos) or <code>photos-65</code> (all 76 including the held-back ones). The names come from the plan; the real counts are reported.</li>
+  <li><b>Model units</b> are the units of the 3D model before its true size is known. MapAnything's are roughly metres; the true scale is a separate number, <b>s*</b> in the experiment (from your tape) and <code>scale.json</code> in the product (from size clues).</li>
+  <li><b>A pass</b> is one run of MapAnything over all the photos. Pass 1 is given only the focal length; pass 2 is also given the corrected cameras.</li>
+  <li><b>The re-solve</b> is the classical step that corrects every camera together from matched points (bundle adjustment).</li>
+  <li><b>Layers</b> or <b>doubled walls</b>: when different photos put the same wall in different places, the wall's points form two or more parallel sheets.</li>
+</ul>

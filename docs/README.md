@@ -2,7 +2,7 @@
 
 What each document is for, whether it is current, and where new things go. A new session reads this file right after `CLAUDE.md`. `CLAUDE.md` lives only on the builder's machine.
 
-**Last updated:** 28 Nov 2026 (the pipeline review: the design, the step-1 plan and the explainer revised; research 12 added; Tasks 1–13 of the step-1 plan built in `ai/stage1/`).
+**Last updated:** 30 Nov 2026 (the builder's guide added; links to published copies of the explainer removed, since the local file is the current one). Before that, 28 Nov (the pipeline review: the design, the step-1 plan and the explainer revised; research 12 added; Tasks 1–13 of the step-1 plan built in `ai/stage1/`).
 
 ## Start here, by task
 
@@ -43,7 +43,8 @@ What each document is for, whether it is current, and where new things go. A new
 | [`design/2026-11-18-dollhouse-site.md`](design/2026-11-18-dollhouse-site.md) | The design of the site's look, as built |
 | [`design/2026-11-27-measured-room.md`](design/2026-11-27-measured-room.md) | **The design of the measured room's first version**: intent, who it is for, goals, constraints, approaches, the stages, what is stored, the pages, the order of work, risks, and Claude's calls. Approved by the builder on 27 Nov; revised 28 Nov with the pipeline review's recommendations, which the builder accepted (its §14) |
 | [`plans/2026-11-27-measured-room-step1.md`](plans/2026-11-27-measured-room-step1.md) | **The plan for step 1 of the measured room**: the capture, experiment 1 (doubled walls), experiment 2 (size) and the stage timings, all on Modal; the builder's tasks; decisions D1 and D2; steps 2 and 3 as milestones. Written 27 Nov; revised 28 Nov (its "What changed on 28 Nov"); approved 28 Nov (D1 A, D2 A, native execution). The shot list is unchanged until the builder reviews the proposals in research 12. **Tasks 1–13 built 28 Nov**; its "While building (28 Nov)" records what changed |
-| [`design/2026-11-27-measured-room-pipeline.html`](design/2026-11-27-measured-room-pipeline.html) | Explainer of the measured room: the stages, the layers of realism, the features, the open decisions. Published at https://claude.ai/artifact/TA5puuGYxgCX2hM3T6qPYg (updated 27 Nov evening; the local file has the 28 Nov changes, marked "Changed 28 Nov"). The older link, https://claude.ai/artifact/7qp5zU59KC7Bd7FZ9MTN94, shows the version from before the design conversation |
+| [`design/2026-11-30-measured-room-guide.pdf`](design/2026-11-30-measured-room-guide.pdf) | The builder's complete guide (30 Nov): the product's rules, the foundations, every stage, stage 1 as built, the experiments, Modal, the results of 30 Nov, the decisions record and the reading list. Built from `design/guide-src/` by `build_guide.py` |
+| [`design/2026-11-27-measured-room-pipeline.html`](design/2026-11-27-measured-room-pipeline.html) | Explainer of the measured room: the stages, the layers of realism, the features, the open decisions. The 28 Nov changes are marked "Changed 28 Nov" |
 | [`reference/assignment.md`](reference/assignment.md) | The class brief, condensed |
 
 ### Research (`reference/`)

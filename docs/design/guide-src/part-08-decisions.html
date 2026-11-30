@@ -1,0 +1,91 @@
+<h1 id="ch8">8. The decisions record</h1>
+<p class="chapter-intro">Every decision that shapes the system, who made it and when. Your decisions are the frame; Claude's calls and rulings are choices inside that frame, which you can overturn. The full ledger of rulings is in <code>.superpowers/sdd/2026-11-27-measured-room-step1/progress.md</code>.</p>
+
+<h2>8.1 Your decisions</h2>
+<table>
+  <tr><th>Date</th><th>Decision</th></tr>
+  <tr><td>26 Nov</td><td>Photos at a known zoom replace the video. The room is built from recognised parts by rules, with no splats. Unseen areas become voids. Visual accuracy over exact dimensions (size still shows when walking, joining rooms and checking fit).</td></tr>
+  <tr><td>27 Nov</td><td><b>The person never measures anything.</b> "Walking freely" means moving anywhere (an add-on). Objects start with A (measured) and move to C later; the box always stays underneath. Automatic motion between versions is the main motion; moving things by hand is a possible future feature. A reference object of known size is a possible future feature. Four add-ons added (frames and the list strip in the first version).</td></tr>
+  <tr><td>27 Nov</td><td>Product work; 8 Dec is a separate track. The first version is for you plus a handful of people, hosted, invite-only. Approach A. Modal for every stage, Cloudflare R2 for files, Fly.io's Free plan for the web app and database. A second capture of the same room comes later. A new branch, <code>measured-room</code>. Claude writes all the code. <b>The design approved.</b></td></tr>
+  <tr><td>28 Nov</td><td><b>The pipeline review accepted</b> ("go ahead with your suggestions"): the leave-one-out size rule; experiment 1 on absolute numbers; every pair matched; the masks step and the new stage order; no per-photo offsets in stage 2; names from a fixed SAM 3 word list; a texturing choice at stage 5 with per-photo colour correction; the trimmed core; MoGe-2 and DA3-metric out of stage 1; floor coverage reported.</td></tr>
+  <tr><td>28 Nov</td><td><b>The step-1 plan approved</b>: D1 option A, D2 option A, native execution (one session builds, one fresh reviewer checks). D1's camera test option C (keypoints at 2,048 px). <b>Photos only</b> in step 1 (no video, no B2).</td></tr>
+  <tr><td>28 Nov</td><td><b>The step-1 shot list (B3)</b>: every photo upright at 1×, floor photos added; then your own pass around the room (square-on from about 1.5 m, stepping a third of the distance, corners turned 15–20° per photo in a curve). About 65 photos.</td></tr>
+  <tr><td>30 Nov</td><td>Run on Modal (after fixing the spend limit). Use the held-back photos ("if needed, do not use them at all"). Commit the documents (<code>5ae7b07</code>) and the fixes (<code>3ec6f98</code>, <code>e001e0a</code>). Run the calibration and group-size probes. Have a guide written (this document).</td></tr>
+</table>
+<h3>Open, waiting on you</h3>
+<ul>
+  <li>The walls for experiment 1 (B6), the tape (B5), the marks (B7), the bill (B8).</li>
+  <li>Tape ends: read from MapAnything's depth (as built) or triangulated from 2+ photos (recommended).</li>
+  <li>Whether to commit the probe code.</li>
+  <li>At the decision point: what to do if experiment 1 fails.</li>
+  <li>From the design: the language model for commands (not needed yet); north and location for light; mvs-texturing's patent note; the measure for "render the held-back photo and compare"; texturing flat walls; whether stating your own height counts as measuring.</li>
+</ul>
+
+<h2>8.2 Claude's calls in the design (you can overturn any)</h2>
+<ol>
+  <li>The research's starting thresholds are the first version's targets.</li>
+  <li>Success includes an invited person capturing a room alone.</li>
+  <li>You create the invited people's accounts.</li>
+  <li>Corrections are taps and pickers; no language model in the first version.</li>
+  <li>The old video rooms stay as they are under an automatic Room; nothing is ported.</li>
+  <li>An intake step on Modal CPU reads EXIF, removes GPS and runs the upload checks.</li>
+  <li>A part-id carry-over step after stages 2 and 3.</li>
+  <li>Size clues, poses and matches stay in the build's files, not the database.</li>
+  <li>Room's kind doubles as the outdoor-ready zone.</li>
+  <li>Scan is the state and Build the revision.</li>
+  <li>An unplaced memory has no pin.</li>
+  <li>A PlacementAttempt record, kept apart from the pin.</li>
+  <li>Intermediate files on a Modal Volume; photos and the finished room in R2.</li>
+  <li>The build waits at the outline check.</li>
+  <li>Placement uses the hint and the floor tap; the see-through slider and corner matching come later.</li>
+  <li>Rebuilding with added photos is a full re-solve, kept only if no worse.</li>
+  <li>Experiment 1 runs on both the video frames and the photos (superseded: photos only, 28 Nov).</li>
+  <li>The shot list is ticked by the person and the intake step.</li>
+  <li>Size is fused in its own step after stage 3.</li>
+  <li>In experiment 2, you mark the doors' and the bed's ends by hand.</li>
+  <li>A scan keeps one frame; pins stored in model units; automatic pins re-checked; a pin never moves without telling the person.</li>
+  <li>Deployment comes first in step 2.</li>
+</ol>
+<p><b>Departures from the explainer:</b> "set a known size" dropped (typing a length is measuring); a pin's field of view can be empty; size clues and poses are build files; size fusion after stage 3.</p>
+
+<h2>8.3 Claude's calls in the step-1 plan</h2>
+<table>
+  <tr><th>#</th><th>Call</th></tr>
+  <tr><td>1</td><td>The code goes in a new package, <code>ai/stage1/</code>; it becomes stage 1 in step 2.</td></tr>
+  <tr><td>2</td><td>Photos cleaned on the laptop before upload; the copies carry no EXIF, so no GPS reaches Modal.</td></tr>
+  <tr><td>3</td><td>The Modal image runs Python 3.12; the laptop keeps 3.14.</td></tr>
+  <tr><td>4</td><td>Every pair of photos is matched (refused over 100 photos).</td></tr>
+  <tr><td>5</td><td>The re-solve: one shared SIMPLE_RADIAL camera, focal length and k<sub>1</sub> refined, centre held; Cauchy loss at 1 px; 4 px drop then a second adjustment; under 50 observations "don't fit".</td></tr>
+  <tr><td>6</td><td>Model units are the first pass's; the re-solve is brought back by a Sim3 on the camera centres; the second pass is given the poses as metric.</td></tr>
+  <tr><td>7</td><td>The held-back reference poses come from the all-photo solve; each held-back photo is placed by PnP against the 60-photo room; the reprojection error is part of the verdict.</td></tr>
+  <tr><td>8</td><td>"The first room" is the stored 18 Nov room.</td></tr>
+  <tr><td>9</td><td>Every point set thinned to 2 cm before thickness; the layer spread uses each photo's own points.</td></tr>
+  <tr><td>10</td><td>The size priors and rules in <code>priors.json</code> (doors ±5%, beds ±3%, camera height 1.57 m ±6%, MapAnything ±30%; agree within 2σ; drop beyond 3σ leave-one-out; the range reaches every clue).</td></tr>
+  <tr><td>11</td><td>MapAnything's own metres is the one learned clue; it never counts toward agreement.</td></tr>
+  <tr><td>12</td><td>The 40- and 20-photo subsets keep every marked photo.</td></tr>
+  <tr><td>13</td><td>Files on the Volume <code>memory-room-step1</code>, weights on <code>memory-room-weights</code>; pycolmap works on the container's own disk.</td></tr>
+  <tr><td>14</td><td>Timing on an L4; one solve repeated on an L40S.</td></tr>
+  <tr><td>15</td><td>Results as numbers only in <code>13-…</code>; pictures of your room stay out of git.</td></tr>
+  <tr><td>16</td><td>The tape lengths leave out the doors and the bed.</td></tr>
+  <tr><td>17</td><td>The depth check and the depth-aligned arm.</td></tr>
+  <tr><td>18</td><td>Floor coverage reported for every solve.</td></tr>
+  <tr><td>19</td><td>The second room is optional, for experiment 1 only.</td></tr>
+  <tr><td>20</td><td>Door ends come from rays (floor plane, found wall), not depth.</td></tr>
+  <tr><td>21</td><td>An independent global solve, reported beside the verdict.</td></tr>
+</table>
+
+<h2>8.4 Rulings while building (28 Nov) and running (30 Nov)</h2>
+<p>A ruling is a decision made where the plan was silent or wrong, recorded with its cost if wrong. The ones that change behaviour:</p>
+<table>
+  <tr><th>When</th><th>Ruling</th><th>Why</th></tr>
+  <tr><td>Build</td><td>The first triangulation accepts up to 64 px and 5°, then the 4 px drop</td><td>COLMAP's 4 px and 2° kept 10 of 400 points with cameras 1° off</td></tr>
+  <tr><td>Build</td><td>A photo of another shape than most is flagged unusable</td><td>MapAnything crops every photo to one shape</td></tr>
+  <tr><td>Build</td><td>The depth check's robust fit repeats until settled; depth read between four pixels in inverse depth; keypoints mapped by MapAnything's resize and crop; spread judged on well-determined photos</td><td>One refit failed the plan's own test; nearest-pixel reads gave 0.5% errors; the model's intrinsics come from its own rays; head-on photos can't tell scale from shift</td></tr>
+  <tr><td>Build</td><td>GPU steps refuse to run without a GPU; each pass records <code>K_view_gap</code></td><td>Stops a CPU fallback billed as an L4; measures how far the model departs from the given intrinsics</td></tr>
+  <tr><td>Build</td><td>Every step in <code>pipeline.py</code>, rehearsed on the laptop against a stand-in; <code>modal_app.py</code> only wraps it</td><td>The paid run is no longer the first test of the chain</td></tr>
+  <tr><td>Run</td><td>The smoke run is <code>solve --name photos-60</code> on 4 photos</td><td><code>smoke</code> still read video frames</td></tr>
+  <tr><td>Run</td><td>No retakes (B4)</td><td>Warnings only; plain walls score as blurred</td></tr>
+  <tr><td>Run</td><td>All 5 held-back photos used, with the rule set before any result</td><td>They show fixed things; small items that moved are outliers to PnP</td></tr>
+  <tr><td>Run</td><td>The wall-finder fix stops short of perfect</td><td>Further rules for messy corners would not change experiment 1</td></tr>
+  <tr><td>Run</td><td>The CPU price in <code>prices.json</code> is a whole CPU container</td><td>The cost table prices a CPU step with one figure</td></tr>
+</table>

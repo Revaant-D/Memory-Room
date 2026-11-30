@@ -1,0 +1,181 @@
+<h1 id="ch3">3. The whole pipeline, stage by stage</h1>
+<p class="chapter-intro">What happens to a person's photos after they press upload, from the shot list to a pinned memory photo. This is the design as approved on 27 Nov and revised on 28 Nov. Only stage 1 exists in code (chapter 4); every other stage here is <span class="tag t-designed">DESIGNED</span> unless marked.</p>
+
+<h2>3.1 The flow after "upload"</h2>
+<pre> phone camera app ──photos──▶ browser ──straight to storage──▶ R2  incoming/
+                                  │
+                                  ▼
+ Django: a Scan and a Build ──starts──▶ Modal job, one stage after another
+        intake ─▶ 1 geometry ─▶ masks ─▶ 2 shell ─▶ [outline check: waits for the person]
+        ─▶ 4a votes ─▶ 3 things ─▶ 4b gaps ─▶ size ─▶ 5 surfaces (CPU job) ─▶ report
+                                  ◀──progress after every stage──┘
+ room page ◀── room.glb, objects/*.glb, manifest.json, report.json from R2
+ memory photo ──▶ Modal placement job (stage 7) ──▶ a pin in one of four states
+ a correction ──▶ the edit log ──▶ a new Build, re-run from the earliest stage it affects</pre>
+<ul>
+  <li><b>Every stage writes files</b>, so a build can re-run any stage without new photos, and resumes from its last finished stage when Modal stops it.</li>
+  <li><b>Every build is a new version.</b> No build is ever overwritten.</li>
+  <li><b>Django keeps the records people refer to</b>; each build's files keep everything else.</li>
+  <li><b>The order changed on 28 Nov</b>: mirrors, windows, open doorways and people put points where no wall is, so they are masked <i>before</i> stage 2 fits walls. Stage 3 cuts openings from stage 4's "seen through" votes, so the votes come before stage 3; sorting gaps needs stage 3's objects, so it comes after.</li>
+</ul>
+
+<h2>3.2 Stage 0: Capture</h2>
+<p><b>Purpose:</b> photos that make the later stages possible, and checks that catch problems while the person can still retake them.</p>
+<ul>
+  <li><b>Shot list.</b> A fixed core list (for step 1 it was settled on 28 Nov: upright at 1×, a pass around the room square-on to each wall from about 1.5 m, stepping a third of the distance, corners turned 15–20° per photo in a curve; corners, floor, doors, bed and ceiling photos; about 65 photos; then 5 held-back photos from spots not stood on before). The product's list is decided in step 2.</li>
+  <li><b>Camera settings.</b> 1× lens only (the ultra-wide bends lines, and phones switch lenses as you zoom), exposure and focus locked, flash off, one kind of light per session.</li>
+  <li><b>Room card</b> (shape, ceiling type, counts, bed size if known) is an add-on <span class="tag t-later">LATER</span>.</li>
+  <li><b>Lighting tag:</b> the time from EXIF plus one question (daylight, lamps or both), kept because it can't be recovered later.</li>
+</ul>
+<p><b>Out:</b> the original photos with EXIF; <code>capture.json</code> (ticks, the lighting tag, the held-back list, the phone model, the browser's language and time zone, which tells which country's door and bed sizes to expect).</p>
+
+<h2>3.3 Intake</h2>
+<p>A Modal CPU step (Claude's call) that reads each photo's EXIF into the build, writes a copy <b>without GPS</b> that keeps the focal length, deletes the original, and runs the checks: blur, duplicates, a different lens, missing metadata, and (added 28 Nov) an exposure jump. Every check names the photo and a fix the person can act on ("Photo 12 is blurred. Retake it from the same spot."). In step 1 this runs on the laptop as <code>python -m stage1 prepare</code> <span class="tag t-built">BUILT</span>.</p>
+
+<h2>3.4 Stage 1: Geometry <span class="tag t-built">BUILT</span> <span class="tag t-run">RUN</span></h2>
+<p><b>Purpose:</b> every photo's camera (position, direction, zoom) consistent with every other's, a depth for every pixel, the room levelled, and the size clues that need no objects. Layer 1 of realism; everything rests on it.</p>
+<ol>
+  <li><b>Zoom to pixels</b> from EXIF (section 2.1).</li>
+  <li><b>First pass:</b> MapAnything, Apache weights, given those intrinsics: a camera and a depth per pixel for every photo.</li>
+  <li><b>Matching:</b> ALIKED + LightGlue on every pair; matches chain into tracks.</li>
+  <li><b>Joint re-solve:</b> pycolmap triangulates the tracks from the first pass's cameras, then bundle adjustment moves all cameras together with a robust loss.</li>
+  <li><b>Second pass:</b> MapAnything again, given the adjusted cameras, so (the hope was) every photo's depth agrees with its neighbours'.</li>
+  <li><b>Depth check</b> (28 Nov): each photo's depth against the triangulated tracks seen from its own camera, a scale and shift fitted per photo. If the scales differ by more than about 3%, the depths disagree on their own, which no camera fix removes; each photo's depth can then be aligned to the tracks (the <b>aligned arm</b>).</li>
+  <li><b>Level:</b> floor at 0, "up" from the floor's normal.</li>
+  <li><b>Size clues without objects:</b> the camera's height above the floor, and MapAnything's own scale. The geometry stays in model units.</li>
+</ol>
+<p><b>Out:</b> <code>cameras.json</code>, <code>dense.npz</code>, tracks; later <code>scale.json</code>. <b>Checked by:</b> experiment 1 (chapter 5). <b>Tools:</b> MapAnything (Apache), COLMAP/pycolmap (BSD), LightGlue (Apache), ALIKED (BSD). Chapter 4 describes the code step by step.</p>
+
+<h2>3.5 Masks (new, 28 Nov)</h2>
+<p>SAM 3, once per photo, prompted with a fixed list of words: the things that put points where no wall is (person, pet, mirror, window, glass door, screen, open doorway), plus the household list stage 3 names objects from. Every mask is kept per photo, with its word and score. Runs on the GPU.</p>
+
+<h2>3.6 Stage 2: Shell</h2>
+<p><b>Purpose:</b> floor, walls and ceiling as flat parts at their real angles, with a closed outline. Layer 3.</p>
+<ol>
+  <li><b>Fuse</b> all depth into one set of points, keeping the confident ones and leaving out points under the masks of people, pets, mirrors, windows, glass, screens and doorways.</li>
+  <li><b>Find planes:</b> the floor, the ceiling, and large upright planes at the room's edge. Small flat tops (a bed, a desk) are left for stage 3.</li>
+  <li><b>A tolerance per wall:</b> τ = max(3 cm, 3 × the measured scatter about the plane).</li>
+  <li><b>No per-photo offset is removed</b> (28 Nov). Removing it would hide leftover layers while the cameras still disagree with the shell, so textures would ghost while the report called the walls fine. Leftover layers are reported, and the fix belongs in stage 1.</li>
+  <li><b>One wall per wall:</b> parallel planes within τ that overlap are merged.</li>
+  <li><b>Angles:</b> a corner snaps to 90° only within about 2°; angled walls stay angled (about 20% of layouts in the ZInD dataset have them, and a hard "Manhattan" prior turns a sloping wall into a zigzag).</li>
+  <li><b>Outline:</b> neighbouring walls meet at corners and the floor outline closes; a wall no photo saw is closed by a rule and marked. <b>Ceiling:</b> its own plane if seen, else flat at the measured height, filled by a rule.</li>
+</ol>
+<p><b>Out:</b> <code>shell.json</code> (each surface: stable id, type, plane, outline, ±, provenance, links to evidence). <b>Tools:</b> our own RANSAC or Open3D (MIT).</p>
+
+<h2>3.7 The outline check</h2>
+<p>The build <b>waits</b> after stage 2 until the person confirms the floor plan ("Looks right"), or taps a wall and chooses "Not a wall" (a curtain, a wardrobe), or taps a spot and says "Something's missing here". A flag re-runs stage 2 in seconds. The Modal job ends while it waits, so nothing is paid for.</p>
+
+<h2>3.8 Stage 4a: Votes</h2>
+<p>Every surface gets a 2 cm grid. Every depth pixel of every photo is a ray that votes where it meets a surface: <b>seen</b> (the depth lands on the surface, within τ), <b>seen through</b> (it lands behind it: an opening, glass or a mirror), <b>blocked</b> (it lands in front: something is in the way), or <b>never in view</b>. Counts are kept, not final labels, so later photos simply add votes. Research: Adán &amp; Huber found 93.3% of openings with this kind of surface voting.</p>
+
+<h2>3.9 Stage 3: Things</h2>
+<p><b>Purpose:</b> each object as its own piece, resting on what holds it, with a name where one is sure. Layers 4 and 5.</p>
+<ol>
+  <li><b>Lift</b> each mask's pixels into 3D through their depth; drop points within τ of a wall unless the thing sticks out of it.</li>
+  <li><b>Group</b> masks covering the same 3D points across photos into one object with a stable id (view consensus).</li>
+  <li><b>Name</b> from the masks step's word list only (28 Nov); a leftover cluster is an "unnamed object" until the person names it. Qwen3-VL captions and SAM 2's automatic masks wait.</li>
+  <li><b>Support from contact first:</b> a bottom within a few cm of the floor stands on it; a back against a wall with no floor contact is mounted; on another object, it rests on it. The name decides only when contact can't be seen.</li>
+  <li><b>Fixed or movable</b> from a lookup table: doors, windows, radiators, built-ins fixed; anything unknown movable. Stage 7 relies on this.</li>
+  <li><b>Box:</b> upright, turned to the nearest wall when within a few degrees.</li>
+  <li><b>Openings:</b> door and window masks plus 4a's "seen through" votes cut openings into walls.</li>
+  <li><b>Phantoms out, nothing deleted:</b> depth inside a mirror is replaced by the mirror's plane; points behind a wall are traced back to their pixels (mirror: phantom; window: the view outside; doorway: the next room). Hidden with a reason, restorable.</li>
+  <li><b>Leftover points:</b> a cluster larger than about 10 cm seen in 3 or more photos becomes an unnamed object.</li>
+</ol>
+<table>
+  <tr><th>Case</th><th>In its place</th><th>What you see and can do</th></tr>
+  <tr><td>A clear shape with no name</td><td>Its measured shape</td><td>"Unnamed object". Name it.</td></tr>
+  <tr><td>Seen in only 1–2 photos</td><td>The seen part plus a see-through box</td><td>"Partly seen", and a suggested photo</td></tr>
+  <tr><td>Mirror, window, glass, TV</td><td>A flat panel in the wall's plane</td><td>"Is this a mirror?"</td></tr>
+  <tr><td>Very dark or blank</td><td>Its box, coloured from the photos</td><td>"Hazy: retake with more light"</td></tr>
+  <tr><td>Thin things: legs, cables, plants</td><td>Legs inside the table's box; plants as photo cut-outs; cables hidden</td><td>"Approximate plant"</td></tr>
+  <tr><td>Clutter on a desk</td><td>One "things on the desk" object</td><td>Pull one item out</td></tr>
+  <tr><td>Reflections, people walking through</td><td>Hidden, with the reason</td><td>A review list; restore</td></tr>
+</table>
+<p><b>Out:</b> <code>objects.json</code>. <b>Checked by:</b> a hand list of 15–25 objects in your room (at least 5 odd): 80% of furniture and 50% of odd items found and correctly supported, under 20% wrong names.</p>
+
+<h2>3.10 Stage 4b: Gaps</h2>
+<p>Once stage 3 has run, gaps are sorted: <b>filled by a rule</b> if small (inside a 10 cm circle, under 0.1 m², at least 90% of the ring around it seen wall, touching no opening, edge, corner or object); <b>hidden</b> if no spot in the room could see it (the wall behind the wardrobe; tested with a 5 cm free-space grid and viewpoints 0.5–1.8 m up), filled and marked hidden; otherwise a <b>void</b>, shown as unknown, with a suggested spot and direction for the photo that would fill it. Layer 7.</p>
+
+<h2>3.11 Size, with nobody measuring</h2>
+<p><b>Purpose:</b> the room's true scale, as a value with a range, kept apart from the geometry. Layer 2. Moved to its own step after stage 3 (Claude's call), because the strong clues (doors, beds, counters) need stage 3's objects.</p>
+<ul>
+  <li><b>Clues:</b> objects of standard size measured top to bottom along "up" (doors: 2.03 m in the US, 1.98 m in Britain, about 2.1 m in India; counters 0.90 m; tables 0.74 m; bed lengths; switch plates); the camera's height above the floor (standing photos are taken at about 1.57 m, ±6%); MapAnything's own scale as a weak, learned clue.</li>
+  <li><b>Fusion</b> in log scale with a robust weighted median, revised on 28 Nov after a failure in review: a clue is dropped only when it is far from the <i>other</i> clues (leave-one-out, both uncertainties combined); two clues that disagree never drop each other; learned clues are reported but never count toward "two kinds agree"; doors are ±5%; the range always reaches every clue used.</li>
+  <li><b>Two independent kinds of clue must agree</b>, or the room says "size uncertain".</li>
+</ul>
+<div class="box why"><span class="label">Why the rule was rewritten on 28 Nov</span>Run as first written, one door outweighed every other clue, and the camera height (the one independent check) was the clue thrown out. An 8-ft door read against the 80-inch standard gave a room 16.7% off, shown as ±2% and "certain". A confident wrong size is the worst outcome; "size uncertain" with an honest range is acceptable.</div>
+<p><b>Out:</b> <code>scale.json</code>: every clue with its source, the length in the model, the expected size and ±, the scale it implies, used or rejected and why, and the priors' version.</p>
+
+<h2>3.12 Stage 5: Surfaces</h2>
+<ul>
+  <li><b>Shell meshes:</b> each surface's outline minus its openings.</li>
+  <li><b>Object meshes:</b> each object's masked depth from all its photos fused (TSDF) into a measured mesh, clipped to its box; the box stays underneath for collisions and rules.</li>
+  <li><b>Texture:</b> mvs-texturing picks the best photo for each face, painting only from photos that actually see it, then evens seams; for flat walls, projecting the photos onto each plane is weighed against it at this stage's decide step (code you can follow end to end, and no patent question). Masks keep objects' pixels off the walls behind them. Colour is corrected per photo.</li>
+  <li><b>Gaps:</b> filled cells take colour from their surroundings (OpenCV inpainting; LaMa's weights aren't cleared). Hidden cells a plain tone; voids stay unknown.</li>
+  <li><b>Provenance for every texel</b>, as a small mask: seen, filled, generated, stated, hidden.</li>
+  <li><b>Pack for phones:</b> one glTF for the shell and one per object, KTX2 textures, meshopt, atlases ≤ 2048².</li>
+</ul>
+<p><b>Checked by:</b> rendering each held-back photo's view and comparing (the measure is chosen at this stage's decide step). Layer 6.</p>
+
+<h2>3.13 Stage 6: Detail <span class="tag t-later">LATER</span></h2>
+<p>Each object has a slot per level: <b>M</b> the measured mesh (option A, the first version), <b>L0</b> the box (always kept), <b>L1</b> a template sized to the box, <b>L2</b> a generated mesh (SAM 3D Objects) fitted to the box and refined against the masks, <b>L3</b> L2 textured from the photos. The rule (option C, the goal after A): render the held-back photos with each candidate and show the best one that beats the level below it; a tie goes to the measured one.</p>
+
+<h2>3.14 Part ids carried over</h2>
+<p>After stages 2 and 3, each part is matched to the same part in the previous build of the same scan, so ids stay stable and your edits re-apply. Without it, a renamed object would lose its name on the next build. Within one scan it is easy (same photos and masks); across two scans of a changed room it is hard (one study: 71.8% recall), which is one reason a second capture comes later.</p>
+
+<h2>3.15 Stage 7: Placing memory photos</h2>
+<ol>
+  <li><b>Sort the photo:</b> its tilt from the photo alone (GeoCalib: median 0.40° roll and 0.93° pitch indoors), the camera height from its own depth (MoGe-2), fixed pixels split from movable ones (SAM 3). With under about 15% fixed pixels, go straight to the hint.</li>
+  <li><b>Automatic, with two independent answers.</b> <b>A:</b> MapAnything with the room's photos held at their known cameras plus the memory photo; the room's cameras must move less than 5 cm. <b>B:</b> LightGlue and ALIKED on fixed pixels only, then PnP using gravity. <b>Placed</b> only if A and B agree within 15 cm and 5°, the tilt matches GeoCalib's within 3°, and the camera isn't inside a wall or object.</li>
+  <li><b>Hint:</b> tap where you stood and drag the way you faced; the search covers 0.75 m and ±45° around it.</li>
+  <li><b>By hand:</b> the floor tap (as today), marked approximate.</li>
+</ol>
+<p>Four pin states: <b>placed</b> ▲, <b>suggested</b> (dashed frame, "Is this right?"), <b>approximate</b> (a blurred disc sized to its error), <b>unplaced</b> (in a tray). Target: <b>zero wrong poses accepted</b>. Expected: the best published method places about half of frames within 1 m where furniture moved (RIO10: 49.8%); for old bedroom photos an unverified guess is 20–40% automatic.</p>
+<div class="box finding"><span class="label">A note from 30 Nov</span>Answer A relies on MapAnything respecting the room's cameras it is given. In the second pass it did follow the given poses closely (drift at most 0.64°), but it did not follow the given focal length. Stage 7's design should be checked against this when it is reached.</div>
+
+<h2>3.16 Stage 8: The loop</h2>
+<ul>
+  <li><b>New capture photos</b> (to fill a void) are placed with the room held fixed; their depth and votes are added.</li>
+  <li><b>A photo that disagrees with a surface</b> is stored as evidence and never moves it on its own; two photos from different spots, or one plus your confirmation, trigger a full re-solve, kept only if it is no worse on the held-back photos.</li>
+  <li><b>Corrections</b> are typed edits on part ids, in an edit log apart from the AI's output, re-applied to every new build. An edit whose part no longer exists is flagged, never dropped.</li>
+</ul>
+
+<h2>3.17 What is stored</h2>
+<p>The rule: <b>the database keeps what people refer to; each build's files keep everything else</b>, written once and never changed.</p>
+<table>
+  <tr><th>Record</th><th>Status</th><th>What it holds</th></tr>
+  <tr><td>Place</td><td>exists</td><td>A home or area and its frame</td></tr>
+  <tr><td>Room</td><td>new</td><td>One room, its transform into the place, the person's statements ("double bed")</td></tr>
+  <tr><td>Scan</td><td>changed</td><td>One capture session (a <b>state</b> of the room in time): kind, phone, locale, lighting tag, held-back photos</td></tr>
+  <tr><td>CapturePhoto</td><td>new</td><td>One capture photo: file without GPS, EXIF facts, size, checks, held back or not</td></tr>
+  <tr><td>Build</td><td>new</td><td>One run of the pipeline (a <b>revision</b>): number, parent, cause, status per stage, files, solved size, "what changed", report summary</td></tr>
+  <tr><td>Memory, Pin</td><td>exists / changed</td><td>The person's photo; where it sits in one scan, with state, uncertainty (metres and degrees), the build placed against</td></tr>
+  <tr><td>PlacementAttempt</td><td>new</td><td>Every automatic or hinted placement: answers A and B, agreement, verdict</td></tr>
+  <tr><td>Edit</td><td>new</td><td>One correction: room, part id, operation, values, who, when, status</td></tr>
+</table>
+<table>
+  <tr><th>Build file</th><th>Written by</th><th>Holds</th></tr>
+  <tr><td><code>capture.json</code></td><td>intake</td><td>Ticks, lighting tag, held-back list, phone, locale</td></tr>
+  <tr><td><code>cameras.json</code>, <code>dense.npz</code>, tracks</td><td>1</td><td>Every camera, depth per pixel, confidence, the depth check</td></tr>
+  <tr><td><code>masks/</code></td><td>masks</td><td>Every photo's masks with word and score</td></tr>
+  <tr><td><code>scale.json</code></td><td>size</td><td>Every size clue with source, ±, used or rejected and why</td></tr>
+  <tr><td><code>shell.json</code>, <code>objects.json</code></td><td>2, 3</td><td>Surfaces and objects with ids, provenance, ±, evidence</td></tr>
+  <tr><td><code>coverage/</code>, <code>gaps.json</code></td><td>4a, 4b</td><td>Vote counts per surface; gaps sorted</td></tr>
+  <tr><td><code>room.glb</code>, <code>objects/&lt;hash&gt;.glb</code>, <code>manifest.json</code></td><td>5</td><td>Meshes, textures, and for every part id its mesh, pose, support, source, confidence</td></tr>
+  <tr><td><code>report.json</code>, <code>log.txt</code></td><td>every stage</td><td>The build report behind "how sure is this room", and the log</td></tr>
+</table>
+<p><b>Frames and pins across builds</b> (Claude's call): a scan keeps one frame, set by its first build; later builds are lined up with it by a Sim3 on the cameras they share. Pins are stored in model units in the scan's frame, so a better size never moves a pin. A pin placed by hand stays; an automatic pin is re-checked against each new build and goes back to "suggested" with a note if the new answer disagrees. A pin never moves without telling the person.</p>
+
+<h2>3.18 What the person sees</h2>
+<ul>
+  <li><b>Capture:</b> a shot list with ticks; upload checks that name the photo to retake.</li>
+  <li><b>Build progress:</b> one line per stage with what it found ("Geometry: 64 of 65 photos placed", "Size: from 6 clues, ±7%").</li>
+  <li><b>Outline check:</b> the floor plan, with "Looks right", "Not a wall", "Something's missing here".</li>
+  <li><b>The room:</b> textured walls, floor and ceiling; objects as separate pieces; voids drawn as unknown; memory photos as frames with a list strip; pins in four states.</li>
+  <li><b>Check your room:</b> tap a part to merge, mark not-a-wall, name, split, hide, mark fixed; size statements as a picker (bed size, "the doors are standard"); <b>no typed lengths</b>; every edit checked against the photos ("Photo 23 disagrees. Keep your change?").</li>
+  <li><b>Versions kept</b> and <b>how sure is this room</b>: walls seen, share filled by a rule, voids, size and its range, or "size uncertain".</li>
+  <li><b>Delete everything</b> within 7 days (Modal keeps job inputs and outputs for up to 7 days; jobs are given file paths, never photos).</li>
+</ul>
+
+<h2>3.19 Cost and hosting estimates</h2>
+<p>The design's estimate is about $0.45–0.85 a build and $0.01–0.05 a placement <span class="tag t-est">ESTIMATE</span>, inside Modal's $30 a month. On 30 Nov one full stage-1 solve of your 71 photos cost about $0.30–0.35 in practice (chapter 6), and could fall to about $0.10–0.15 with documented changes <span class="tag t-est">ESTIMATE</span>.</p>

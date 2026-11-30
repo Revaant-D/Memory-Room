@@ -1,0 +1,149 @@
+<h1 id="ch4">4. Stage 1 as built: the code, step by step</h1>
+<p class="chapter-intro">Everything in this chapter exists in <code>ai/stage1/</code> and has run on your photos. Each step names the function that does it, the files it writes, its settings, and why it is the way it is. Settings marked "call N" are Claude's calls from the step-1 plan, which you can overturn.</p>
+
+<h2>4.1 The shape of one solve</h2>
+<figure>
+<svg viewBox="0 0 760 330" width="100%" xmlns="http://www.w3.org/2000/svg">
+  <defs><marker id="a2" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 z" fill="#555"/></marker></defs>
+  <style>.g{fill:#dde9fb;stroke:#2457a6}.c{fill:#dff1e6;stroke:#2f7d4f}.p{fill:#fff;stroke:#888}.t{font-size:10.5px;fill:#1d1f23}.h{font-weight:700;font-size:11px}</style>
+  <rect class="p" x="10" y="20" width="120" height="46" rx="5"/><text class="t h" x="70" y="38" text-anchor="middle">prepare (laptop)</text><text class="t" x="70" y="54" text-anchor="middle">no EXIF, photos.json</text>
+  <rect class="g" x="150" y="20" width="110" height="46" rx="5"/><text class="t h" x="205" y="38" text-anchor="middle">pass1 (GPU)</text><text class="t" x="205" y="54" text-anchor="middle">MapAnything + K</text>
+  <rect class="c" x="280" y="20" width="80" height="46" rx="5"/><text class="t h" x="320" y="38" text-anchor="middle">pairs</text><text class="t" x="320" y="54" text-anchor="middle">every pair</text>
+  <rect class="g" x="380" y="20" width="110" height="46" rx="5"/><text class="t h" x="435" y="38" text-anchor="middle">match (GPU)</text><text class="t" x="435" y="54" text-anchor="middle">ALIKED+LightGlue</text>
+  <rect class="c" x="510" y="20" width="110" height="46" rx="5"/><text class="t h" x="565" y="38" text-anchor="middle">resolve</text><text class="t" x="565" y="54" text-anchor="middle">pycolmap BA</text>
+  <rect class="c" x="640" y="20" width="110" height="46" rx="5"/><text class="t h" x="695" y="38" text-anchor="middle">independent</text><text class="t" x="695" y="54" text-anchor="middle">global mapper</text>
+  <rect class="g" x="510" y="100" width="110" height="46" rx="5"/><text class="t h" x="565" y="118" text-anchor="middle">pass2 (GPU)</text><text class="t" x="565" y="134" text-anchor="middle">MapAnything + K + poses</text>
+  <rect class="c" x="380" y="100" width="110" height="46" rx="5"/><text class="t h" x="435" y="118" text-anchor="middle">depth_check</text><text class="t" x="435" y="134" text-anchor="middle">scale+shift / photo</text>
+  <rect class="c" x="250" y="100" width="110" height="46" rx="5"/><text class="t h" x="305" y="118" text-anchor="middle">level_walls</text><text class="t" x="305" y="134" text-anchor="middle">floor, walls, measures</text>
+  <rect class="c" x="120" y="100" width="110" height="46" rx="5"/><text class="t h" x="175" y="118" text-anchor="middle">camera_clue</text><text class="t" x="175" y="134" text-anchor="middle">camera height</text>
+  <rect class="c" x="10" y="100" width="90" height="46" rx="5"/><text class="t h" x="55" y="118" text-anchor="middle">size</text><text class="t" x="55" y="134" text-anchor="middle">marks, s*, clues</text>
+  <line x1="130" y1="43" x2="148" y2="43" stroke="#555" marker-end="url(#a2)"/><line x1="260" y1="43" x2="278" y2="43" stroke="#555" marker-end="url(#a2)"/><line x1="360" y1="43" x2="378" y2="43" stroke="#555" marker-end="url(#a2)"/><line x1="490" y1="43" x2="508" y2="43" stroke="#555" marker-end="url(#a2)"/><line x1="620" y1="43" x2="638" y2="43" stroke="#555" marker-end="url(#a2)"/>
+  <line x1="565" y1="66" x2="565" y2="98" stroke="#555" marker-end="url(#a2)"/><line x1="510" y1="123" x2="492" y2="123" stroke="#555" marker-end="url(#a2)"/><line x1="380" y1="123" x2="362" y2="123" stroke="#555" marker-end="url(#a2)"/><line x1="250" y1="123" x2="232" y2="123" stroke="#555" marker-end="url(#a2)"/><line x1="120" y1="123" x2="102" y2="123" stroke="#555" marker-end="url(#a2)"/>
+  <rect class="g" x="150" y="200" width="150" height="46" rx="5"/><text class="t h" x="225" y="218" text-anchor="middle">heldback match (GPU)</text><text class="t" x="225" y="234" text-anchor="middle">5 photos vs the room's</text>
+  <rect class="c" x="330" y="200" width="150" height="46" rx="5"/><text class="t h" x="405" y="218" text-anchor="middle">heldback register</text><text class="t" x="405" y="234" text-anchor="middle">PnP, compare with -65</text>
+  <rect class="c" x="510" y="200" width="150" height="46" rx="5"/><text class="t h" x="585" y="218" text-anchor="middle">first_room_walls</text><text class="t" x="585" y="234" text-anchor="middle">the 18 Nov room</text>
+  <line x1="300" y1="223" x2="328" y2="223" stroke="#555" marker-end="url(#a2)"/>
+  <rect class="p" x="150" y="270" width="510" height="44" rx="5"/><text class="t h" x="405" y="288" text-anchor="middle">reports: experiment1 · experiment2 · timings</text><text class="t" x="405" y="304" text-anchor="middle">read every solve's files and write /results/*.json</text>
+  <text class="t" x="10" y="190">Blue: GPU (L4). Green: CPU.</text>
+</svg>
+<figcaption>Figure 4.1. One solve (top two rows), the held-back check and the 18 Nov room (third row), and the reports. Each box is one resumable step on Modal, writing to its own folder.</figcaption>
+</figure>
+
+<h2>4.2 The code, module by module</h2>
+<table>
+  <tr><th>Module</th><th>What it does</th></tr>
+  <tr><td><code>steps.py</code></td><td>Resumable steps: each writes <code>done.json</code> last; a finished step is skipped; a half-written one is deleted and redone; a failure writes a log line and <code>name.failed.json</code>. Records seconds, GPU, peak GPU memory</td></tr>
+  <tr><td><code>cameras.py</code></td><td>Focal length from EXIF, K, Sim3 between camera sets (Umeyama), pose errors, camera spread</td></tr>
+  <tr><td><code>photos.py</code></td><td>Prepares photos on the laptop: upright copies without any EXIF, <code>photos.json</code> with the facts, and plain-word flags</td></tr>
+  <tr><td><code>mapanything_views.py</code></td><td>MapAnything given intrinsics and poses; the exact resize-and-crop mapping; saving and loading a pass; pose drift; the intrinsics gap</td></tr>
+  <tr><td><code>pairs.py</code>, <code>matching.py</code></td><td>Every pair; ALIKED + LightGlue; pixel convention conversion</td></tr>
+  <tr><td><code>resolve.py</code></td><td>pycolmap: database, verification, triangulation from known cameras, bundle adjustment, the independent global solve, PnP for held-back photos</td></tr>
+  <tr><td><code>depth_check.py</code></td><td>Each photo's depth against the tracks; the depth-aligned arm</td></tr>
+  <tr><td><code>walls.py</code></td><td>Levelling, finding walls, thickness (D2), layer spread (D1), floor coverage, the top-view picture</td></tr>
+  <tr><td><code>size.py</code>, <code>priors.json</code></td><td>Size clues, their fusion, the tape truth, experiment 2's rows; the priors with a version</td></tr>
+  <tr><td><code>marks.py</code></td><td>Your clicks → 3D points (rays onto planes for doors) → lengths; the click tool</td></tr>
+  <tr><td><code>report.py</code></td><td>Experiment 1's verdict (D1), the timings and cost table</td></tr>
+  <tr><td><code>solves.py</code></td><td>Which photos each solve uses; subsets keeping marked photos</td></tr>
+  <tr><td><code>pipeline.py</code></td><td>Every step as a plain function over a data root; the GPU models behind a backend that a laptop stand-in can replace</td></tr>
+  <tr><td><code>modal_app.py</code>, <code>pins.py</code></td><td>The Modal app (image, volumes, one function per step, entry points); pinned versions with licences</td></tr>
+  <tr><td><code>probes.py</code></td><td>The calibration and group-size probes of 30 Nov (not committed)</td></tr>
+</table>
+<p>The tests (<code>ai/tests/test_stage1_*.py</code>, 302 passing on 30 Nov) include a <b>rehearsal</b> (<code>test_stage1_pipeline.py</code>) that runs the whole chain on the laptop against a stand-in for the GPU models: a ray-cast box room whose first pass is 1° and 1.2 cm off in a frame 10% too large. It proves the files and hand-offs between steps; it says nothing about the real model.</p>
+
+<h2>4.3 Prepare the photos (laptop) <code>photos.py</code></h2>
+<ul>
+  <li><code>roompipe.session.prepare_photos</code> makes upright RGB copies, at most 2,048 px on the long side, with <b>no EXIF at all</b>, so no GPS ever reaches Modal (call 2). The facts the pipeline needs (35 mm focal length, focal length, make, model, lens, exposure, ISO, time) go into <code>photos.json</code>.</li>
+  <li><b>Flags that make a photo unusable</b> (never given a guessed focal length): no 35 mm focal length; a different lens (more than 5% from the most common); the minority orientation (portrait among landscape, or the reverse); a different size (for example a 16:9 crop); unreadable.</li>
+  <li><b>Warning flags</b> (still usable): "may be blurred" (variance of the Laplacian under 0.3 of the median, at 1,024 px); "exposure differs" (exposure time × ISO more than 1.5× from the median: the lock may have been lost).</li>
+  <li>Why the orientation and size flags: MapAnything crops every photo to one shape chosen from the set's average, so a mix of upright and sideways photos would all be cropped square.</li>
+</ul>
+<p><b>On your photos:</b> 76 usable (71 capture, 5 held back), all Galaxy S25 FE at 23 mm, 3,000 × 4,000 upright; 33 "exposure differs" (the lock didn't hold: exposure × ISO ranged 5.3 to 53) and 8 "may be blurred" (sharp plain walls, checked at 100%).</p>
+
+<h2>4.4 Pass 1: MapAnything given the focal length <code>pass_step</code>, GPU</h2>
+<ul>
+  <li><code>view_inputs</code> builds one dict per photo: the image (uint8), and K (from EXIF) as <code>intrinsics</code>. It refuses mixed shapes, non-rotations and mismatched lengths.</li>
+  <li><code>infer_views</code> runs MapAnything's <code>preprocess_inputs</code> (resize to 392 × 518, crop, rescale K) and <code>model.infer</code> with calibration not ignored, bf16 on the L4. It keeps every view and drops the least confident 20% of pixels.</li>
+  <li><code>save_pass</code> writes <code>cameras.json</code> (names, poses, K given, the model's own K per view, sizes), <code>dense.npz</code> (points, confidence, mask per pixel per view) and the pictures as the model saw them.</li>
+  <li><b>K_view_gap</b> records how far the model's own focal length is from the one given: on your 71 photos, 19%.</li>
+</ul>
+<p><b>Your room:</b> 71 views in 101 s, 16.15 GB of GPU memory.</p>
+
+<h2>4.5 Pairs and matching <code>pairs.py</code>, <code>matching.py</code>, GPU</h2>
+<ul>
+  <li><code>all_pairs</code>: every pair once (refuses more than 100 photos, so a large set can't silently cost thousands of pairs).</li>
+  <li><code>extract_features</code>: ALIKED, at most 4,096 keypoints, at 2,048 px (option C, 28 Nov). Descriptors are saved (float16), so the held-back photos are matched against exactly the keypoints the room's tracks index.</li>
+  <li><code>match_features</code>: LightGlue (ALIKED weights) on every pair. Keypoints are converted to COLMAP's pixel convention (+0.5).</li>
+</ul>
+<p><b>Your room:</b> 2,485 pairs; 1,935 with at least 15 matches; 403,343 matches; 97 s on the L4.</p>
+
+<h2>4.6 The re-solve <code>resolve.joint_resolve</code>, CPU</h2>
+<ol>
+  <li>A COLMAP database on the container's local disk (never the network volume: it is SQLite), with <b>one shared camera</b> (<code>SIMPLE_RADIAL</code>: one focal length, one k<sub>1</sub>, the centre held) whose focal-length prior comes from EXIF; the keypoints and raw matches. <b>No pose priors</b>, so the independent solve never sees MapAnything's cameras.</li>
+  <li><b>Geometric verification</b> (<code>pycolmap.verify_matches</code>): with a focal-length prior, the calibrated (essential-matrix) path.</li>
+  <li><b>Triangulate</b> the tracks from pass 1's cameras, held fixed. Because a first pass's cameras can be a degree or two off (tens of pixels), this first triangulation accepts up to 64 px and 5° (COLMAP's own 4 px and 2° kept only 10 of 400 points in a test with cameras 1° off).</li>
+  <li><b>Bundle adjustment</b> with a Cauchy loss at 1 px: poses, the focal length and k<sub>1</sub> refined, the centre held (call 5).</li>
+  <li>Observations more than 4 px off dropped, then a <b>second bundle adjustment</b>.</li>
+  <li>A <b>Sim3</b> from the refined cameras back onto pass 1's, fitted on the centres of the photos that fit, so the result is in pass 1's frame and units (call 6).</li>
+  <li>Photos with fewer than 50 observations are listed as <b>"don't fit"</b>, keep their starting pose, and are left out of pass 2 and the walls.</li>
+</ol>
+<p><b>Your room:</b> 22,216 tracks; 82,685 observations kept, 41,018 dropped at 4 px; mean error <b>25.40 → 1.034 px</b> (median 0.62; per photo 0.58–1.59); focal length 1,360.8 → <b>1,422.5 px</b>; k<sub>1</sub> 0.032; one photo doesn't fit (<code>182140</code>, the ceiling light, 41 observations). Pass 1's camera centres were off by 0.245 of the cameras' spread.</p>
+<div class="box why"><span class="label">Why the re-solve exists</span>The first room's walls came out in layers. If the cause were wrong cameras, correcting all cameras together from point matches (which a learned model can't fake) would remove it. The research's evidence: bundle adjustment after VGGT raised camera accuracy from 71 to 85 AUC. On your room it did fix the cameras (25 px → 1 px). It did not fix the walls (chapter 7).</div>
+
+<h2>4.7 The independent solve <code>resolve.independent_solve</code>, CPU</h2>
+<p>pycolmap's <b>global mapper</b> (GLOMAP's method) solves the cameras again from the same verified matches, without MapAnything's cameras, holding the EXIF intrinsics, and is compared with the re-solve after a Sim3 (call 21). Two answers that don't share a starting point say more than one. It is reported, not judged, because the global mapper is the less robust of COLMAP's two mappers against wrong but consistent matches (tiles, repeated cabinets). <b>Your room:</b> 70 of 70 registered, a median 1.71° from the re-solve, none over 5°.</p>
+
+<h2>4.8 Pass 2: MapAnything given the corrected cameras <code>pass_step("pass2")</code>, GPU</h2>
+<p>The prepared images, the re-solved shared K and the re-solved poses, given as metric (call 6: the re-solve is in pass 1's units, which are MapAnything's metres); photos that don't fit are left out. <code>pose_drift</code> records how far the model's own cameras moved from those given. <b>Your room:</b> 70 views, scale 0.990, largest turn 0.64°: it follows the poses closely. Its focal length is still 21% short of the one given.</p>
+
+<h2>4.9 The depth check and the aligned arm <code>depth_check.py</code>, CPU</h2>
+<ul>
+  <li>For each photo: the re-solve's triangulated tracks seen by that photo, their z-depth from its re-solved camera, against the model's depth read at the same keypoints. The keypoint goes to the view by MapAnything's exact resize and crop (not by the model's intrinsics), and the depth is interpolated between four view pixels in inverse depth (exact on a plane), skipping masked pixels and depth edges.</li>
+  <li>A robust fit, d<sub>model</sub> ≈ a·d<sub>track</sub> + b, repeated until the kept set settles. Each row records the scale <i>a</i>, the shift <i>b</i>, the residual, the plain ratio, the scale's standard error and the depth range.</li>
+  <li>The summary judges the spread of scales (10th to 90th percentile) over photos whose scale is well determined (standard error ≤ 1%). Over 3%: "the photos' depths disagree on their own".</li>
+  <li><b>The aligned arm</b> (<code>aligned_points</code>): each photo's depth corrected as (d − b)/a and laid back along the re-solved camera's rays (fixed on 30 Nov to use the camera's rays, not the model's).</li>
+</ul>
+<p><b>Your room:</b> 70 photos fitted, 64 well determined; scales 0.95 to 1.13, a spread of 18.8%; the plain ratio spreads 5.4%. "The photos' depths disagree on their own."</p>
+<div class="box warn"><span class="label">Known limit</span>The check also measures the tracks' own error. Cameras bunched together (short baselines) give noisy tracks; the laptop rehearsal read a false 4.7% "disagreement" with cameras bunched in the middle of a room. Your 4-photo smoke run (photos 0.5 m apart facing one wall) read a false 19.9%; the full room, with photos all around, is a fair test.</div>
+
+<h2>4.10 Levelling and the walls <code>level_walls_step</code>, CPU</h2>
+<ol>
+  <li><b>Level</b> on pass 1's points and cameras (<code>roomgeom.level_room</code>): "up" from the cameras, the floor as the lowest dense layer, a floor plane, up from its normal; record R, the floor height and an origin. Your room: floor tilt 2.3° from the cameras' guess.</li>
+  <li>Bring <b>pass 2</b> onto the re-solve's cameras by its Sim3, and into the levelled room; the aligned arm too.</li>
+  <li><b>Find walls</b> (<code>find_walls</code>) in the top view of pass 2's points 1–2 m up. Since 30 Nov: a candidate line scores only its longest unbroken run of dense 5 cm bins within 5 cm; its points are taken only along that run; a wall's extent is the stretch of its line holding its own points (gaps up to 1 m, a door, included); lines merge only when parallel, close and their runs within 1 m.</li>
+  <li><b>Measure</b> each wall: <b>thickness</b> (D2: the middle 80% of points within 30 cm, between 1 and 2 m up, 30 cm in from each end, thinned to 2 cm) for pass 1, pass 2 and the aligned arm; <b>layer spread</b> (D1: each photo's own median distance, unthinned, the spread of those medians across photos with ≥ 200 points). Since 30 Nov, points within 30 cm of another wall meeting this one at more than 30° are left out (corners).</li>
+  <li><b>Floor coverage:</b> the share of 5 cm cells inside the walls' outline (10 cm in from its edge) with points within 3 cm of the floor.</li>
+  <li><b>The top-view picture</b> with each wall's number and no thickness, so your choice can't lean on the results (B6).</li>
+</ol>
+
+<h2>4.11 The camera clue <code>camera_clue_step</code></h2>
+<p>The median height of the photos' cameras above the levelled floor, in model units, against the prior 1.57 m ±6%. Your room: <b>1.460 model units</b>, so this clue alone says the model is 7.5% small (1.57 ÷ 1.46 = 1.075). It counts toward "two kinds agree" (it is not learned).</p>
+
+<h2>4.12 The size step <code>size_step</code> (waits for your marks)</h2>
+<ul>
+  <li>Your marks become 3D points: tape and bed ends from the second pass's points around the clicked pixel (the median of a 5 × 5 window); door ends from rays (the bottom where the ray meets the floor plane, the top where it first meets a found wall) because a door's top is a depth edge (call 20). Since 30 Nov the rays are the re-solved camera's, not the model's.</li>
+  <li>The <b>tape truth</b>: s* is fitted from your taped lengths against their model lengths.</li>
+  <li><b>Clues:</b> each door's height against the standard for your country (US 2.032 m ±5%), the bed's length against its stated size (±3%), the camera height (1.57 m ±6%), MapAnything's own scale (learned, ±30%).</li>
+  <li><b>Fusion</b> (<code>size.fuse</code>), in log scale: clues of different kinds agree within 2σ (both σ combined); a clue more than 3σ from the others (leave-one-out) is dropped, worst first, only while at least two others remain; learned clues never count toward agreement and decide only when nothing else exists; the range is never narrower than the tightest clue and always reaches every clue used.</li>
+</ul>
+
+<h2>4.13 The held-back photos <code>heldback_match_step</code>, <code>heldback_register_step</code></h2>
+<p>The 5 held-back photos are matched against every room photo, using the room's saved keypoints; their 2D–3D matches to the room's tracks give a <b>PnP</b> pose against the 70-photo room. Their reference poses come from the solve of all 76 photos (<code>photos-65</code>). The distance, angle and reprojection error are reported per photo. Because two solves by the same pipeline agree almost by construction, the reprojection error is the stricter test (call 7).</p>
+
+<h2>4.14 Where things live</h2>
+<pre>Modal Volume memory-room-step1
+  /inputs/photos/        capture/, held/, photos.json        (prepared copies, no EXIF)
+  /inputs/first-room/    points.ply, room.json              (the 18 Nov room)
+  /inputs/walls.json, tape.json, statements.json, marks.json (from you: B6, B5, B7)
+  /solves/&lt;solve&gt;/&lt;step&gt;/  each step's files, done.json written last
+  /solves/&lt;solve&gt;/log.txt   the run's own log (Modal keeps logs only 1 day on Starter)
+  /probes/photos-60/     calibration/, chunks/              (30 Nov)
+  /results/              experiment1.json, experiment2.json, timings.json, prices.json, calls.jsonl
+Modal Volume memory-room-weights   the downloaded model weights (HF_HOME, TORCH_HOME)
+
+Laptop  ~\MemoryRoom\step1\
+  originals\capture, originals\held   your photos as taken
+  prepared\                            the copies uploaded
+  views\                               the 70 pictures to mark (B7)
+  pictures\                            the walls pictures (B6)
+  tape.json, statements.json           to fill in (B5)
+  records\                             copies of every result</pre>

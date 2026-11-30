@@ -1,0 +1,157 @@
+<h1 id="ch2">2. Foundations: the ideas the pipeline is built from</h1>
+<p class="chapter-intro">This chapter explains, from first principles, every idea the later chapters rely on. Each section ends with where the idea appears in our system. The examples use your room's real numbers.</p>
+
+<h2>2.1 The camera: how a 3D point becomes a pixel</h2>
+<p>Almost everything in 3D reconstruction rests on the <b>pinhole camera model</b>. Put the camera at the origin, looking along its own <i>z</i> axis, with <i>x</i> to the right and <i>y</i> down in the picture (the OpenCV convention, which our code uses). A point at camera coordinates (<i>x</i>, <i>y</i>, <i>z</i>) lands on pixel (<i>u</i>, <i>v</i>):</p>
+<p class="formula">u = f<sub>x</sub> · x / z + c<sub>x</sub> &nbsp;&nbsp;&nbsp;&nbsp; v = f<sub>y</sub> · y / z + c<sub>y</sub></p>
+<p>The four numbers are the <b>intrinsics</b>, usually written as a 3×3 matrix <b>K</b>:</p>
+<ul>
+  <li><b>f<sub>x</sub>, f<sub>y</sub></b>, the <b>focal length in pixels</b>: how many pixels one unit of sideways offset at one unit of distance covers. For phone photos f<sub>x</sub> = f<sub>y</sub>.</li>
+  <li><b>c<sub>x</sub>, c<sub>y</sub></b>, the <b>principal point</b>: the pixel the optical axis passes through, close to the picture's centre. We hold it at the centre.</li>
+</ul>
+<p>Dividing by <i>z</i> is what makes far things small. It also means <b>a single photo cannot tell how far away anything is</b>: every point along a ray from the camera lands on the same pixel. Depth has to come from somewhere else: two photos (triangulation), a learned model (depth prediction), or a known size.</p>
+
+<figure>
+<svg viewBox="0 0 620 210" width="92%" xmlns="http://www.w3.org/2000/svg">
+  <style>.l{stroke:#333;stroke-width:1.2;fill:none}.d{stroke:#888;stroke-dasharray:4 3;fill:none}.t{font-size:11px;fill:#222}</style>
+  <circle cx="70" cy="105" r="5" fill="#222"/><text class="t" x="40" y="128">camera centre</text>
+  <line class="l" x1="170" y1="35" x2="170" y2="175"/><text class="t" x="150" y="28">image plane</text>
+  <line class="d" x1="70" y1="105" x2="560" y2="105"/><text class="t" x="480" y="98">optical axis (z)</text>
+  <line class="l" x1="70" y1="105" x2="540" y2="40"/><circle cx="540" cy="40" r="5" fill="#2457a6"/><text class="t" x="470" y="32">3D point (x, y, z)</text>
+  <circle cx="170" cy="91" r="4" fill="#a83232"/><text class="t" x="178" y="86">pixel (u, v)</text>
+  <line class="l" x1="70" y1="190" x2="170" y2="190"/><text class="t" x="95" y="203">focal length f</text>
+  <line class="d" x1="70" y1="105" x2="540" y2="170"/><text class="t" x="420" y="190">every point on this ray lands on one pixel</text>
+</svg>
+<figcaption>Figure 2.1. The pinhole model. A point projects along a straight ray through the camera centre onto the image plane, one focal length away. Distance along the ray is lost.</figcaption>
+</figure>
+
+<h3>From the phone's EXIF to the focal length in pixels</h3>
+<p>Phones record a <b>35 mm-equivalent focal length</b> in each photo's EXIF (tag 0xA405, <code>FocalLengthIn35mmFilm</code>): the focal length a full-frame 36×24 mm camera would need for the same field of view. A full frame's diagonal is 43.27 mm, so</p>
+<p class="formula">f<sub>px</sub> = f<sub>35mm</sub> × (image diagonal in pixels) ÷ 43.27</p>
+<p>Your Galaxy S25 FE writes 23 mm on every photo. After preparation each photo is 1,536 × 2,048 pixels (upright, long side 2,048), whose diagonal is 2,560 px, so f<sub>px</sub> = 23 × 2,560 ÷ 43.27 = <b>1,360.8 px</b>. The re-solve later measured the real value from the photos themselves: <b>1,422 px</b>, which is 24.1 mm. The EXIF's 23 is a rounded figure, and the 4.5% difference is one of the things the re-solve corrects (section 4.6).</p>
+
+<h3>Field of view</h3>
+<p>The angle a photo covers follows from the focal length: <i>FOV = 2·atan(width ÷ 2f)</i>. For your upright photos at 1,422 px that is about 57° across and 71° tall. Two consequences used in the shot list: standing 1.5 m from a wall, an upright 1× photo sees about 1.5 m of it sideways, so stepping a third of the distance keeps about two thirds overlap; and 71° tall from eye height sees both the floor line and 2 m up the wall.</p>
+
+<h3>Resizing and cropping change K</h3>
+<p>If a photo is scaled by <i>s</i>, f and c scale by <i>s</i>; if it is cropped, c shifts by the crop. MapAnything resizes every photo to one of the shapes it was trained on, here 392 × 518 for upright 3:4 photos: scale <i>s</i> = 0.2552, then 2 rows cropped top and bottom. Our code reproduces this exactly (<code>view_mapping</code>, <code>given_view_K</code>), so we know which view pixel each photo pixel became. In the model's picture the true focal length is 1,422 × 0.2552 = <b>363 px</b>.</p>
+
+<h3>Pixel conventions: half a pixel matters</h3>
+<p>Two conventions exist for where a pixel's centre is. COLMAP puts the centre of the top-left pixel at (0.5, 0.5); OpenCV and MapAnything put it at (0, 0). At a test of "at most 1 px of error", a consistent half-pixel shift is not negligible, so the code converts explicitly (<code>LIGHTGLUE_TO_COLMAP_OFFSET</code>, <code>to_view_pixels</code>).</p>
+
+<h3>Lens distortion</h3>
+<p>Real lenses bend straight lines slightly. The simplest model adds one radial term, <i>k<sub>1</sub></i>: a point at distance <i>r</i> from the centre moves by a factor (1 + k<sub>1</sub>r<sup>2</sup>). Phones correct most distortion inside the camera app, which is one reason the shot list insists on the 1× lens (the ultra-wide bends lines strongly). COLMAP's <code>SIMPLE_RADIAL</code> camera has one focal length, a fixed centre and one k<sub>1</sub>; the re-solve on your photos found k<sub>1</sub> ≈ 0.03, small.</p>
+<p class="small">In our system: <code>ai/stage1/cameras.py</code> (focal_px, intrinsics, frame_intrinsics), <code>photos.py</code> (EXIF), <code>mapanything_views.py</code> (view_mapping, given_view_K).</p>
+
+<h2>2.2 Where a camera is: poses</h2>
+<p>A camera's <b>pose</b> says where it is and which way it faces. We store it as a 4×4 <b>camera-to-world</b> matrix: a 3×3 rotation <b>R</b> whose columns are the camera's x, y and z axes written in world coordinates, and the camera centre <b>c</b>. A point <i>X</i> in the camera becomes <i>R·X + c</i> in the world; the inverse goes back. A rotation has three degrees of freedom; the angle between two rotations is <i>arccos((trace(R<sub>1</sub><sup>T</sup>R<sub>2</sub>) − 1) / 2)</i>, which is how "the held-back photo is 0.43° off" is measured.</p>
+<p>The <b>world frame</b> is whatever the solver chose until we level it: the levelled room frame puts the floor at height 0 and "up" along +z.</p>
+<p class="small">In our system: <code>cameras.py</code> (centres, pose_errors), every <code>cameras.json</code>.</p>
+
+<h2>2.3 The unknown scale, and similarity transforms</h2>
+<p>From photos alone, you can scale the whole scene and every camera position by any factor, turn it, and shift it, and every photo looks exactly the same. That is <b>7 degrees of freedom</b> nobody can recover from the pixels: 1 scale, 3 rotation, 3 translation. A transform with exactly these is a <b>similarity transform</b>, or <b>Sim3</b>: <i>X' = s·R·X + t</i>.</p>
+<p>Two consequences shape the design:</p>
+<ul>
+  <li><b>Size is a separate problem.</b> The geometry is kept in <b>model units</b>, and the true scale is a separate number with its own uncertainty, never baked into the points (decided 27 Nov; the "size kept apart" core item). MapAnything predicts metric units, but only approximately (on 18 Nov about 10% small).</li>
+  <li><b>Comparing two solves needs an alignment first.</b> Two solves of the same photos can differ by a Sim3 and still be identical in shape. <b>Umeyama's method</b> (1991) finds the least-squares Sim3 that maps one set of points onto another; we apply it to camera centres (<code>align_cameras</code>). Its leftover residual tells how different two solves really are.</li>
+</ul>
+
+<h2>2.4 Finding the same point in two photos: features and matching</h2>
+<p>Classical geometry needs <b>correspondences</b>: the same physical point found in two or more photos.</p>
+<ul>
+  <li>A <b>keypoint</b> is a distinctive pixel location (a corner, a blob, a textured spot). A <b>descriptor</b> is a vector summarising the patch around it, so the same spot in another photo has a similar vector.</li>
+  <li><b>ALIKED</b> (2023) is a learned keypoint detector and descriptor (BSD licence). It uses deformable convolutions, so its descriptor adapts to the local shape. We keep up to 4,096 keypoints per photo, found on the photo at 2,048 px on the long side (your option C on 28 Nov: at full prepared size, so the 1 px test measures the cameras and not a smaller copy's noise).</li>
+  <li><b>LightGlue</b> (ICCV 2023) matches two photos' keypoints with a transformer: each keypoint attends to the keypoints in its own photo and in the other, and the network predicts which pairs correspond. It is adaptive: it stops early on easy pairs. We use its ALIKED-trained weights (Apache 2.0).</li>
+  <li><b>Geometric verification.</b> True matches between two photos must obey the <b>epipolar constraint</b>: a pixel in one photo must lie on a specific line in the other, given by the <b>essential matrix</b> <i>E</i> (when K is known). <b>RANSAC</b> (Fischler &amp; Bolles, 1981) finds E despite wrong matches: repeatedly pick a minimal random sample (5 matches for E), fit, count how many other matches agree, keep the best. Matches that disagree are dropped.</li>
+  <li>Matches chain into <b>tracks</b>: one physical point seen in several photos.</li>
+</ul>
+<p><b>Every pair is matched</b> (decided 28 Nov): for <i>n</i> photos that is <i>n(n−1)/2</i> pairs: 2,485 for your 71 photos, 2,850 for 76. Choosing pairs from the first solve's guesses would skip exactly the pairs whose depths disagree, the ones seeing one wall in two layers.</p>
+<p class="small">In our system: <code>pairs.py</code>, <code>matching.py</code>; on your room a median 4,096 keypoints per photo and 403,343 matches over 2,485 pairs.</p>
+
+<h2>2.5 From matches to 3D: triangulation, reprojection, bundle adjustment</h2>
+<figure>
+<svg viewBox="0 0 620 220" width="92%" xmlns="http://www.w3.org/2000/svg">
+  <style>.l{stroke:#333;stroke-width:1.2;fill:none}.r{stroke:#2457a6;stroke-width:1.3}.e{stroke:#a83232;stroke-width:2}.t{font-size:11px;fill:#222}</style>
+  <circle cx="80" cy="170" r="6" fill="#222"/><text class="t" x="40" y="195">camera A</text>
+  <circle cx="300" cy="190" r="6" fill="#222"/><text class="t" x="270" y="212">camera B</text>
+  <circle cx="520" cy="160" r="6" fill="#222"/><text class="t" x="490" y="185">camera C</text>
+  <circle cx="300" cy="40" r="6" fill="#2f7d4f"/><text class="t" x="312" y="36">triangulated 3D point</text>
+  <line class="r" x1="80" y1="170" x2="300" y2="40"/><line class="r" x1="300" y1="190" x2="300" y2="40"/><line class="r" x1="520" y1="160" x2="300" y2="40"/>
+  <line class="l" x1="120" y1="118" x2="185" y2="118"/><circle cx="150" cy="118" r="3" fill="#2457a6"/><circle cx="162" cy="118" r="3" fill="#a83232"/>
+  <line class="e" x1="150" y1="118" x2="162" y2="118"/>
+  <text class="t" x="20" y="102">observed keypoint (red) vs</text><text class="t" x="20" y="88">where the 3D point projects (blue):</text><text class="t" x="20" y="74">the gap is the reprojection error</text>
+</svg>
+<figcaption>Figure 2.2. A track seen by three cameras. Triangulation intersects the rays; bundle adjustment moves the cameras and points until every projection sits on its observed keypoint.</figcaption>
+</figure>
+<ul>
+  <li><b>Triangulation</b> finds the 3D point where the rays from several cameras through a track's pixels (nearly) meet.</li>
+  <li><b>Reprojection error</b>: project the 3D point back into each photo and measure, in pixels, how far it lands from where the keypoint was observed. It is the basic unit of agreement between cameras and points, and the reason D1 speaks in pixels.</li>
+  <li><b>Bundle adjustment</b> (Triggs et al., 2000) adjusts every camera pose, every 3D point and the shared intrinsics together to minimise the total squared reprojection error. It is a large non-linear least-squares problem (COLMAP solves it with Ceres, Levenberg–Marquardt).</li>
+  <li>A <b>robust loss</b> stops wrong matches from dragging the solution: the <b>Cauchy loss</b> ρ(r) = s² log(1 + r²/s²) grows like r² for small errors but only logarithmically for large ones. Ours uses s = 1 px. Then observations more than 4 px off are dropped and the adjustment runs again.</li>
+  <li><b>Structure from motion (SfM)</b> is the whole process of finding cameras and points from photos alone. <b>Incremental SfM</b> (COLMAP, Schönberger &amp; Frahm, CVPR 2016) adds photos one at a time with frequent bundle adjustments. <b>Global SfM</b> (GLOMAP, ECCV 2024) first averages all relative rotations, then solves all positions at once, then adjusts. Our "independent solve" uses pycolmap's global mapper as a second opinion that never sees MapAnything's cameras.</li>
+  <li><b>PnP</b> (perspective-n-point): given known 3D points and their pixels in a new photo, find that photo's pose. With RANSAC it tolerates wrong matches. It places the held-back photos against the room (and, later, memory photos in stage 7, answer B).</li>
+</ul>
+<div class="box why"><span class="label">Why classical geometry and a learned model both</span>Classical SfM gives very accurate cameras (your re-solve: median 0.62 px) but only sparse points where features were found: about 22,000 points for your room. A learned model gives a depth for every pixel (about 14 million points) in seconds, with good-but-not-precise cameras. Stage 1 combines them: the model's cameras start the classical solve; the classical cameras are fed back to the model.</div>
+
+<h2>2.6 Learned 3D from images: DUSt3R to MapAnything</h2>
+<p>Since 2023, networks have learned to predict 3D directly from photos, with no hand-made matching:</p>
+<ul>
+  <li><b>DUSt3R</b> (CVPR 2024) takes a pair of photos and predicts, for every pixel, its 3D point in the first camera's frame (a <b>pointmap</b>). Many photos need a separate "global alignment" optimisation. Non-commercial weights.</li>
+  <li><b>MASt3R</b> (ECCV 2024) adds dense matching on top. Non-commercial.</li>
+  <li><b>VGGT</b> (CVPR 2025) handles many views in one forward pass, predicting cameras, depth, pointmaps and tracks. Its paper shows that bundle adjustment after the network raised camera accuracy (AUC@10) from 71.26 to 84.91: the reason our stage 1 adds a classical re-solve.</li>
+  <li><b>MapAnything</b> (Meta, September 2025; arXiv 2509.13414) is "universal": each view can optionally be given its intrinsics (as ray directions), its pose, and depth; the network outputs, per view, <b>ray directions</b>, <b>depth along each ray</b>, the camera pose, a metric scale factor, a confidence and a mask. Its 3D points are rays × depth, placed by the pose. It has about 1.23 billion parameters: a DINOv2 ViT-g image encoder (683M) and a multi-view transformer (453M) that lets every view's features attend to every other view's.</li>
+</ul>
+<p>We use MapAnything's Apache-licensed weights (<code>facebook/map-anything-apache</code>, pinned revision), trained on six datasets: BlendedMVS, MPSD, ScanNet++ v2, Spring, TartanAirV2-WB and UnrealStereo4K.</p>
+<div class="box finding"><span class="label">What we have learned about MapAnything (30 Nov)</span>
+<ul>
+  <li><b>Inputs are suggestions, not constraints.</b> Given intrinsics are turned into rays and added to the image features; nothing forces the output to keep them. The maintainers: "perfect pass through is not guaranteed" (issue #10); "the model doesn't have any constrain to not change the input" (#150).</li>
+  <li><b>On your photos it ignores the focal length.</b> Given 290, 363 or 454 view pixels, it answers 282–286 (the truth is 363). With none it answers 278.</li>
+  <li><b>Its per-view pointmaps don't line up exactly.</b> The maintainer attributes this to "a lack of correspondence objective in our training", to be addressed in future versions (#147). The paper's Fig. S.5 shows duplicated structure at 100 views without calibration and poses.</li>
+  <li><b>Its confidence understates its uncertainty</b> (an audit of feed-forward 3D models, arXiv 2608.29705), and mirrors and glass produce phantom geometry (arXiv 2509.20607).</li>
+</ul></div>
+<p class="small">In our system: <code>mapanything_views.py</code> (view_inputs, infer_views, collect_predictions); <code>roompipe/model.py</code> (loading only the Apache weights).</p>
+
+<h2>2.7 Depth, and the ways it can be wrong</h2>
+<ul>
+  <li><b>z-depth</b> is a point's distance along the camera's viewing direction; <b>depth along the ray</b> is its straight-line distance from the camera. They differ by the ray's slant: d<sub>ray</sub> = z · |K<sup>−1</sup>[u, v, 1]|.</li>
+  <li>A single photo's predicted depth is often right only up to a <b>scale and a shift</b>: true ≈ (predicted − b) / a. Different photos can need different <i>a</i> and <i>b</i>. Our <b>depth check</b> fits exactly this per photo against the triangulated tracks.</li>
+  <li><b>Monocular metric depth</b> models (MoGe-2, Depth Anything 3, Depth Pro, UniDepth) predict metres from one photo. On five tape-checked phone captures, learned metric models alone were 35–71% off, and fusing object-size clues brought the error to 7.7% (METRIC-GS, arXiv 2611.06020). Licences remove several of them (chapter 1.6).</li>
+</ul>
+
+<h2>2.8 Point clouds: thinning, fitting, levelling, measuring</h2>
+<ul>
+  <li><b>Voxel downsampling</b> keeps one point per small cube (2 cm here), so a wall seen in 40 photos doesn't count 40 times more than one seen in 2.</li>
+  <li><b>Fitting walls.</b> Seen from above, a vertical wall is a line. <b>RANSAC</b> finds lines in the top view of the points between 1 and 2 m up; each is refined by least squares away from its ends. On 30 Nov this was improved (scoring only the longest unbroken dense run, chapter 7).</li>
+  <li><b>Levelling</b> finds "up" and the floor. First guess: the average of the cameras' "down in the picture" directions (phones are held roughly upright; a consistency below 0.8 is refused). Then the floor is the <b>lowest</b> dense flat layer well below the cameras, not the fullest (the 18 Nov bed fix), a plane is fitted to it, and its normal becomes "up". The room frame puts the floor at 0.</li>
+  <li><b>Robust statistics.</b> The median ignores outliers; percentiles describe spread without being fooled by a few strays; "p10–p90" (the middle 80%) is the thickness measure D2. The median absolute deviation × 1.4826 estimates a standard deviation robustly.</li>
+</ul>
+
+<h3>Thickness against layer spread</h3>
+<figure>
+<svg viewBox="0 0 620 170" width="88%" xmlns="http://www.w3.org/2000/svg">
+  <style>.t{font-size:11px;fill:#222}</style>
+  <line x1="60" y1="20" x2="60" y2="150" stroke="#333" stroke-width="2"/><text class="t" x="20" y="165">one noisy layer</text>
+  <g fill="#2457a6"><circle cx="52" cy="30" r="2"/><circle cx="66" cy="45" r="2"/><circle cx="57" cy="60" r="2"/><circle cx="70" cy="75" r="2"/><circle cx="50" cy="90" r="2"/><circle cx="63" cy="105" r="2"/><circle cx="55" cy="120" r="2"/><circle cx="68" cy="135" r="2"/></g>
+  <text class="t" x="85" y="70">thick (noise), layer spread ≈ 0</text>
+  <line x1="350" y1="20" x2="350" y2="150" stroke="#333" stroke-width="2"/><text class="t" x="300" y="165">two layers 10 cm apart</text>
+  <g fill="#2457a6"><circle cx="338" cy="30" r="2"/><circle cx="339" cy="55" r="2"/><circle cx="337" cy="80" r="2"/><circle cx="338" cy="105" r="2"/><circle cx="339" cy="130" r="2"/></g>
+  <g fill="#a83232"><circle cx="362" cy="42" r="2"/><circle cx="363" cy="67" r="2"/><circle cx="361" cy="92" r="2"/><circle cx="362" cy="117" r="2"/><circle cx="363" cy="142" r="2"/></g>
+  <text class="t" x="378" y="70">photo A's points (blue), photo B's (red):</text><text class="t" x="378" y="86">layer spread = the gap between their medians</text>
+</svg>
+<figcaption>Figure 2.3. Thickness and layer spread measure different things. Thickness (D2) is the width holding the middle 80% of all points near a wall; noise alone makes it 2.6 cm at 1 cm of scatter. Layer spread (D1) takes each photo's own median distance from the wall and measures how far apart those medians are (10th to 90th percentile across photos): it is zero for one noisy layer and equals the gap for two layers.</figcaption>
+</figure>
+
+<h2>2.9 Surfaces from many depths (later stages, and ideas)</h2>
+<ul>
+  <li><b>TSDF fusion</b> (Curless &amp; Levoy, SIGGRAPH 1996; KinectFusion, 2011) stores, in a voxel grid, the signed distance to the nearest surface, truncated to a band. Every depth map updates the grid along its rays, and the values are averaged; a mesh is extracted where the distance crosses zero (marching cubes). Averaging merges slightly disagreeing depths into one surface, as long as the band is wider than the disagreement. Planned for object meshes in stage 5, and a candidate answer to our layers.</li>
+  <li><b>Multi-view stereo (MVS)</b> computes dense depth by comparing patches across photos with known cameras (PatchMatch stereo, as in COLMAP's dense pipeline). Classical, consistent by construction, but COLMAP's version needs CUDA.</li>
+  <li><b>Texturing</b> picks, for every face of a mesh, the best photo (sharp, close, head-on, actually seeing it), then evens out seams: <b>mvs-texturing</b> (Waechter et al., "Let There Be Color!", ECCV 2014).</li>
+  <li><b>Colour correction per photo</b>: one gain per colour channel, then a smooth correction across each photo if seams remain; research cites Urban Radiance Fields (one affine colour transform per image, arXiv 2111.14643) and a per-image bilateral grid (arXiv 2406.00448).</li>
+</ul>
+
+<h2>2.10 Recognising things: segmentation and naming</h2>
+<ul>
+  <li><b>SAM 3</b> (Meta, ICLR 2026, arXiv 2511.16719) segments every instance of a text prompt ("door", "bed", "mirror") in a photo, with a score. Planned in the masks step, prompted with a fixed word list.</li>
+  <li><b>Lifting masks to 3D</b>: a mask's pixels go into 3D through their depth; masks covering the same 3D points across photos are grouped into one object by view consensus (MaskClustering, arXiv 2401.07745).</li>
+  <li><b>Naming is weak for odd objects</b>: open-vocabulary 3D naming reaches about 22–24 AP on rare objects even on depth-camera scans. So names stay a light layer, and shapes always come from measurement; "unnamed object" is an honest answer.</li>
+</ul>

@@ -1,0 +1,112 @@
+<h1 id="ch7">7. What we found on 30 November</h1>
+<p class="chapter-intro">Every measured result so far, in the order it was found, with what each told us. These are the numbers the decision point will rest on.</p>
+
+<h2>7.1 Your capture</h2>
+<table>
+  <tr><th>Fact</th><th>Value</th></tr>
+  <tr><td>Photos</td><td>71 capture + 5 held back = 76, all usable</td></tr>
+  <tr><td>Phone and lens</td><td>Samsung Galaxy S25 FE, main camera, 5.4 mm (23 mm equivalent in EXIF)</td></tr>
+  <tr><td>Size and orientation</td><td>3,000 × 4,000, all upright; prepared at 1,536 × 2,048</td></tr>
+  <tr><td>Exposure lock</td><td>Did not hold: exposure time from 1/120 to 1/30 s, ISO 640 to 2,500 (33 photos flagged)</td></tr>
+  <tr><td>"May be blurred"</td><td>8 photos; at 100% they are sharp plain walls, doors and ceiling (low texture, not blur)</td></tr>
+  <tr><td>Timing</td><td>Capture 29 Nov 18:07–20:26; held-back photos 30 Nov 01:05–01:08, after things in the room changed (you aimed them at unchanged areas)</td></tr>
+</table>
+
+<h2>7.2 The smoke run (4 photos)</h2>
+<p>Every step ran on the first try: torch 2.14.1 with CUDA 13 on Modal's L4 driver, MapAnything's install, LightGlue with <code>--no-deps</code>, the image (built in about 2 minutes). The re-solve brought 4 photos from 15.1 px to 0.65 px. Nothing in the code needed fixing; the three suspects named in the plan (MapAnything's view keys, LightGlue's pixel convention, the keypoint-to-view mapping) were all consistent.</p>
+
+<h2>7.3 The full solves</h2>
+<table>
+  <tr><th></th><th class="num">photos-60 (71)</th><th class="num">photos-65 (76)</th></tr>
+  <tr><td>Pairs / with ≥ 15 matches</td><td class="num">2,485 / 1,935</td><td class="num">2,850 / 2,237</td></tr>
+  <tr><td>Matches</td><td class="num">403,343</td><td class="num">447,852</td></tr>
+  <tr><td>Tracks</td><td class="num">22,216</td><td class="num">23,154</td></tr>
+  <tr><td>Observations kept / dropped at 4 px</td><td class="num">82,685 / 41,018</td><td class="num">87,470 / 44,934</td></tr>
+  <tr><td>Reprojection error before → after (mean)</td><td class="num">25.40 → <b>1.034 px</b></td><td class="num">25.69 → 1.030 px</td></tr>
+  <tr><td>Median after</td><td class="num">0.62 px</td><td class="num">0.63 px</td></tr>
+  <tr><td>Focal length (EXIF 1,360.8)</td><td class="num">1,422.5 px</td><td class="num">1,423.7 px</td></tr>
+  <tr><td>Photos that don't fit</td><td class="num">1 (ceiling light)</td><td class="num">0</td></tr>
+  <tr><td>Independent solve: registered, median angle</td><td class="num">70, 1.71°</td><td class="num">76, 1.68°</td></tr>
+  <tr><td>Pass 2 pose drift: scale, largest turn</td><td class="num">0.990, 0.64°</td><td class="num">0.991, 0.63°</td></tr>
+  <tr><td>Depth check: scale spread (well-determined photos)</td><td class="num">18.8% (64)</td><td class="num">19.9% (71)</td></tr>
+  <tr><td>Camera height (model units; prior 1.57 m)</td><td class="num">1.460</td><td class="num">1.464</td></tr>
+</table>
+<div class="box finding"><span class="label">The cameras are good</span>Two independent solves agree on the focal length to 0.1% (1,422.5 and 1,423.7 px), and the global mapper, which never saw MapAnything's cameras, agrees with the re-solve within a median 1.7°. The median reprojection error is 0.62 px. The mean (1.034 px) misses D1's 1.0 px limit by 0.03 px, pulled up by a few photos (the worst at 1.59 px).</div>
+
+<h2>7.4 The held-back photos</h2>
+<table>
+  <tr><th>Photo</th><th class="num">Distance (model units)</th><th class="num">Angle</th><th class="num">Reprojection</th><th class="num">Inliers</th></tr>
+  <tr><td>010558</td><td class="num">0.016</td><td class="num">0.43°</td><td class="num">1.87 px</td><td class="num">1,399</td></tr>
+  <tr><td>010609</td><td class="num">0.016</td><td class="num">0.35°</td><td class="num">3.02 px</td><td class="num">292</td></tr>
+  <tr><td>010630</td><td class="num">0.024</td><td class="num">0.76°</td><td class="num">5.43 px</td><td class="num">261</td></tr>
+  <tr><td>010718</td><td class="num">0.002</td><td class="num">0.16°</td><td class="num">2.46 px</td><td class="num">1,369</td></tr>
+  <tr><td>010825</td><td class="num">0.009</td><td class="num">0.48°</td><td class="num">4.82 px</td><td class="num">1,187</td></tr>
+  <tr><td><b>Median</b></td><td class="num"><b>0.016</b></td><td class="num"><b>0.43°</b></td><td class="num"><b>3.02 px</b></td><td></td></tr>
+</table>
+<p>All five placed. Distance and angle pass easily; the reprojection test (≤ 2.0 px) does not. As agreed before the run, the results note that the room changed between the capture and these photos.</p>
+
+<h2>7.5 The walls</h2>
+<table>
+  <tr><th>photos-60, median over all walls (before your choice)</th><th class="num">Pass 1</th><th class="num">Pass 2</th><th class="num">Aligned arm</th></tr>
+  <tr><td>Thickness, before the fixes</td><td class="num">20.3 cm</td><td class="num">17.6 cm</td><td class="num">21.0 cm</td></tr>
+  <tr><td>Layer spread, before the fixes</td><td class="num">17.1 cm</td><td class="num">15.5 cm</td><td class="num">18.3 cm</td></tr>
+  <tr><td>Thickness, after the fixes</td><td class="num">16.8 cm</td><td class="num">13.8 cm</td><td class="num">12.9 cm</td></tr>
+  <tr><td><b>Layer spread, after the fixes</b></td><td class="num">8.3 cm</td><td class="num"><b>9.6 cm</b></td><td class="num"><b>6.9 cm</b></td></tr>
+</table>
+<p>The 18 Nov room, with the fixed wall finder: 6 walls, median thickness 11.5 cm (16.7 cm before the fix). D1's layer limit is 2 cm.</p>
+
+<h2>7.6 The four bugs found and fixed</h2>
+<table>
+  <tr><th>Bug</th><th>What it did</th><th>The fix (with a failing test first)</th><th>Commit</th></tr>
+  <tr><td>Wall finder: lines across the room</td><td>RANSAC scored every point within 15 cm of an infinite line, so a line across several doubled walls beat a short real wall; real walls were missed</td><td>Score only the longest unbroken run of dense points within 5 cm</td><td><code>3ec6f98</code></td></tr>
+  <tr><td>Wall extents and corners</td><td>A wall's extent ran on to walls meeting its line further along; their points entered its thickness (a clean 2.6 cm wall read 17.3 cm in a test)</td><td>Extent = the stretch holding the wall's own points; corner points left out of every measure</td><td><code>3ec6f98</code></td></tr>
+  <tr><td>Aligned arm on the model's rays</td><td>Corrected depth was laid along the model's rays, about 21% too wide</td><td>Lay it along the re-solved camera's rays</td><td><code>3ec6f98</code></td></tr>
+  <tr><td>Door ends on the model's rays</td><td>The same fault in the size step: a test door read 2.25 m instead of 2.1 m</td><td>Pass the camera's own intrinsics for door rays</td><td><code>e001e0a</code></td></tr>
+</table>
+
+<h2>7.7 The diagnostics: finding the cause</h2>
+<p>Each test below checked one layer against an independent reference, to find which one limits the walls.</p>
+<h3>Are the cameras the problem? No.</h3>
+<p>The re-solve's own triangulated points (from feature matches, no MapAnything depth) measured on the same walls: on the clean walls, <b>1.9 cm and 4.9 cm thick</b>, where the second pass's points were 11.1 and 17.6 cm. The cameras put those walls in one layer.</p>
+<h3>Is it the model's wrong field of view? Not on its own.</h3>
+<p class="small">This diagnostic rebuilt the points in a separate script, which selects pixels slightly differently from the walls step, so its first row reads 15.0 / 9.3 cm where the walls step (7.5) reads 13.8 / 9.6 cm. Compare the rows with each other, not with 7.5.</p>
+<table>
+  <tr><th>Rebuilding each photo's points (median over 7 walls)</th><th class="num">Thickness</th><th class="num">Layer spread</th></tr>
+  <tr><td>The second pass as the model gave it</td><td class="num">15.0 cm</td><td class="num">9.3 cm</td></tr>
+  <tr><td>The model's depth laid along the true rays</td><td class="num">17.6 cm</td><td class="num">9.8 cm</td></tr>
+  <tr><td>Depth aligned per photo, along the true rays</td><td class="num">14.4 cm</td><td class="num">9.3 cm</td></tr>
+</table>
+<h3>Does MapAnything use the focal length we give it? No.</h3>
+<table>
+  <tr><th>Focal length given (view px; truth 363)</th><th class="num">The model's own</th></tr>
+  <tr><td>none</td><td class="num">278</td></tr>
+  <tr><td>290 (×0.8)</td><td class="num">282</td></tr>
+  <tr><td>363 (true)</td><td class="num">285</td></tr>
+  <tr><td>454 (×1.25)</td><td class="num">286</td></tr>
+</table>
+<p>Its answer hardly moves. Our code passes it correctly (checked in MapAnything's source); the network weighs it against its own prior and here the prior wins.</p>
+<h3>Is it seeing too many photos at once? No, the opposite.</h3>
+<table>
+  <tr><th>Photos per MapAnything call (given the corrected cameras)</th><th class="num">Thickness</th><th class="num">Layer spread</th></tr>
+  <tr><td>10 (7 groups)</td><td class="num">22.7 cm</td><td class="num">21.8 cm</td></tr>
+  <tr><td>18 (4 groups)</td><td class="num">16.7 cm</td><td class="num">11.9 cm</td></tr>
+  <tr><td>35 (2 groups)</td><td class="num">16.1 cm</td><td class="num">12.9 cm</td></tr>
+  <tr><td>70 (all)</td><td class="num">13.8 cm</td><td class="num">9.6 cm</td></tr>
+</table>
+
+<h2>7.8 What it all says</h2>
+<div class="box finding"><span class="label">The reading</span>
+<ul>
+  <li><b>Not the cameras:</b> 0.62 px median; tracks make thin walls; an independent solve agrees.</li>
+  <li><b>Not the rays alone:</b> the model ignores the focal length, but correcting the rays doesn't remove the layers.</li>
+  <li><b>Not the number of photos:</b> fewer at once is worse.</li>
+  <li><b>It is each photo's depth:</b> MapAnything's depth for one photo disagrees with another's about the same wall, in a way a per-photo scale and shift reduces (to 6.9 cm in the aligned arm) but cannot remove. The maintainer's explanation: no correspondence objective in training.</li>
+</ul>
+Unless your wall choice changes the picture, <b>experiment 1 will fail on the layer test</b> (about 7–10 cm against 2 cm), narrowly on the camera test (1.03 against 1.0 px), and on the held-back reprojection (3.0 against 2.0 px, confounded by the room changing). By the plan, that sends us back to the design, with the numbers pointing at the per-photo depth.</div>
+<h3>What is still unknown</h3>
+<ul>
+  <li>Whether the layers are uniform offsets per photo per wall, or vary across a photo (a tilt, a bend), which decides which fix can work.</li>
+  <li>Whether fusing all depths into one surface (TSDF, with a band wider than the layers) gives a wall in the right place, judged against your tape and the triangulated points.</li>
+  <li>Whether a classical dense method (multi-view stereo) from our good cameras does better than MapAnything's depth.</li>
+  <li>Whether the size clues hold up (experiment 2 needs B5 and B7).</li>
+</ul>
