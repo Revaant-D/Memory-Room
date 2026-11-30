@@ -142,6 +142,18 @@ def first_room_walls(redo: bool = False) -> dict:
     return _run(pipeline.solve_dir(ROOT, "first-room"), "level_walls", pipeline.first_room_walls_step(ROOT), redo)
 
 
+@app.function(**GPU)
+def probe(kind: str, solve: str = "photos-60", names: str = "", sizes: str = "10,18,35,70",
+          redo: bool = False) -> dict:
+    """The probes beyond the plan (builder, 30 Nov): "calibration" or "chunks" (stage1.probes)."""
+    from stage1 import probes
+
+    fn = probes.probe_step(kind, ROOT, solve, pipeline.GpuBackend(),
+                           names=[n for n in names.split(",") if n] or None,
+                           sizes=tuple(int(s) for s in sizes.split(",") if s))
+    return _gpu(ROOT / "probes" / solve, kind, fn, redo)
+
+
 @app.function(image=image, cpu=2.0, timeout=TIMEOUT, volumes={"/data": data})
 def report(kind: str, payload: list | None = None) -> dict:
     """The results: experiment1, experiment2, timings; or "calls", the laptop's call times."""
@@ -317,3 +329,45 @@ def timings():
     for solve_name, t in r["totals"].items():
         print(f"  {solve_name}: {t['seconds']:.0f} s, ${t['cost']:.3f}{'' if t['cost_known'] else ' (some prices missing)'}")
     print("Written to /results/timings.json on the Volume.")
+
+
+# ---------------------------------------------------------------- the probes (beyond the plan, builder 30 Nov)
+
+# Eight consecutive photos with texture: the wall of pinned photos and the closet (30 Nov).
+CALIBRATION_PHOTOS = ",".join(f"20261129_{t}.jpg" for t in
+                              ("181942", "181945", "181949", "181953", "181956", "181958", "182000", "182008"))
+
+
+def _cm_or(x):
+    return f"{100 * x:6.1f} cm" if x is not None else "     -   "
+
+
+@app.local_entrypoint()
+def calibration_probe(solve: str = "photos-60", names: str = CALIBRATION_PHOTOS, redo: str = ""):
+    t0 = time.time()
+    r = probe.remote("calibration", solve, names, "", redo=bool(redo))
+    print(f"calibration probe on {len(r['photos'])} photos of {solve} ({time.time() - t0:.0f} s; "
+          f"step {r.get('seconds', 0):.0f} s, GPU {r.get('peak_gpu_gb')} GB)")
+    print(f"{'given':<7} {'given fx':>9} {'model fx':>9} {'model/given':>12} {'corner vs given':>16} "
+          f"{'model/true':>11} {'corner vs true':>15}")
+    for row in r["rows"]:
+        g = row.get("given_fx_view")
+        given_fx = f"{g:.1f}" if g else "-"
+        over = f"{row['model_over_given']:.3f}" if g else "-"
+        corner = f"{row['corner_deg_model_vs_given']:.2f} deg" if g else "-"
+        print(f"{row['given']:<7} {given_fx:>9} {row['model_fx_view']:9.1f} {over:>12} {corner:>16} "
+              f"{row['model_over_true']:11.3f} {row['corner_deg_model_vs_true']:11.2f} deg")
+    print(f"true fx in the model's view: {r['rows'][0]['true_fx_view']:.1f} px. Written to /probes/{solve}/calibration/.")
+
+
+@app.local_entrypoint()
+def chunks_probe(solve: str = "photos-60", sizes: str = "10,18,35,70", redo: str = ""):
+    t0 = time.time()
+    r = probe.remote("chunks", solve, "", sizes, redo=bool(redo))
+    print(f"group-size probe on {solve} ({time.time() - t0:.0f} s; step {r.get('seconds', 0):.0f} s, "
+          f"GPU {r.get('peak_gpu_gb')} GB). Medians over all walls; wall by wall in chunks.json.")
+    print(f"{'size':>5} {'groups':>7} {'views':>6} {'thickness':>11} {'layer spread':>13} {'model fx':>9}")
+    for row in r["rows"]:
+        print(f"{row['size']:5d} {row['groups']:7d} {row['views']:6d} {_cm_or(row['thickness_median_m']):>11} "
+              f"{_cm_or(row['layer_median_m']):>13} {row['model_fx_view_median']:9.1f}")
+    print(f"true fx in the model's view: {r['true_fx_view']:.1f} px. Written to /probes/{solve}/chunks/.")

@@ -212,6 +212,33 @@ class PipelineRehearsalTest(unittest.TestCase):
     def tearDownClass(cls):
         shutil.rmtree(cls.root, ignore_errors=True)
 
+    def test_the_calibration_probe_runs_each_focal_length(self):
+        from stage1.probes import calibration_probe
+
+        r = calibration_probe(self.root, "photos-60", list(self.truth)[:4], self.backend)
+        self.assertEqual([row["given"] for row in r["rows"]], ["none", "x1", "x0.8", "x1.25"])
+        for row in r["rows"]:
+            self.assertEqual(row["views"], 4)
+            self.assertGreater(row["model_fx_view"], 0)
+        x1 = r["rows"][1]
+        # The stand-in always answers with its own K_VIEW, which is the true camera's view K here.
+        self.assertAlmostEqual(x1["model_over_given"], 1.0, delta=0.002)
+        self.assertLess(x1["corner_deg_model_vs_given"], 0.2)
+
+    def test_the_group_probe_measures_the_walls_for_each_group_size(self):
+        from stage1.probes import chunks_probe
+
+        r = chunks_probe(self.root, "photos-60", (3, 12), self.backend)
+        self.assertEqual([row["size"] for row in r["rows"]], [3, 12])
+        self.assertEqual([row["groups"] for row in r["rows"]], [4, 1])
+        for row in r["rows"]:
+            self.assertEqual(row["views"], 12)
+            self.assertEqual(len(row["walls"]), len(r["wall_ids"]))
+            self.assertIsNotNone(row["layer_median_m"])
+        # One group of every photo is the second pass again: one layer, as the second pass's own test asks.
+        # (Smaller groups part: the stand-in answers in a scale fitted to each call's few cameras.)
+        self.assertLess(r["rows"][1]["layer_median_m"], 0.01)
+
     def test_every_step_finished(self):
         for solve in ("photos-60", "photos-65"):
             for step in pipeline.SOLVE_STEPS:
