@@ -1,5 +1,7 @@
 # A measured, structured room from phone photos: research, 26 Nov 2026
 
+> **Updated 3 Dec 2026** ([16 §10](16-identify-then-build-vision-research.md#10-corrections-and-updates-to-earlier-reports)): SpatialLM1.1-Llama-1B is under the Llama 3.2 licence, which allows commercial use with conditions. This report lists SpatialLM as non-commercial; its Qwen variants are, and SceneScript stays CC BY-NC. **Direction:** since 3 Dec the product is [shell and things](../design/2026-12-03-shell-and-things.md), with no splats.
+
 **The question (builder, 26 Nov 2026).** Can Memory Room:
 - take still photos instead of a video, with the phone's zoom known;
 - recognise the room's parts and build the room from them by physical rules, matching the photos exactly, with no approximation and no Gaussian splats;

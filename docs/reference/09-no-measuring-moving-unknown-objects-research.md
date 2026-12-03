@@ -1,5 +1,7 @@
 # Size without measuring, moving things, unknown objects: research, 27 Nov 2026
 
+> **Corrected 3 Dec 2026** ([16 §10](16-identify-then-build-vision-research.md#10-corrections-and-updates-to-earlier-reports)): DAM-3B's weights (§C, mirrors and glass) are **NVIDIA non-commercial**, so DAM is out. **Direction:** since 3 Dec automatic motion between versions (§B) is a possible future feature, and the person placing things is the main motion ([shell and things](../design/2026-12-03-shell-and-things.md)).
+
 **What this follows.** It follows `08-pipeline-questions-research.md`. On 27 Nov 2026 the builder decided that **the person never measures anything**: no tape and no typed lengths. They asked three questions that needed research, and one research agent looked at each.
 
 **How to read it.**

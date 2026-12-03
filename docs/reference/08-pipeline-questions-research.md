@@ -1,5 +1,7 @@
 # Nine questions about the measured-room pipeline: research, 26 Nov 2026
 
+> **Corrected 3 Dec 2026** ([16 §10](16-identify-then-build-vision-research.md#10-corrections-and-updates-to-earlier-reports)): MaskClustering (§3, step 4) has **no licence file**, so all rights are reserved: re-implement its rule from the paper, and don't copy its code. **Direction:** since 3 Dec the product is [shell and things](../design/2026-12-03-shell-and-things.md). Small objects are captured up close, not named from the room photos, so §3 and §4 matter less.
+
 **What this follows.** It follows `07-structured-room-from-photos-research.md`. The builder raised nine ideas and questions on 26 Nov 2026. One research agent looked at each, against papers, products and code.
 
 **How to read it.**
