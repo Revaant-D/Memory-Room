@@ -1,5 +1,7 @@
 # Memory Room: system map
 
+> **3 Dec 2026:** the product's direction is now [shell and things](design/2026-12-03-shell-and-things.md), on branch `shell-and-things`. This map still describes the first-draft app as built (and, once added, stage 1). New pieces are added here as each step of the new design is built and walked through.
+
 > **Changes needed (28 Nov):** add Piece 11, stage 1 (`ai/stage1/`), after the step-1 plan's Task 19 walk-through: what it does, how one solve flows, every decision and why, and the known gaps (the plan's "While building (28 Nov)").
 
 What has been built, where it lives, how a request moves through it, and why each decision was made. One section per piece. Each section is added when its piece is built, so anything described here exists and has been run.

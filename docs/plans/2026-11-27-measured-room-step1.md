@@ -1,5 +1,7 @@
 # The measured room, step 1: two experiments on Modal — Implementation Plan
 
+> **3 Dec 2026:** the direction is now [shell and things](../design/2026-12-03-shell-and-things.md). This plan's stage 1 and its experiments are kept as that design's foundation. Its open builder items (B5 tape, B7 marks, B8 bill) and the B6 follow-up (`walls.json`, `experiment1`) are still wanted; the new design's step 0 picks them up.
+
 > **Changes still needed (28 Nov):** after Task 19 this plan moves to `archive/plans/`. (B3, the shot list, was settled on 28 Nov: upright at 1×, with floor photos, and the walls taken in one pass around the room from about 1.5 m.)
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. **The builder chose native execution (28 Nov):** one session implements every task itself, then one fresh reviewer, on the most capable model, checks the whole branch. Steps use checkbox (`- [ ]`) syntax for tracking.

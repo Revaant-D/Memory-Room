@@ -1,5 +1,7 @@
 # Memory Room
 
+> **3 Dec 2026:** on branch `shell-and-things` the product is being rebuilt as "shell and things": photograph a room once to build its walls, floor, ceiling and big furniture, then capture your things up close over time and place them in it. The design is [`docs/design/2026-12-03-shell-and-things.md`](docs/design/2026-12-03-shell-and-things.md). The rest of this README describes the first-draft app below.
+
 > **Changes needed (28 Nov):** the test counts below are from 18 Nov. The AI tests are now 289 (`ai/stage1/` added on branch `measured-room`); say so, and point to `ai/stage1/`, when `measured-room` is merged.
 
 Film a room once on your phone. It becomes a 3D room you can turn and zoom around, and the photos you took in that room show up where they were taken.
