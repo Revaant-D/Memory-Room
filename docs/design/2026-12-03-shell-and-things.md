@@ -6,6 +6,7 @@
 - **What is still open:** the details of each step are proposals. Each step goes through the builder's four steps (decide, build, walk through, record; see `CLAUDE.md`) before any code is written for it.
 - **Open decisions** are listed in section 9, with recommendations.
 - **The branch:** work goes on branch `shell-and-things`, created from `measured-room` at `f35fae2` on 3 Dec.
+- **Research still needed:** the open research questions for each step are in [`2026-12-03-shell-and-things-research-agenda.md`](2026-12-03-shell-and-things-research-agenda.md), with context for each and a brief for research agents.
 
 **What it replaces.**
 - It supersedes the parts of the measured-room design ([`2026-11-27-measured-room.md`](2026-11-27-measured-room.md)) that it changes. Section 6 lists exactly what carries over and what doesn't. Where the two disagree, this document wins.
@@ -86,7 +87,30 @@ A photo painted onto a shape looks real from every angle **if the shape is right
 - **Openings:** doors, windows and the closet recess, cut into the walls. Door ends come from rays, as built in stage 1 since `e001e0a`.
 
 ### 5.3 Big furniture
-- **What counts as "big":** large or fixed things that define the room: bed (with its bedding as it was), desk, dresser, wardrobe, shelves. Flat things on walls (posters, prints, the neon strip) stay as wall paint. Edge cases, such as a chair, a full closet or a lamp, are an open decision (S3).
+- **What counts as "big"** (Claude's call, 3 Dec, at the builder's request, S3). It sorts everything in the room into three groups.
+
+  **The shell** (built by rules): walls, floor, ceiling; doors, windows and recesses, such as the builder's closet and alcove. Anything flat on a surface is part of that surface's paint: posters, prints, the photo collage, the neon strip, wall-mounted mirrors and TVs, rugs, vents, switches.
+
+  **Big furniture** (built in the first capture as fitted shapes): a piece counts as big furniture when **all three** of these hold:
+  1. **It stands on the floor, or is fixed to the room.**
+  2. **You'd need both hands, or help, to move it.** Nobody carries it about.
+  3. **Its shape is mostly flat faces, slabs or frames**, so a template fits it.
+
+  **Things** (removed from the first capture; captured up close later): everything else. In particular, anything you could pick up and carry with one hand, every chair and stool, and anything curved, thin or soft that a template can't fit.
+
+  **The default list**, which the masks step's word list uses:
+
+| Big furniture (template) | Things |
+|---|---|
+| bed: frame, mattress and **the bedding as it lies** (sheets, duvet or blanket, pillows) as one piece, with a soft top surface | every chair, stool and office chair (the builder's white chair with the chrome base) |
+| desk, table (slab on legs) | lamps, plants, bins, bean bags, floor cushions |
+| dresser, chest of drawers, nightstand, cabinet (box with fronts) | anything on furniture: laptop, monitor, books, bottles, jars, frames, pen cups |
+| wardrobe, bookcase, shelving unit (the structure only; what's on the shelves is things) | anything on the floor: bags, backpack, shoes, parcels, papers, folders, balls |
+| sofa, large armchair (box seat, back and arms, with a soft top surface) | clothes lying on the bed or a chair; anything under the bed |
+| built-in counters and cabinets | a TV or monitor on a stand (a hard material, labelled) |
+
+- **The person can override it.** In the grey-model check (step 1), any piece can be moved between groups with a tap: "this is a thing", "keep this as furniture".
+- **Edge cases, decided on the builder's room in step 1:** hanging clothes in an open closet (default: removed as things, with the closet's back wall recovered or filled); a desk chair pushed under a desk (default: a thing); a bed cover hanging over the edge (default: part of the bed). If a default looks wrong on the room, it changes, and this list is updated.
 - **How it's built:**
   1. Find it: SAM 3 masks across the photos; the person confirms with a tap.
   2. Measure it: corner and edge points triangulated from the re-solved cameras (the same code as the tape-end triangulation planned before B7).
@@ -146,7 +170,7 @@ Show a faint outline of each removed thing, taken from the masks, with "12 thing
 ### 5.10 Versions and re-capturing (later)
 - A later capture of the room becomes a new version: register the new photos with the room held fixed and patch only what changed ([16 §8](../reference/16-identify-then-build-vision-research.md#8-option-2-the-person-re-photographs-register-with-the-room-held-fixed-patch-locally-for-cents)).
 - Voids can be re-photographed the same way.
-- Whether the person placing things replaces "automatic motion between versions" as the main motion is an open decision (S2).
+- **Automatic motion between versions** (things detected as moved, and gliding between versions) is **a possible future feature**, not the first version (builder, 3 Dec, S2). In the first version, a thing's position is where it was captured, or where the person places it.
 
 ### 5.11 The viewer and the phone
 - three.js, opaque textured meshes (glTF, with KTX2 textures for phones). No splats.
@@ -194,7 +218,7 @@ Show a faint outline of each removed thing, taken from the masks, with "12 thing
 | The person never measures anything | Kept. Capturing things is photographing, not measuring |
 | Visual accuracy over exact dimensions | Kept, and now central |
 | Objects A (measured shapes) first, C (generated) only where proven | Replaced for small objects by things captures. For big furniture, A now means shapes fitted to triangulated corners, not fused depth ([16 V6](../reference/16-identify-then-build-vision-research.md#13-decisions-for-the-builder)) |
-| Automatic motion between versions is the main motion; the person moving things is a future feature | **Open** (S2): this direction puts the person placing things at the centre |
+| Automatic motion between versions is the main motion; the person moving things is a future feature | **Reversed (builder, 3 Dec, S2):** the person placing things is the main motion. Automatic motion between versions becomes a possible future feature |
 | Full physics is an anti-goal | Kept: the gravity drop is constrained |
 | Claude writes all the code; the builder decides, tests, captures | Kept |
 | Only parts whose code and weights allow commercial use | Kept |
@@ -298,13 +322,13 @@ The fixed viewpoints are the poster's four views (main cut-away, window side, fl
 | # | Decision | Recommendation |
 |---|---|---|
 | S1 | The branch name `shell-and-things` (Claude's call, 3 Dec) | Keep, or rename now before work starts |
-| S2 | Does the person placing things replace "automatic motion between versions" as the main motion? | Both: things go back to their real spot automatically by default; placing by hand is for moving things. Versions keep automatic change detection later |
-| S3 | What counts as "big furniture" | Bed with bedding, desk, dresser, wardrobe, shelves; the chair as a *thing*; wall-flat items as paint. Decide edge cases on the builder's room in step 1 |
+| S2 | ~~Does the person placing things replace "automatic motion between versions" as the main motion?~~ | **Decided 3 Dec (builder):** automatic motion between versions is a possible future feature. Placing by hand is the main motion. A thing still goes back to its real spot by default when it's captured (Claude's call, 5.7) |
+| S3 | ~~What counts as "big furniture"~~ | **Claude's call, 3 Dec, at the builder's request:** the three-part rule and default list in 5.3 (on the floor or fixed; needs two hands to move; mostly flat faces). Chairs are things. The person can override per piece; edge cases are settled on the builder's room in step 1 |
 | S4 | How furniture corners are found in step 1 | Automatic (masks plus triangulated points), with the builder's clicks as a check |
 | S5 | Faint outlines of things not yet captured | Yes, later (after step 5) |
 | S6 | Reword the anti-goal "no approximated look" | To "no approximated objects or structure; plain, labelled fills on surfaces are allowed" |
 | S7 | Does MeshSplatting count as a splat? (It trains like splats but outputs an ordinary opaque mesh) | Not needed now: things captures replace the clutter layer it would have built |
-| S8 | Research agents before step 4 (outline carving with SAM 3, AliceVision's licence, licence-clean stereo for small objects, PatchMatch's patent, precedents for placing your own captured objects) | Yes, one agent per question, before step 4's decide step |
+| S8 | Which research to run, and when. The areas, A1–E2, are in the [research agenda](2026-12-03-shell-and-things-research-agenda.md) | Run its priority-1 areas for each step before that step's decide step: A1, A2, A3, A6 and E1 before steps 0–1; A4 before step 1; B1 and B2 before step 2; C1, C2 and C3 before step 4 |
 | S9 | The extra square-on furniture photos in the shot list | Try on the next capture; the shot list is the builder's |
 
 ## 10. Risks, most serious first
