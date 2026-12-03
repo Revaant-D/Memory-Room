@@ -1,0 +1,131 @@
+<h1 id="ch12">12. What the person can do for a better room</h1>
+<p class="chapter-intro">Added 3 December 2026, from research document 15. Chapter 11 asked what the pipeline should build. This chapter asks the other half: what can the person taking the photos reasonably do, before, during and after capture, to make the room more accurate and more photo-like? <b>Most accuracy figures here are estimates: no study measures an A4 sheet, a marker, a typed length or a person's wall edits in a phone-photo room.</b> They say what to test, not what to expect. Your tape (B5, B7) turns them into real numbers.</p>
+
+<h2>12.1 The short answer</h2>
+<ul>
+  <li><b>The person's biggest lever on geometry comes after the build.</b> Nothing done before or during capture removes the doubled walls, because they come from MapAnything's per-photo depth, not from the photos. Only two things touch them: fitting walls from triangulated points (chapter 11.5) and <b>the person redrawing wall lines over a top-down picture</b>, which you already did by hand for B6.</li>
+  <li><b>For size, a known object beats a description, and both beat nothing.</b> An A4 sheet laid flat could give about 0.5–1% per sheet <span class="tag t-est">ESTIMATE</span>. Your stated bed size is already in <code>statements.json</code>.</li>
+  <li><b>Descriptions help most for what the photos can't show:</b> the exact bed size, the room's shape, whether the ceiling is flat, door and window counts. People count well; AI models that read photos don't (best object-count score 65.7 on the ReVSI benchmark; open models about 40–47, below the 52.2 that guessing gets).</li>
+  <li><b>For the look, capture is the lever.</b> A second ring of photos lower down and shots from the middle of the room cost about 5–10 extra minutes <span class="tag t-est">ESTIMATE</span>. Stills beat phone video in the one room-scale comparison found.</li>
+  <li><b>One piece of code unlocks most of the options.</b> Triangulating a clicked or detected point from the re-solved cameras is already Claude's next task (the tape ends, before B7). The same code would read A4 sheets, markers, the bed's corners and object captures, all without MapAnything's depth.</li>
+</ul>
+
+<h2>12.2 What the person can do, ranked</h2>
+<p>Ranked within each phase by value per minute of the person's time. Minutes are estimates; none were timed. "Rule" says whether the option touches a design rule.</p>
+
+<h3>Before capture</h3>
+<table>
+  <tr><th>What the person does</th><th>Minutes</th><th>What it fixes</th><th>What it doesn't</th><th>Rule</th></tr>
+  <tr><td>States country and bed size, picked from drawn rectangles in centimetres</td><td>0.1</td><td>Size (the mattress known to about ±2 cm)</td><td>Walls</td><td>None; already in <code>statements.json</code></td></tr>
+  <tr><td>Fills a room card: shape, wall count, doors and windows per wall, ceiling flat or sloped</td><td>0.5</td><td>Ambiguous layouts, the barely-seen ceiling, door swing</td><td>Walls, size</td><td>None</td></tr>
+  <tr><td>Sets the light: curtains closed and lamps on, or all daylight; nothing moving</td><td>1–2</td><td>Colour consistency, the splat look</td><td>Geometry, size</td><td>Shot list (an instruction)</td></tr>
+  <tr><td>Places 1–3 A4 or Letter sheets flat, and says which size</td><td>1–2</td><td>Size, about 0.5–1% per sheet <span class="tag t-est">ESTIMATE</span></td><td>Walls</td><td><b>Touches "never measures"</b>; a reference object was a "possible future feature"</td></tr>
+  <tr><td>Prints and tapes up 4–6 markers (15–20 cm), takes 5–10 "scale" photos, removes them</td><td>5–10 + a printer</td><td>Size, about 0.3–1% <span class="tag t-est">ESTIMATE</span>; may help the solve on blank walls</td><td>Walls directly</td><td><b>Touches "never measures"</b>; shot list</td></tr>
+  <tr><td>Names one or two big furniture models (an IKEA item, say)</td><td>0.2–0.5 each</td><td>Another exact-size anchor</td><td>Walls</td><td>Product-data terms unchecked</td></tr>
+  <tr><td>Draws a rough floor plan with a finger</td><td>0.5–1.5</td><td>Which walls exist</td><td>Lengths; a wrong plan does harm (it cut a robot's navigation success by 56% in one study)</td><td>None, but risky if obeyed</td></tr>
+</table>
+
+<h3>During capture</h3>
+<table>
+  <tr><th>What the person does</th><th>Minutes</th><th>What it fixes</th><th>What it doesn't</th><th>Rule</th></tr>
+  <tr><td>Follows the settled shot list, exposure locked</td><td>0 (the 5–6 min baseline)</td><td>—</td><td>—</td><td>Settled</td></tr>
+  <tr><td>Heeds live warnings per photo: blurry, too dark, duplicate</td><td>0–1</td><td>Wasted photos</td><td>Walls, size, coverage</td><td>None</td></tr>
+  <tr><td>Adds a second ring at about 1 m, shots from the middle facing out, "look to the centre" shots (P1–P3, chapter 11.7)</td><td>5–10</td><td>The look where people stand (far views lose 3–12 dB)</td><td>Doubled walls</td><td><b>Shot list</b></td></tr>
+  <tr><td>Waits for a quick check before leaving: failed photos, a coverage map</td><td>2–10 waiting</td><td>Gaps, failed photos, a wasted trip</td><td>Walls, size</td><td>None</td></tr>
+  <tr><td>Takes a "detail ring" of 8–15 photos at 0.5–0.8 m round 1–3 chosen objects</td><td>About 1 each</td><td>Object look</td><td>Room walls</td><td>Shot list</td></tr>
+  <tr><td>Captures 1–3 keepsakes separately, in the same room (2–3 rings, 60–120 photos each)</td><td>3–6 each</td><td>Complete objects; no drifting generated backs</td><td>Room walls, size</td><td>None</td></tr>
+  <tr><td>Does a 20 s AR sweep in Chrome (WebXR, which uses Google's ARCore tracking)</td><td>About 1</td><td>Size, about 1–3% <span class="tag t-est">ESTIMATE</span>, with occasional bad failures</td><td>Walls</td><td>None; a lot to build</td></tr>
+  <tr><td>Films a slow video sweep as well</td><td>2–4</td><td>More views for splats</td><td>Geometry; adds blur</td><td>Shot list</td></tr>
+  <tr><td>Uses a 360° camera or the ultra-wide lens</td><td>1–2 + a device</td><td>Coverage per minute</td><td>Fits the pipeline badly (MapAnything assumes a normal lens)</td><td>Shot list</td></tr>
+</table>
+
+<h3>After the build</h3>
+<table>
+  <tr><th>What the person does</th><th>Minutes</th><th>What it fixes</th><th>What it doesn't</th><th>Rule</th></tr>
+  <tr><td><b>Drags or redraws wall lines over a top-down picture</b></td><td>1–3</td><td><b>Doubled walls</b>, false walls, missed alcoves (your B6 answer, done by hand)</td><td>Size</td><td>None</td></tr>
+  <tr><td>Accepts, deletes, renames or merges each found object from a list with pictures</td><td>0.2–0.3 per object</td><td>Wrong and missing objects (object finding is near 25 out of 100)</td><td>Walls, size</td><td>None</td></tr>
+  <tr><td>Answers 5–10 yes/no questions, each with a photo ("Is this a mirror?")</td><td>About 1</td><td>Ambiguous objects and openings</td><td>Walls</td><td>None</td></tr>
+  <tr><td>Taps mirrors, windows and screens on a photo</td><td>About 0.2 each</td><td>Fake rooms behind mirrors</td><td>Tilted or ceiling mirrors</td><td>None</td></tr>
+  <tr><td>Fixes the floor height or taps the room's corners</td><td>Under 1</td><td>A wrongly levelled floor (the first room's bed-as-floor failure)</td><td>Walls, size</td><td>None</td></tr>
+  <tr><td>Fixes an object's outline with clicks</td><td>About 3 per 4–7 objects</td><td>Object outlines (88% overlap in about 3 min per scene, in a study of non-experts)</td><td>Walls</td><td>Tool licences unclear</td></tr>
+  <tr><td>Types one tape length, or taps two points and types their distance</td><td>1–3 + a tape</td><td>Size, about 0.5–1% <span class="tag t-est">ESTIMATE</span></td><td>Walls</td><td><b>Breaks "never measures"</b>; ruled out 27 Nov</td></tr>
+</table>
+
+<h2>12.3 Size references</h2>
+<ul>
+  <li><b>Your phone:</b> the S25 FE has no depth sensor (no LiDAR or time-of-flight). Google lists it as supporting ARCore's Depth API, so a web page could record camera positions in true metres. In the one published test of five ARCore phones, lengths averaged 89% accuracy against 99% for an iPhone with LiDAR, and two of the eight results failed badly (59.5% and 71.8%).</li>
+  <li><b>Printed markers</b> (ArUco or AprilTag squares) are how professional photogrammetry fixes size, with pairs a known distance apart. OpenCV's marker detector is Apache-2.0; AprilTag's licence is still to be checked. Each marker's outline is known exactly, so it can be cut out of the photo-like look.</li>
+  <li><b>Everyday objects:</b> a credit card (8.6 cm) is too small for a 3–4 m room, and shows its number. An A4 sheet is the smallest practical object; watch for curling, white on a white wall, and A4 versus Letter (6% apart).</li>
+  <li><b>All of them need triangulation</b>, not MapAnything's depth, to beat the clues already in the pipeline.</li>
+</ul>
+
+<h2>12.4 Describing the room</h2>
+<ul>
+  <li>Facts that fix size help most. A recent method guessing size from typical object sizes alone was 9–17% off; a stated bed in centimetres should be far tighter <span class="tag t-est">INFERENCE</span>. Ask in centimetres or with drawn rectangles: a US Queen is 152×203 cm, an EU "Queen" 160×200.</li>
+  <li>No description fixes the doubled walls. A person's facts only help choose one position once the layers are merged.</li>
+  <li>When the description and the photos disagree: the photos win on geometry they show clearly; the person wins on what the photos can't show (exact bed size, door swing, ceiling). Every override is marked.</li>
+  <li>If an AI model reads the photos, it should only propose questions and turn free text into structured hints. Qwen3-VL-8B is Apache-2.0; Llama 4's image models aren't licensed to people in the EU.</li>
+</ul>
+
+<h2>12.5 Photos, video, lenses and light</h2>
+<ul>
+  <li><b>Stills stay.</b> In ScanNet++, splats from camera stills scored about 24–25 dB against 15–18 dB from iPhone video, blamed on motion blur and changing brightness (the comparison is muddied: a different camera and lens). Neither MapAnything nor pycolmap models blur or rolling shutter.</li>
+  <li><b>Video's one real advantage</b> is cheap extra views for splats. A possible hybrid: keep the ~70 locked stills for geometry, and add the sharpest frames of a slow sweep for splats only <span class="tag t-est">INFERENCE</span>.</li>
+  <li><b>Ultra-wide and 360 cameras</b> cover a room fastest, but MapAnything assumes a normal lens, and common tools fail to place nearly half of indoor panorama images.</li>
+  <li><b>Light:</b> every source wants even, unchanging light and fixed exposure. Avoid mixing warm lamps with daylight.</li>
+</ul>
+
+<h2>12.6 Capturing objects separately</h2>
+<ul>
+  <li>Worth it only for a few textured keepsakes you care about, at about 3–6 minutes each <span class="tag t-est">ESTIMATE</span>. Not for glass, mirrors, screens, chrome, thin cables or plain black objects.</li>
+  <li>Take the object photos <b>in the same room, with some of the room in every frame</b>, and solve them together with the room photos. They then get the room's position and size for free. The object's own splats replace the room's inside its box.</li>
+  <li>FoundationPose, a common tool for fitting an object into a scene, is non-commercial in its research release.</li>
+  <li>Across versions: match each new object to stored captures, re-place the matches, and ask for a rescan only when an object is new or fails to match. A reused capture shows its date.</li>
+</ul>
+
+<h2>12.7 Guidance during capture, and corrections after</h2>
+<ul>
+  <li><b>Live warnings</b> (blurry, too dark) can run in the browser: blur by a simple sharpness measure, exposure by a brightness histogram. The cut-offs must be calibrated on your S25 FE photos (test T3).</li>
+  <li><b>A quick check before leaving</b> needs camera positions, so it runs on the server: a fast solve on smaller photos, returning failed photos and a coverage map. Whether it takes minutes or tens of minutes is test T4.</li>
+  <li><b>A wall editor</b> (dragging lines over the top-down picture) is what Polycam offers; it is the in-app form of B6. Until one exists, you could do a B6-style pass by hand on each invited room.</li>
+  <li>No product publishes how much user edits improve accuracy, and no source gives a number of questions people tolerate; easy questions are tolerated better.</li>
+  <li>The browser's camera API needs checking: the pipeline relies on the known 23 mm zoom, and it isn't confirmed that photos taken in a web page keep it.</li>
+</ul>
+
+<h2>12.8 Two bundles</h2>
+<table>
+  <tr><th>Bundle</th><th>Extra minutes</th><th>What's in it</th></tr>
+  <tr><td><b>Reasonable (anyone)</b></td><td>About 9–15</td><td>Bed size in cm and the room card; set the light; 1–2 A4 sheets <i>only if you accept them</i>; per-photo warnings; a quick check before leaving (if fast enough); redraw walls; check the object list; about 5 photo questions. The shot list is unchanged</td></tr>
+  <tr><td><b>Enthusiast</b></td><td>About 35–60</td><td>The reasonable bundle, plus P1–P3's extra photos, detail rings on 3 objects, separate captures of 2–3 keepsakes, a marker scale set, click-fixed outlines, and an AR sweep if built</td></tr>
+</table>
+<p>The reasonable bundle fixes size, unseen facts, failed photos, false walls and wrong objects. It doesn't improve far views much; that takes the enthusiast bundle's extra photos.</p>
+
+<h2>12.9 Cheap tests on your room</h2>
+<table>
+  <tr><th>#</th><th>Test</th><th>Who</th><th>GPU cost <span class="tag t-est">ESTIMATE</span></th><th>× 3.3</th></tr>
+  <tr><td>T1</td><td>Treat each B5 tape length in turn as the "one typed length" and score the others: what a typed length would gain, without asking anyone to measure</td><td>You (B5, B7), then Claude; needs the triangulation</td><td>$0</td><td>$0</td></tr>
+  <tr><td>T2</td><td>Size from the stated bed alone, from its depth reading, and from its triangulated corners</td><td>You (B5), then Claude</td><td>$0 extra</td><td>$0</td></tr>
+  <tr><td>T3</td><td>Blur and exposure cut-offs on the 76 existing photos</td><td>Claude alone</td><td>$0</td><td>$0</td></tr>
+  <tr><td>T4</td><td>How fast a quick check can run on a CPU</td><td>Claude alone</td><td>≤ $0.08</td><td>≤ $0.26</td></tr>
+  <tr><td>T5</td><td>An AI model counts doors and windows and proposes questions; you give the true counts</td><td>Claude; you (1 min)</td><td>$0.04–0.08</td><td>$0.14–0.27</td></tr>
+  <tr><td>T6</td><td>A capture session: A4 sheets, 4–6 markers in a scale set, detail rings on 2 objects, the whole capture timed</td><td><b>You only</b></td><td>$0.15–0.25</td><td>$0.50–0.83</td></tr>
+  <tr><td>T7</td><td>Does the S25 FE's Chrome support AR (WebXR) and camera access? (alongside E4a)</td><td><b>You only</b></td><td>$0</td><td>$0</td></tr>
+  <tr><td>T8</td><td>Optional: a 2-minute 4K video sweep in the T6 session, against the stills</td><td><b>You only</b></td><td>$0.10–0.20</td><td>$0.33–0.66</td></tr>
+  <tr><td colspan="3"><b>Total without T8 / with T8</b></td><td><b>$0.19–0.41 / $0.29–0.61</b></td><td><b>$0.63–1.35 / $0.96–2.01</b></td></tr>
+</table>
+<p>T6 is best taken in the same session as any new capture (chapter 11's E7), with the extra photos taken first and the markers added afterwards, so the markers stay out of the look.</p>
+
+<h2>12.10 The decisions this puts in front of you</h2>
+<table>
+  <tr><th>#</th><th>Decision</th><th>Recommendation</th></tr>
+  <tr><td>P1</td><td>Does placing a known-size object (A4 sheet, printed marker) count as measuring?</td><td>Test it on your room first (T6), then decide</td></tr>
+  <tr><td>P2</td><td>One typed length</td><td>Keep it ruled out for users; your tape stays the ground truth. T1 shows what it would have gained</td></tr>
+  <tr><td>P3</td><td>What the room card asks</td><td>Bed in cm, shape, door and window counts, ceiling flat or sloped. No sketch, no ceiling height (people guess sizes badly)</td></tr>
+  <tr><td>P4</td><td>An AI model's role</td><td>None in the first version; T5 first. If used, it proposes questions only, never counts or sizes</td></tr>
+  <tr><td>P5</td><td>Guided capture</td><td>Per-photo warnings first; the quick check only if T4 shows minutes; live AR later, after T7</td></tr>
+  <tr><td>P6</td><td>Order of correction tools</td><td>Wall editor, object list, questions and mirrors, outlines. Until the editor exists, a B6-style pass by hand</td></tr>
+  <tr><td>P7</td><td>Object captures</td><td>Test detail rings in T6 first; separate captures later, solved with the room</td></tr>
+  <tr><td>P8</td><td>Capture mode</td><td>Stills. Video only as T8's test</td></tr>
+  <tr><td>P9</td><td>Shot-list additions</td><td>Unchanged: test with E7 first (chapter 11.14, D3)</td></tr>
+</table>
+<div class="box why"><span class="label">Why the triangulation comes first</span>The tape-end triangulation (planned before B7) reads a point from the re-solved cameras alone (0.62 px), not from MapAnything's depth. Every size reference above (sheets, markers, the bed's corners, a typed length, object captures) needs exactly that. It is the one piece of work that turns most of this chapter from estimates into measurements.</div>

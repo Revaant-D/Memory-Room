@@ -1,0 +1,190 @@
+<h1 id="ch11">11. The photo-like room: what we have, what could be built, and the tools</h1>
+<p class="chapter-intro">Added 3 December 2026. Your new vision: a concrete room with each object its own piece, that also looks like the photos when you walk through it. This chapter puts in one place what exists today, the whole system that could be built, the choices at each step, the tools for each, and what it would cost. It draws on research documents 13 and 14. <b>Nothing in it has been tested on your room, and nothing in it is decided.</b></p>
+
+<h2>11.1 The vision, and what it changes</h2>
+<p>The design of 27 November builds the room by rules from recognised parts and paints it with the photos. One of its anti-goals (chapter 1.5) was "Gaussian splats". The new vision asks for more than a painted box: a room that looks like the photos from wherever you stand, with every object separate.</p>
+<p>The research found that these two fit together better than the anti-goal suggests. What the evidence argues against is splats <i>as the structure</i>: per-photo depth and free-floating splats are where doubled walls and floating specks come from. It does not argue against splats <i>as the surface</i>. A rules-built shell can give the geometry, the photo pins and the collisions, and also hold the splats in place.</p>
+<div class="box idea"><span class="label">Open question</span>Do you reopen the "no splats" anti-goal? The rest of the design (rules-built structure, measured shapes before generated ones, voids for unseen areas, nobody measuring) agrees with the new findings. Only that one anti-goal is challenged.</div>
+
+<h2>11.2 What we have right now</h2>
+<p>Everything below exists today, on branch <code>measured-room</code> or on this machine.</p>
+<table>
+  <tr><th>What</th><th>Status</th><th>What it gives the photo-like room</th></tr>
+  <tr><td>Your capture: 71 photos + 5 held back (Galaxy S25 FE, 23 mm, upright)</td><td><span class="tag t-run">RUN</span></td><td>The input. About 70 photos at one height; splat guides ask for more (11.7)</td></tr>
+  <tr><td>Stage 1 code (<code>ai/stage1/</code>): preparing photos, MapAnything passes, matching (ALIKED + LightGlue), the pycolmap re-solve, the independent solve, depth check, levelling, wall finder, size step</td><td><span class="tag t-built">BUILT</span> <span class="tag t-run">RUN</span></td><td><b>Good cameras</b> (median reprojection 0.62 px), triangulated 3D points from matched features, a level floor, and candidate walls. Splat training needs exactly these cameras and points</td></tr>
+  <tr><td>The doubled-wall finding</td><td><span class="tag t-run">MEASURED</span></td><td>MapAnything's per-photo depth puts walls in layers about 7–10 cm apart. So depth from MapAnything should not place walls or seed splats</td></tr>
+  <tr><td>Your B6 green lines</td><td><span class="tag t-run">GIVEN 30 NOV</span></td><td>Which walls are real. Still to be written as <code>walls.json</code> (Claude's job); the wall fit in 11.5 starts from it</td></tr>
+  <tr><td>Modal account and app (<code>stage1.modal_app</code>)</td><td><span class="tag t-built">BUILT</span></td><td>Somewhere to run splat training on L4 or L40S GPUs. $30 of free credit a month; $1.17 spent by 30 Nov</td></tr>
+  <tr><td>The probes (<code>ai/stage1/probes.py</code>)</td><td><span class="tag t-built">BUILT</span> <span class="tag t-run">RUN</span></td><td>A pattern for cheap one-question tests on Modal, reused by the experiments in 11.13</td></tr>
+  <tr><td>The submitted app (Django, Dollhouse site)</td><td><span class="tag t-built">BUILT</span></td><td>Accounts, scans, memory photos and pins in a three.js page. A splat viewer would sit in a similar page</td></tr>
+  <tr><td>Research 07–14 and this guide</td><td><span class="tag t-built">WRITTEN</span></td><td>Licences, costs and options for every stage</td></tr>
+</table>
+<p><b>What we don't have yet:</b> any splat training, a shell (stage 2), masks, object pieces, a splat viewer, or a frame-rate test on your phone. All of it is research so far.</p>
+
+<h2>11.3 The system that could be built</h2>
+<p>The architecture research 13 recommends, with research 14's change of order (walls fitted from points first). Read it top to bottom as one room's build.</p>
+<figure>
+<svg viewBox="0 0 760 360" width="100%" xmlns="http://www.w3.org/2000/svg">
+  <defs><marker id="ar11" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 z" fill="#555"/></marker></defs>
+  <style>.b{fill:#fff;stroke:#888;stroke-width:1.2}.bb{fill:#dff1e6;stroke:#2f7d4f;stroke-width:1.4}.bd{fill:#eee7f8;stroke:#6a4aa5;stroke-width:1.2}.bn{fill:#fff4dc;stroke:#b07a12;stroke-width:1.4}.t{font-size:11px;fill:#1d1f23}.ts{font-size:9px;fill:#555}.h{font-size:12px;font-weight:700}</style>
+  <rect class="bb" x="10" y="20" width="160" height="56" rx="6"/><text class="t h" x="90" y="42" text-anchor="middle">1 Cameras + points</text><text class="ts" x="90" y="58" text-anchor="middle">stage 1, built (0.62 px)</text>
+  <rect class="bd" x="200" y="20" width="160" height="56" rx="6"/><text class="t h" x="280" y="42" text-anchor="middle">2 Masks</text><text class="ts" x="280" y="58" text-anchor="middle">SAM 3, word list</text>
+  <rect class="bd" x="390" y="20" width="170" height="56" rx="6"/><text class="t h" x="475" y="42" text-anchor="middle">3 Shell, walls fitted</text><text class="ts" x="475" y="58" text-anchor="middle">from triangulated points</text>
+  <rect class="bd" x="590" y="20" width="160" height="56" rx="6"/><text class="t h" x="670" y="42" text-anchor="middle">4 Object boxes</text><text class="ts" x="670" y="58" text-anchor="middle">measured (level A)</text>
+  <line x1="170" y1="48" x2="198" y2="48" stroke="#555" marker-end="url(#ar11)"/><line x1="360" y1="48" x2="388" y2="48" stroke="#555" marker-end="url(#ar11)"/><line x1="560" y1="48" x2="588" y2="48" stroke="#555" marker-end="url(#ar11)"/>
+  <rect class="bn" x="150" y="120" width="460" height="64" rx="6"/><text class="t h" x="380" y="143" text-anchor="middle">5 One splat training (gsplat) — NEW</text><text class="ts" x="380" y="160" text-anchor="middle">skin splats locked on the walls, floor, ceiling · free splats for objects, each labelled</text><text class="ts" x="380" y="174" text-anchor="middle">mirror and glass pixels left out · a short photo polish of each wall, at most a few cm</text>
+  <line x1="670" y1="76" x2="560" y2="118" stroke="#555" marker-end="url(#ar11)"/><line x1="475" y1="76" x2="430" y2="118" stroke="#555" marker-end="url(#ar11)"/><line x1="90" y1="76" x2="200" y2="118" stroke="#555" marker-end="url(#ar11)"/><line x1="280" y1="76" x2="310" y2="118" stroke="#555" marker-end="url(#ar11)"/>
+  <rect class="bn" x="10" y="220" width="170" height="60" rx="6"/><text class="t h" x="95" y="243" text-anchor="middle">6 Evidence labels — NEW</text><text class="ts" x="95" y="260" text-anchor="middle">seen / hidden / filled /</text><text class="ts" x="95" y="272" text-anchor="middle">generated / void</text>
+  <rect class="bd" x="210" y="220" width="170" height="60" rx="6"/><text class="t h" x="295" y="243" text-anchor="middle">7 Holes behind objects</text><text class="ts" x="295" y="260" text-anchor="middle">filled from the shell's</text><text class="ts" x="295" y="272" text-anchor="middle">own photos, labelled</text>
+  <rect class="b" x="410" y="220" width="160" height="60" rx="6"/><text class="t h" x="490" y="243" text-anchor="middle">8 Unseen backs</text><text class="ts" x="490" y="260" text-anchor="middle">generated (SAM 3D Objects)</text><text class="ts" x="490" y="272" text-anchor="middle">only where proven (level C)</text>
+  <rect class="bn" x="600" y="220" width="150" height="60" rx="6"/><text class="t h" x="675" y="243" text-anchor="middle">9 Viewer — NEW</text><text class="ts" x="675" y="260" text-anchor="middle">three.js + Spark</text><text class="ts" x="675" y="272" text-anchor="middle">walk, pins, labels</text>
+  <line x1="200" y1="184" x2="110" y2="218" stroke="#555" marker-end="url(#ar11)"/><line x1="320" y1="184" x2="300" y2="218" stroke="#555" marker-end="url(#ar11)"/><line x1="450" y1="184" x2="485" y2="218" stroke="#555" marker-end="url(#ar11)"/><line x1="560" y1="184" x2="660" y2="218" stroke="#555" marker-end="url(#ar11)"/>
+  <rect x="10" y="306" width="14" height="10" class="bb"/><text class="ts" x="30" y="315">built</text>
+  <rect x="80" y="306" width="14" height="10" class="bd"/><text class="ts" x="100" y="315">in the 27 Nov design, not built</text>
+  <rect x="260" y="306" width="14" height="10" class="bn"/><text class="ts" x="280" y="315">new with the photo-like vision</text>
+  <rect x="450" y="306" width="14" height="10" class="b"/><text class="ts" x="470" y="315">later, only if a test shows it helps</text>
+</svg>
+<figcaption>The recommended hybrid. Steps 1–4 and 7–8 are in the 27 November design; steps 5, 6 and 9 are new.</figcaption>
+</figure>
+<table>
+  <tr><th>Step</th><th>What it does, in plain words</th><th>Tools (licence)</th><th>Status</th></tr>
+  <tr><td>1 Cameras and points</td><td>Where each photo was taken, and 3D points found by matching the same spot in several photos</td><td>MapAnything apache weights, ALIKED + LightGlue, pycolmap (all cleared)</td><td><span class="tag t-built">BUILT</span></td></tr>
+  <tr><td>2 Masks</td><td>Outlines of each named thing in each photo. Add "mirror", "window", "glass" to the word list</td><td>SAM 3 (SAM License, commercial use allowed, gated download)</td><td><span class="tag t-designed">DESIGNED</span></td></tr>
+  <tr><td>3 Shell</td><td>Walls, floor and ceiling as flat planes. Each wall's position fitted to the triangulated points, not to MapAnything's depth</td><td>Project code</td><td><span class="tag t-designed">DESIGNED</span>, order changed 3 Dec</td></tr>
+  <tr><td>4 Object boxes</td><td>A measured box under each recognised object, for collisions, pins and the rules</td><td>Project code</td><td><span class="tag t-designed">DESIGNED</span></td></tr>
+  <tr><td>5 Splat training</td><td>Millions of small coloured blobs trained until renders match the photos. Wall blobs can only slide along their wall; object blobs are free and carry the object's label</td><td>gsplat (Apache-2.0); the locking written fresh from the 3D Gaussian Flats paper (its code is non-commercial)</td><td><span class="tag t-later">NEW</span></td></tr>
+  <tr><td>6 Evidence labels</td><td>Counts how much each blob was seen, and marks each area seen, hidden, filled, generated or void</td><td>Project code, after the PRIMU paper's counts</td><td><span class="tag t-later">NEW</span></td></tr>
+  <tr><td>7 Holes</td><td>When an object moves, the floor or wall behind it is filled from photos that saw it, or labelled "filled"</td><td>Project code</td><td><span class="tag t-designed">PARTLY DESIGNED</span></td></tr>
+  <tr><td>8 Unseen backs</td><td>A generated shape for the side no photo saw, scaled to the measured box</td><td>SAM 3D Objects (SAM License, gated)</td><td><span class="tag t-later">LATER</span></td></tr>
+  <tr><td>9 Viewer</td><td>The shell and boxes as ordinary 3D meshes (walking, pins); the blobs drawn on top in the same page</td><td>three.js, Spark (MIT)</td><td><span class="tag t-later">NEW</span></td></tr>
+</table>
+
+<h2>11.4 Ways to make a room look like the photos</h2>
+<table>
+  <tr><th>Option</th><th>What it is</th><th>Look (published, Mip-NeRF360 benchmark)</th><th>Geometry</th><th>Usable?</th></tr>
+  <tr><td><b>A. The design as it stands</b></td><td>Rules-built shell and boxes, painted with the photos (mvs-texturing)</td><td>No side-by-side number found; meshes trail splats by about 2.4 dB on cluttered scenes</td><td>Cleanest</td><td>Yes, after the patent check</td></tr>
+  <tr><td><b>B. Splats only</b></td><td>One gsplat model of the whole room, no shell</td><td>Best: 3DGS 27.2 dB</td><td>Soft: no surface, no collisions; walls may double or fog</td><td>Yes (Apache-2.0)</td></tr>
+  <tr><td><b>C. Mesh trained like splats</b></td><td>MeshSplatting: one connected, coloured mesh</td><td>24.8 dB</td><td>A real mesh</td><td>Yes (Apache-2.0); untested indoors</td></tr>
+  <tr><td><b>Hybrid (recommended)</b></td><td>Shell + splats locked to it + free splats for objects</td><td>Two papers locking splats to planes lost nothing: 24.42 → 25.47 dB (PlanarSplatting), within 0.08 dB (3D Gaussian Flats)</td><td>From the shell; walls cannot double</td><td>Yes, if the locking is written fresh on gsplat</td></tr>
+  <tr><td>Feed-forward splats (AnySplat)</td><td>A model that predicts splats in seconds</td><td>21 dB at 64 views; good only as a preview</td><td>Soft</td><td>Unclear (weights' history)</td></tr>
+</table>
+<div class="box why"><span class="label">Why PSNR</span>PSNR compares a render with the real photo, in decibels. Higher is better; +3 dB is about half the squared pixel error. The figures above are on a public benchmark, not on your room. Experiment E1 measures them on your photos.</div>
+
+<h2>11.5 Keeping it accurate: walls first, then splats</h2>
+<p>A splat blob locked to a wall stores two numbers (where it sits on the wall) instead of three. Its 3D position is worked out from the wall at every training step, so it can never drift off the wall, and a doubled wall becomes impossible by construction.</p>
+<p>The catch: the lock is only as good as the wall's position. No paper reports how far off a wall can start and still be pulled into place by the photos. An 8 cm error shifts a wall by about 6–13 px between two photos <span class="tag t-est">ESTIMATE</span>, probably too far. So the order is:</p>
+<ol>
+  <li><b>Fit each wall</b> to the triangulated points that lie on it (they don't use MapAnything's depth). Experiment E3a checks whether this reaches 1–2 cm, against your B6 lines and the tape.</li>
+  <li><b>Train the splats</b> with the walls held fixed.</li>
+  <li><b>Polish each wall</b> from the photos, capped at about 3–5 cm, alternating short rounds of wall steps and splat steps (moving both at once was unstable in every paper that tried).</li>
+  <li><b>Check each wall</b>: shift it ±2, 4 and 8 cm and see where the photos agree best. A plain wall gives no answer, and is reported as "no evidence", not "fine".</li>
+</ol>
+<p>Free blobs are kept out of a thin slab around each wall, so they can't rebuild a second wall just in front of it. Posters and switches become part of the wall's colour; shelves, curtains and TVs are objects. Doorways, windows and mirrors are holes in the wall's blobs. The code is about 800–1,300 lines plus tests, 1–2 weeks <span class="tag t-est">ESTIMATE</span>.</p>
+
+<h2>11.6 Separate objects, holes, and unseen backs</h2>
+<ul>
+  <li><b>Finding objects.</b> No single system does it. The chain is: SAM 3 outlines in each photo, merged in 3D with the known cameras, then each blob labelled. The best open-vocabulary methods score about 25 out of 100 on the standard benchmark (ScanNet200 AP), lower for rare and small things. So a quick "confirm or fix" step for the person is needed (chapter 12).</li>
+  <li><b>Holes behind moved objects.</b> General 3D inpainting takes 15–24 min on an H100 and still fails on shadows. Because our walls and floor are planes, the hole can be filled from photos that saw that patch of floor or wall, nearly free, and labelled "filled" where nothing saw it.</li>
+  <li><b>Unseen backs.</b> Generated shapes drift from the real object: SAM 3D Objects, the best, scores F1 0.234 on real objects. So: measured shapes first, generated only for unseen sides, scaled to the measured box, and only where held-back photos show it helps. This is the design's A-then-C rule, unchanged.</li>
+</ul>
+
+<h2>11.7 Walking far from where the photos were taken</h2>
+<p>Every method, splats and NeRFs alike, loses 3–12 dB in views far from all the photos ("Mind the Gap", July 2026). The loss follows the angle to the nearest photo. Repair models that clean up such views gain under 1 dB. So <b>coverage, set by the shot list, matters more than any model</b>.</p>
+<ul>
+  <li>Splat capture guides ask for 200–500+ photos of a room at several heights; we take about 70 at one height.</li>
+  <li>Research 14 offers three shot-list proposals (P1–P3: a second ring lower down, photos from the middle of the room facing out, "look toward the centre" photos), about 120–150 photos in all. <b>They are proposals; the shot list is your call</b>, and E7 would test them first.</li>
+  <li>A coverage map, drawn from the solved cameras after upload, costs no GPU time and shows where walking will look poor.</li>
+  <li>NVIDIA Fixer is the only repair model found whose code and weights allow commercial use. It was trained on driving scenes, so it is unproven indoors, and its licence text is still to be read.</li>
+</ul>
+
+<h2>11.8 Honesty: seen, hidden, filled, generated, void</h2>
+<p>Splats look equally sure everywhere, which threatens the anti-goal "a guess shown as if seen". Simple counts of how much each blob contributed to the photos predict geometry errors well (r = 0.72 for depth error) and cost one extra pass. They predict colour errors only weakly (r ≈ 0.2–0.37), so research 14 recommends five plain labels rather than a confidence number:</p>
+<table>
+  <tr><th>Label</th><th>Meaning</th><th>Suggested look</th></tr>
+  <tr><td>Seen</td><td>Several photos saw it</td><td>Normal</td></tr>
+  <tr><td>Hidden</td><td>Only glimpsed, or seen at a steep angle</td><td>Softened or lightened</td></tr>
+  <tr><td>Filled</td><td>Filled from nearby surface (a hole behind a moved object)</td><td>A distinct, labelled style</td></tr>
+  <tr><td>Generated</td><td>Made by a model (an unseen back)</td><td>A distinct, labelled style</td></tr>
+  <tr><td>Void</td><td>Nothing known</td><td>Flat light grey with hatching</td></tr>
+</table>
+<p>Perception research reads blur and lightness as "uncertain" more clearly than faded colour. No splat file format carries such labels yet, so the simplest start is a separate file per label.</p>
+
+<h2>11.9 Showing it: browsers, and your phone</h2>
+<ul>
+  <li><b>Viewers:</b> Spark (MIT, part of three.js, which the Dollhouse site already uses) or PlayCanvas/SuperSplat (MIT). Both hide splats behind solid meshes correctly. SuperSplat's viewer already has a walk mode with touch controls.</li>
+  <li><b>Files:</b> 1 M splats is about 225 MB as raw PLY, 24–26 MB as SPZ, 12–18 MB as SOG, and several times smaller with one colour per splat (SH0). Phones get SOG at SH0 or SH1, never PLY.</li>
+  <li><b>Your S25 FE:</b> Chrome offers no WebGPU on its Xclipse graphics chip, so viewers use their WebGL2 path. A stripes bug was reported in Chrome 151 on this exact model (Samsung Internet and Firefox were clean). No splat frame rate has been published for any Xclipse phone. Spark and PlayCanvas both budget about 1 M splats a frame on Android; similar Samsung phones held 52–70 fps with SuperSplat.</li>
+  <li><b>The test:</b> research 14 §6 has a 7-step protocol for your phone, starting with any public sample scene (E4a, $0). Suggested pass rule, for you to decide: 30 fps held over 10 minutes at 1 M splats, and a coarse room within 3 s on 4G.</li>
+</ul>
+
+<h2>11.10 The toolbox</h2>
+<p>The product rule: a part goes in only if its code <b>and</b> its weights allow commercial use. Licences were read at the source on 3 Dec unless marked; research 13 §8 and 14 §10 hold the full tables (about 60 items).</p>
+<table>
+  <tr><th>Job</th><th>Allowed</th><th>Not allowed (or unclear)</th></tr>
+  <tr><td>Cameras and points</td><td>MapAnything apache weights, pycolmap, ALIKED + LightGlue, GLOMAP (BSD-3)</td><td>The non-commercial <code>facebook/map-anything</code>; VGGT-1B; MASt3R; π3 (sources conflict)</td></tr>
+  <tr><td>Depth hints</td><td>MoGe-2 (MIT); Depth Anything 3 Base, Metric-Large, Mono-Large (Apache)</td><td>DA3 Giant, Large, Nested; DSINE</td></tr>
+  <tr><td>Splat training</td><td>gsplat, Brush, nerfstudio, NVIDIA 3dgrut (Apache-2.0)</td><td>Original Inria 3DGS; 2DGS, GOF, RaDe-GS, MILo, 3D Gaussian Flats (Inria non-commercial); PGSR; PlanarSplatting, QuickSplat (no licence file); the bilateral-grid packages (unchecked)</td></tr>
+  <tr><td>A real mesh</td><td>MeshSplatting (Apache-2.0); the rules-built shell</td><td>Meshes pulled from 2DGS/GOF/MILo; OpenMVS is AGPL (care)</td></tr>
+  <tr><td>Painting a mesh</td><td>mvs-texturing (after the patent check)</td><td>nvdiffrast (non-commercial)</td></tr>
+  <tr><td>Masks and objects</td><td>SAM 3, SAM 3D Objects (SAM License, gated)</td><td>TRELLIS.2 as packaged (pulls in nvdiffrast); Hunyuan3D (excludes the EU, UK, South Korea); Open-YOLO 3D (no licence); LaMa (not cleared)</td></tr>
+  <tr><td>Repairing far views</td><td>NVIDIA Fixer (pending the licence text)</td><td>Difix; Stable Virtual Camera; FixingGS</td></tr>
+  <tr><td>Uncertainty</td><td>Counts written fresh (after PRIMU)</td><td>FisherRF (Inria licence)</td></tr>
+  <tr><td>Viewing and files</td><td>Spark, SuperSplat, splat-transform, gsplat.js, Niantic spz (MIT); three.js</td><td>—</td></tr>
+  <tr><td>Fast previews</td><td>—</td><td>AnySplat (MIT on paper; weights' history unchecked); DA3's splat head (non-commercial weights)</td></tr>
+</table>
+
+<h2>11.11 What it costs</h2>
+<p>Modal's prices on 3 Dec: L4 $0.000206 a second ($0.74 an hour), L40S $0.000553 ($1.99 an hour). They differ slightly from 30 Nov's, so recheck before quoting. The real bill on 30 Nov was 3.3× the GPU-time estimate ($1.17 against $0.35), so a planning column multiplies by 3.3 until the per-function bill (B8) explains the gap.</p>
+<table>
+  <tr><th>Level</th><th>GPU cost per room <span class="tag t-est">ESTIMATE</span></th><th>× 3.3 for planning</th><th>Rooms per $30</th></tr>
+  <tr><td>The design as it stands (shell, boxes, photo paint)</td><td>$0.35–0.55</td><td>$1.17–1.83</td><td>16–26</td></tr>
+  <tr><td>Splats only</td><td>$0.22–1.33</td><td>$0.74–4.40</td><td>7–41</td></tr>
+  <tr><td><b>The recommended hybrid</b></td><td><b>$0.42–1.69</b></td><td><b>$1.40–5.59</b></td><td><b>5–21</b></td></tr>
+  <tr><td>Hybrid + generated backs for 30 objects</td><td>$0.67–3.98</td><td>$2.22–13.14</td><td>2–14</td></tr>
+</table>
+<ul>
+  <li>The biggest single cost is splat training: 30,000 steps took 19.4 min on an A100 (published). On an L4 the estimates are 30–100 min; a fast trainer cuts that 2–4×.</li>
+  <li>Measured: the camera solve costs $0.093 on an L4 (457 s).</li>
+  <li>Storing and serving cost almost nothing: R2 storage is $0.015 per GB-month with 10 GB free and no download charge, and the viewer's own phone or laptop does the drawing.</li>
+  <li>If the shot list grows to about 120 photos, add about $0.10–0.20 a room <span class="tag t-est">ESTIMATE</span>.</li>
+  <li>For comparison, World Labs' Marble builds a splat from posed photos for $0.50 (draft) or $5 (refined); hosted 3D object generators cost about $0.20–0.30 an object.</li>
+</ul>
+
+<h2>11.12 Where Memory Room stands among products</h2>
+<p>Photo-like walkable rooms are common: Meta Hyperscape (Quest headset), Varjo Teleport, Scaniverse (free, on the phone), Polycam, World Labs Marble. Measured floor plans mostly still need LiDAR. Matterport and IKEA Kreativ recognise furniture, but only to erase it.</p>
+<div class="box finding"><span class="label">The gap</span>No product found keeps <b>versions of one room over time</b>, shows <b>separate photo-like objects</b> inside a real captured room, or <b>pins personal photos where the camera stood</b> automatically. Meta ended Hyperscape's sharing in 2026 and its rooms can't be exported, so "your room stays yours and can be exported" is a real promise. Matching Hyperscape or Teleport on raw photo quality alone would be hard for one builder.</div>
+
+<h2>11.13 The experiments, cheapest first</h2>
+<p>Each answers one question before money or weeks go into building. GPU costs are estimates at 3 Dec prices. The 30 Nov list (B5–B8) comes first.</p>
+<table>
+  <tr><th>#</th><th>What</th><th>Answers</th><th>GPU cost</th><th>× 3.3</th></tr>
+  <tr><td>E0</td><td>Read the per-function bill on Modal's Usage page (B8)</td><td>Where the 3.3× comes from</td><td>$0</td><td>$0</td></tr>
+  <tr><td>E4a</td><td>The phone test with a public sample scene, in Chrome and Samsung Internet</td><td>Stripes bug? Frame rate at 0.5–3 M splats?</td><td>$0</td><td>$0</td></tr>
+  <tr><td>E3a</td><td>Fit each wall from the triangulated points; compare with B6 and the tape</td><td>Are walls good to 1–2 cm?</td><td>≤ $0.05</td><td>≤ $0.17</td></tr>
+  <tr><td>E1</td><td>gsplat on your photos (7k and 30k steps, L40S and L4), with photos held out</td><td>The look, the time, which GPU, how fast quality falls with distance</td><td>$1.00–2.07</td><td>$3.30–6.83</td></tr>
+  <tr><td>E2</td><td>The same, started from MapAnything's points</td><td>Do splats inherit the doubled walls?</td><td>$0.13–0.17</td><td>$0.43–0.56</td></tr>
+  <tr><td>E3b</td><td>The plane-locked trainer (new code)</td><td>Does the hybrid keep the look?</td><td>$0.50–0.66</td><td>$1.65–2.18</td></tr>
+  <tr><td>E3c</td><td>Shift a wall on purpose by 2, 5, 10 cm</td><td>Does the photo polish bring it back, and from how far?</td><td>$0.47–0.68</td><td>$1.55–2.24</td></tr>
+  <tr><td>E4b</td><td>The phone test with your own room</td><td>Can the phone show <i>this</i> room?</td><td>$0</td><td>$0</td></tr>
+  <tr><td>E5</td><td>SAM 3 masks for the bed and desk; hide the bed</td><td>Does separation work? How bad is the hole?</td><td>$0.04–0.10</td><td>$0.13–0.33</td></tr>
+  <tr><td>E8</td><td>Evidence counts per blob; show the labels on the phone</td><td>Do the labels mean something?</td><td>$0.01–0.05</td><td>$0.03–0.17</td></tr>
+  <tr><td>E6</td><td>NVIDIA Fixer on far views (after reading its licence)</td><td>Does repair help indoors, and does it invent?</td><td>$0.16–0.24</td><td>$0.53–0.79</td></tr>
+  <tr><td>E7</td><td>Optional: about 40 extra photos (P1–P3), if you choose</td><td>How much do more viewpoints help where people stand?</td><td>$1.15–1.57</td><td>$3.80–5.18</td></tr>
+  <tr><td colspan="3"><b>Total without E7 / with E7</b></td><td><b>$2.31–4.02 / $3.46–5.59</b></td><td><b>$7.62–13.27 / $11.42–18.45</b></td></tr>
+</table>
+
+<h2>11.14 The decisions this puts in front of you</h2>
+<table>
+  <tr><th>#</th><th>Decision</th><th>Recommendation</th></tr>
+  <tr><td>—</td><td>Reopen the "no splats" anti-goal?</td><td>Yes, for splats as the surface only, on a rules-built shell. Your call</td></tr>
+  <tr><td>D1</td><td>Where wall positions come from</td><td>Triangulated points, then a polish from the photos capped at a few cm</td></tr>
+  <tr><td>D2</td><td>When to write the plane-locking trainer</td><td>After E1, E2 and E3a show it is worth it</td></tr>
+  <tr><td>D3</td><td>Shot-list proposals P1–P3</td><td>Test with E7 before changing anything</td></tr>
+  <tr><td>D4</td><td>Coverage feedback</td><td>A coverage map after upload first; live guidance later (chapter 12)</td></tr>
+  <tr><td>D5</td><td>Generative repair of far views</td><td>None in the first version; Fixer as a later, labelled option</td></tr>
+  <tr><td>D6</td><td>How seen and guessed parts look</td><td>Five plain labels, not a confidence number</td></tr>
+  <tr><td>D7</td><td>How the viewer carries labels</td><td>A separate file per label first</td></tr>
+  <tr><td>D8</td><td>What Memory Room stands on</td><td>Versions over time, photos pinned where taken, measured walls, separate objects, export; not raw photo quality alone</td></tr>
+  <tr><td>D9</td><td>Marble as a part or a benchmark</td><td>Neither for now (terms unread; your photos would go to a third party)</td></tr>
+  <tr><td>D10</td><td>Phone targets</td><td>The suggested pass rule as a start, revised after E4a</td></tr>
+</table>

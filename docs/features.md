@@ -232,6 +232,53 @@ Each item would mean a redesign if added later, except where the table says it w
    2. The thin working version: deploy to Fly.io, the new records, uploads to R2, the job runner, stages 1–2, the outline check, the plain shell in the viewer.
    3. Each remaining stage, shown in the app when it works; then the invited people's rooms.
 
+### Proposed tests for the photo-like room (3 Dec, not yet asked)
+
+Claude proposed these after exploring the builder's photo-like vision ([13][r13], [14][r14], [15][r15]; the guide's chapters 11 and 12). **None is approved.** A fresh session should ask the builder, test by test, which to run, after the 30 Nov items (B5–B8) that come first. Costs are GPU time at 3 Dec Modal prices, then ×3.3 (the measured gap between the bill and the step-time estimate). Details: [14 §8][r14-8] (E-tests) and [15 §9][r15-9] (T-tests).
+
+**Questions to ask first**, because they decide which tests matter:
+- [x] ~~Reopen the "no splats" anti-goal, for splats as the surface only, on the rules-built shell? (Recommended: yes; the builder's call.)~~ **Answered 3 Dec (builder): "I do not want a gaussian splat."** The anti-goal stands, so E1–E8 and report 16's splat options (V5's splat route, R8) are off unless the builder reopens it. Large, identifiable objects are to be made realistic as meshes instead ([16 §5](reference/16-identify-then-build-vision-research.md#5-identified-objects-as-textured-meshes-exact-at-the-photos-weaker-between-them)). Still to ask: whether MeshSplatting counts. It trains like splats, but its output is an ordinary opaque mesh.
+- [ ] Does placing a known-size object (an A4 sheet, printed markers) count as measuring? (Recommended: decide after T6.)
+- [ ] Build the tape-end triangulation now? It is already planned before B7 (confirm first, per `CLAUDE.md`), and T1, T2 and T6 need it.
+
+**Free, and possible now:**
+- [ ] **E0**: read the per-function bill on Modal's Usage page (= B8). Who: builder. $0.
+- [ ] **E4a + T7**: on the S25 FE, open a public sample splat scene in Chrome and Samsung Internet (frame rate at 0.5–3 M splats, the stripes bug), and a WebXR AR sample (AR and camera access). Protocol in [14 §6][r14-6]. Who: builder. $0.
+- [ ] **T3**: blur and exposure cut-offs on the 76 existing photos. Who: Claude. $0.
+
+**Cheap, Claude alone:**
+- [ ] **T4**: how fast a quick "check before you leave" solve runs on a CPU. ≤ $0.08 (×3.3 ≤ $0.26).
+- [ ] **T5**: Qwen3-VL-8B counts doors and windows and proposes questions; the builder gives the true counts (1 min). $0.04–0.08 ($0.14–0.27).
+
+**Needs B6's `walls.json` (Claude's job) or B5/B7:**
+- [ ] **E3a**: fit each wall from the re-solve's triangulated points; compare with B6 and the tape. Are walls good to 1–2 cm? ≤ $0.05 (≤ $0.17).
+- [ ] **T1**: each B5 tape length in turn as a "typed length", scored against the others (what a typed length would gain, without asking anyone to measure). $0. Needs the triangulation.
+- [ ] **T2**: size from the stated bed alone, from its depth, and from its triangulated corners. $0 extra (inside `size_run`).
+
+**Splat tests on Modal:**
+- [ ] **E1**: gsplat on photos-60 (7k and 30k steps, L40S and L4), with held-out photos and a map of the angle to the nearest photo. $1.00–2.07 ($3.30–6.83).
+- [ ] **E2**: the same at 7k steps, started from MapAnything's points: do splats inherit the doubled walls? $0.13–0.17 ($0.43–0.56).
+- [ ] **E3b**: the plane-locked trainer (new code, about 800–1,300 lines; decision D2: only after E1, E2 and E3a). $0.50–0.66 ($1.65–2.18).
+- [ ] **E3c**: shift a wall by 2, 5 and 10 cm on purpose: does the photo polish bring it back? $0.47–0.68 ($1.55–2.24).
+- [ ] **E4b**: the phone test with the builder's own room. $0.
+- [ ] **E5**: SAM 3 masks for the bed and desk; hide the bed and look at the hole. $0.04–0.10 ($0.13–0.33).
+- [ ] **E8**: evidence counts per splat; show the labels on the phone. $0.01–0.05 ($0.03–0.17).
+- [ ] **E6**: NVIDIA Fixer on far views, only after reading its licence text. $0.16–0.24 ($0.53–0.79).
+
+**Needs the builder to capture again (optional, one session):**
+- [ ] **E7**: about 40 extra photos (proposals P1–P3: a lower ring, the middle facing out, "look to the centre"). Do more viewpoints help where people stand? $1.15–1.57 ($3.80–5.18). The shot list is the builder's call.
+- [ ] **T6**: in the same session, A4 sheets, 4–6 markers in a 10-photo scale set, detail rings on 2 objects, and the whole capture timed. $0.15–0.25 ($0.50–0.83).
+- [ ] **T8**: optional, a 2-minute 4K video sweep in that session, against the stills. $0.10–0.20 ($0.33–0.66).
+
+All of it: about $2.35–4.18 of GPU time ($7.80–13.80 at ×3.3) without the capture session, and about $3.75–6.20 ($12.40–20.50) with it, inside the $30 monthly credit (estimate). The other open decisions (D1–D10, P1–P9) are in the guide's 11.14 and 12.10.
+
+[r13]: reference/13-photoreal-room-separate-objects-research.md
+[r14]: reference/14-photoreal-room-build-research.md
+[r14-6]: reference/14-photoreal-room-build-research.md#6-phones-the-s25-fe-draws-splats-with-webgl2-only-so-plan-on-about-1-m-splats-and-measure
+[r14-8]: reference/14-photoreal-room-build-research.md#8-experiments-updated
+[r15]: reference/15-what-the-person-can-do-research.md
+[r15-9]: reference/15-what-the-person-can-do-research.md#9-cheap-tests-on-the-builders-room
+
 [design-mr]: design/2026-11-27-measured-room.md
 [design-mr-14]: design/2026-11-27-measured-room.md#14-the-review-of-28-nov
 [plan-step1]: plans/2026-11-27-measured-room-step1.md

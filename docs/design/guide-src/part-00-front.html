@@ -3,8 +3,8 @@
   <div class="sub">A complete guide to how Memory Room turns a set of phone photos into a room: every stage, every decision, and the papers behind them</div>
   <div class="meta">
     <p><b>Written for:</b> the builder, to understand the whole system well enough to question it, ideate on it and decide on it as an equal.</p>
-    <p><b>As of:</b> 30 November 2026, after the first real runs of step 1 on Modal (branch <code>measured-room</code>, commits up to <code>e001e0a</code>).</p>
-    <p><b>Sources:</b> the design (<code>docs/design/2026-11-27-measured-room.md</code>), the pipeline explainer, the step-1 plan, research documents 07–12, the code in <code>ai/stage1/</code>, the build ledger, and the runs and research of 30 November.</p>
+    <p><b>As of:</b> 30 November 2026, after the first real runs of step 1 on Modal (branch <code>measured-room</code>, commits up to <code>e001e0a</code>). Chapters 11 and 12 were added on 3 December 2026, from research only.</p>
+    <p><b>Sources:</b> the design (<code>docs/design/2026-11-27-measured-room.md</code>), the pipeline explainer, the step-1 plan, research documents 07–15, the code in <code>ai/stage1/</code>, the build ledger, and the runs and research of 30 November.</p>
     <p><b>How to trust what you read:</b> a number is either measured (and says where), from the research (the authors' or vendors' own figure), or an estimate, marked <span class="tag t-est">ESTIMATE</span>. Nothing is invented.</p>
   </div>
 </section>
@@ -27,6 +27,8 @@
   <li><b>The decisions record</b> (chapter 8): every decision, who made it, when, and why.</li>
   <li><b>The reading list</b> (chapter 9): the papers and sources behind each part, what to read in each, and why it matters to us.</li>
   <li><b>Thinking about improvements</b> (chapter 10): a method for evaluating the system as a whole, and the open directions at each layer.</li>
+  <li><b>The photo-like room</b> (chapter 11, added 3 Dec): what we have today, the whole system that could be built for a room that looks like the photos with every object separate, the choices and tools at each step, the cost, and the experiments and decisions it opens.</li>
+  <li><b>What the person can do</b> (chapter 12, added 3 Dec): what someone capturing a room can reasonably do before, during and after capture for a better room (size references, describing the room, video or photos, object captures, guidance and corrections), with effort and expected gain.</li>
 </ol>
 <p>Boxes mark the things worth stopping on:</p>
 <div class="box decision"><span class="label">Decision</span>A choice that changes how the system behaves, with who made it and when.</div>
@@ -45,6 +47,9 @@
   <tr><td>Stages 2–8, the web app's new records, the job runner</td><td><span class="tag t-designed">DESIGNED</span></td><td>Step 2 (a thin working version) and step 3 (each stage in turn) start only if experiment 1 passes, or after a design change if it fails.</td></tr>
   <tr><td>The app as submitted (video → points → Dollhouse site)</td><td><span class="tag t-built">BUILT</span></td><td>Unchanged on <code>master</code>; a separate track for 8 Dec.</td></tr>
 </table>
+
+<div class="box idea"><span class="label">New on 3 December: exploring a photo-like room</span>
+You asked for a room that is concrete (accurate structure, every object its own piece) and also looks like the photos when walked through. Three rounds of research (documents 13–15) explored it. The short version: keep the rules-built shell, cover it with Gaussian splats locked to its walls, give each object its own splats over a measured box, and mark honestly what was seen and what was guessed. Nothing is built or decided; chapter 11 lays out the system and the choices, and chapter 12 what the person capturing the room can do to help.</div>
 
 <div class="box finding"><span class="label">The one thing to know from 30 November</span>
 The cameras are good (the re-solve's median reprojection error is 0.62 px), but walls still come out in layers about 10 cm apart against a 2 cm target. Every test we ran points at the same cause: <b>MapAnything's depth for each photo disagrees with the other photos' depth</b>, in a way that correct cameras, correct rays, a per-photo scale and shift, or a different number of photos at once cannot remove. MapAnything also ignores the focal length it is given. Chapter 7 holds the evidence; chapter 10 the directions this opens.</div>
