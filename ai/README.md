@@ -1,5 +1,7 @@
 # ai/: building the 3D room
 
+> **The current work is a new project, "shell and things"** (from 3 Dec, branch `shell-and-things`; design `docs/design/2026-12-03-shell-and-things.md`). It keeps `ai/stage1/` as its foundation (the cameras) and uses of `roompipe` and `roomgeom` only what `stage1` imports. The notebook and the video pipeline described below are the first-draft app's, kept as history.
+
 > **Changes needed (28 Nov):** a `stage1/` section (step-1 plan, Task 19): its tests, `prepare`, `mark`, the Modal commands. The AI tests are now 289 (109 here plus 180 for `stage1/`), and `requirements.txt` adds pycolmap, modal and pillow-heif.
 
 The AI part of Memory Room, kept apart from the Django app. Django does not import anything here yet; for the first draft the room is built in Google Colab and its result is brought into the app afterwards.

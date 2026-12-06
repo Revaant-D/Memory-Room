@@ -2,11 +2,14 @@
 
 **Status.**
 - **Direction chosen by the builder on 3 Dec 2026**, at the end of a long design conversation ("Alright, if this sounds good lets make a detailed outline").
-- **What this document is:** the outline of the product as it is now meant to be built, the reasons behind each choice, and the order of work.
+- **What this document is:** the design of the current project, and the outline of the product as it is now meant to be built, the reasons behind each choice, and the order of work.
 - **What is still open:** the details of each step are proposals. Each step goes through the builder's four steps (decide, build, walk through, record; see `CLAUDE.md`) before any code is written for it.
 - **Open decisions** are listed in section 9, with recommendations.
 - **The branch:** work goes on branch `shell-and-things`, created from `measured-room` at `f35fae2` on 3 Dec.
 - **Research still needed:** the open research questions for each step are in [`2026-12-03-shell-and-things-research-agenda.md`](2026-12-03-shell-and-things-research-agenda.md), with context for each and a brief for research agents.
+- **4 Dec: the agenda's research is done** (reports [17](../reference/17-cameras-and-shell-research.md)–[22](../reference/22-licences-patents-precedents-research.md); about 120 decisions in their "Decisions for the builder", none made yet). Statements below that the research corrects carry a **4 Dec** note with the evidence; the text is otherwise as decided on 3 Dec.
+
+- **5 Dec: the [product brief](2026-12-05-product-brief.md) sits above this design** (draft). It states the promise: photos and videos in, a great result with no editing, the only ask being more capture. Its §7 lists what it changes here: walls and furniture found with no confirming taps; video allowed; close-ups asked for in a guided loop while the person is still in the room; versions part of the core; S11 against "no second app"; splats reopened for clutter only. Where the two disagree, the builder decides (register PB1–PB7, [`../decisions.md`](../decisions.md)).
 
 **What it replaces.**
 - It supersedes the parts of the measured-room design ([`2026-11-27-measured-room.md`](2026-11-27-measured-room.md)) that it changes. Section 6 lists exactly what carries over and what doesn't. Where the two disagree, this document wins.
@@ -55,7 +58,7 @@ The shell is built accurately and painted with your own photos. Everything small
 | An empty room is a weak first impression | Things go back to their real spot automatically. Optionally, faint outlines show things not yet captured (section 5.8) |
 
 **What it costs, honestly:**
-- capture time: a room, then about 3–6 minutes per thing (estimate);
+- capture time: a room, then about 3–6 minutes per thing (estimate); **4 Dec:** with one photo per tap through a web page, 45 photos cost 3–4.5 minutes of round trips alone (estimate; [21 §4](../reference/21-viewer-app-memories-research.md));
 - shine and reflections are lost, since meshes have baked paint;
 - glass, mirrors and chrome stay approximate;
 - holes behind removed things are filled with plain continuations that may hide a unique detail, such as a socket behind a box. They're labelled.
@@ -89,7 +92,7 @@ A photo painted onto a shape looks real from every angle **if the shape is right
 ### 5.3 Big furniture
 - **What counts as "big"** (Claude's call, 3 Dec, at the builder's request, S3). It sorts everything in the room into three groups.
 
-  **The shell** (built by rules): walls, floor, ceiling; doors, windows and recesses, such as the builder's closet and alcove. Anything flat on a surface is part of that surface's paint: posters, prints, the photo collage, the neon strip, wall-mounted mirrors and TVs, rugs, vents, switches.
+  **The shell** (built by rules): walls, floor, ceiling; doors, windows and recesses, such as the builder's closet and alcove. Anything flat on a surface is part of that surface's paint: posters, prints, the photo collage, the neon strip, wall-mounted mirrors and TVs, rugs, vents, switches. **4 Dec:** wall TVs and mirrors stand off the wall 3–8 cm and 2–4 cm, so they need shallow boxes, not paint (estimates; [17 §8](../reference/17-cameras-and-shell-research.md)). **5 Dec:** a proposal (K13), not decided; the standoffs are typical-room estimates and the paint threshold is inference ([report 23](../reference/23-decision-audit-of-reports-17-22.md)).
 
   **Big furniture** (built in the first capture as fitted shapes): a piece counts as big furniture when **all three** of these hold:
   1. **It stands on the floor, or is fixed to the room.**
@@ -110,7 +113,7 @@ A photo painted onto a shape looks real from every angle **if the shape is right
 | built-in counters and cabinets | a TV or monitor on a stand (a hard material, labelled) |
 
 - **The person can override it.** In the grey-model check (step 1), any piece can be moved between groups with a tap: "this is a thing", "keep this as furniture".
-- **Edge cases, decided on the builder's room in step 1:** hanging clothes in an open closet (default: removed as things, with the closet's back wall recovered or filled); a desk chair pushed under a desk (default: a thing); a bed cover hanging over the edge (default: part of the bed). If a default looks wrong on the room, it changes, and this list is updated.
+- **Edge cases, decided on the builder's room in step 1:** hanging clothes in an open closet (default: removed as things, with the closet's back wall recovered or filled) (**4 Dec:** no photo sees that back wall in the builder's room, measured (**5 Dec:** a look at the photos, not a coverage count; G10 decides ([report 23](../reference/23-decision-audit-of-reports-17-22.md))); report 17 also proposes a fourth group, **fixtures**, built by rule by how far they stand off their surface, so curtains, ceiling lights, the blind and hanging clothes don't become things needing close-ups; [17 §8](../reference/17-cameras-and-shell-research.md), decisions there); a desk chair pushed under a desk (default: a thing); a bed cover hanging over the edge (default: part of the bed). If a default looks wrong on the room, it changes, and this list is updated.
 - **How it's built:**
   1. Find it: SAM 3 masks across the photos; the person confirms with a tap.
   2. Measure it: corner and edge points triangulated from the re-solved cameras (the same code as the tape-end triangulation planned before B7).
@@ -122,29 +125,29 @@ A photo painted onto a shape looks real from every angle **if the shape is right
 Every pixel that isn't shell or big furniture is masked as "removed" (SAM 3, once per photo, as in the measured room's masks step). Nothing small is built from the room photos. Removing doesn't need names, only "this isn't wall, floor or big furniture".
 
 ### 5.5 Painting the shell and the big furniture
-1. **Flatten each surface:** each wall, the floor, the ceiling and each furniture face becomes its own straight-on texture image (UV unwrap with xatlas, MIT).
-2. **Paint from the photos:** for each texel (texture pixel), project into every photo through the re-solved cameras. Skip photos where something stands in front (masks, plus a depth test against the shell and the furniture shapes). Prefer the most square-on, sharpest photo. One brightness gain per photo, and blended seams. The texturer is **written fresh**, because mvs-texturing carries an unresolved patent warning and OpenMVS is AGPL ([16 V7](../reference/16-identify-then-build-vision-research.md#13-decisions-for-the-builder)).
+1. **Flatten each surface:** each wall, the floor, the ceiling and each furniture face becomes its own straight-on texture image (UV unwrap with xatlas, MIT). **4 Dec:** flat surfaces are rectified straight from each photo by a homography and need no unwrap; xatlas is for pieces that aren't flat. Paint from the 4000 × 3000 originals, which resolve about 0.7 mm against 1.05 mm for the prepared copies (inference, estimate; [19 §2](../reference/19-painting-removal-fills-light-research.md)).
+2. **Paint from the photos:** for each texel (texture pixel), project into every photo through the re-solved cameras. Skip photos where something stands in front (masks, plus a depth test against the shell and the furniture shapes). Prefer the most square-on, sharpest photo. One brightness gain per photo, and blended seams. **4 Dec:** one gain is not enough: the capture wasn't effectively exposure-locked (exposure × ISO varied about tenfold) and white balance moved 1.56×. A gain per channel leaves a 9.9% median mismatch; a shared radial fall-off plus a smooth per-photo field brings it to 2.8% (measured; [19 §2](../reference/19-painting-removal-fills-light-research.md)). The texturer is **written fresh**, because mvs-texturing carries an unresolved patent warning and OpenMVS is AGPL (**4 Dec:** that warning concerned an expired patent; writing fresh is still right, for the masks, the labels and the active patents the texturer must avoid, [19 §7](../reference/19-painting-removal-fills-light-research.md), [22 §6](../reference/22-licences-patents-precedents-research.md)) ([16 V7](../reference/16-identify-then-build-vision-research.md#13-decisions-for-the-builder)).
 3. **Recover what's behind removed things from other photos first.** The capture walks around the room, so most of the floor and wall behind a removed object was seen from another angle. Those are real pixels.
-4. **Fill only what no photo saw**, usually an object's footprint and a band around it, as a plain continuation of the surface:
+4. **Fill only what no photo saw**, usually an object's footprint and a band around it, (**4 Dec:** for a bag or a chair the band hidden in every photo is about the footprint again, estimate, [19](../reference/19-painting-removal-fills-light-research.md)) as a plain continuation of the surface:
    - plain walls and ceiling: the surface's own colour and faint texture;
    - carpet, wood grain, striped laminate: patches copied from the same surface, lined up with the pattern;
    - skirting boards, frames, edges: lines extended by rule.
 
    The band is a little wider than the object, so its baked contact shadow goes too.
-5. **Label everything:** each texel records *seen*, *recovered* (from another photo), *filled* or *void*. Filled texels never feed measurements or pins. **Real pixels replace a fill whenever they arrive**, from a later photo or after the object is moved.
+5. **Label everything:** each texel records *seen*, *recovered* (from another photo), *filled* or *void*. Filled texels never feed measurements or pins. **4 Dec:** the research notes now use ten label values; one codebook with a "measurable" flag per value is proposed ([21 §7](../reference/21-viewer-app-memories-research.md)). **Real pixels replace a fill whenever they arrive**, from a later photo or after the object is moved.
 6. **First version: plain methods only** (colour, patch copying, line extension; OpenCV is Apache-2.0). No generative image model.
-   - To check before use: whether the usual patch-copying algorithm, PatchMatch, is covered by a patent. Older texture-synthesis methods are a fallback.
+   - Avoid PatchMatch for fills: Adobe's US patent 8,285,055 is listed as active until about 2031. Use the older texture-synthesis methods (texel by texel, image quilting). Found 3 Dec; the technology guide's Part 14. **4 Dec:** name image quilting only (5–11 s measured; texel by texel about 2 h per 40 cm hole, estimate), never OpenCV's `INPAINT_SHIFTMAP`, and draw lines such as skirting boards by rule: edge-first filling put a kink in the floor (measured; [19 §4](../reference/19-painting-removal-fills-light-research.md), [22 §5–6](../reference/22-licences-patents-precedents-research.md)).
 
 ### 5.6 Things: capturing an object
 - **Who chooses:** the person picks the things that matter. The app may also suggest things it saw poorly.
-- **The recipe:** two slow circles around the object at two heights, about 30–60 photos from 30–50 cm. Do it in the room, with some of the room in view, in the room's usual light. That gives the object the room's cameras and scale for free.
+- **The recipe:** two slow circles around the object at two heights, about 30–60 photos from 30–50 cm. Do it in the room, with some of the room in view, in the room's usual light. **4 Dec:** from 40–60 cm by size, not 30–50; one ring level with the thing's top (or flat tops gain a 3–14 mm dome, simulated); close-ups need their own camera (the lens breathes about 1.15% at 40 cm), and 2–3 bridging photos at about 1 m carry the registration (estimates; [20 §4–5](../reference/20-things-research.md)). That gives the object the room's cameras and scale for free. (**5 Dec:** the room's *scale and frame*, not its cameras: close-ups need their own camera, as the 4 Dec note says.)
 - **Cameras:** the same tools as stage 1 (ALIKED + LightGlue + pycolmap), with the object photos solved together with, or registered into, the room's re-solve. Never through MapAnything's group call.
 - **Shape, from three sources that cover each other's weak spots:**
   - classical multi-view stereo, using COLMAP's (BSD), for textured objects (books, labels, shoes, fabric);
   - **outline carving** (a visual hull from SAM 3 masks across the photos) for plain, shiny or dark objects. It can't see hollows;
   - **spun outlines** (surface of revolution) for round things (cups, bottles, jars).
 - **Paint:** as in 5.5, from the sharpest square-on close-ups.
-- **Unseen parts** (underside, inside): a generated fill (SAM 3D Objects, SAM License, allowed), labelled "generated".
+- **Unseen parts** (underside, inside): a generated fill (SAM 3D Objects, SAM License, allowed), labelled "generated". **4 Dec:** SAM 3D Objects' weights are allowed but its code only after stripping (an Inria non-commercial file, nvdiffrast); report 20 recommends flat labelled caps for resting things, with generation a later opt-in ([20 §7](../reference/20-things-research.md), [22 §3](../reference/22-licences-patents-precedents-research.md)).
 - **Expected quality by kind:**
 
 | Kind | Examples (builder's room) | Expected result |
@@ -153,18 +156,18 @@ Every pixel that isn't shell or big furniture is masked as "removed" (SAM 3, onc
 | Round, rigid | red-lid jar, tumbler, light-blue bottle | Very good shape; real labels |
 | Plain or glossy | the lavender ball, plastic items | Good shape; colour right, shine lost |
 | Soft | plush toys, folded fabric | Good if patterned; smoothed |
-| Hard | glass, mirrors, chrome, cables, lit screens | Approximate, labelled |
+| Hard | glass, mirrors, chrome, cables, lit screens | Approximate, labelled. **4 Dec:** split into reflective, see-through and glowing; a lit screen photographed square-on is exact from the front (inference, [20 §8](../reference/20-things-research.md)) |
 
 ### 5.7 Placing things
-- **By default, a thing goes back to its real spot.** The room photos saw it before it was removed: match the captured object to its masked region in the room photos, and place it there.
-- **By hand, with gravity:** pick it up, move it and let go, and it settles onto the surface below. A physics engine in three.js (Rapier, believed Apache-2.0, to confirm) with simple collision shapes per object (convex hulls). This is a *constrained* drop, in the spirit of [09 §B](../reference/09-no-measuring-moving-unknown-objects-research.md#physics-constrained-drag-not-rigid-bodies), not full physics; the measured room's anti-goal "full physics" stays.
-- **Looking placed:** a soft contact shadow drawn under each thing, and its brightness matched to the room.
+- **By default, a thing goes back to its real spot.** The room photos saw it before it was removed: match the captured object to its masked region in the room photos, and place it there. **4 Dec:** a capture in place gives the thing's *current* spot, which differs if it moved; check it against the room photos' masks (inference, [20 §5](../reference/20-things-research.md)).
+- **By hand, with gravity:** pick it up, move it and let go, and it settles onto the surface below. A physics engine in three.js (Rapier, Apache-2.0 per its documentation, checked 3 Dec) with simple collision shapes per object (convex hulls). This is a *constrained* drop, in the spirit of [09 §B](../reference/09-no-measuring-moving-unknown-objects-research.md#physics-constrained-drag-not-rigid-bodies), not full physics; the measured room's anti-goal "full physics" stays. **4 Dec:** a rigid-body engine *is* full physics, and Rapier adds 1.17–1.65 MB compressed against 64 KB for three-mesh-bvh (measured). Report 21 recommends a drop solver on three-mesh-bvh with trimesh's stable resting poses, and no engine ([21 §5](../reference/21-viewer-app-memories-research.md); decision there).
+- **Looking placed:** a soft contact shadow drawn under each thing, and its brightness matched to the room. **4 Dec:** match colour per channel, since white balance moves (measured); the shadow is a baked quad under the footprint, not screen-space ambient occlusion, which would darken the photographed room twice ([19 §5](../reference/19-painting-removal-fills-light-research.md)).
 
 ### 5.8 Things not yet captured (proposed)
 Show a faint outline of each removed thing, taken from the masks, with "12 things not yet captured". It's honest, it shows progress, and it invites the next capture. It's an open decision (S5).
 
 ### 5.9 Memories
-- **Memory photos** (the person's own pictures, old or new) are pinned where they were taken, against the shell, held fixed: the measured room's stage 7, unchanged in intent.
+- **Memory photos** (the person's own pictures, old or new) are pinned where they were taken, against the shell, held fixed: the measured room's stage 7, unchanged in intent. **5 Dec:** in intent only. `register_photos` as built can't place a photo from another camera (it fixes the room's focal length and lens); a new `place_memory` is needed ([21 §2](../reference/21-viewer-app-memories-research.md), M1–M4).
 - **Things can carry memories too:** a pin or a story on the object itself.
 
 ### 5.10 Versions and re-capturing (later)
@@ -174,7 +177,7 @@ Show a faint outline of each removed thing, taken from the masks, with "12 thing
 
 ### 5.11 The viewer and the phone
 - three.js, opaque textured meshes (glTF, with KTX2 textures for phones). No splats.
-- The builder's phone is a Galaxy S25 FE: Chrome there has WebGL2 only, no WebGPU ([14 §6](../reference/14-photoreal-room-build-research.md#6-phones-the-s25-fe-draws-splats-with-webgl2-only-so-plan-on-about-1-m-splats-and-measure)). Meshes are light; the budget to watch is texture memory as things accumulate.
+- The builder's phone is a Galaxy S25 FE: Chrome there has WebGL2 only, no WebGPU ([14 §6](../reference/14-photoreal-room-build-research.md#6-phones-the-s25-fe-draws-splats-with-webgl2-only-so-plan-on-about-1-m-splats-and-measure)). Meshes are light; the budget to watch is texture memory as things accumulate. **4 Dec:** once things are resized it isn't (about 160 things at 1024² UASTC fit in 256 MB, estimate); draw calls and triangles are, past 100–200 things, and the real danger is unresized imports ([21 §6](../reference/21-viewer-app-memories-research.md)).
 
 ## 6. What carries over, and what doesn't
 
@@ -201,7 +204,7 @@ Show a faint outline of each removed thing, taken from the masks, with "12 thing
 | Stage 3 things (lift, group, name every object from room photos) | **Replaced** by big furniture only (5.3) plus removal (5.4). Small objects come from things captures |
 | Stage 5 surfaces (TSDF object meshes, mvs-texturing) | **Replaced** by fitted shapes and a fresh texturer (5.5) |
 | Stage 6 detail (L0–L3, generated shapes) | **Replaced** by things captures; generation only for unseen parts |
-| Stage 7 placing memory photos | Kept |
+| Stage 7 placing memory photos | Kept in intent; **5 Dec:** the code needs a new `place_memory` for other cameras ([21 §2](../reference/21-viewer-app-memories-research.md)) |
 | Stage 8 the loop (corrections as edits, rebuilds) | Kept in spirit |
 | Size step | Kept (B5, B7) |
 | Hosting: Modal, R2, Fly.io, invite-only accounts | Kept (decided 27 Nov) |
@@ -225,13 +228,13 @@ Show a faint outline of each removed thing, taken from the masks, with "12 thing
 
 ## 7. The order of work: step by step, each step something to look at
 
-Every step ends with **something the builder looks at on their own room**: renders from fixed viewpoints, next to the real photos, on one **comparison page** that keeps every step's result. Where it makes sense there's also a score against held-out photos. The builder looks, judges and decides before the next step. Each step goes through decide, build, walk through and record.
+Every step ends with **something the builder looks at on their own room**: renders from fixed viewpoints, next to the real photos, on one **comparison page** that keeps every step's result. Where it makes sense there's also a score against held-out photos (**5 Dec:** not plain pixel scores for fills: RMSE and PSNR rank a flat grey square above a correct texture, 1.52× on the builder's carpet, measured; fills get a texture score, DISTS, and a blind look, [19 §4](../reference/19-painting-removal-fills-light-research.md#4-fills-b3-quilting-on-a-smooth-base-lines-by-rule-and-voids-where-a-fill-would-lie)). The builder looks, judges and decides before the next step. Each step goes through decide, build, walk through and record.
 
 The fixed viewpoints are the poster's four views (main cut-away, window side, floor plan, inside from the doorway), plus 3–5 held-out capture photos. Input is the builder's existing photos-60 solve (70 photos) unless a step says otherwise.
 
 ### Step 0: groundwork
-- **Write the builder's B6 walls** into `/inputs/walls.json` and run `experiment1`. This is owed since 30 Nov, and the B6 answer is recorded in `CLAUDE.md`.
-- **The triangulation module:** a point clicked or detected in 2+ photos is intersected from the re-solved cameras (least squares), with residuals and ray angles reported and near-parallel rays rejected. It serves the tape ends (B7), furniture corners (step 1) and things. Planned since 30 Nov, and **the builder confirms before it is built**. Test first.
+- **Write the builder's B6 walls** into `/inputs/walls.json` and run `experiment1`. This is owed since 30 Nov, and the B6 answer is recorded in `CLAUDE.md`. **4 Dec:** whether wall 6 is real is unsure (report 17 reads the green drawing's label 6 as the alcove's right side, and the 30 Nov ledger says "walls 2–6 right"); the builder confirms first (K7). **5 Dec:** the fixed record supports wall 6 being real: a plane at x ≈ 2.23 that the green follows; the ledger line was Claude's own 30 Nov ruling ([report 23](../reference/23-decision-audit-of-reports-17-22.md)). Stage 1's floor is 13 cm-model (about 14–15 cm real) low and tilted 1.2° (measured), so re-levelling on the triangulated floor is proposed (K6; [17 §5](../reference/17-cameras-and-shell-research.md)).
+- **The triangulation module:** a point clicked or detected in 2+ photos is intersected from the re-solved cameras (least squares), with residuals and ray angles reported and near-parallel rays rejected. **4 Dec: the spec needs three fixes** ([18 §2](../reference/18-furniture-triangulation-evaluation-research.md), L1, measured): undistort with k1 (the pinhole `given_view_K` drops it, up to 31 px at the corners); use the re-solved cameras, not pass 2's (the door code as built is off by their 0.25° median pose difference; the 24 cm-model shift would come only from sending re-solved points through `sim3_pass2`); take clicks on the prepared photos, not the 392 × 518 views. A fixed 5° angle is too loose; accept points by their expected error, from 3+ photos for truth (L2). **5 Dec:** build only after the lens is chosen (K1); and L2's targets (1 cm tape ends, 0.5 cm things) sit at or below its own 1 cm camera floor, so they must be restated before building ([report 23](../reference/23-decision-audit-of-reports-17-22.md)). It serves the tape ends (B7), furniture corners (step 1) and things. Planned since 30 Nov, and **the builder confirms before it is built**. Test first.
 - **The comparison page:** a local HTML page with the fixed viewpoints. Its first entries are the real photos and the poster renders.
 - **The look:** nothing new yet. The page with photos and poster side by side.
 - Cost: about $0 (experiment 1 is a CPU step, run as `level_walls`).
@@ -246,37 +249,39 @@ The fixed viewpoints are the poster's four views (main cut-away, window side, fl
   - (b) clicked by the builder for this test.
 
   Recommended: (a), with (b) as a check. This is a builder experiment, not the person measuring.
+
+  **4 Dec:** sharpened by report 18: a template fit that also uses occlusion-aware outlines (PHOSA's rule), image edges and gravity as a soft prior from the triangulated floor; the dresser is two stacked units ([18 §3](../reference/18-furniture-triangulation-evaluation-research.md)).
 - **Look:**
   - the grey model in a viewer;
   - renders from the fixed viewpoints;
   - an **edge overlay**: the grey model's outlines drawn onto the real photos through the cameras. Any misfit shows at once, without texture getting in the way.
-- **Done when:** the builder judges the shapes and positions right, and the edge overlay sits on the real edges in the held-out photos.
+- **Done when:** the builder judges the shapes and positions right, and the edge overlay sits on the real edges in the held-out photos. **4 Dec:** the edge overlay isn't a valid score until it has like-for-like registration and a chance level; held-out photos must also be left out of the re-solve and the triangulation; and five held-back photos can't show a significant difference (measured, estimate; [18 §5](../reference/18-furniture-triangulation-evaluation-research.md)). DISTS, not LPIPS, is the proposed headline look score (L11; **5 Dec:** provisional: its evidence is from NeRF and splat renders only, and 18's M12 test can swap it).
 
 ### Step 2: paint the big things (real pixels only)
-- **Build:** the fresh texturer (5.5 steps 1–3): flattened surfaces, best-view projection, masks keeping removed things and people off, brightness gains, seams, recovery from other photos. **Remaining holes are left visible** (marked in a flat colour).
+- **Build:** the fresh texturer (5.5 steps 1–3): flattened surfaces, best-view projection, masks keeping removed things and people off, brightness gains (**5 Dec:** the fuller colour model of 5.5, P2), seams, recovery from other photos. **Remaining holes are left visible** (marked in a flat colour).
 - **Look:** painted renders next to the real photos and the poster. The ghosts should be gone, and the furniture shouldn't smear. The holes show how much is truly unseen.
-- **Cost:** cents (SAM 3 masks on a GPU, about $0.05–0.10, estimate). Painting runs on CPU.
+- **Cost:** cents (SAM 3 masks on a GPU, about $0.05–0.10, estimate). Painting runs on CPU. **4 Dec:** that is one whole-photo pass; with tiles, if needed for the mask edges (**5 Dec:** open, P8; W1 decides), about $0.39, $1.29 with the 3.3× multiplier (estimate; [19 §3](../reference/19-painting-removal-fills-light-research.md)).
 
 ### Step 3: fill the holes and remove shadows
 - **Build:** 5.5 steps 4–6 (plain fills, wider bands for shadows, labels).
 - **Look:**
   - four versions side by side: photos, poster, real pixels only, filled;
   - a toggle that tints the filled areas.
-- **Decide first:** S6 (reword "no approximated look"); the PatchMatch patent check.
+- **Decide first:** S6 (reword "no approximated look"); the fill method, clear of the PatchMatch patent.
 
 ### Step 4: the first thing
-- **The builder captures** the red-lid jar with the recipe (about 5 minutes).
+- **The builder captures** the red-lid jar with the recipe (about 5 minutes; **4 Dec:** see the capture-time note in section 3).
 - **Build:** register the photos into the room's solve (R2 in [16 §12](../reference/16-identify-then-build-vision-research.md#12-cheap-tests-on-the-builders-room)), then shape by stereo, carving and spinning, compared, then paint.
 - **Look:** the jar rendered from views it didn't train on, next to the real photos.
 - **Cost:** cents. COLMAP's stereo needs a GPU, so it runs on Modal.
-- **Decide first:** research on outline carving with SAM 3 masks, AliceVision's licence and licence-clean stereo for small objects, if the builder wants it (S8).
+- **Decide first:** research on outline carving with SAM 3 masks, AliceVision's licence and licence-clean stereo for small objects (**4 Dec:** researched: AliceVision is MPL-2.0; COLMAP's PatchMatch stereo is a lawyer question under claim 23 of Adobe's patent, and SGM, plane sweep or NVIDIA's commercial stereo avoid it; [20 §6](../reference/20-things-research.md), [22 §5](../reference/22-licences-patents-precedents-research.md)), if the builder wants it (S8).
 
 ### Step 5: placing things
 - **Build:** the viewer gains things: the jar snaps to its real spot on the desk; pick up, move, let go, and it settles with gravity; contact shadow.
 - **Look:** the builder places it themselves, on the laptop and then on the phone.
 
 ### Step 6: more kinds of things
-- **Build:** one textured thing (a book or shoe), one plain (the lavender ball), one soft; the material rules; generated undersides, labelled.
+- **Build:** one textured thing (a book or shoe), one plain (the lavender ball), one soft; the material rules; generated undersides, labelled (**4 Dec:** report 20 recommends flat labelled caps first, see 5.6).
 - **Look:** each next to its photos; the material table checked against reality.
 
 ### Step 7: the phone
@@ -319,6 +324,8 @@ The fixed viewpoints are the poster's four views (main cut-away, window side, fl
 
 ## 9. Open decisions (the builder's)
 
+> **5 Dec:** every open decision, these and the about 120 from reports 17–22, is now in one register, [`../decisions.md`](../decisions.md), in step order with the 5 Dec audit's verdicts. The register is the current list; this table is kept as written.
+
 | # | Decision | Recommendation |
 |---|---|---|
 | S1 | The branch name `shell-and-things` (Claude's call, 3 Dec) | Keep, or rename now before work starts |
@@ -328,17 +335,24 @@ The fixed viewpoints are the poster's four views (main cut-away, window side, fl
 | S5 | Faint outlines of things not yet captured | Yes, later (after step 5) |
 | S6 | Reword the anti-goal "no approximated look" | To "no approximated objects or structure; plain, labelled fills on surfaces are allowed" |
 | S7 | Does MeshSplatting count as a splat? (It trains like splats but outputs an ordinary opaque mesh) | Not needed now: things captures replace the clutter layer it would have built |
-| S8 | Which research to run, and when. The areas, A1–E2, are in the [research agenda](2026-12-03-shell-and-things-research-agenda.md) | Run its priority-1 areas for each step before that step's decide step: A1, A2, A3, A6 and E1 before steps 0–1; A4 before step 1; B1 and B2 before step 2; C1, C2 and C3 before step 4 |
+| S8 | Which research to run, and when. The areas, A1–E2, are in the [research agenda](2026-12-03-shell-and-things-research-agenda.md) | **4 Dec: done, all areas A1–F5 (reports 17–22).** Run its priority-1 areas for each step before that step's decide step: A1, A2, A3, A6 and E1 before steps 0–1; A4 before step 1; B1 and B2 before step 2; C1, C2 and C3 before step 4 |
 | S9 | The extra square-on furniture photos in the shot list | Try on the next capture; the shot list is the builder's |
+| S10 | Re-sequence to angle first: a good-enough room, then memories placed where they were taken, then keepsakes, then invited users; 3D polish after (3 Dec, the technology guide's Part 16) | Yes: the unclaimed features are the memory ones, and whether people want them is the main risk |
+| S11 | Things in the first version imported from user-side apps (RealityScan or KIRI GLB exports, users own them), with our own things pipeline deferred | Yes; recommend RealityScan for privacy; scale fitted from the room photos. **5 Dec:** reports 20 (N1) and 21 (M17) make it conditional on scale *and* position fitted automatically, with placing by hand as the fallback; that fit's accuracy is probably optimistic; RealityScan's terms for users' exports are unchecked (22) ([report 23](../reference/23-decision-audit-of-reports-17-22.md)) |
+| S12 | The room stays our own pipeline (its camera solve is the memory-placement engine); no imported room scans in the first version | Yes; iPhone LiDAR imports maybe later |
 
 ## 10. Risks, most serious first
-1. **Wall accuracy.** The doubled walls (7–10 cm) come from MapAnything's depth. Fitting walls and corners from triangulated points avoids them, but that approach is untested on this room. Step 0's experiment 1 and step 1's edge overlay are the checks.
+1. **Wall accuracy.** The doubled walls (7–10 cm) come from MapAnything's depth. Fitting walls and corners from triangulated points avoids them, but that approach is untested on this room. **4 Dec:** partly tested: the walls give 70–1,130 points per metre and planes fit them to 0.3 cm; the ceiling gives none and comes from line segments; the 7.7 cm on wall 2 is MapAnything's depth (measured; [17 §5](../reference/17-cameras-and-shell-research.md)). Step 0's experiment 1 and step 1's edge overlay are the checks.
 2. **Furniture shape fitting** from triangulated points: plain furniture faces have few features to triangulate. Edges and corners usually have some. Fallbacks: the builder's clicks, or mask outlines across photos.
-3. **Things registration:** close-ups (30–50 cm) against room photos (about 1.5 m) are a 3–5× scale step. Matchers degrade past about 4×, so the recipe keeps some room in view and may need a bridging photo ([16 §4](../reference/16-identify-then-build-vision-research.md#4-the-close-up-request-nobody-does-it-the-gains-are-modest-so-ask-about-three-things-at-most)).
-4. **Light:** things captured on another day, in other light, won't match the room's baked light. Capture in the room's usual light; per-thing brightness matching.
+3. **Things registration:** close-ups (30–50 cm) against room photos (about 1.5 m) are a 3–5× scale step (**4 Dec:** 40–60 cm now; the "4×" wasn't found in its source, and 2.5× was measured without loss, [20 §4](../reference/20-things-research.md)). Matchers may degrade at larger steps (**5 Dec:** the 4× figure is unsourced, per the note above), so the recipe keeps some room in view and may need a bridging photo ([16 §4](../reference/16-identify-then-build-vision-research.md#4-the-close-up-request-nobody-does-it-the-gains-are-modest-so-ask-about-three-things-at-most)).
+4. **Light:** things captured on another day, in other light, won't match the room's baked light. Capture in the room's usual light; per-thing brightness matching (**5 Dec:** per-channel colour matching; one brightness gain is not enough, [19 §2](../reference/19-painting-removal-fills-light-research.md), P19).
 5. **Fill quality** on patterned surfaces and unique hidden details. It's labelled, and real pixels replace fills.
 6. **Capture effort:** whether people keep adding things is unknown. Test with invited people.
-7. **Licences and patents:** mvs-texturing (avoided), PatchMatch, AliceVision, Rapier, and SAM 3's official licence text all need reading before use.
+7. **Licences and patents (updated 3 Dec, the technology guide's Parts 14–15):**
+   - mvs-texturing's patent warning is likely resolved: the graph-cut patent behind it, US 6,744,923, expired in 2022.
+   - Adobe's PatchMatch patent (US 8,285,055, to about 2031) may reach PatchMatch *stereo* (COLMAP, things, step 4) as well as fills: a question for a lawyer before the product opens.
+   - COLMAP's official CUDA builds, `pycolmap-cuda12` included, bundle SiftGPU (non-commercial), LSD (AGPL) and CGAL (GPL), so dense stereo needs our own build.
+   - SAM 3's official licence text still needs reading. **4 Dec:** read: an indemnity, no patent grant, terms Meta may change; attribution only in research publications. SAM 3D Objects and TripoSG are usable only after stripping parts of their code; the pycolmap CPU wheel bundles GPL SuiteSparse parts (server only); PatchMatch's claims need propagation and perturbation in a loop, so plain exemplar fills miss them. Eight more active patents and the design-around rules are in [22 §4–6](../reference/22-licences-patents-precedents-research.md).
 8. **Cost:** Modal's real bill ran about 3.3× the estimates (unexplained; B8). It's still cents to dollars per room.
 
 ## 11. Terms (for a fresh reader)
@@ -360,5 +374,6 @@ The fixed viewpoints are the poster's four views (main cut-away, window side, fl
 - **B6 drawings:** `~\MemoryRoom\step1\pictures\b6-*-walls-green.png`.
 - **The poster preview:** `~\MemoryRoom\poster\` (README.txt explains it). It's a one-off, not product code, but its scripts (`c_build.py`, painting planes from photos) are a useful reference for step 2.
 - **Stage 1's run records:** `~\MemoryRoom\step1\records\`; the ledger `.superpowers/sdd/2026-11-27-measured-room-step1/progress.md` (git-ignored).
-- **Research:** `docs/reference/`, indexed in `docs/README.md`. Report 16 is the most recent and the closest to this direction.
+- **Research:** `docs/reference/`, indexed in `docs/README.md`. Reports 17–22 (3–4 Dec) answer the research agenda; report 16 is the closest to this direction's vision.
+- **The technology guide:** how each tool in this design works, with figures from the builder's room. Source `docs/design/tech-guide-src/`; the PDF is in `~\MemoryRoom\tech-guide\`. What evaluating or building a step teaches us is added there.
 - **Running Modal:** see `CLAUDE.md`, "Modal from Git Bash".

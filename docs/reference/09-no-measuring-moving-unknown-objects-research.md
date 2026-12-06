@@ -1,5 +1,9 @@
 # Size without measuring, moving things, unknown objects: research, 27 Nov 2026
 
+> **Note, 5 Dec 2026:** two points the 4 Dec note left out. §A's Hypersim is not free ground truth: its meshes must be bought (published; [report 18 §6](18-furniture-triangulation-evaluation-research.md#6-test-rooms-beyond-the-builders-f3-three-tiers-six-rooms-three-of-them-locked)). §C's windows "as Matterport does": Matterport's own guidance is about *ignoring* 3D data beyond marked windows, not about showing the view through them (unverified, a search summary; [report 17 §7](17-cameras-and-shell-research.md#7-openings-a5-per-wall-maps-from-masks-lines-and-points)).
+
+> **Updated 4 Dec 2026:** §A's "not usable commercially" for ARKitScenes is out of date: its licence gained commercial terms in Sep 2024 (worded as "Apple Software"; confirm with Apple) ([report 18 §6](18-furniture-triangulation-evaluation-research.md), [report 22](22-licences-patents-precedents-research.md)). Synthetic rooms check code but can't set thresholds for real photos (18 §6). §C's "as Matterport does" for windows rests on one forum post (17 §7).
+
 > **Corrected 3 Dec 2026** ([16 §10](16-identify-then-build-vision-research.md#10-corrections-and-updates-to-earlier-reports)): DAM-3B's weights (§C, mirrors and glass) are **NVIDIA non-commercial**, so DAM is out. **Direction:** since 3 Dec automatic motion between versions (§B) is a possible future feature, and the person placing things is the main motion ([shell and things](../design/2026-12-03-shell-and-things.md)).
 
 **What this follows.** It follows `08-pipeline-questions-research.md`. On 27 Nov 2026 the builder decided that **the person never measures anything**: no tape and no typed lengths. They asked three questions that needed research, and one research agent looked at each.

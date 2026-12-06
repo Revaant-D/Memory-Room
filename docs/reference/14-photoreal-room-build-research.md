@@ -1,5 +1,7 @@
 # 14 · Building the photo-like room: plane-locked splats, coverage, honesty, products and phones (research)
 
+> **5 Dec 2026: splats reopened, for clutter only** (builder, in the [product brief](../design/2026-12-05-product-brief.md) §8: "inclined towards the gaussian splatter idea, but still open to anything"). The question is what stands where small things were until their close-ups exist; undecided, register [PB3](../decisions.md), research brief [RB3](../design/2026-12-05-research-briefs.md). This report's findings on licence-clean splat tools, phones, coverage and honesty are the starting evidence. The 3 Dec rule still holds for the shell and for things.
+
 > **3 Dec 2026, decided after this report: no Gaussian splats** (builder: "I do not want a gaussian splat"). The splat architecture recommended here is not being built, and its splat experiments are off. Still useful: the findings on cameras, fitting walls from triangulated points, separation, licences, costs and phones. The direction is [shell and things](../design/2026-12-03-shell-and-things.md).
 
 Written 3 Dec 2026 from five research threads; nothing here has been tested on the builder's room.

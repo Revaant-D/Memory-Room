@@ -1,5 +1,7 @@
 # 15 · What the person can do for a better room: size references, descriptions, capture modes, object captures and corrections (research)
 
+> **5 Dec 2026:** the builder made video **both** a capture input and a memory (product brief, [PB1](../decisions.md)), so §5's "stills stay" is reopened; research brief [RB4](../design/2026-12-05-research-briefs.md) starts from §5's evidence. §6's close-up captures now happen in a guided loop while the person is still in the room ([brief §3a](../design/2026-12-05-product-brief.md)).
+
 > **3 Dec 2026:** its §6 (object captures) became the *things* half of [shell and things](../design/2026-12-03-shell-and-things.md). Its size references (§3) still matter for size. No splats was decided on 3 Dec.
 
 Written 3 Dec 2026 from five research threads; nothing here has been tested on the builder's room.

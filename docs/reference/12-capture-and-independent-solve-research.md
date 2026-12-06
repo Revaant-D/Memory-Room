@@ -1,5 +1,7 @@
 # Capture settings and an independent solve: research, 28 Nov 2026
 
+> **Updated 4 Dec 2026:** §C's independent solve, with the lens held at the EXIF values, can't test the room's shape: holding that lens on the re-solve's own points reproduces its whole 1.7° disagreement, and with the lens refined both mappers agree with the re-solve to about 0.12° (measured; [report 17 §3](17-cameras-and-shell-research.md)). §A: on the builder's photos the exposure lock did not hold (exposure × ISO spans 10×, white balance automatic; measured; [report 19 §2](19-painting-removal-fills-light-research.md)). §A's "a smooth correction if seams remain" is confirmed: it is needed (a gain per channel leaves 9.9% mismatch, the smooth terms 2.8%; measured, 19 §2).
+
 **What this follows.** On 28 Nov a review of the whole measured-room pipeline ([design §14](../design/2026-11-27-measured-room.md#14-the-review-of-28-nov)) raised three questions that needed outside evidence. One research agent took each:
 - A: does locking exposure make phone photos consistent?
 - B: which lens and which orientation suit small rooms?

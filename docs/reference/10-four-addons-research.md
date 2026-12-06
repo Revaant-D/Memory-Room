@@ -1,5 +1,9 @@
 # The four add-ons of 27 Nov: research, 27 Nov 2026
 
+> **Updated 4 Dec 2026** ([report 21 §7](21-viewer-app-memories-research.md)): §B's "each revision is a manifest that maps each object id to its mesh hash, pose and support" no longer fits, since placements are the person's (S2): they are rows with an edit log, stored relative to their support, and a build's manifest keeps only each thing's home spot. Meshes stored by content hash should be shared only within one user's files, or one user's delete depends on another's data (inference).
+
+> **Updated 3 Dec 2026** (the technology guide, `docs/design/tech-guide-src/part-15-photogrammetry.html`, §14.5, from the packages' own sources): the mvs-texturing patent warning concerned the optional RESEARCH build's graph-cut library. That patent, US 6,744,923, is listed as expired in March 2022, so the warning is likely resolved. Separately, Adobe's PatchMatch patent US 8,285,055 is listed as active until about 2031.
+
 **What this follows.** On 27 Nov 2026 the builder added four add-ons to the measured room: photos shown more visually, versions shown properly, times of day and light, and outdoor places. One research agent looked at each. It follows `09-no-measuring-moving-unknown-objects-research.md`, and the decisions so far are in `docs/features.md`, "The measured room".
 
 **How to read it.**

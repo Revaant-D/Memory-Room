@@ -1,5 +1,9 @@
 # 13 · A photo-like room with separate objects: research
 
+> **5 Dec 2026: splats reopened, for clutter only** (builder, in the [product brief](../design/2026-12-05-product-brief.md) §8: "inclined towards the gaussian splatter idea, but still open to anything"). The question is what stands where small things were until their close-ups exist; undecided, register [PB3](../decisions.md), research brief [RB3](../design/2026-12-05-research-briefs.md). This report's findings on licence-clean splat tools, phones, coverage and honesty are the starting evidence. The 3 Dec rule still holds for the shell and for things.
+
+> **Updated 4 Dec 2026** ([report 22](22-licences-patents-precedents-research.md)): SAM 3D Objects is allowed for its weights only; its code as packaged imports a file under Inria's non-commercial licence and defaults to nvdiffrast, so it must be stripped (a shape-only path exists; [report 20 §7](20-things-research.md)). The SAM License asks for attribution only in research publications, and it carries an indemnity and no patent grant. §9's every-10th held-out scheme leaks: those photos help build the geometry ([report 18 §5](18-furniture-triangulation-evaluation-research.md)).
+
 > **3 Dec 2026, decided after this report: no Gaussian splats** (builder: "I do not want a gaussian splat"). The splat architecture recommended here is not being built, and its splat experiments are off. Still useful: the findings on cameras, fitting walls from triangulated points, separation, licences, costs and phones. The direction is [shell and things](../design/2026-12-03-shell-and-things.md). Also: Gaussian Grouping bundles Inria's non-commercial rasteriser, so it's not allowed as packaged; MIDI-3D's code and weights are Apache-2.0 ([16 §10](16-identify-then-build-vision-research.md#10-corrections-and-updates-to-earlier-reports)).
 
 Written 3 Dec 2026 from four research threads; nothing here has been tested on the builder's room.
