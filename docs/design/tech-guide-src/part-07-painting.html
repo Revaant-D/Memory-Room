@@ -1,0 +1,80 @@
+<h1 id="part6">Part 6 · Painting with photos: textures for the shell and furniture</h1>
+<p class="chapter-intro">Once the shapes are right, they're painted with your own photos. This part explains texture maps and UV unwrapping, projecting photos onto surfaces, choosing the best photo for each spot, correcting brightness between photos, hiding seams, and why we write this part ourselves instead of using an existing texturer.</p>
+
+<h2>6.1 Texture maps and UV unwrapping</h2>
+<p>A texture is an ordinary image wrapped onto a mesh (Part&nbsp;1, section&nbsp;1.7). To wrap it, every surface must be <b>unwrapped</b>: cut and flattened into the image, like a cardboard box opened out flat. Each vertex then carries UV coordinates saying where it sits in the image.</p>
+<div class="card"><div class="head"><b>xatlas</b><span class="what">a UV unwrapping library</span></div><div class="body"><dl>
+<dt>Job</dt><dd>Cut each mesh into flat pieces ("charts"), flatten them with as little stretching as possible, and pack them into one texture image.</dd>
+<dt>How</dt><dd>Groups triangles that face roughly the same way into charts, flattens each chart, then packs the charts like a puzzle to waste little space.</dd>
+<dt>Why this</dt><dd>Small, fast, widely used, MIT licence.</dd>
+<dt>Instead</dt><dd>Blender's unwrapping (a whole application, GPL); hand-written unwrapping for planes and boxes (trivial for them, but not for the soft bed surface or things).</dd>
+<dt>Limits</dt><dd>None that matter for planes and boxes. On curved things, charts create seams that need care (6.4).</dd>
+<dt>Licence</dt><dd>MIT <span class="label-ev">published</span>.</dd>
+<dt>Status</dt><dd><span class="tag t-designed">DESIGNED</span>: step 2.</dd>
+</dl></div></div>
+<p>For a wall, unwrapping is trivial: the wall <i>is</i> a flat rectangle, so its texture is simply the wall seen straight on. That straight-on texture is also where Part&nbsp;7 does its filling, without perspective getting in the way.</p>
+
+<div class="box fix"><span class="label">Corrected 4 Dec (reports 17–22)</span><b>Flat surfaces need no unwrap</b>: a wall or a furniture face is rectified straight from each photo by a homography; xatlas is for the pieces that aren't flat <span class="label-ev">inference</span> (report 19 §2).</div>
+<h2>6.2 Projecting photos onto surfaces</h2>
+<p>Painting runs Part&nbsp;1's projection for every texel. Each texel is a small patch of real surface with a 3D position <span class="m">P</span> and a normal <span class="m">n</span>. For each photo, project <span class="m">P</span> through that photo's camera (equations 1.4, 1.5, 1.1) to find the pixel that saw it, then decide whether to trust that photo for this texel.</p>
+<div class="box math"><span class="label">The maths: is this texel visible in photo <span class="m">i</span>, and how good is the view?</span>
+<p><b>Visibility.</b> Photo <span class="m">i</span> may colour texel <span class="m">P</span> only if all of these hold:</p>
+<ul>
+<li>the projected pixel lies inside the image, and <span class="m">P</span> is in front of the camera (positive depth);</li>
+<li><b>nothing in the model stands in between:</b> render the shell and furniture's depth from camera <span class="m">i</span>; <span class="m">P</span>'s own depth must match the rendered depth there, within a small tolerance;</li>
+<li><b>nothing removed stands in between:</b> the pixel isn't under a removal mask (a thing, a person). Removed things aren't in the model, so the depth test can't see them; only the mask can. That's exactly what the poster lacked, and why the chair was painted onto the wall.</li>
+</ul>
+<p><b>Quality.</b> Among the photos that pass, prefer the one that saw the spot most squarely, from closest, and sharpest. One simple score:</p>
+<div class="eq"><span class="m">w<sub>i</sub></span> = cos <span class="m">α<sub>i</sub></span> · <span class="frac"><span>1</span><span><span class="m">Z<sub>i</sub></span></span></span> · <span class="m">s<sub>i</sub></span>,&nbsp;&nbsp;&nbsp; cos <span class="m">α<sub>i</sub></span> = <span class="m">n</span> · <span class="frac"><span><span class="m">C<sub>i</sub></span> − <span class="m">P</span></span><span>‖<span class="m">C<sub>i</sub></span> − <span class="m">P</span>‖</span></span><span class="n">(6.1)</span></div>
+<p>where <span class="m">α<sub>i</sub></span> is the angle between the surface's normal and the direction to the camera, <span class="m">Z<sub>i</sub></span> is the distance, and <span class="m">s<sub>i</sub></span> is a sharpness score for that region of the photo. A photo seeing the wall at a grazing 80° gets about a sixth of the weight of a square-on one (cos 80° ≈ 0.17), before distance and sharpness are counted.</p>
+<p><b>How much detail.</b> At 1.5&nbsp;m, one photo pixel covers 1.5&nbsp;m / 1422.5 ≈ 1.05&nbsp;mm of wall <span class="label-ev">estimate</span>. A texel of 2&nbsp;mm uses that detail well. A 3 × 2.5&nbsp;m wall then needs 1500 × 1250 ≈ 1.9 million texels.</p>
+</div>
+<p>Using only the single best photo per texel keeps detail sharp but makes visible jumps where the choice changes; blending the top few softens jumps but can blur. The design proposes choosing per region with smooth boundaries, then the corrections in 6.3 and 6.4. Comparing these on your walls is part of step 2.</p>
+
+<div class="box fix"><span class="label">Corrected 4 Dec (reports 17–22)</span><b>“1 photo pixel ≈ 1.05&nbsp;mm”</b> is true of the prepared copies. The originals (4000 × 3000) resolve about 0.7&nbsp;mm <span class="label-ev">estimate</span>, so paint from the originals; 2&nbsp;mm texels stay right for the phone (report 19).</div>
+<h2>6.3 Making photos agree on brightness and colour</h2>
+<p>Even with exposure locked, the phone adjusts tone and colour per photo (Part&nbsp;2, section&nbsp;2.2). Two photos of the same wall can differ by several percent, so a wall painted from both shows a patchwork.</p>
+<div class="box math"><span class="label">The maths: one gain per photo, by least squares</span>
+<p>Work in linear light (undo the JPEG's sRGB curve first, so numbers are proportional to light). Give photo <span class="m">i</span> a gain <span class="m">g<sub>i</sub></span> per colour channel. For a surface point <span class="m">p</span> seen in photos <span class="m">i</span> and <span class="m">j</span> with values <span class="m">I<sub>i</sub>(p)</span> and <span class="m">I<sub>j</sub>(p)</span>, we want <span class="m">g<sub>i</sub>I<sub>i</sub>(p)</span> ≈ <span class="m">g<sub>j</sub>I<sub>j</sub>(p)</span>. Taking logarithms makes this linear:</p>
+<div class="eq">log <span class="m">g<sub>i</sub></span> − log <span class="m">g<sub>j</sub></span> ≈ log <span class="m">I<sub>j</sub>(p)</span> − log <span class="m">I<sub>i</sub>(p)</span><span class="n">(6.2)</span></div>
+<p>One such equation per shared point gives a large linear least-squares problem (Part&nbsp;1, section&nbsp;1.8) in a few hundred unknowns. Only differences between gains appear, so one more equation fixes the average log-gain at 0; otherwise everything could brighten together. If seams remain, a smooth correction varying across each photo can follow, kept smooth so it doesn't erase real shading (report 12 §A).</p>
+</div>
+
+<div class="box fix"><span class="label">Corrected 4 Dec (reports 17–22)</span><ul><li><b>One brightness gain per photo (equation 6.2) is not enough.</b> A gain per colour channel leaves a 9.9% median mismatch; a fall-off from the image centre shared by all photos, plus a smooth per-photo correction, brings it to 2.8% <span class="label-ev">measured</span> (report 19 §2). A 3 × 3 colour matrix plus offset recovers 4.0&nbsp;dB between your photos, against 2.3&nbsp;dB for a gain <span class="label-ev">measured</span> (report 18).</li><li><b>“Even with exposure locked … several percent”</b>: your capture was effectively unlocked, and the raw differences are 15.6% at the median and 74.5% at the 90th percentile <span class="label-ev">measured</span>. “Proportional to light” is only approximate under the phone's local tone mapping <span class="label-ev">unverified</span> for the S25&nbsp;FE.</li></ul></div>
+<h2>6.4 Seams</h2>
+<p>Where neighbouring texels come from different photos, small differences in colour or alignment leave a seam. Two standard remedies:</p>
+<ul>
+<li><b>Feathering:</b> across a narrow band, blend the two photos gradually.</li>
+<li><b>Gradient-domain blending</b> (Poisson blending): keep each photo's fine detail (its gradients), and solve for colours that agree at the boundary. Mathematically, find colours <span class="m">c</span> whose gradient field is as close as possible to the chosen photos' gradients <span class="m">g</span>, which means solving ∇²<span class="m">c</span> = ∇ · <span class="m">g</span>, with the boundary held. Detail survives, and the jump spreads invisibly across the region.</li>
+</ul>
+
+<h2>6.5 What the poster already shows</h2>
+<figure><img src="img:poster-cutaway.jpg" style="width:72%"><figcaption>The poster's cut-away (30 Nov). Its walls, floor and ceiling were painted almost exactly as 6.2 describes: projection through the re-solved cameras, skipping occluded photos, weighting square-on photos, one exposure gain per photo (<code>~/MemoryRoom/poster/c_build.py</code>). They look real. The faults are elsewhere: ghosts of the chair and bed on the floor and walls (no removal masks), and furniture painted onto wrong shapes (fused depth).</figcaption></figure>
+
+<h2>6.6 The alternatives, and why we write it ourselves</h2>
+<table class="alt">
+<tr><th>Alternative</th><th>What it does well</th><th>Why not</th></tr>
+<tr><td>mvs-texturing (Waechter et al., "Let There Be Color!", 2014)</td><td>The best-known open texturer: chooses a photo per face with a smoothness penalty (a graph cut), then levels colours globally</td><td>BSD-3 and usable as a separate program. Its old patent warning concerned an optional build linking a patented graph-cut library, and that patent expired in 2022 (Part 14, 14.5). Barely maintained, and it works its own way, so it's a candidate, not the plan</td></tr>
+<tr><td>OpenMVS TextureMesh</td><td>Complete, robust</td><td>AGPL-3.0, which reaches a hosted service (Part&nbsp;11). It also paints faces no photo saw orange by default</td></tr>
+<tr><td>View-dependent texturing (blending photos by viewpoint while you look)</td><td>Shows shine and reflections</td><td>Needs many photos on the phone at once: heavy. A possible later add-on</td></tr>
+<tr><td>Neural textures, splats</td><td>The most photographic look</td><td>Not solid, ordinary textures; splats ruled out on 3 Dec</td></tr>
+</table>
+<div class="box why"><span class="label">Why</span>The core of a texturer (6.2–6.4) is a few hundred lines of projection, visibility and least squares that the poster already proved on your walls. Writing it ourselves avoids a copyleft licence (OpenMVS) and keeps the labels of Part&nbsp;7 (seen, recovered, filled, void) and the removal masks built in from the start. For things (Part&nbsp;8), texrecon or COLMAP 4's new <code>mesh_texturer</code> are reasonable alternatives to compare against (Part&nbsp;14).</div>
+
+<div class="box fix"><span class="label">Corrected 4 Dec (reports 17–22)</span><b>Why we write it ourselves</b>: mvs-texturing's patent warning concerned a graph-cut patent that expired in 2022. Writing our own texturer is still right, for the masks, the labels and the active patents it must steer around (report 19 §7, report 22 §6).</div>
+<h2>6.7 What painted meshes can't show</h2>
+<ul>
+<li><b>Baked light.</b> The paint is the light of the moment the photos were taken: shadows included. That's correct while nothing moves. When a thing is removed, its shadow stays on the floor unless removed too (Part&nbsp;7).</li>
+<li><b>No shine.</b> A glossy surface's highlight moves as you move; a texture can't. Leaving out view-dependent colour costs about 2&nbsp;dB in the one measurement found (MeshSplatting's paper) <span class="label-ev">published</span>.</li>
+<li><b>Exactness only at the photos.</b> At a photo's own viewpoint the paint <i>is</i> the photo. Between photos, any shape error makes the paint slide. That's why Parts 4–5 get the shapes right first.</li>
+</ul>
+
+<div class="box idea"><span class="label">Still open</span><b>B1:</b> view selection and seams in detail, combining photos for sharper texture, colour correction. <b>B4:</b> baked light and shadows. <b>D2:</b> the texture budget on your phone.</div>
+
+<div class="box fix"><span class="label">Corrected 4 Dec (reports 17–22)</span><ul><li><b>Shine without heavy view-dependent texturing</b>: an environment map on three.js's unlit material, with a per-texel strength map, is cheap and needs no lights <span class="label-ev">published</span> (three.js source). It shows the model's reflection, not the real one, so it is labelled (report 19, report 20 §8).</li><li>Add to the list: anything more than about 1&nbsp;cm off the surface it's painted on swims as you move, and normal maps don't help unlit paint <span class="label-ev">inference</span> (report 17 §8).</li></ul></div>
+<div class="box check"><span class="label">Check yourself</span><ol>
+<li>Why can't the depth test alone stop a removed chair being painted onto the wall behind it?</li>
+<li>Using equation 6.1, why does a square-on photo beat a grazing one, and what does distance add?</li>
+<li>Why does equation 6.2 need an extra equation fixing the average gain?</li>
+<li>What does gradient-domain blending keep, and what does it change?</li>
+</ol></div>

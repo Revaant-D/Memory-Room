@@ -1,0 +1,125 @@
+<h1 id="partP">Part P · The product brief: what the guide now serves (5 December)</h1>
+<p class="chapter-intro">On 5 December you set a promise above the design: photos and videos in, a great result out, and nothing asked of the person but more capture. This part explains that promise, the new pieces it needs, and what it changes in the rest of this guide. Where the two disagree, <b>this part wins</b>. Elsewhere, blue boxes marked <b>Changed 5 Dec (product brief)</b> show where.</p>
+
+<div class="box brief"><span class="label">Where this comes from</span>The brief is <code>docs/design/2026-12-05-product-brief.md</code> (a draft until you approve it: PB6). Its open parts are researched from four briefs, RB1–RB4, in <code>docs/design/2026-12-05-research-briefs.md</code>, which you run in other chats. Its decisions are PB1–PB7 in <code>docs/decisions.md</code>. Nothing in this part has been built or tested on your room. Where it reasons rather than reports, it says so.</div>
+
+<h2>P.1 The promise</h2>
+<p>A person gives <b>photos and videos</b> of a place they care about. From those alone, Memory Room gives them <b>a great final result, with no editing on their part</b>. The only thing it may ask for is <b>more capture</b>: more photos or videos of an area, or close-ups of a thing. They can then walk through the whole place, see their photos and videos <b>as part of it</b>, and compare versions to see how the place changed.</p>
+<table>
+<tr><th>What the person gives</th><th>What they get</th><th>What they are never asked to do</th></tr>
+<tr><td>Photos and videos of the place, on their phone<br>More of the same, when asked or when the place changes<br>Their own photos and videos from the past</td><td>The whole place, to move around in freely<br>Their photos and videos <i>integrated</i> into it<br>Versions over time, to compare</td><td>Measure anything<br>Draw, trace or correct walls, outlines or furniture<br>Tap to confirm what the system found<br>Fix a model by hand<br>Place a photo by hand as the normal route<br>Use a second app</td></tr>
+</table>
+<p>Editing features (changing a texture, fixing something) may come <b>later</b>, as features, never as a step the result depends on (PB2).</p>
+
+<h2>P.2 The first minute</h2>
+<p>When someone opens their room, they see <b>the whole room</b>, enough to get a complete feel for it. They can <b>move around</b>, look at things <b>from different perspectives</b>, and <b>zoom into things</b>. Three consequences follow, each traced to a part of this guide:</p>
+<ul>
+<li><b>Free movement means the model must hold up away from where the photos were taken.</b> That is the argument of Part&nbsp;0 (the right shape, then the photo paint) at full strength. Views far from every photo lose 3–12&nbsp;dB <span class="label-ev">published</span> (report 14 §3), so more capture is how the product improves the look without editing.</li>
+<li><b>Zooming into things means things need real detail.</b> Room photos can't give it (equation P.1 below), so close-ups stay. They are now asked for in the same visit (P.3).</li>
+<li><b>A complete feel means nothing obviously missing.</b> What stands where small things were until their close-ups exist is open (P.4).</li>
+</ul>
+
+<h2>P.3 From capture to the first proper build: the guided capture loop</h2>
+<p>Your idea, 5 December, to be evaluated critically (PB7; research RB2):</p>
+<figure>
+<svg viewBox="0 0 640 200" width="100%" xmlns="http://www.w3.org/2000/svg">
+  <defs><marker id="arP" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#555"/></marker></defs>
+  <style>.bP{fill:#f3f5f8;stroke:#9aa3af}.nP{fill:#eef4fb;stroke:#2457a6}.tP{font-size:10.5px;fill:#1d1f23}.sP{font-size:8.5px;fill:#555b66}.hP{font-size:11px;font-weight:700;fill:#2457a6}.lP{stroke:#555;stroke-width:1.2;marker-end:url(#arP);fill:none}</style>
+  <text x="8" y="16" class="hP">With the person, in the room</text>
+  <rect class="bP" x="8" y="26" width="110" height="56" rx="6"/><text x="16" y="44" class="tP">1 · Room capture</text><text x="16" y="58" class="sP">photos, or video</text><text x="16" y="70" class="sP">(Part 2)</text>
+  <rect class="nP" x="136" y="26" width="120" height="56" rx="6"/><text x="144" y="44" class="tP">2 · Quick pass</text><text x="144" y="58" class="sP">rough cameras, outlines,</text><text x="144" y="70" class="sP">"seen poorly?" · NEW</text>
+  <rect class="nP" x="274" y="26" width="120" height="56" rx="6"/><text x="282" y="44" class="tP">3 · Close-ups asked</text><text x="282" y="58" class="sP">ranked, capped; plus the</text><text x="282" y="70" class="sP">person's picks · NEW</text>
+  <rect class="bP" x="412" y="26" width="104" height="56" rx="6"/><text x="420" y="44" class="tP">4 · Close-ups</text><text x="420" y="58" class="sP">checked before they</text><text x="420" y="70" class="sP">leave (Part 8)</text>
+  <rect class="nP" x="534" y="26" width="98" height="56" rx="6"/><text x="542" y="44" class="tP">5 · First proper</text><text x="542" y="58" class="tP">build</text><text x="542" y="72" class="sP">the goal for now</text>
+  <path class="lP" d="M118,54 L134,54"/><path class="lP" d="M256,54 L272,54"/><path class="lP" d="M394,54 L410,54"/><path class="lP" d="M516,54 L532,54"/>
+  <text x="8" y="116" class="hP">On the server, in the background, from step 2 on</text>
+  <rect class="bP" x="136" y="126" width="380" height="44" rx="6"/><text x="144" y="144" class="tP">The full cameras (Part 3) → the shell and big furniture (Parts 4–5) → painting (Parts 6–7)</text><text x="144" y="158" class="sP">then the things from the close-ups (Part 8), joined in step 5</text>
+  <path class="lP" d="M196,82 L196,124"/><path class="lP" d="M516,148 L580,148 L580,84"/>
+</svg>
+<figcaption>The guided capture loop. Blue boxes are new; nothing in them exists yet. A second round of asks (4 → 2) happens only if a close-up set fails its check.</figcaption>
+</figure>
+
+<div class="box math"><span class="label">Maths · how "seen poorly" can be judged without names</span>
+<p>A thing's detail in a photo is set by pixels per millimetre on it, from the pinhole model (Part&nbsp;1, 1.2): <span class="m">s = f / Z</span>, with <span class="m">f</span> the focal length in pixels and <span class="m">Z</span> the distance. <b>(P.1)</b></p>
+<p>On your phone <span class="m">f</span> ≈ 1,422&nbsp;px (the re-solve, <span class="label-ev">measured</span>). At <span class="m">Z</span> = 2&nbsp;m, <span class="m">s</span> ≈ 0.71&nbsp;px/mm, so a 7&nbsp;cm jar is about 50&nbsp;px across. At 40&nbsp;cm, <span class="m">s</span> ≈ 3.6&nbsp;px/mm, five times the detail <span class="label-ev">estimate</span>.</p>
+<p>A first score per object (a <b>proposal</b>, for RB2 to test): its best <span class="m">s</span> across photos; the number of photos that see it; the spread of directions they see it from (one side only, or all round); and blur. None of these needs the object's name, only its outline in each photo (SAM&nbsp;3, Part&nbsp;5) and rough cameras.</p></div>
+
+<h3>What is right about it <span class="label-ev">inference</span></h3>
+<ul>
+<li><b>It uses the one moment the person is still in the room.</b> The things haven't moved and the light is the same. That answers Part&nbsp;2's "same light as the room" and Part&nbsp;9's "a capture gives a thing's <i>current</i> spot" at once.</li>
+<li><b>It hides the room's build time</b> behind the close-ups.</li>
+<li><b>It doesn't need names.</b> Naming everything is what failed (17.9 mAP25, report 16 §3, <span class="label-ev">published</span>). The ask shows a crop of the person's own photo with the thing outlined.</li>
+</ul>
+<h3>Where it will strain</h3>
+<ul>
+<li><b>Speed.</b> The asks must come within a few minutes. GPU queues ran 10–30 minutes on 30 Nov <span class="label-ev">measured</span>. A CPU pass is about 10–40&nbsp;s, and a GPU kept warm only during a capture about $0.25 a session <span class="label-ev">estimate</span> (report 16 §4). So the GPU is asked for when capture <i>starts</i> (Part&nbsp;10). MapAnything's seconds-fast rough cameras suit this pass; its weakness, depth for final shapes (Part&nbsp;3, 3.5), doesn't matter here.</li>
+<li><b>How many asks people answer.</b> No product does this. Extra views gave modest gains, and in one study guidance more than doubled the time taken <span class="label-ev">published</span> (report 16 §4). At 3–6 minutes a thing <span class="label-ev">estimate</span>, the list must be ranked and capped, with the person's own picks first (PB4: both choose).</li>
+<li><b>Clutter can't be circled.</b> A jar on a crowded desk has neighbours in every view: capture it in place, or move it to a clear spot and rely on the room photos to put it back (RB2).</li>
+<li><b>Second rounds should be rare.</b> A quick check of each close-up set (enough photos, sharp, all round) before the person leaves catches most problems.</li>
+</ul>
+<div class="box why"><span class="label">Why not the other shapes</span>One capture with live guidance on the phone and no server needs AR tracking in a web page, unconfirmed on your phone (report 15 T7). It may come later as hints. Building first and asking another day loses the same light and the same spots. <b>Recommendation:</b> your loop, capped and ranked, with a check on each close-up set (PB7).</div>
+<p><b>The first proper build</b> <span class="label-ev">proposal</span>: the shell and big furniture, painted; every requested close-up built and in its place; everything else as its stand-in (P.4); every surface labelled.</p>
+
+<h2>P.4 Clutter before close-ups: the stand-in</h2>
+<p>The small things are still left out of the room build (Part&nbsp;7). What the person sees in their place until close-ups exist is open (PB3; research RB3). You lean to Gaussian splats, "but still open to anything". That reopens the 3 December "no splats" rule, <b>for clutter only</b>.</p>
+<table>
+<tr><th>Option</th><th>Gives</th><th>Costs</th></tr>
+<tr><td>Removed, holes recovered or filled (Part&nbsp;7)</td><td>Honest and clean</td><td>An emptier room; the first minute may not feel complete</td></tr>
+<tr><td>Splats from the room photos (report 13–14's tools: gsplat or Brush, drawn by Spark or PlayCanvas)</td><td>Photo-like near where photos were taken, with no extra input</td><td>Weakest exactly where the first minute asks most: free movement and zoom. 70 photos at one height, against 200–500 in splat guides; about 1&nbsp;M splats on your phone, WebGL2 only <span class="label-ev">inference</span>; drawing them with opaque meshes needs care</td></tr>
+<tr><td>Rough labelled shapes from outlines across photos, painted</td><td>Cheap, solid, honest</td><td>Look like boxes</td></tr>
+<tr><td>Labelled shapes from image-to-3D models (licence-clean only)</td><td>Plausible objects</td><td>Guessed shapes; must say so</td></tr>
+<tr><td>Faint outlines (S5)</td><td>Shows progress, invites capture</td><td>The room looks unfinished</td></tr>
+</table>
+<div class="box idea"><span class="label">Claude's view</span>Decide by looking: a clutter-only splat of your 71 photos (about $0.4–1.7 of GPU, <span class="label-ev">estimate</span>, report 13), viewed on your phone beside the other options. Whatever is chosen, keep the shell and big furniture a mesh. Placing memory photos, comparing versions, dropping things and the honesty labels all need real surfaces.</div>
+
+<h2>P.5 Photos and videos in the room: integrated, not standalone</h2>
+<p>This is the core of the product, and the least designed part (research RB1). <b>Placing</b> a photo (finding where it was taken) is a known technique: match it against the capture photos and solve its camera against the fixed room (Part&nbsp;9, 9.7). <b>Showing</b> it so that it is part of the room, not a picture floating in a model, has no design yet.</p>
+<ul>
+<li><b>What is known.</b> A 2° error at 3&nbsp;m shifts a projected photo about 10&nbsp;cm on a wall <span class="label-ev">estimate</span>, so projecting needs about 1° and 5&nbsp;cm ("placed"); a marker needs 5° and 15&nbsp;cm ("pinned") (report 21 §2). Five easy photos placed within about 2&nbsp;cm and 0.4° <span class="label-ev">measured</span>; old photos, other phones and changed rooms are untested.</li>
+<li><b>What "integrated" could mean</b> (for RB1 to collect and judge): the photo projected onto the room's surfaces, so you step into it; the room taking on the look of the photo's time; photos attached to the things in them; moving between photos as Photosynth did; traces showing where photos were taken.</li>
+<li><b>The hard cases:</b> photos the room no longer matches; people in photos, who smear when projected; videos, which have a moving camera; 500 photos without clutter.</li>
+</ul>
+
+<h2>P.6 Video: a capture input and a memory</h2>
+<p>Video is now both (PB1). Part&nbsp;2's argument for stills still describes the costs: blur, compression, rolling shutter and changing exposure. What changes is that video's ease for the person now counts too. For capture, the open questions are which frames to keep (sharp and well spread), whether to mix frames with stills, and whether a 20–40&nbsp;s orbit of a thing beats 30–60 stills for effort and quality (research RB4). As a memory, a video has a camera <i>path</i>, not one spot. How to place and play it in the room is part of RB1.</p>
+
+<h2>P.7 Versions: how the place changed</h2>
+<p>Comparing versions is part of the core promise, no longer "later". A later capture is registered with the room held fixed, and only what changed is patched (report 16 §8). Automatic motion between versions stays a possible future feature (S2). How a comparison is shown (a slider, side by side, a fade, changes highlighted) is researched with the photos in RB1, because both are "the place at a given time".</p>
+
+<h2>P.8 Existing software</h2>
+<p>Existing software is welcome <b>inside</b> the pipeline, under Part&nbsp;11's licence rules. Two limits stand from Part&nbsp;14: desktop photogrammetry forbids service use, and cloud APIs send people's photos away. What the brief adds is that <b>the person never uses a second app</b>. So importing things scanned in RealityScan or KIRI (S11, Part&nbsp;16) is against the brief, and Claude now recommends no.</p>
+
+<h2>P.9 What changes across this guide</h2>
+<table>
+<tr><th>Part</th><th>What it says</th><th>Under the brief</th></tr>
+<tr><td>0</td><td>Photograph once; add things over time; memories pinned</td><td>Photos and videos; close-ups asked in the same visit; memories integrated; versions core</td></tr>
+<tr><td>2 (2.1, 2.5)</td><td>Stills, not video; things captured later</td><td>Video too (P.6); things in the guided loop (P.3)</td></tr>
+<tr><td>4 (4.4, 4.5)</td><td>You confirm or redraw the floor plan</td><td>No confirmation by the person. Your B6 walls stay a <i>development</i> check; doubt becomes a capture request</td></tr>
+<tr><td>5 (5.1, 5.2)</td><td>A tap confirms each piece; pieces can be moved between groups</td><td>Automatic; moving pieces becomes a later editing feature</td></tr>
+<tr><td>7 (7.1, 7.6)</td><td>Small things removed; four labels</td><td>A stand-in until close-ups (P.4), with its own label</td></tr>
+<tr><td>8 (8.1)</td><td>Things captured over time, by choice</td><td>Asked for in the same visit, by both</td></tr>
+<tr><td>9 (9.5, 9.7)</td><td>Placing by hand is the main motion; memory pins</td><td>Things go to their real spot with no input; memories integrated (P.5)</td></tr>
+<tr><td>10 (10.2)</td><td>Batch jobs on Modal</td><td>A GPU warm while the person captures</td></tr>
+<tr><td>11 (11.6)</td><td>Rules and labels</td><td>No editing; video; splats reopened for clutter only</td></tr>
+<tr><td>13, 16</td><td>Open decisions; angle first; S11</td><td>PB1–PB7; your "first proper build" goal and S10's angle first order the work differently; S11 against the brief</td></tr>
+</table>
+
+<h2>P.10 Decisions</h2>
+<table>
+<tr><th>id</th><th>Decision</th><th>Status</th></tr>
+<tr><td>PB1</td><td>Video is both a capture input and a memory</td><td>Decided 5 Dec, you</td></tr>
+<tr><td>PB2</td><td>The person is never asked to edit, only for more capture; editing features later</td><td>Decided 5 Dec, you</td></tr>
+<tr><td>PB3</td><td>What stands in for clutter before close-ups (splats reopened for this only)</td><td>Open; RB3</td></tr>
+<tr><td>PB4</td><td>Close-ups chosen by both the system and the person</td><td>Decided 5 Dec, you</td></tr>
+<tr><td>PB5</td><td>The brief's research runs in other chats, from RB1–RB4</td><td>Decided 5 Dec, you</td></tr>
+<tr><td>PB6</td><td>Approve the brief</td><td>Open</td></tr>
+<tr><td>PB7</td><td>The guided capture loop</td><td>Open; RB2</td></tr>
+</table>
+<div class="box warn"><span class="label">A tension to settle</span>You said the goal now is <b>the first proper build</b>: the room plus close-ups. S10's angle-first order (Part&nbsp;16, 16.7) puts memories in the room <i>before</i> things and polish. Both can't come first. It is settled when the step order is fixed.</div>
+
+<div class="box check"><span class="label">Check yourself</span><ol>
+<li>Using equation P.1, how many pixels across is a 7&nbsp;cm jar at 3&nbsp;m on your phone, and why does that rule out building it from the room photos?</li>
+<li>Why does the guided loop need a GPU warm at the start of a capture, when the rest of the pipeline is happy with batch jobs?</li>
+<li>Why are free movement and zoom the hardest cases for splats from 70 photos?</li>
+<li>Which of the old confirmations (outline, furniture tap, memory hint) does the brief remove, and what replaces each?</li>
+</ol></div>

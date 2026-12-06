@@ -1,10 +1,65 @@
 # Memory Room: features, plans and ideas
 
-This file is the main planning document. It records what is built, what is planned, what is set aside for later, and the product decisions behind them. Read it when you want to know what Memory Room does, where an idea went, or what to build next. For how a built piece works, see `docs/system-map.md`. For where every document lives, see [`docs/README.md`](README.md).
+This file is the main planning document. **The current work is a new project, [shell and things](#shell-and-things-the-direction-from-3-dec)** (from 3 Dec), and its section comes first. Everything under [Earlier directions](#earlier-directions-history) is the record of the first-draft app and the measured room, kept for history. The file records what is built, what is planned, what is set aside for later, and the product decisions behind them. Read it when you want to know what Memory Room does, where an idea went, or what to build next. For how a built piece works, see `docs/system-map.md`. For where every document lives, see [`docs/README.md`](README.md).
 
 Update it whenever something is built, decided or set aside. Link every planned item to the research behind it, so nobody reads the same source twice.
 
-**Last updated:** 3 Dec 2026 (**the direction changed: [shell and things](#shell-and-things-the-direction-from-3-dec)**; the measured room is superseded in part). Before that: 27 Nov 2026, evening (the measured room's design written; decisions on who the first version is for, how it gets built, where it runs, and the second capture; hosting researched, in `reference/11`). Earlier on 27 Nov: the measured room's decisions, core, first version and add-ons; the four add-ons researched, in `reference/10`. Before that: 18 Nov (the Dollhouse look; hand placement; first real run; floor fix; AI features 6 and 7 planned).
+**Last updated:** 5 Dec 2026 (the product brief and research briefs RB1–RB4 added, with the builder's answers PB1, PB2, PB4, PB5; a table of this project's documents; reorganised so the new project comes first; the earlier directions are marked as history). 4 Dec: research 17–22 added to the shell-and-things section. Before that: 3 Dec 2026 (**the direction changed: [shell and things](#shell-and-things-the-direction-from-3-dec)**; the measured room is superseded in part). Before that: 27 Nov 2026, evening (the measured room's design written; decisions on who the first version is for, how it gets built, where it runs, and the second capture; hosting researched, in `reference/11`). Earlier on 27 Nov: the measured room's decisions, core, first version and add-ons; the four add-ons researched, in `reference/10`. Before that: 18 Nov (the Dollhouse look; hand placement; first real run; floor fix; AI features 6 and 7 planned).
+
+## Shell and things (the direction from 3 Dec)
+
+**The design is [`design/2026-12-03-shell-and-things.md`](design/2026-12-03-shell-and-things.md).** Read it first. It holds the vision, the reasons, what carries over from the measured room, the steps and the open decisions. Work goes on branch `shell-and-things`.
+
+**How each tool works** is explained in the technology guide (source `design/tech-guide-src/`; the PDF is [`design/memory-room-technology-guide.pdf`](design/memory-room-technology-guide.pdf), published 5 Dec; its pictures stay outside git). As the research is evaluated and each step is built, what we learn is added there: "Corrected" boxes where research changes a statement, "as built" boxes when a step is built.
+
+**The promise (the [product brief](design/2026-12-05-product-brief.md), 5 Dec, prevails):** a person gives photos and videos, and gets a great result with no editing; the only thing asked of them is more capture. Close-ups of things are asked for in the same visit while the room is built; photos and videos are integrated into the room; versions can be compared. The goal now is "the first proper build".
+
+**In one line (the technical approach, 3 Dec):** photograph the room once, and it builds the **shell** (walls, floor, ceiling, openings and big furniture), accurately shaped and painted with the photos, with everything small removed and the holes behind them recovered or plainly filled and labelled. Then, over time, the person adds their **things**: each object is captured up close, built as a detailed mesh, and goes back to its real spot, or is placed by hand with gravity.
+
+### The documents of this project, and what each is for
+
+| Document | What it is for | Status |
+| --- | --- | --- |
+| [`design/2026-12-05-product-brief.md`](design/2026-12-05-product-brief.md) | **The promise** (above the design): what the person gives, gets, and is never asked to do; the first minute; the guided capture loop; photos and videos integrated; versions | Draft, 5 Dec; PB6 approves it |
+| [`design/2026-12-05-research-briefs.md`](design/2026-12-05-research-briefs.md) | Briefs RB1–RB4 for the brief's open parts, to paste into other chats | Waiting: the builder runs them |
+| [`design/2026-12-03-shell-and-things.md`](design/2026-12-03-shell-and-things.md) | **The design**: how to build, in what order (steps 0–9) | Current; the brief's §7 lists what it changes |
+| [`decisions.md`](decisions.md) | **The register**: every open decision (PB, S, K, L, P, N, M, R), every test, every open question | Current; the only place open decisions live |
+| This file, the table below | Decisions made, with dates and links | Current |
+| [`design/2026-12-03-shell-and-things-research-agenda.md`](design/2026-12-03-shell-and-things-research-agenda.md) | Research areas A1–F5, with briefs | Done 4 Dec (reports 17–22) |
+| Reports [17](reference/17-cameras-and-shell-research.md)–[22](reference/22-licences-patents-precedents-research.md) | The evidence for steps 0–9: cameras and shell; furniture and triangulation; painting, fills and light; things; viewer, app and memory photos; licences and patents | Current; decisions in the register |
+| [Report 23](reference/23-decision-audit-of-reports-17-22.md) | The audit of 17–22's decisions (the register's "Check" column) | Current, 5 Dec |
+| Reports [13](reference/13-photoreal-room-separate-objects-research.md)–[16](reference/16-identify-then-build-vision-research.md) | Splats (13–14, reopened for clutter only: PB3), what the person can do (15: capture, video, object captures), identify-then-build (16: the close-up loop, recognition, versions) | Background; each has 5 Dec notes |
+| Reports [07](reference/07-structured-room-from-photos-research.md)–[12](reference/12-capture-and-independent-solve-research.md) | The measured room's research (structure, pipeline, size, add-ons such as photos shown visually and versions in [10](reference/10-four-addons-research.md), hosting in [11](reference/11-where-the-pipeline-runs-research.md), capture in [12](reference/12-capture-and-independent-solve-research.md)) | Background; dated notes where corrected |
+| The technology guide (source `design/tech-guide-src/`; PDF [`design/memory-room-technology-guide.pdf`](design/memory-room-technology-guide.pdf)) | How each tool works; **Part P is the product brief** (5 Dec, prevails), Part 16 the strategy (what's unique, angle first) | Current; brief applied 5 Dec (Part P, 21 blue boxes), PDF rebuilt |
+| `~/MemoryRoom/research_notes/` (outside git) | The raw agent notes behind reports 13–22 and the guide's Parts 14–16 | Evidence; read where a report's evidence is mixed |
+| [`plans/2026-11-27-measured-room-step1.md`](plans/2026-11-27-measured-room-step1.md), `ai/stage1/`, the ledger (`.superpowers/sdd/2026-11-27-measured-room-step1/progress.md`) | Stage 1 as built and run: the foundation kept whole | Built 28–30 Nov |
+| [`system-map.md`](system-map.md) | What is built and why | Still the first-draft app; new pieces added as built |
+| [`README.md`](README.md) | The map of every document, history included | Current |
+
+### Decisions (3 Dec)
+
+| Date | Decision | By | Research |
+| --- | --- | --- | --- |
+| 3 Dec | **No Gaussian splats**, reaffirmed ("I do not want a gaussian splat"). Report 13–14's splat experiments are off | Builder | [13](reference/13-photoreal-room-separate-objects-research.md), [14](reference/14-photoreal-room-build-research.md) |
+| 3 Dec | **Small objects accurately created are the main selling point**, so they get their own close-up capture; the room photos can't detail them | Builder (aim); Claude (evidence) | [15 §6](reference/15-what-the-person-can-do-research.md#6-object-captures-a-few-keepsakes-solved-together-with-the-room), [16 §5](reference/16-identify-then-build-vision-research.md#5-identified-objects-as-textured-meshes-exact-at-the-photos-weaker-between-them) |
+| 3 Dec | **The direction: shell first, things over time.** The first capture builds walls, floor, ceiling and big furniture and removes everything else; the person captures things later and places them, auto-placed at their real spot or by hand with gravity | Builder (idea); Claude (auto-placement and checks) | [16](reference/16-identify-then-build-vision-research.md) |
+| 3 Dec | **Behind removed things:** real pixels from other photos first; what no photo saw is filled as a plain continuation of the surface (colour, patch copying, line extension), labelled, never used for measurement, and replaced by real pixels when they arrive | Builder (idea); Claude (recovery first, labels) | [16 §7](reference/16-identify-then-build-vision-research.md#7-option-1-the-model-fills-the-void-safe-on-planes-unsafe-for-whole-walls-and-doorways) |
+| 3 Dec | **Realism comes from the right shape, then the photo paint.** Furniture shapes are fitted to triangulated corners, not fused from MapAnything's depth | Claude (from the poster preview's flaws); builder agreed to the approach | [16 V6](reference/16-identify-then-build-vision-research.md#13-decisions-for-the-builder) |
+| 3 Dec | **Step by step, each step something to look at**: the grey model of the big things first (no texture), then paint, then fills, then the first thing, then placing, and so on, all on a comparison page of the builder's own room | Builder | — |
+| 3 Dec | **Automatic motion between versions becomes a possible future feature.** The person placing things is the main motion; a captured thing goes back to its real spot by default. This reverses the 27 Nov decision that automatic motion was the main motion | Builder (S2); Claude (the default spot) | [09 §B](reference/09-no-measuring-moving-unknown-objects-research.md#b-moving-furniture-by-the-person-or-between-versions) |
+| 3 Dec | **What counts as big furniture:** on the floor or fixed to the room, needs both hands to move, mostly flat faces. So beds (with bedding as it lies), desks, tables, dressers, nightstands, wardrobes, shelving structures, sofas and large armchairs. Chairs, lamps, plants and everything you could carry with one hand are things; flat things on surfaces are paint. The person can override per piece; edge cases are settled in step 1. **4 Dec:** report [17 §8](reference/17-cameras-and-shell-research.md) proposes a fourth group, fixtures (curtains, ceiling lights, the blind, hanging clothes; wall TVs and mirrors as shallow boxes), built by rule; not yet decided | Claude's call, at the builder's request (S3) | [design §5.3](design/2026-12-03-shell-and-things.md#53-big-furniture) |
+| 3 Dec | A new branch, `shell-and-things`, from `measured-room` (`f35fae2`); everything before it pushed | Builder (branch); Claude (name) | — |
+| 5 Dec | **The product brief** (draft): photos and videos in, a great result with no editing; the only ask is more capture. It sits above the design. Answers: video is both capture and memory (PB1); never editing, editing features later (PB2); close-ups chosen by both the system and the person (PB4); research run by the builder in other chats from briefs RB1–RB4 (PB5). Open: what stands in for clutter before close-ups, splats reopened for that only (PB3); the guided capture loop (PB7) | Builder; Claude (wording) | [brief](design/2026-12-05-product-brief.md), [briefs](design/2026-12-05-research-briefs.md), [register](decisions.md) |
+
+**Open decisions: [`decisions.md`](decisions.md)** (5 Dec), the register of every open decision, the design's S1–S12 and the about 120 from reports 17–22, each asked once, in the order the steps need them, with the verdict of the 5 Dec audit ([report 23](reference/23-decision-audit-of-reports-17-22.md)) on whether its evidence holds. Decisions made from it get a row in the table above, linking to the register. None is made yet.
+
+**Research still needed:** [`design/2026-12-03-shell-and-things-research-agenda.md`](design/2026-12-03-shell-and-things-research-agenda.md) (areas A1–E2, plus F1–F5 added from the technology guide). **4 Dec: all researched**, one agent per area: reports [17](reference/17-cameras-and-shell-research.md) (cameras and shell), [18](reference/18-furniture-triangulation-evaluation-research.md) (furniture, triangulation, scoring), [19](reference/19-painting-removal-fills-light-research.md) (painting, removal, fills, light), [20](reference/20-things-research.md) (things), [21](reference/21-viewer-app-memories-research.md) (viewer, app, memory photos) and [22](reference/22-licences-patents-precedents-research.md) (licences, patents, precedents). The design carries **4 Dec** notes where they correct it.
+
+**Next (5 Dec):** the builder approves or corrects the [product brief](design/2026-12-05-product-brief.md) (PB6) and runs briefs RB1–RB4 in other chats. In parallel, step 0 of the design (write the B6 walls and run experiment 1; the triangulation module, confirmed with the builder first; the comparison page). Then step 1, the grey model. Its decisions are the register's "Step 0" section (wall 6, the lens test G1 and what follows from it, the module's fixes and accept rule, the re-levelling). **5 Dec:** stage 1's floor is 13 cm-*model* low (about 14–15 cm real) and tilted 1.2°; the free CPU test G1 decides the lens model and whether MapAnything is still needed (K1, K2), not K3, which is a method choice.
+
+## Earlier directions (history)
+
+Everything below this heading belongs to the two directions before shell and things: **the first-draft app** (16–18 Nov, submitted; on `master`) and **the measured room** (26 Nov – 3 Dec, superseded in part). It is kept as the record of what was built and decided, not as current work. What the new project keeps from it is listed in the design's section 6. Where anything below disagrees with the section above, the section above wins.
 
 ## The product, as of 17 Nov 2026
 
@@ -77,7 +132,7 @@ Running the AI costs GPU time only. The models are free and open; there is no pa
 
 The class requires these whatever the product. Points are out of 100 for the final.
 
-On 26 Nov the builder set 8 Dec aside while designing the measured room. How much of the redesign, if any, goes into 8 Dec is an open question (below).
+On 26 Nov the builder set 8 Dec aside while designing the measured room, and on 27 Nov made it a separate track on branch `first-draft`, to be looked at when needed. How much of the newer work, if any, goes into 8 Dec is an open question (below).
 
 | Item | Class part (points) | Notes |
 | --- | --- | --- |
@@ -94,35 +149,9 @@ On 26 Nov the builder set 8 Dec aside while designing the measured room. How muc
 | The room's shell (AI feature 6) | AI (25), Testing (15) | Added by the builder, 18 Nov. Geometry rules first; image-model labels if time allows. A clear before and after for the evaluation: wall lengths against the tape, one wall instead of two to four lines |
 | Photos add to the room (AI feature 7) | AI (25) | Added by the builder, 18 Nov. After placement works reliably. Only photos taken for the room |
 
-## Shell and things (the direction from 3 Dec)
-
-**The design is [`design/2026-12-03-shell-and-things.md`](design/2026-12-03-shell-and-things.md).** Read it first. It holds the vision, the reasons, what carries over from the measured room, the steps and the open decisions. Work goes on branch `shell-and-things`.
-
-**In one line:** photograph the room once, and it builds the **shell** (walls, floor, ceiling, openings and big furniture), accurately shaped and painted with the photos, with everything small removed and the holes behind them recovered or plainly filled and labelled. Then, over time, the person adds their **things**: each object is captured up close, built as a detailed mesh, and goes back to its real spot, or is placed by hand with gravity.
-
-### Decisions (3 Dec)
-
-| Date | Decision | By | Research |
-| --- | --- | --- | --- |
-| 3 Dec | **No Gaussian splats**, reaffirmed ("I do not want a gaussian splat"). Report 13–14's splat experiments are off | Builder | [13](reference/13-photoreal-room-separate-objects-research.md), [14](reference/14-photoreal-room-build-research.md) |
-| 3 Dec | **Small objects accurately created are the main selling point**, so they get their own close-up capture; the room photos can't detail them | Builder (aim); Claude (evidence) | [15 §6](reference/15-what-the-person-can-do-research.md#6-object-captures-a-few-keepsakes-solved-together-with-the-room), [16 §5](reference/16-identify-then-build-vision-research.md#5-identified-objects-as-textured-meshes-exact-at-the-photos-weaker-between-them) |
-| 3 Dec | **The direction: shell first, things over time.** The first capture builds walls, floor, ceiling and big furniture and removes everything else; the person captures things later and places them, auto-placed at their real spot or by hand with gravity | Builder (idea); Claude (auto-placement and checks) | [16](reference/16-identify-then-build-vision-research.md) |
-| 3 Dec | **Behind removed things:** real pixels from other photos first; what no photo saw is filled as a plain continuation of the surface (colour, patch copying, line extension), labelled, never used for measurement, and replaced by real pixels when they arrive | Builder (idea); Claude (recovery first, labels) | [16 §7](reference/16-identify-then-build-vision-research.md#7-option-1-the-model-fills-the-void-safe-on-planes-unsafe-for-whole-walls-and-doorways) |
-| 3 Dec | **Realism comes from the right shape, then the photo paint.** Furniture shapes are fitted to triangulated corners, not fused from MapAnything's depth | Claude (from the poster preview's flaws); builder agreed to the approach | [16 V6](reference/16-identify-then-build-vision-research.md#13-decisions-for-the-builder) |
-| 3 Dec | **Step by step, each step something to look at**: the grey model of the big things first (no texture), then paint, then fills, then the first thing, then placing, and so on, all on a comparison page of the builder's own room | Builder | — |
-| 3 Dec | **Automatic motion between versions becomes a possible future feature.** The person placing things is the main motion; a captured thing goes back to its real spot by default. This reverses the 27 Nov decision that automatic motion was the main motion | Builder (S2); Claude (the default spot) | [09 §B](reference/09-no-measuring-moving-unknown-objects-research.md#b-moving-furniture-by-the-person-or-between-versions) |
-| 3 Dec | **What counts as big furniture:** on the floor or fixed to the room, needs both hands to move, mostly flat faces. So beds (with bedding as it lies), desks, tables, dressers, nightstands, wardrobes, shelving structures, sofas and large armchairs. Chairs, lamps, plants and everything you could carry with one hand are things; flat things on surfaces are paint. The person can override per piece; edge cases are settled in step 1 | Claude's call, at the builder's request (S3) | [design §5.3](design/2026-12-03-shell-and-things.md#53-big-furniture) |
-| 3 Dec | A new branch, `shell-and-things`, from `measured-room` (`f35fae2`); everything before it pushed | Builder (branch); Claude (name) | — |
-
-**Open:** S1–S9 in the design's section 9. S2 and S3 were settled on 3 Dec (rows above). The most important left are S4 (how corners are found in step 1) and S6 (rewording "no approximated look").
-
-**Research still needed:** [`design/2026-12-03-shell-and-things-research-agenda.md`](design/2026-12-03-shell-and-things-research-agenda.md) (areas A1–E2, none run yet; the builder chooses which).
-
-**Next:** step 0 of the design (write the B6 walls and run experiment 1; the triangulation module, confirmed with the builder first; the comparison page). Then step 1, the grey model.
-
 ## The measured room (the redesign, from 26 Nov)
 
-> **Superseded in part on 3 Dec** by [shell and things](#shell-and-things-the-direction-from-3-dec). Its foundation (capture, stage 1, masks, the shell, voids, placing memory photos, hosting) carries over. Its stage 3 (naming every object from the room photos), stage 5 (TSDF meshes, mvs-texturing) and stage 6 (detail levels) are replaced. The design's section 6 has the full list. The decisions below stay as history, and still hold where the new design doesn't change them.
+> **Superseded in part on 3 Dec** by [shell and things](#shell-and-things-the-direction-from-3-dec). Its foundation (capture, stage 1, masks, the shell, voids, placing memory photos, hosting) carries over (**5 Dec:** placing memory photos only in intent: `register_photos` can't place a photo from another camera, so a new `place_memory` is needed; [21 §2](reference/21-viewer-app-memories-research.md)). Its stage 3 (naming every object from the room photos), stage 5 (TSDF meshes, mvs-texturing) and stage 6 (detail levels) are replaced. The design's section 6 has the full list. The decisions below stay as history, and still hold where the new design doesn't change them.
 
 **Status: designed; nothing built.** A redesign of how a room is captured and built, worked on as the product, not as coursework (builder, 27 Nov).
 - **The design of the first version is [`design/2026-11-27-measured-room.md`][design-mr]** (27 Nov), **approved by the builder on 27 Nov**. It says what the first version builds, in what order, and why.
@@ -241,7 +270,7 @@ Each item would mean a redesign if added later, except where the table says it w
 - [ ] How much of the measured room, if any, goes into 8 Dec. **27 Nov: a separate track, looked at later when needed (builder).**
 - [ ] Outdoor places: whether parked cars are kept or removed, and how far to measure (about 15–20 m is suggested; [10 §D][r10-d]).
 - [ ] Light: whether to ask the person for the room's north (an arrow on the plan) and, once, a city-level location ([10 §C][r10-c]).
-- [ ] mvs-texturing: build it without its research flag, and check its patent note before any commercial use ([10 §C][r10-c]). Since 28 Nov, projecting the photos onto each flat wall is the alternative weighed at stage 5's decide step.
+- [ ] mvs-texturing: build it without its research flag, and check its patent note before any commercial use ([10 §C][r10-c]). **3 Dec:** the patent behind the warning (US 6,744,923, the graph-cut library in the research build) is listed as expired in 2022, so the warning is likely resolved (the technology guide's Part 14). Since 28 Nov, projecting the photos onto each flat wall is the alternative weighed at stage 5's decide step.
 - [ ] Whether a person's statement of their own height is a statement or measuring; it would sharpen the camera-height clue (28 Nov).
 - [ ] Whether the 18 Nov video's in-camera stabilisation weakens the video arm of experiment 1 (28 Nov, unverified).
 - [ ] Which language model turns words into commands: its licence and cost. Not needed for the first version, whose corrections are taps and pickers ([design §9][design-mr]).
@@ -356,7 +385,7 @@ All of it: about $2.35–4.18 of GPU time ($7.80–13.80 at ×3.3) without the c
 
 ## Product decisions
 
-Technical decisions and their reasons are in `docs/system-map.md`. These are the product-level ones.
+Technical decisions and their reasons are in `docs/system-map.md`. These are the product-level ones of the first-draft app and the measured room (16–27 Nov). The decisions of the current project are in [Shell and things, Decisions](#decisions-3-dec).
 
 | Date | Decision | By |
 | --- | --- | --- |
@@ -385,6 +414,8 @@ Technical decisions and their reasons are in `docs/system-map.md`. These are the
 | 26–27 Nov 2026 | The measured room: still photos, built by rules, no splats, voids, no measuring by the person; objects A now, C later; automatic motion between versions is the main motion. The full list is in [The measured room, Decisions](#decisions) | Builder |
 
 ## Open questions
+
+The first-draft app's open questions (16–27 Nov). The current project's open decisions are S1–S12 in the design's section 9 and the decisions in reports 17–22.
 
 - [ ] Sharing and export. The builder's first thought: rooms are viewed only in the app, but can be shared with other people. Should a share link open in any browser without an account? Should people be able to take their own photos and captions out of the app?
 - [ ] How AI feature 3 (refining a hand-placed photo) behaves when it disagrees with the user.

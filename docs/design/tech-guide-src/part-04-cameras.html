@@ -1,0 +1,146 @@
+<h1 id="part3">Part 3 · Finding the cameras (stage 1, built)</h1>
+<p class="chapter-intro">Before anything can be measured, we need to know exactly where each of your 71 photos was taken from, which way it faced, and how the lens bends light. This part explains how stage&nbsp;1 finds that: find distinctive points, match them across photos, start from a learned guess, then let geometry correct everything until it agrees with the pixels.</p>
+
+<h2>3.1 The problem</h2>
+<p>We have 71 photos and nothing else. We want, for each photo, its position and rotation (Part&nbsp;1, section&nbsp;1.3), plus the shared focal length and distortion (sections&nbsp;1.2 and&nbsp;1.4), plus a set of 3D points to anchor it all. Every later step projects through these cameras: painting a wall, triangulating a dresser corner, fitting a jar into the room. A camera that's half a degree off moves a painted wall's pixels by several centimetres at 3&nbsp;m, so this stage is the foundation everything else stands on.</p>
+<p>Stage&nbsp;1 does it in four steps:</p>
+<ol>
+<li><b>Find distinctive points</b> in every photo: <b>ALIKED</b>, a learned keypoint detector (3.2).</li>
+<li><b>Match them</b> across every pair of photos: <b>LightGlue</b>, a learned matcher, then geometric checks (3.3).</li>
+<li><b>Get a first guess at the cameras:</b> <b>MapAnything</b>, a learned 3D model (3.5).</li>
+<li><b>Correct everything against the pixels:</b> <b>bundle adjustment</b> in <b>pycolmap</b> (3.4).</li>
+</ol>
+<p>That's Part&nbsp;0's principle exactly: three learned tools propose, and one geometric step measures.</p>
+
+<h2>3.2 Finding distinctive points: ALIKED</h2>
+<div class="card"><div class="head"><b>ALIKED</b><span class="what">a learned keypoint detector and describer</span></div><div class="body"><dl>
+<dt>Job</dt><dd>Find up to 4,096 distinctive points in each photo (corners, edges of print, texture), and describe each with a short list of numbers so the same spot can be recognised in another photo.</dd>
+<dt>How</dt><dd>A small convolutional network scores every pixel for "distinctiveness", picks the peaks, then computes a 128-number <b>descriptor</b> for each from the pixels around it. Its descriptor head uses <i>deformable</i> sampling: it learns where around the point to look, which copes better with viewpoint change.</dd>
+<dt>Why this</dt><dd>Strong matches across big viewpoint changes, fast on a GPU, and paired with LightGlue (3.3). Its licence allows a product, unlike its best-known rival.</dd>
+<dt>Instead</dt><dd>SIFT (classical, free since its patent expired in 2020; fewer good matches on low-texture rooms); SuperPoint (excellent, but its weights are non-commercial, so never); DISK (Apache-2.0, a viable swap).</dd>
+<dt>Limits</dt><dd>Plain surfaces give it nothing to find. Repeated patterns (window blinds) produce look-alike points.</dd>
+<dt>Licence</dt><dd>BSD-3 code; weights from the same repository <span class="label-ev">published</span>.</dd>
+<dt>Status</dt><dd><span class="tag t-built">BUILT</span> <span class="tag t-run">RUN</span>: photos resized to 2,048&nbsp;px on the long side, 4,096 points each (decision D1, option C, 28 Nov).</dd>
+</dl></div></div>
+<p><b>What makes a point "distinctive"?</b> If you slide a small window over a plain wall, it looks the same wherever you put it, so a matcher can't tell one spot from another. At a corner, or on a printed photo, moving the window in any direction changes what you see. Classical detectors (Harris, SIFT) measure exactly this change. A learned detector like ALIKED learns it from examples, and also learns which points survive changes in lighting and viewpoint.</p>
+<p><b>What is a descriptor?</b> A list of numbers (128 for ALIKED) summarising the pattern around the point, built so that the same spot seen from another angle gives nearly the same list, and different spots give different lists. "Nearly the same" is measured as the distance between the two lists, treated as points in a 128-dimensional space.</p>
+
+<h2>3.3 Matching points across photos: LightGlue, then geometry</h2>
+<div class="card"><div class="head"><b>LightGlue</b><span class="what">a learned matcher (a transformer)</span></div><div class="body"><dl>
+<dt>Job</dt><dd>For a pair of photos, decide which of photo A's points is the same spot as which of photo B's, and which points have no partner.</dd>
+<dt>How</dt><dd>It looks at both photos' points together. In layers of <b>attention</b>, each point compares itself with the other points in its own photo ("self") and in the other photo ("cross"), refining its description with that context. Then it scores every possible pair, and keeps pairs that are each other's best choice and that it judges "matchable". It stops early on easy pairs.</dd>
+<dt>Why this</dt><dd>Far fewer wrong matches than nearest-neighbour matching, especially across big viewpoint changes. Apache-2.0 code and weights.</dd>
+<dt>Instead</dt><dd>Nearest neighbour plus Lowe's ratio test (classical: accept a match only if the best candidate is clearly better than the second-best; more wrong matches); SuperGlue (LightGlue's predecessor, non-commercial); dense matchers such as LoFTR and RoMa (match without keypoints, better on low texture, heavier; licences to check).</dd>
+<dt>Limits</dt><dd>It can still pair two look-alike slats of a blind. The geometric check below catches most of these.</dd>
+<dt>Licence</dt><dd>Apache-2.0, code and weights <span class="label-ev">published</span>.</dd>
+<dt>Status</dt><dd><span class="tag t-built">BUILT</span> <span class="tag t-run">RUN</span>: every pair of photos matched, 71 × 70 / 2 = 2,485 pairs <span class="label-ev">measured</span>.</dd>
+</dl></div></div>
+<figure><img src="img:matches-two-photos.jpg" style="width:100%"><figcaption>Photos 20 and 22 share 293 points that survived all the way into the final 3D model <span class="label-ev">measured</span>; 70 of them are drawn. Notice where they are: almost all on the mountain poster, where there's texture. The plain wall around it gives none. That is why plain walls are the hard case for every later step.</figcaption></figure>
+<h3>The geometric check: matches must agree with one camera move</h3>
+<p>A learned matcher can be fooled; geometry can't be argued with. If two photos are of the same rigid room, every true match must be explained by <i>one</i> rotation and <i>one</i> direction of travel between the two cameras. Matches that don't fit that one move are wrong, whatever the matcher thought.</p>
+<div class="box math"><span class="label">The maths: the essential matrix</span>
+<p>Write each matched pixel as a ray direction, <span class="m">x̂</span> = <span class="m">K</span><sup>−1</sup>(<span class="m">u</span>, <span class="m">v</span>, 1). If camera 2 is rotated by <span class="m">R</span> and moved by <span class="m">t</span> from camera 1, the two rays and the line between the cameras must lie in one plane. That condition is</p>
+<div class="eq"><span class="m">x̂</span><sub>2</sub><sup>T</sup> <span class="m">E</span> <span class="m">x̂</span><sub>1</sub> = 0,&nbsp;&nbsp;&nbsp; <span class="m">E</span> = [<span class="m">t</span>]<sub>×</sub> <span class="m">R</span><span class="n">(3.1)</span></div>
+<p>where [<span class="m">t</span>]<sub>×</sub> is the matrix that takes cross products with <span class="m">t</span>. <span class="m">E</span>, the <b>essential matrix</b>, has five unknowns (three for rotation, two for direction; the distance moved can't be known, Part&nbsp;1, section&nbsp;1.6), so five matches determine it. COLMAP runs that five-point solution inside RANSAC (equation&nbsp;1.9: about 145 tries for half good matches), and drops the matches that don't fit. Stage&nbsp;1 gives COLMAP the focal length from the photo's EXIF, which lets it use this calibrated form.</p>
+<p>Geometrically, equation&nbsp;3.1 says a point in photo&nbsp;1 must appear in photo&nbsp;2 somewhere along one line, its <b>epipolar line</b>. A match off that line is impossible.</p>
+</div>
+
+<div class="box fix"><span class="label">Corrected 4 Dec (reports 17–22)</span>The dense-matcher and learned-stereo licences this part leaves “to check” or says “vary” are now checked, one by one (report 17 §6 and §10; report 22 §13).</div>
+<h2>3.4 Correcting everything at once: bundle adjustment</h2>
+<div class="card"><div class="head"><b>Bundle adjustment, in pycolmap</b><span class="what">non-linear least squares over every camera and point</span></div><div class="body"><dl>
+<dt>Job</dt><dd>Adjust all 71 cameras, the focal length, the distortion and all 22,216 points together, until every point lands as close as possible to where it was seen in every photo.</dd>
+<dt>How</dt><dd>Least squares (Part&nbsp;1, section&nbsp;1.8) on <b>reprojection error</b>, solved step by step with the Levenberg–Marquardt method, using the problem's sparse structure to stay fast. A Cauchy robust loss stops wrong matches dominating.</dd>
+<dt>Why this</dt><dd>It is the gold standard of photogrammetry: every number it reports can be checked in pixels, and it uses only the photos, with no learned guess in the final answer.</dd>
+<dt>Instead</dt><dd>Trusting a learned model's cameras directly (fast, but 25&nbsp;px off on your photos: see below); other solvers (Ceres directly, OpenMVG, Meshroom's AliceVision), which do the same maths. pycolmap is COLMAP, the most widely used and tested.</dd>
+<dt>Limits</dt><dd>It needs a good starting guess, because it only walks downhill to the nearest minimum. It can't see scale. And a wrong match that happens to be consistent can survive.</dd>
+<dt>Licence</dt><dd>BSD-3 <span class="label-ev">published</span>.</dd>
+<dt>Status</dt><dd><span class="tag t-built">BUILT</span> <span class="tag t-run">RUN</span>: pycolmap 4.2.1, on CPU.</dd>
+</dl></div></div>
+<figure>
+<svg viewBox="0 0 620 214" width="88%" xmlns="http://www.w3.org/2000/svg">
+  <circle cx="310" cy="38" r="7" fill="#1d1f23"/><text x="322" y="34" font-size="10.5">a 3D point X<tspan baseline-shift="sub" font-size="8">j</tspan></text>
+  <g font-size="10">
+  <rect x="40" y="130" width="120" height="50" fill="#f3f5f8" stroke="#2457a6"/><text x="44" y="194" fill="#2457a6">photo 1</text>
+  <rect x="250" y="140" width="120" height="50" fill="#f3f5f8" stroke="#2457a6"/><text x="254" y="204" fill="#2457a6">photo 2</text>
+  <rect x="460" y="130" width="120" height="50" fill="#f3f5f8" stroke="#2457a6"/><text x="464" y="194" fill="#2457a6">photo 3</text>
+  </g>
+  <line x1="310" y1="38" x2="104" y2="152" stroke="#999"/><line x1="310" y1="38" x2="312" y2="162" stroke="#999"/><line x1="310" y1="38" x2="516" y2="152" stroke="#999"/>
+  <circle cx="104" cy="152" r="3.5" fill="#c0392b"/><circle cx="96" cy="160" r="3.5" fill="none" stroke="#2457a6" stroke-width="1.5"/><line x1="104" y1="152" x2="96" y2="160" stroke="#c0392b" stroke-width="1.5"/>
+  <circle cx="312" cy="162" r="3.5" fill="#c0392b"/><circle cx="322" cy="166" r="3.5" fill="none" stroke="#2457a6" stroke-width="1.5"/><line x1="312" y1="162" x2="322" y2="166" stroke="#c0392b" stroke-width="1.5"/>
+  <circle cx="516" cy="152" r="3.5" fill="#c0392b"/><circle cx="510" cy="145" r="3.5" fill="none" stroke="#2457a6" stroke-width="1.5"/><line x1="516" y1="152" x2="510" y2="145" stroke="#c0392b" stroke-width="1.5"/>
+  <text x="20" y="30" font-size="10" fill="#c0392b">red dot: where the current guess projects X</text>
+  <text x="20" y="44" font-size="10" fill="#2457a6">blue ring: where the matcher saw it</text>
+  <text x="20" y="58" font-size="10" fill="#c0392b">red line: the reprojection error</text>
+</svg>
+<figcaption>Bundle adjustment shrinks every red line at once, by moving cameras and points together. "Bundle" refers to the bundle of rays through each camera.</figcaption>
+</figure>
+<div class="box math"><span class="label">The maths: what bundle adjustment minimises</span>
+<p>Let <span class="m">π</span>(·) be the full projection of Part&nbsp;1: equations 1.4, 1.5 and 1.1, from a room point to a pixel, given camera <span class="m">i</span>'s rotation <span class="m">R<sub>i</sub></span> and position <span class="m">C<sub>i</sub></span>, and the shared <span class="m">f</span> and <span class="m">k</span><sub>1</sub>. If point <span class="m">j</span> was seen at pixel <span class="m">x<sub>ij</sub></span> in photo <span class="m">i</span>, bundle adjustment solves</p>
+<div class="eq">min<sub>{<span class="m">R<sub>i</sub>, C<sub>i</sub></span>}, <span class="m">f, k</span><sub>1</sub>, {<span class="m">X<sub>j</sub></span>}</sub> &nbsp;Σ<sub>(<span class="m">i,j</span>) observed</sub> <span class="m">ρ</span>( ‖ <span class="m">π</span>(<span class="m">R<sub>i</sub>, C<sub>i</sub>, f, k</span><sub>1</sub>, <span class="m">X<sub>j</sub></span>) − <span class="m">x<sub>ij</sub></span> ‖<sup>2</sup> )<span class="n">(3.2)</span></div>
+<p><b>Its size on your room</b> <span class="label-ev">measured</span>: 71 cameras × 6 + 2 lens numbers + 22,216 points × 3 = <b>67,076 unknowns</b>, against 82,685 observations × 2 coordinates = <b>165,370 residuals</b>.</p>
+<p><b>How it's solved.</b> Equation&nbsp;3.2 isn't linear (there's a division by depth, and rotations), so it's solved in steps. At the current guess, approximate each residual by a straight line, <span class="m">r</span>(<span class="m">θ</span> + Δ) ≈ <span class="m">r</span> + <span class="m">J</span>Δ, where <span class="m">J</span> (the Jacobian) says how each residual changes with each unknown. The best step is then the linear least-squares answer of section&nbsp;1.8, damped so it can't jump too far (Levenberg–Marquardt):</p>
+<div class="eq">( <span class="m">J</span><sup>T</sup><span class="m">J</span> + <span class="m">λ</span> diag(<span class="m">J</span><sup>T</sup><span class="m">J</span>) ) Δ = −<span class="m">J</span><sup>T</sup><span class="m">r</span><span class="n">(3.3)</span></div>
+<p>A 67,076 × 67,076 system sounds enormous, but each observation involves only one camera and one point, so almost every entry of <span class="m">J</span> is zero. Eliminating the points first (the <b>Schur complement</b>: each point is a separate 3 × 3 block) leaves a system the size of the cameras, about 430 × 430, which solves in moments. That sparsity is why bundle adjustment on thousands of photos is possible at all.</p>
+<p><b>The seven invisible numbers.</b> As section&nbsp;1.6 explained, the whole solution can be moved, turned and scaled without changing any residual. Stage&nbsp;1 fixes these by fitting the result back onto the starting cameras at the end, so it stays in MapAnything's frame and units.</p>
+</div>
+<h3>What stage 1 does, step by step</h3>
+<ol>
+<li>Builds a COLMAP database with one camera model (SIMPLE_RADIAL, starting at the EXIF focal length of 1360.8&nbsp;px), the ALIKED points and the LightGlue matches, then runs the geometric check of 3.3.</li>
+<li>Triangulates points from MapAnything's starting cameras, held fixed, with deliberately loose limits (up to 64&nbsp;px of error), because those cameras can be a degree or two off.</li>
+<li>Runs bundle adjustment with the Cauchy loss at 1&nbsp;px, refining every camera, the focal length and <span class="m">k</span><sub>1</sub> (the image centre is held).</li>
+<li>Drops every observation still more than 4&nbsp;px off, and runs bundle adjustment again.</li>
+<li>Fits the result back onto the starting cameras (the seven invisible numbers). Photos with fewer than 50 observations are listed as "don't fit": one of the 71 on your room.</li>
+</ol>
+<div class="box finding"><span class="label">On your room</span>
+<p><b>Before bundle adjustment</b>, with MapAnything's cameras, points landed on average <b>25.4&nbsp;px</b> from where they were seen. <b>After</b>, the average is <b>1.03&nbsp;px</b> and the median <b>0.62&nbsp;px</b>. The focal length moved from 1360.8 to 1422.5&nbsp;px <span class="label-ev">measured</span>. Step 4 dropped 41,018 observations as inconsistent, about a third of what the loose first triangulation accepted. That's the price of starting from loose limits, and the reason step 4 exists.</p>
+<p>The guide's own figure script recomputed every residual from the stored cameras and points, using equation&nbsp;1.5, and got a median of 0.619&nbsp;px against the solve's own 0.619&nbsp;px. The projection model in Part&nbsp;1 is exactly what the solve uses.</p>
+<img src="img:reprojection-histogram.png" style="width:100%">
+</div>
+<figure><img src="img:room-from-above-cameras-points.png" style="width:82%"><figcaption>Your room from above, as the solve sees it: every camera (blue, with the direction it faced) and the triangulated points between 0.2 and 2.3&nbsp;m up. The L-shape of the room and the alcove are already visible from points alone. The empty stretches along the walls are plain paint, where nothing could be matched.</figcaption></figure>
+
+<div class="box fix"><span class="label">Corrected 4 Dec (reports 17–22)</span><b>The dropped observations</b> are mainly from not re-triangulating after the first pass, not from the loose limits: 32.6% of the tracks are seen by only two photos <span class="label-ev">measured</span>. The “Instead” line should also name COLMAP's own incremental mapper (report 17 §3).</div>
+<h2>3.5 The learned first guess: MapAnything, and why we don't trust its depth</h2>
+<div class="card"><div class="head"><b>MapAnything</b><span class="what">a feed-forward 3D reconstruction model (Meta, 2025)</span></div><div class="body"><dl>
+<dt>Job</dt><dd>Give bundle adjustment a starting guess: a camera for every photo, in roughly metres, in one pass of seconds.</dd>
+<dt>How</dt><dd>A large transformer looks at all the photos together and outputs, for each photo, a ray for every pixel, a depth along each ray, the camera's pose, and one overall scale. It learned this from many scenes with known 3D, so it can guess even where geometry has nothing to hold on to.</dd>
+<dt>Why this</dt><dd>A good start, fast, for any set of photos, and a version of its weights allows a product.</dd>
+<dt>Instead</dt><dd>Classical structure-from-motion with no learned start (incremental COLMAP, or the global mapper, see below); VGGT (licence varies by release, to check); DUSt3R and MASt3R, π³ and the larger Depth Anything&nbsp;3 models (non-commercial weights, report 07).</dd>
+<dt>Limits</dt><dd>Its depth disagrees from photo to photo, and it ignores the focal length you give it (below). With its cameras, points land about 25&nbsp;px from where they were seen, on average.</dd>
+<dt>Licence</dt><dd>Only <code>facebook/map-anything-apache</code> (Apache-2.0) is allowed; the default weights are non-commercial.</dd>
+<dt>Status</dt><dd><span class="tag t-built">BUILT</span> <span class="tag t-run">RUN</span>: used for the starting cameras. Its depth is never used for shapes.</dd>
+</dl></div></div>
+<p><b>Why its depth can't be used for shapes.</b> MapAnything guesses a depth for every pixel of every photo. Each photo's guess is slightly off, in its own way: a little too far in one photo, a little too near and tilted in the next. Put all those guesses into one room and every wall appears several times, as sheets a few centimetres apart. Those are the "doubled walls". Triangulated points don't have this problem, because they come only from rays crossing (section&nbsp;1.5), measured against the corrected cameras.</p>
+<div class="box finding"><span class="label">On your room: one wall, two ways</span>
+<p>Below is one long wall (wall&nbsp;2 in stage&nbsp;1's walls picture, one you marked as real in B6), seen edge-on: along the wall to the right, distance from the wall upwards, using points between 1 and 2&nbsp;m high. The coloured sheets are twelve photos' own depth points. The black points are triangulated.</p>
+<img src="img:doubled-wall-layers.png" style="width:100%">
+<p><b>The photos disagree.</b> Across the 32 photos that see this wall, where each puts it spans <b>9.3&nbsp;cm</b> from the 10th to the 90th percentile, and several of the sheets are visibly <i>tilted</i>: a per-photo scale error grows with depth, and along a wall seen at an angle, depth changes <span class="label-ev">measured</span>.</p>
+<p><b>The triangulated points agree.</b> Where nothing stands in front of the wall, 1,274 triangulated points form a band <b>2.3&nbsp;cm</b> thick (10th to 90th percentile), with a median deviation of <b>0.6&nbsp;cm</b> <span class="label-ev">measured</span>. The clusters further out are things standing in front of the wall.</p>
+<p><b>A new observation, not yet explained:</b> the triangulated band sits about 7.7&nbsp;cm in front of the wall line that stage&nbsp;1's wall finder fitted from depth points. Either that line inherits the depth's bias, or something in the frame change shifts it. Research area A2 (walls from triangulated points) will settle it. Either way, it supports the design's choice to fit walls from triangulated points <span class="label-ev">measured</span> (3 Dec, by this guide's figure script; cause unconfirmed).</p>
+</div>
+<div class="box finding"><span class="label">On your room: it ignores the zoom you give it</span>MapAnything can be given the camera's focal length. Stage&nbsp;1's probe gave it values from 290 to 454 (in its own working resolution), and its rays always implied 278–286, against the true 363 <span class="label-ev">measured</span>. It also does worse when given fewer photos at once: wall layers of 21.8&nbsp;cm in groups of 10, against 9.6&nbsp;cm with all 70 together <span class="label-ev">measured</span>. Both are reasons to treat it as a guesser whose output geometry must correct.</div>
+
+<div class="box fix"><span class="label">Corrected 4 Dec (reports 17–22)</span><ul><li><b>“A good start”</b>: the start isn't needed. With the lens refined, both COLMAP mappers solve your photos from scratch, without MapAnything, and agree with the re-solve to 0.4–0.5% of the camera spread and 0.11–0.12° in under 30&nbsp;s of CPU <span class="label-ev">measured</span> (best case, on the re-solve's clean tracks). A free test on the raw matches decides whether MapAnything goes (G1; decision K2; report 17 §3).</li><li><b>The 7.7&nbsp;cm on wall&nbsp;2 is explained</b>: it is MapAnything's depth. At the same pixels its points lie 7.8&nbsp;cm behind the triangulated ones, while the two sets of cameras agree to 0.9&nbsp;cm, and other walls are off by −5.0 to +4.8&nbsp;cm: a warp, not a shift <span class="label-ev">measured</span> (report 17 §5). The triangulated band is the right one.</li></ul></div>
+<h2>3.6 How we know the cameras are right</h2>
+<p>A low reprojection error is necessary, not sufficient. Bundle adjustment can make a wrong-but-consistent answer fit nicely, and it can't see scale at all. So stage&nbsp;1 checks its cameras two more ways:</p>
+<ul>
+<li><b>An independent solve.</b> pycolmap's global mapper solved the same photos from scratch, never seeing MapAnything's cameras: first all the rotations together ("rotation averaging"), then all the positions. It placed 70 of the 71 photos in 15 seconds on a CPU, and agreed with the main solve to a median of 7.6&nbsp;cm (model units) and 1.7°, with no camera more than 5° apart <span class="label-ev">measured</span>.</li>
+<li><b>Held-back photos.</b> Five photos taken later were kept out of the solve, then placed against it afterwards. Their median reprojection was 3.02&nbsp;px against a target of 2, while their positions (1.6&nbsp;cm) and angles (0.43°) passed <span class="label-ev">measured</span>. They were taken about 7 hours later, after things in the room had moved, which likely explains part of the pixel error.</li>
+</ul>
+<div class="box why"><span class="label">Why</span>Each check catches something the others can't. Reprojection catches bad fits. The independent solve catches a start that led bundle adjustment into the wrong valley. Held-back photos catch overfitting, where the cameras explain the photos they were fitted on but nothing else.</div>
+<div class="box idea"><span class="label">Still open</span>
+<ul>
+<li><b>Do we need MapAnything at all?</b> The global mapper placed 70 of 71 photos alone in 15 seconds. If its start is as good, the learned step could go, and with it a large model that has to run on a GPU. Not yet tested as the main path.</li>
+<li><b>The last fraction of a pixel (A1):</b> richer lens models, a refined image centre, calibrating the phone once, and masking moved things in the held-back photos.</li>
+<li><b>Points on plain walls (A2):</b> lines (wall–ceiling edges, skirting boards) as well as points.</li>
+<li><b>One click per point (A3):</b> refine a clicked point by matching its patch into the other photos.</li>
+</ul></div>
+
+<div class="box fix"><span class="label">Corrected 4 Dec (reports 17–22)</span><ul><li><b>“A median of 7.6&nbsp;cm (model units)”</b> was 7.6% of the camera spread (0.925 units), about 7.0&nbsp;cm-model <span class="label-ev">estimate</span>, and 1.71°. The independent solve held the phone's EXIF lens (1360.8&nbsp;px, no distortion); holding that lens on the re-solve's own tracks reproduces the gap, 8.4% and 2.06° <span class="label-ev">measured</span>. So, as run, it tested the lens, not the room's shape, and could not catch a wrong valley. With the lens refined the two agree to 0.4–0.5% and 0.11–0.12° <span class="label-ev">measured</span>: the solve's shape is good (report 17 §3, §9).</li><li><b>The held-back photos' 3.02&nbsp;px</b> can't be compared with the room's 1.03&nbsp;px: it is a median over inliers with a 12&nbsp;px cut, under the one-term lens. The room's own photos, held out one at a time, give a mean of 2.04&nbsp;px <span class="label-ev">measured</span> (report 17 §2). Five photos also can't show a significant difference: the smallest possible p-value is 0.0625 <span class="label-ev">estimate</span> (report 18).</li><li><b>The four “Still open” items</b> are researched: MapAnything (K2, above), the lens (K1, Part&nbsp;1, 1.4), plain walls (Part&nbsp;4, 4.4) and clicks (Part&nbsp;5, 5.4).</li></ul></div>
+<div class="box fix"><span class="label">Corrected 5 Dec (G1, 18-M2)</span><ul><li><b>“The start isn't needed” (the 4 Dec box above) was a best case.</b> Run on the raw matches (test G1), both COLMAP mappers still register all 71 photos in one model without MapAnything (17–19&nbsp;s global, about 2&nbsp;min incremental), but they land 1.15–1.76% of the camera spread and 0.38–0.71° from the re-solve <span class="label-ev">measured</span>, outside G1's bar of 1% and 0.3°. Four solves without MapAnything also differ from each other by 0.6–1.0% and 0.2–0.5° <span class="label-ev">measured</span>, so the bar is tighter than solves agree among themselves, and the re-solve isn't ground truth. Whether MapAnything can go (K2) waits for an independent check: the tape or the printed boards.</li><li><b>The lens (K1).</b> Scored on 13,046 held-out observations: RADIAL 1.45&nbsp;px median, a shared THIN_PRISM_FISHEYE 1.33&nbsp;px (−8%), and that plus a per-photo image centre 0.97&nbsp;px (−33%); only the last is flat out to the corners. On the five held-back photos: 1.26, 1.23 and 1.08&nbsp;px, each within 1.0× its room's held-out mean <span class="label-ev">measured</span>. The shared THIN_PRISM alone worsens the split-half check, so the choice is RADIAL or per-photo centres. The straight-line check (G5) could not tell them apart at whole-pixel edge accuracy.</li></ul></div>
+<div class="box check"><span class="label">Check yourself</span><ol>
+<li>Why does the matches figure show almost nothing on the plain wall, and what does that mean for building walls from triangulated points?</li>
+<li>What does equation&nbsp;3.1 let COLMAP reject, and why can't it tell how far the camera moved?</li>
+<li>Bundle adjustment cut the average error from 25.4 to 1.03&nbsp;px. Which of its unknowns moved, and why did the focal length change?</li>
+<li>Why do MapAnything's depth sheets in the wall figure tilt, while the triangulated points form one thin band?</li>
+<li>Name three ways stage&nbsp;1's cameras could still be wrong despite a 0.62&nbsp;px median, and the check that would catch each.</li>
+</ol></div>

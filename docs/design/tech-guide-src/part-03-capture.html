@@ -1,0 +1,61 @@
+<h1 id="part2">Part 2 · Capture: why the photos are taken the way they are</h1>
+<p class="chapter-intro">Everything downstream can only use what the photos recorded. This part explains the capture rules (stills, one lens, upright, the shot list, the held-back photos, the things recipe) and traces each one back to the geometry of Part&nbsp;1.</p>
+
+<h2>2.1 Stills, not video</h2>
+<div class="card"><div class="head"><b>Still photos</b><span class="what">the capture format</span></div><div class="body"><dl>
+<dt>Job</dt><dd>Record the room sharply, from known positions spread around it, with the lens's zoom known.</dd>
+<dt>How</dt><dd>About 60–70 photos taken one by one with the phone's camera app, following a shot list, with exposure locked on a plain wall.</dd>
+<dt>Why this</dt><dd>Sharper, better exposed and less processed than video frames. Each photo carries its own EXIF focal length, and each is a deliberate viewpoint chosen to cover the room.</dd>
+<dt>Instead</dt><dd>Video (the first-draft app used it: easier to take, but blurrier, more compressed and redundant); 360° cameras (a different, heavily warped lens model; most people don't own one); LiDAR or depth-sensor capture (metric depth for free, but your phone has no depth sensor, and depth sensors are coarse).</dd>
+<dt>Limits</dt><dd>Taking 70 deliberate photos takes about 10–15 minutes, and coverage depends on the person following the list.</dd>
+<dt>Status</dt><dd><span class="tag t-built">BUILT</span> <span class="tag t-run">RUN</span>: your 71 photos plus 5 held back, 29 Nov.</dd>
+</dl></div></div>
+<p><b>Motion blur.</b> A video frame is exposed while the phone moves. At 1/30&nbsp;s and a slow walk, the image can move by several pixels during the exposure, smearing exactly the fine texture the feature matcher of Part&nbsp;3 relies on. A still photo, taken while you hold still, doesn't have this problem.</p>
+<p><b>Rolling shutter.</b> A phone sensor doesn't capture the whole frame at once: it reads rows one after another, top to bottom, over tens of milliseconds. If the phone moves meanwhile, each row is taken from a slightly different place, so straight lines lean and the pinhole model of Part&nbsp;1 is quietly broken. Stills taken while holding steady avoid it.</p>
+<p><b>Processing and compression.</b> Video is compressed much harder than a JPEG still, and phones apply their heaviest noise reduction to it. Both wipe out fine texture.</p>
+<p>The one room-scale comparison found, ScanNet++, scored around 24–25&nbsp;dB rendering quality from its still photos against 15–18&nbsp;dB from phone video <span class="label-ev">published</span>, but different cameras took them, so the gap isn't all due to the format (report 15 §5). Video stays a possible later option for a single object's close-ups, with the sharpest frames picked automatically.</p>
+
+<div class="box brief"><span class="label">Changed 5 Dec (product brief)</span><b>Video is now allowed, as a capture input and as a memory</b> (PB1). The costs above still hold and are why stills stay the safe default: blur, compression, rolling shutter and changing exposure. What changes is that video's ease for the person now counts too. Which frames to keep, whether to mix them with stills, and whether a short orbit video of a thing beats 30–60 stills are research RB4 (Part&nbsp;P, P.6).</div>
+<h2>2.2 One lens, upright, exposure locked</h2>
+<ul>
+<li><b>The 1× lens only.</b> Each lens has its own focal length and distortion (Part&nbsp;1, sections 1.2 and 1.4). One lens means one set of intrinsics to solve, shared by every photo, which makes them much better determined. The 0.5× ultra-wide is heavily warped, and the phone "straightens" it in software in ways we can't model exactly. MapAnything was also trained only on undistorted, pinhole-like images (report 12 §B).</li>
+<li><b>Upright (portrait).</b> MapAnything needs every image in one pass to be the same shape. Its upright working shape (392 × 518) was trained as much as the sideways one. Upright photos show floor and ceiling in one frame, and whole doors, which helps both the walls and the size clues.</li>
+<li><b>Exposure locked on a plain wall.</b> The lock fixes shutter time and ISO across photos, which removes the big brightness swings between them. On an iPhone it does <i>not</i> fix white balance or the phone's own local tone adjustments (untested on your Samsung, but phones generally behave alike), which is why Part&nbsp;6 still corrects colour per photo (report 12 §A).</li>
+</ul>
+
+<div class="box fix"><span class="label">Corrected 4 Dec (reports 17–22)</span><b>Exposure locked</b>: on your capture it effectively wasn't. Exposure × ISO varied about tenfold, and the raw brightness of the same surface differs between photos by 15.6% at the median and 74.5% at the 90th percentile <span class="label-ev">measured</span>. White balance moved 1.56× within the session <span class="label-ev">measured</span>. So painting needs more than one gain per photo (Part&nbsp;6, 6.3; report 19 §2).</div>
+<h2>2.3 The shot list, traced to geometry</h2>
+<p>The step-1 shot list was settled by you on 28 Nov (the plan's B3, after research 12's proposals and your own pass around the room). Each rule exists for a reason you can now derive:</p>
+<table>
+<tr><th>Rule</th><th>Why, in Part 1's terms</th></tr>
+<tr><td>Each wall square-on from about 1.5&nbsp;m, stepping sideways a third of the distance between photos</td><td>Neighbouring photos overlap by about two thirds, so most points are seen by three or more photos. That gives triangulation several rays and a usable angle between them (equation 1.7: a longer baseline <span class="m">B</span> means a smaller depth error)</td></tr>
+<tr><td>Wall photos include the floor line and the ceiling line</td><td>Those edges carry texture, and they tie walls to floor and ceiling in the same photo, so their junctions are triangulated</td></tr>
+<tr><td>Corners: turn 15–20° per photo in a curve, not on one spot</td><td>Turning on the spot gives no baseline at all (<span class="m">B</span> = 0): pure rotation can't triangulate anything. Moving along a curve keeps a baseline while the view swings round</td></tr>
+<tr><td>Floor photos, about 40° down, with a skirting board or a leg in frame</td><td>Bare floor and carpet have little distinctive texture; a fixed edge in view gives the matcher something to hold</td></tr>
+<tr><td>Not from the middle of the room, spinning round</td><td>The same reason as corners: no baseline. And it leaves the walls far away, where equation 1.7's <span class="m">Z</span><sup>2</sup> term hurts</td></tr>
+<tr><td>Keep the lights the same; avoid a bright window filling a frame</td><td>A changing light changes how every surface looks, which confuses matching and painting alike</td></tr>
+</table>
+<div class="box why"><span class="label">Why</span>Report 14 found that views far from every photo lose 3–12&nbsp;dB of rendering quality in every method tested <span class="label-ev">published</span> (14 §3). For a textured mesh the effect is milder than for splats, but the lesson holds: <b>coverage is decided at capture</b>, and no later step can recover what no photo saw. That's also why voids (Part&nbsp;7) exist.</div>
+
+<h2>2.4 Held-back photos: an honest test</h2>
+<p>Five photos are taken but kept out of the camera solve. Afterwards they are placed against the finished solve and scored. A solve can explain its own photos well while being wrong elsewhere ("overfitting"); photos it never saw can't be fitted that way. Part&nbsp;3, section&nbsp;3.6 gives your results (3.02&nbsp;px, 1.6&nbsp;cm, 0.43°). One caution: your five were taken about 7 hours later, after things in the room had moved, so they test the room as it had become, not quite as it was.</p>
+
+<h2>2.5 Things: the close-up recipe</h2>
+<p>Things are captured later, one by one (Part&nbsp;8). The recipe follows the same geometry at a smaller scale:</p>
+<ul>
+<li><b>Two slow circles at two heights,</b> 30–60 photos from 30–50&nbsp;cm. Every part of the object is seen from several directions, with good angles between rays. Two heights see the top and the sides.</li>
+<li><b>In the room, with some of the room in view.</b> The room in the background matches the room photos, so the object's photos join the room's cameras and scale directly. A close-up that shows only the object can't be tied to the room, and its scale is unknown (Part&nbsp;1, section&nbsp;1.6).</li>
+<li><b>Close enough for detail, not too close for matching.</b> At 40&nbsp;cm, one millimetre spans about 3.6&nbsp;px on your camera (<span class="m">f</span>/<span class="m">Z</span> = 1422.5/400 px per mm) <span class="label-ev">estimate</span>. But matchers degrade past about a 4× change in scale between photos (report 16 §4). Room photos from 1.5&nbsp;m against close-ups from 40&nbsp;cm is about 3.75×, near that limit, so the recipe may need one bridging photo at about 1&nbsp;m.</li>
+<li><b>Same light as the room.</b> The object's colours are baked into its texture; captured in other light, it would look pasted in (Part&nbsp;6).</li>
+</ul>
+
+<div class="box idea"><span class="label">Still open</span>Whether photos taken through a web page keep the focal length in their file data, which the pipeline relies on (C6). Proposed extra square-on photos of each big piece of furniture (design S9; the shot list is your call). How many things people will actually capture (risk 6 in the design).</div>
+
+<div class="box fix"><span class="label">Corrected 4 Dec (reports 17–22)</span><ul><li><b>Distance</b>: 40–60&nbsp;cm by the thing's size, not 30–50; at 30&nbsp;cm only about ±2&nbsp;cm of depth stays sharp <span class="label-ev">estimate</span>. <b>Heights</b>: one ring must be level with the thing's top, or flat tops gain a 3–14&nbsp;mm dome (simulated). <b>Bridging photos</b>: 2–3 at about 1&nbsp;m, not one (report 20 §4–5).</li><li><b>“Matchers degrade past about a 4× change in scale”</b>: the 4× was not found in the cited paper's text; 2.5× was measured without loss in your room <span class="label-ev">measured</span> (report 20 §4).</li><li><b>Still open, photos through a web page</b>: partly answered. Through the page's file picker, Chrome passes the camera app's file untouched <span class="label-ev">published</span> (Chromium source), so it comes down to Samsung Camera, a test on your phone (C6-T1). A camera inside the page probably loses the 35&nbsp;mm and zoom tags <span class="label-ev">inference</span> (report 21, C6).</li></ul></div>
+<div class="box brief"><span class="label">Changed 5 Dec (product brief)</span>Things are no longer only "captured later, one by one". A quick pass after the room capture asks for close-ups of the things it saw poorly, ranked and capped, and the person adds their own picks (PB4), <b>in the same visit</b>, so the light and the spots match the room. Each close-up set is checked before the person leaves (Part&nbsp;P, P.3; PB7, RB2). Capturing more things over time stays possible.</div>
+<div class="box check"><span class="label">Check yourself</span><ol>
+<li>Why can't photos taken while spinning on one spot be triangulated, however many there are?</li>
+<li>What two effects make video frames worse for matching than stills, and why does each hurt?</li>
+<li>Why does the things recipe insist on some of the room being in view?</li>
+<li>Why do the held-back photos test something the reprojection error can't?</li>
+</ol></div>

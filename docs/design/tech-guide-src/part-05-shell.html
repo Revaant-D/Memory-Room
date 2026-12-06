@@ -1,0 +1,85 @@
+<h1 id="part4">Part 4 · The shell: walls, floor, ceiling and openings</h1>
+<p class="chapter-intro">The shell is the frame everything else sits in. This part explains how the room is levelled, how walls are found and fitted, why we fit them from triangulated points, how doors and windows are cut, and what the alternatives would do.</p>
+
+<h2>4.1 What the shell is, and what it's built from</h2>
+<p>The shell is a handful of flat surfaces: one plane per wall, the floor, the ceiling, and the openings cut into them. It's built <b>by rules</b> (walls are flat and vertical, floors are level), not by trusting a mesh that some model produced. The inputs are the cameras and triangulated points of Part&nbsp;3, plus, for now, your own B6 drawing of the real walls.</p>
+<div class="box why"><span class="label">Why</span>Rooms really are made of planes, and a plane is defined by just three numbers. Fitting three numbers to thousands of points averages away the noise; letting each point move freely, as a raw mesh does, keeps all of it. This is the measured room's original idea, and it carries over unchanged.</div>
+
+<h2>4.2 Which way is up: levelling the room</h2>
+<p>Bundle adjustment's room can be tilted any way (Part&nbsp;1, section&nbsp;1.6). Levelling turns it so the floor is at height 0 and "up" is the <span class="m">z</span> axis. Stage&nbsp;1 does this in two passes (<code>roomgeom.level_room</code>):</p>
+<ol>
+<li><b>A first guess from how the phone was held.</b> People hold phones roughly upright, so the average "down" direction of the 71 cameras points roughly at the floor.</li>
+<li><b>The floor itself.</b> Points near the lowest level are fitted with a plane, and its normal becomes "up". The floor's answer is used unless it's more than 15° from the phone's, which no real floor is. The phone's guess leans towards wherever you tilted it most; the floor's doesn't.</li>
+</ol>
+<div class="box math"><span class="label">The maths: fitting a plane to points</span>
+<p>A plane is all points <span class="m">X</span> with <span class="m">n</span> · <span class="m">X</span> = <span class="m">d</span>, where <span class="m">n</span> is a unit normal. The best plane through points <span class="m">X</span><sub>1</sub>…<span class="m">X<sub>N</sub></span> in the least-squares sense (equation 1.8, with residual <span class="m">n</span> · <span class="m">X<sub>i</sub></span> − <span class="m">d</span>) passes through their centroid <span class="m">X̄</span>. Its normal is the direction in which the points spread <i>least</i>:</p>
+<div class="eq"><span class="m">M</span> = Σ<sub><span class="m">i</span></sub> (<span class="m">X<sub>i</sub></span> − <span class="m">X̄</span>)(<span class="m">X<sub>i</sub></span> − <span class="m">X̄</span>)<sup>T</sup>,&nbsp;&nbsp;&nbsp; <span class="m">n</span> = eigenvector of <span class="m">M</span> with the smallest eigenvalue,&nbsp;&nbsp; <span class="m">d</span> = <span class="m">n</span> · <span class="m">X̄</span><span class="n">(4.1)</span></div>
+<p>The smallest eigenvalue divided by <span class="m">N</span> is the mean squared distance of the points from the plane: a direct measure of how flat they are. Wrapped in RANSAC (equation 1.9), this is how floors, walls and furniture faces are all fitted.</p>
+</div>
+
+<div class="box fix"><span class="label">Corrected 4 Dec (reports 17–22)</span><ul><li><b>Right method, wrong input.</b> Stage&nbsp;1 levelled on a floor fitted to MapAnything's depth. The floor fitted to triangulated points sits 13&nbsp;cm higher and is tilted 1.19° from it; that floor and the vertical from 1,883 line segments agree to 0.07° <span class="label-ev">measured</span>. On the corrected floor the camera-height size clue gives a scale of about 1.18, not 1.075 <span class="label-ev">estimate</span>; your tape decides. Re-levelling is decision K6 (report 17 §5, §9).</li><li>For the same reason the door's ends (<code>marks.door_end</code>) are unreliable for size in your room: the floor was 13&nbsp;cm low and the door wall is 6.7–10.8° off <span class="label-ev">measured</span>, <span class="label-ev">inference</span> (report 17 §7).</li></ul></div>
+<div class="box fix"><span class="label">Corrected 5 Dec (report 23)</span>The “13&nbsp;cm” above is in model units: about 14–15&nbsp;cm in real metres <span class="label-ev">estimate</span>. The scale of about 1.18 rests on the camera-height prior (about ±4%) and moves 2–3% with the lens model; only your tape settles size (report 23, K6).</div>
+<h2>4.3 Finding the walls: what stage 1 does, and where it went wrong</h2>
+<div class="card"><div class="head"><b>The wall finder</b><span class="what">RANSAC on a top view, scored by unbroken runs (stage 1, <code>walls.find_walls</code>)</span></div><div class="body"><dl>
+<dt>Job</dt><dd>Find each wall as a line in the floor plan, with where it starts and stops.</dd>
+<dt>How</dt><dd>Take the points between 1 and 2&nbsp;m up (above most furniture, below most of the ceiling) and look down on them. Repeatedly find the line with the longest <i>unbroken run</i> of points within 5&nbsp;cm (RANSAC), claim its points, and remove them. Lines nearly parallel and close together merge (two layers of one wall). Each wall's offset is the median distance of its points, away from the corners.</dd>
+<dt>Why this</dt><dd>Simple, explainable, and fast. Scoring by unbroken runs (added 30 Nov, after your room) stops lines that cut across the room from beating real walls.</dd>
+<dt>Instead</dt><dd>See 4.7: 2D layout networks, depth fusion, depth sensors, and a learned layout model with a commercial licence.</dd>
+<dt>Limits</dt><dd>Works on whatever points it's given: on MapAnything's depth points it inherits the doubled walls. Short runs (alcove sides, a step) can fall below its threshold, and clutter can form false lines.</dd>
+<dt>Status</dt><dd><span class="tag t-built">BUILT</span> <span class="tag t-run">RUN</span>: run on your photos; checked against your B6 drawing.</dd>
+</dl></div></div>
+<figure><img src="img:b6-walls-green.png" style="width:78%"><figcaption>Stage 1's walls on your room (red, numbered) and your B6 answer (green), points 1–2&nbsp;m up seen from above. Walls 1–5 are real. Wall&nbsp;0 (the diagonal) and wall&nbsp;6 are not. The green also follows three runs the finder didn't number: the alcove's two sides and the step at <span class="m">y</span> ≈ −0.3 <span class="label-ev">measured</span>. Notice how thick the grey bands of points are: that's the doubling of Part&nbsp;3, section&nbsp;3.5.</figcaption></figure>
+
+<div class="box fix"><span class="label">Corrected 4 Dec (reports 17–22)</span><b>Wall 6</b>: report 17 (A2) reads your green drawing's label 6 as the alcove's right side, so wall 6 may be real, and the ledger of 30 Nov says “walls 2–6 right”. You confirm from your drawing before <code>walls.json</code> is written (decision K7). Your walls are square to 0.5°, not angled (report 17 §5).</div>
+<div class="box fix"><span class="label">Corrected 5 Dec (report 23)</span>Wall&nbsp;6 is more likely real than the box above says. In stage&nbsp;1's fixed record, wall&nbsp;6 is the plane at x&nbsp;≈&nbsp;2.23 (46,279 points), the alcove's right side, and your green line follows it <span class="label-ev">measured</span>. The ledger's “walls 2–6 right” was Claude's own ruling on 30&nbsp;Nov, not your word, so it is not separate evidence. <code>walls.json</code> must use the fixed record's numbering. You still confirm (K7).</div>
+<h2>4.4 The plan: walls from triangulated points, confirmed by you</h2>
+<p>The design changes the wall finder's <i>input</i>, not its idea. Instead of MapAnything's depth points, walls are fitted to <b>triangulated points</b>, which Part&nbsp;3 showed form a band 2.3&nbsp;cm thick on wall&nbsp;2, against 9.3&nbsp;cm of disagreement between the photos' depth <span class="label-ev">measured</span>.</p>
+<p>The trade-off is coverage. Triangulated points exist only where there's texture: the poster, the collage, the neon strip's fixings, sockets, skirting boards, door frames, the edges where wall meets ceiling. Long stretches of plain paint have none (Part&nbsp;3's matches figure). Three things make up for that:</p>
+<ul>
+<li><b>Few points are enough for a plane.</b> A wall has three numbers. A few dozen well-spread points along its edges pin those down better than thousands of biased ones.</li>
+<li><b>Rules fill the gaps.</b> Walls are vertical. Walls meet floor and ceiling. Angles within about 2° of square are snapped square, otherwise kept (the measured room's stage-2 rule).</li>
+<li><b>You confirm the outline.</b> The build pauses after the shell so the person can confirm the floor plan or redraw it, as you did by hand for B6. Report 15 found this redraw is the single biggest thing a person can do for the geometry (15 §1).</li>
+</ul>
+<div class="box finding"><span class="label">On your room</span>The triangulated band on wall&nbsp;2 sits about 7.7&nbsp;cm in front of the line the wall finder fitted from depth points <span class="label-ev">measured</span>. It's exactly the kind of difference this change is meant to expose, but its cause isn't confirmed yet (research area A2).</div>
+
+<div class="box fix"><span class="label">Corrected 4 Dec (reports 17–22)</span><b>“Long stretches of plain paint have none”</b>: not on your walls. The plaster gives 70–1,130 points per metre of wall face, and planes fit them to 0.3&nbsp;cm <span class="label-ev">measured</span>. It is true of the step and the ceiling. Where paint is truly plain, a plane sweep through ten photos finds a clear answer in only 4–16% of cells, and more resolution makes it worse <span class="label-ev">measured</span>, so no learned depth goes into the shell (report 17 §5–6).</div>
+<div class="box fix"><span class="label">Corrected 5 Dec (report 17)</span>The “On your room” box above says the 7.7&nbsp;cm's cause “isn't confirmed yet”. It is now: it is MapAnything's depth, a warp rather than a shift <span class="label-ev">measured</span> (Part&nbsp;3, 3.5; report 17 §5). The triangulated band is the right one.</div>
+<div class="box brief"><span class="label">Changed 5 Dec (product brief)</span><b>"Confirmed by you"</b> now means the builder, during development only. In the product, the person never confirms or redraws walls (PB2). Your B6 walls stay the development check. When the system is unsure of a wall, it asks for more photos of that stretch (Part&nbsp;P).</div>
+<h2>4.5 Floor, ceiling and the room's outline</h2>
+<p>The floor is the plane found while levelling. The ceiling is fitted the same way from the highest points, and drawn flat at its measured height unless the points clearly say otherwise. The walls, cut where they meet each other, form the closed outline of the room: the floor plan. Where a wall's points stop (a doorway, an alcove), the outline follows the run, not an extended line, which is why scoring by unbroken runs matters.</p>
+
+<div class="box fix"><span class="label">Corrected 4 Dec (reports 17–22)</span><b>The ceiling “from the highest points”</b>: there are no ceiling points <span class="label-ev">measured</span>. Its height (2.285 ± 0.02 units) and the whole outline, including the step and the alcove the wall finder missed, come from sweeping line segments through the known cameras <span class="label-ev">measured</span>. Use OpenCV's own line finder (LSD): the original LSD and the <code>pytlsd</code> package carry AGPL code <span class="label-ev">published</span> (report 17 §5).</div>
+<div class="box brief"><span class="label">Changed 5 Dec (product brief)</span>The pause for the person to confirm or redraw the floor plan is <b>removed</b> (PB2). That has a cost: report 15 found the redraw is the single biggest correction the person can make. It is replaced by automatic wall finding from triangulated points, plus capture requests where the outline is unsure ("photograph this corner"). That makes step 0's wall test, experiment 1, more important, not less.</div>
+<h2>4.6 Openings: doors, windows and what was seen through them</h2>
+<p><b>Doors.</b> A door's edges are found in photos and turned into rays (built in stage 1 since commit <code>e001e0a</code>, using each camera's own lens). Where those rays meet the floor plane and the wall plane gives the door's corners: geometry again, not a depth guess. Doors also serve as size clues, since most interior doors are a standard width (Part&nbsp;1, section&nbsp;1.6; report 09 §A).</p>
+<p><b>Windows, mirrors and glass</b> put points where there's no wall: the view outside, or a reflected room. They're masked in the photos (Part&nbsp;5's SAM&nbsp;3) <i>before</i> walls are fitted, so their phantom points never pull a wall (the 28 Nov order).</p>
+<div class="box math"><span class="label">The maths: voting on each wall cell</span>
+<p>Each wall is divided into 2&nbsp;cm cells. Every camera ray that crosses the wall plane casts a vote for the cell it crosses, according to where its triangulated or measured point lies (report 08 §7):</p>
+<ul>
+<li><b>observed</b>: the point lies on the plane (within the tolerance <span class="m">τ</span>);</li>
+<li><b>seen through</b>: the point lies beyond the plane, so the wall has an opening there;</li>
+<li><b>occluded</b>: the point lies in front of the plane, so something stands before the wall;</li>
+<li><b>never in view</b>: no ray reached the cell.</li>
+</ul>
+<p>Votes are kept, not final labels, so later photos simply add votes. A cluster of "seen through" cells inside a door's mask confirms an opening. "Never in view" cells become voids (Part&nbsp;7). The tolerance starts at <span class="m">τ</span> = max(3&nbsp;cm, 3 × the measured scatter about the plane) <span class="label-ev">estimate</span>.</p>
+</div>
+
+<div class="box fix"><span class="label">Corrected 4 Dec (reports 17–22)</span><b>The 2&nbsp;cm vote</b> gives an “observed” vote to only 5.4% of wall&nbsp;2's cells <span class="label-ev">measured</span>; openings need per-wall maps instead. The rule “never in view → void” relied on the per-photo depth we no longer use (report 17 §7).</div>
+<h2>4.7 The alternatives, and why not</h2>
+<table class="alt">
+<tr><th>Alternative</th><th>What it does well</th><th>Why not (for the shell)</th></tr>
+<tr><td>Depth fusion (TSDF)</td><td>Averages every photo's depth into a voxel grid and extracts a surface. Standard with depth sensors</td><td>Averaging doubled depth gives a thick, blurred wall. The poster's furniture shows what fused depth looks like here</td></tr>
+<tr><td>2D room-layout networks (RoomFormer, LGT-Net, PixCuboid, Plane-DUSt3R)</td><td>Predict the floor plan from images directly; mostly permissive code licences</td><td>Trained and tested on synthetic or empty, box-shaped rooms; no published accuracy on cluttered real rooms (report 16 §3). Plane-DUSt3R's weights may inherit DUSt3R's non-commercial licence</td></tr>
+<tr><td>SpatialLM1.1-Llama-1B</td><td>A language model that reads a point cloud and outputs walls, doors and boxes</td><td>Allowed (Llama 3.2 licence), but its encoder's licence is unchecked, and it's a learned guesser. A possible cross-check, not the source of truth</td></tr>
+<tr><td>Depth sensors (LiDAR, Matterport)</td><td>Metric depth with no scale problem</td><td>Your phone has none. Even Matterport's Pro2 is about ±50–70&nbsp;mm <span class="label-ev">unverified</span></td></tr>
+<tr><td>Strict "Manhattan world" (every wall at 90°)</td><td>Very robust in box-shaped rooms</td><td>Real rooms have angled walls. We snap only angles within about 2° of square</td></tr>
+</table>
+
+<div class="box idea"><span class="label">Still open</span><b>A2:</b> how many triangulated points land on each wall; whether line features (wall–ceiling edges, skirting boards) help; when to fall back to the person's outline. <b>A5:</b> reliable door and window rectangles, and how to show the view through a window. <b>Experiment 1</b> is still owed: writing your B6 walls into <code>walls.json</code> and measuring the layers properly.</div>
+
+<div class="box check"><span class="label">Check yourself</span><ol>
+<li>In equation 4.1, why is the normal the direction of <i>least</i> spread, and what does the smallest eigenvalue tell you?</li>
+<li>Why does the wall finder look only at points between 1 and 2&nbsp;m up?</li>
+<li>Triangulated points are sparse on plain walls. Why can they still give a better wall than dense depth points?</li>
+<li>A window shows the garden behind it. What would its points do to the wall fit if they weren't masked first, and what do the votes record there?</li>
+</ol></div>

@@ -1,0 +1,96 @@
+<h1 id="appendix-a">Appendix A · Glossary</h1>
+<dl class="gloss">
+<dt>Baseline</dt><dd>The distance between two cameras that see the same point. Longer baselines triangulate more accurately (equation 1.7).</dd>
+<dt>Bundle adjustment</dt><dd>Least squares over every camera, lens number and 3D point at once, minimising reprojection error (Part 3, 3.4).</dd>
+<dt>C2PA</dt><dd>A standard for recording, inside an image or video file, how it was made, including which regions were AI-filled.</dd>
+<dt>Cold start</dt><dd>The delay before a switched-off cloud function can answer: start a container, load the model.</dd>
+<dt>Collision shape</dt><dd>The simple shape physics uses for an object instead of its detailed mesh, often a convex hull.</dd>
+<dt>Descriptor</dt><dd>A list of numbers summarising the pattern around a keypoint, so the same spot can be recognised in another photo.</dd>
+<dt>Depth buffer</dt><dd>Per pixel, the distance of the nearest surface drawn so far; used to hide what's behind.</dd>
+<dt>Essential matrix</dt><dd>The 3 × 3 matrix linking matched rays in two photos taken by calibrated cameras (equation 3.1).</dd>
+<dt>EXIF</dt><dd>Information stored in a photo file beside the pixels: focal length, exposure, date, sometimes GPS.</dd>
+<dt>Extrinsics</dt><dd>A camera's position and rotation: six numbers.</dd>
+<dt>Feed-forward model</dt><dd>A learned model that gives its answer in one pass, without per-scene optimisation (MapAnything).</dd>
+<dt>Focal length (in pixels)</dt><dd>The scale of the projection, <span class="m">f</span> in equation 1.1. 1422.5&nbsp;px for your photos.</dd>
+<dt>glTF</dt><dd>The open standard file format for 3D scenes.</dd>
+<dt>Intrinsics</dt><dd>A camera's focal length, principal point and distortion: how it maps rays to pixels.</dd>
+<dt>IoU</dt><dd>Intersection over union: the overlap of two shapes divided by their combined area, from 0 to 1.</dd>
+<dt>Keypoint</dt><dd>A distinctive point in a photo (a corner, a mark) that can be found again in another photo.</dd>
+<dt>KTX2 / Basis Universal</dt><dd>A compressed texture format the GPU can use without unpacking.</dd>
+<dt>Least squares</dt><dd>Choosing unknowns to minimise the sum of squared residuals (equation 1.8).</dd>
+<dt>Levenberg–Marquardt</dt><dd>The step-by-step method that solves non-linear least squares, damping each step (equation 3.3).</dd>
+<dt>Mask</dt><dd>A yes/no per pixel saying which pixels of a photo belong to one object or surface.</dd>
+<dt>Mesh</dt><dd>A surface made of triangles, defined by their corner points (vertices).</dd>
+<dt>Model units</dt><dd>The reconstruction's own unit of length: MapAnything's estimate of metres, until the size step.</dd>
+<dt>MPL-2.0</dt><dd>Mozilla Public License: file-level copyleft. Changes to its own files must be shared; code that only uses it stays ours.</dd>
+<dt>Multi-view stereo</dt><dd>Computing a depth for every pixel by checking agreement between photos with known cameras (Part 8, 8.4).</dd>
+<dt>NCC</dt><dd>Normalised cross-correlation: how alike two patches are, ignoring brightness and contrast (equation 8.2).</dd>
+<dt>Parallax</dt><dd>Nearby things shifting against the background as the viewpoint moves.</dd>
+<dt>Pinhole camera</dt><dd>The model where every ray passes through one point, the camera centre (equation 1.1).</dd>
+<dt>PnP</dt><dd>Perspective-n-Point: finding a camera's pose from known 3D points and where it sees them (equation 8.1).</dd>
+<dt>Poisson reconstruction</dt><dd>Building a watertight surface from oriented points by solving a Poisson equation (equation 8.3).</dd>
+<dt>Principal point</dt><dd>Where the optical axis meets the image, near its centre: (<span class="m">c<sub>x</sub></span>, <span class="m">c<sub>y</sub></span>).</dd>
+<dt>RANSAC</dt><dd>Random sample consensus: fit models to random minimal samples and keep the one most measurements agree with (equation 1.9).</dd>
+<dt>Re-solve</dt><dd>Stage 1's pycolmap bundle adjustment of all photos together, starting from MapAnything's cameras.</dd>
+<dt>Reprojection error</dt><dd>The distance in pixels between where a point was seen and where the current cameras put it.</dd>
+<dt>Residual</dt><dd>How far one measurement is from the model's prediction.</dd>
+<dt>Robust loss</dt><dd>A replacement for the square that grows slowly for large errors, so outliers can't dominate (Cauchy, in stage 1).</dd>
+<dt>Semi-global matching (SGM)</dt><dd>A dense-matching method that adds up matching costs along several directions across the image; AliceVision uses it (Part 14).</dd>
+<dt>Service bureau / SaaS clause</dt><dd>A licence term forbidding use of software to process other people's data as a service; found in every commercial photogrammetry EULA checked (Part 14).</dd>
+<dt>Shell</dt><dd>Walls, floor, ceiling and openings, built by rules.</dd>
+<dt>Splat (Gaussian)</dt><dd>A soft coloured blob; millions of them can reproduce photos. Not used in this product.</dd>
+<dt>Template</dt><dd>A parametric piece of furniture whose sizes are set from measured corners.</dd>
+<dt>Texel</dt><dd>One pixel of a texture image.</dd>
+<dt>Texture / UV</dt><dd>An image wrapped onto a mesh; UV coordinates say where each vertex sits in it.</dd>
+<dt>Triangulation</dt><dd>Finding a 3D point where rays from two or more photos cross (equation 1.6).</dd>
+<dt>TSDF</dt><dd>Truncated signed distance field: a voxel grid averaging distance-to-surface from many depth maps.</dd>
+<dt>Visual hull</dt><dd>The shape left after carving away everything outside an object's outline in every photo (equation 8.4).</dd>
+<dt>Void</dt><dd>A surface area no photo saw, too large to fill; shown as "not recorded".</dd>
+<dt>WebGL2</dt><dd>The standard way a web page uses the GPU to draw 3D.</dd>
+</dl>
+
+<h1 id="appendix-b">Appendix B · The measured results in one place</h1>
+<p class="chapter-intro">From stage 1's runs on your photos, 28–30 Nov, and the figures made for this guide on 3 Dec. All <span class="label-ev">measured</span>.</p>
+<table>
+<tr><th>What</th><th>Value</th><th>Where explained</th></tr>
+<tr><td>Photos</td><td>71 in the solve (70 fit), plus 5 held back; Galaxy S25 FE, 1× (23&nbsp;mm label), upright, prepared at 1536 × 2048</td><td>Part 2</td></tr>
+<tr><td>Focal length</td><td>1360.8&nbsp;px start (from EXIF), 1422.5&nbsp;px solved (24.0&nbsp;mm equivalent)</td><td>Part 1, 1.2</td></tr>
+<tr><td>Distortion</td><td><span class="m">k</span><sub>1</sub> = 0.032, about 33&nbsp;px at the corners</td><td>Part 1, 1.4</td></tr>
+<tr><td>Pairs matched</td><td>2,485 (every pair)</td><td>Part 3, 3.3</td></tr>
+<tr><td>Tracks (3D points), observations</td><td>22,216 points; 82,685 observations kept; 41,018 dropped at 4&nbsp;px</td><td>Part 3, 3.4</td></tr>
+<tr><td>Reprojection error</td><td>25.4&nbsp;px mean before bundle adjustment; 1.03&nbsp;px mean and 0.62&nbsp;px median after (recomputed for this guide: 0.619)</td><td>Part 3, 3.4</td></tr>
+<tr><td>Independent global solve</td><td>70 of 71 photos placed in 15&nbsp;s on CPU; median 7.6&nbsp;cm (model units) and 1.7° from the main solve; none over 5°</td><td>Part 3, 3.6</td></tr>
+<tr><td>Held-back photos</td><td>3.02&nbsp;px median (target ≤ 2), 1.6&nbsp;cm, 0.43°</td><td>Part 3, 3.6</td></tr>
+<tr><td>Per-photo depth</td><td>Disagrees with the triangulated points by 18.8% (spread between photos)</td><td>Part 3, 3.5</td></tr>
+<tr><td>Wall layers (MapAnything depth)</td><td>About 10&nbsp;cm (6.9&nbsp;cm with the aligned arm) against a 2&nbsp;cm limit; 21.8&nbsp;cm when given photos in groups of 10, 9.6&nbsp;cm with all 70</td><td>Part 3, 3.5</td></tr>
+<tr><td>Wall 2, two ways</td><td>Photos' depth: 9.3&nbsp;cm spread (10th–90th percentile, 32 photos), some tilted. Triangulated: 2.3&nbsp;cm band, median deviation 0.6&nbsp;cm (1,274 points); sits 7.7&nbsp;cm from the depth-fitted line</td><td>Part 3, 3.5</td></tr>
+<tr><td>MapAnything and the given zoom</td><td>Rays imply 278–286 (its working resolution) whatever it's given (290–454); true 363</td><td>Part 3, 3.5</td></tr>
+<tr><td>Wall finder vs your B6</td><td>Walls 1–5 real; 0 and 6 false; alcove sides and the step missed</td><td>Part 4, 4.3</td></tr>
+<tr><td>Cost and time</td><td>Solve: L4 457&nbsp;s ($0.093), L40S 335&nbsp;s ($0.118); MapAnything 16.15&nbsp;GB peak; total billed $1.17 against $0.35 from step times; L4 queues 11–29&nbsp;min</td><td>Part 10, 10.2</td></tr>
+</table>
+
+<div class="box fix"><span class="label">Corrected 4 Dec (reports 17–22)</span><b>Read with Part&nbsp;3's corrections</b>: the independent solve's “7.6&nbsp;cm” is 7.6% of the camera spread, caused by holding the EXIF lens (3.6); the held-back 3.02&nbsp;px isn't comparable with the 1.03&nbsp;px (3.6); the wall-2 7.7&nbsp;cm is MapAnything's depth (3.5); the focal length is about 1,407&nbsp;px under a richer lens model (1.4); wall 6 may be real (4.3). New measurements are in reports 17–22.</div>
+<h1 id="appendix-c">Appendix C · Reading list</h1>
+<p class="chapter-intro">For going deeper. Start with the first two; the rest are the original papers behind the tools.</p>
+<ul class="refs">
+<li><b>Richard Szeliski, <i>Computer Vision: Algorithms and Applications</i>, 2nd edition (2022).</b><span class="what">Free online from the author's site. Chapters on image formation, features, structure from motion, stereo and 3D reconstruction cover Parts 1, 3, 4 and 8.</span></li>
+<li><b>Richard Hartley and Andrew Zisserman, <i>Multiple View Geometry in Computer Vision</i>, 2nd edition (2004).</b><span class="what">The reference for cameras, the essential matrix, triangulation and bundle adjustment. Heavier maths.</span></li>
+<li><b>COLMAP documentation and tutorial</b> (colmap.github.io).<span class="what">How the tool behind pycolmap works in practice: databases, matching, mapping, dense reconstruction.</span></li>
+<li><b>Schönberger and Frahm, "Structure-from-Motion Revisited", CVPR 2016.</b><span class="what">The paper behind COLMAP's incremental mapper.</span></li>
+<li><b>Triggs, McLauchlan, Hartley and Fitzgibbon, "Bundle Adjustment: A Modern Synthesis", 1999.</b><span class="what">Why bundle adjustment works and how its sparsity is used.</span></li>
+<li><b>Fischler and Bolles, "Random Sample Consensus", 1981.</b><span class="what">The original RANSAC paper.</span></li>
+<li><b>Nistér, "An Efficient Solution to the Five-Point Relative Pose Problem", 2004.</b><span class="what">The five-point method used inside the geometric check.</span></li>
+<li><b>Zhao et al., "ALIKED", 2023 (arXiv 2304.03608); Lindenberger, Sarlin and Pollefeys, "LightGlue", ICCV 2023 (arXiv 2306.13643).</b><span class="what">Stage 1's feature finder and matcher.</span></li>
+<li><b>"MapAnything", Meta, 2025 (arXiv 2509.13414).</b><span class="what">The feed-forward model used for starting cameras.</span></li>
+<li><b>"SAM 3", Meta, 2025 (arXiv 2511.16719); "SAM 3D Objects" (arXiv 2511.16624).</b><span class="what">Masks for furniture and removal; generated unseen parts.</span></li>
+<li><b>Schönberger et al., "Pixelwise View Selection for Unstructured Multi-View Stereo", ECCV 2016.</b><span class="what">COLMAP's PatchMatch stereo (Part 8, 8.4).</span></li>
+<li><b>Kazhdan and Hoppe, "Screened Poisson Surface Reconstruction", 2013.</b><span class="what">Points to a watertight surface (equation 8.3).</span></li>
+<li><b>Laurentini, "The Visual Hull Concept for Silhouette-Based Image Understanding", 1994.</b><span class="what">Outline carving (Part 8, 8.5).</span></li>
+<li><b>Hirschmüller, "Stereo Processing by Semiglobal Matching and Mutual Information", 2008.</b><span class="what">Semi-global matching, AliceVision's depth method (Part 14).</span></li>
+<li><b>Waechter, Moehrle and Goesele, "Let There Be Color!", ECCV 2014.</b><span class="what">The best-known texturing method (Parts 6 and 14).</span></li>
+<li><b>Efros and Leung, 1999; Efros and Freeman, "Image Quilting", 2001; Barnes et al., "PatchMatch", 2009.</b><span class="what">Texture synthesis and patch matching (Part 7).</span></li>
+<li><b>Pérez, Gangnet and Blake, "Poisson Image Editing", 2003.</b><span class="what">Gradient-domain blending for seams (Part 6, 6.4).</span></li>
+<li><b>LearnOpenGL (learnopengl.com), the three.js manual, and the glTF 2.0 specification.</b><span class="what">How GPUs draw, the library we use, and the file format (Part 9).</span></li>
+<li><b>Rerun (rerun.io), Open3D, trimesh and glTF-Transform documentation.</b><span class="what">The main supporting tools of Part 15.</span></li>
+<li><b>The project's own research reports, 07–16</b> (<code>docs/reference/</code>).<span class="what">Every product, licence and figure behind the choices in this guide, indexed in <code>docs/README.md</code>.</span></li>
+</ul>

@@ -1,0 +1,59 @@
+<h1 id="part11">Part 11 · The rules that shape every choice</h1>
+<p class="chapter-intro">Several tools in this guide were rejected not because they work badly, but because of their licence, a patent, or because they would show a guess as if it were seen. This part explains those rules: licence types, the difference between code, weights and data, patents, the honesty labels, and privacy.</p>
+
+<h2>11.1 Why licences matter for a product</h2>
+<p>Research code is often free to read but not free to sell. Memory Room is meant to be a product, so the project's rule is strict: <b>only parts whose code AND weights allow commercial use go in.</b> Breaking a licence can force a product to shut down or open its own source, and it's far cheaper to choose well at the start than to rip a part out later.</p>
+
+<h2>11.2 The licence types you'll meet</h2>
+<table>
+<tr><th>Type</th><th>Examples</th><th>What it means for us</th></tr>
+<tr><td><b>Permissive</b></td><td>MIT, BSD-3 (three.js, xatlas, pycolmap, ALIKED)</td><td>Use, change and sell freely; keep the copyright notice</td></tr>
+<tr><td><b>Permissive, with a patent grant</b></td><td>Apache-2.0 (LightGlue, MapAnything's apache weights, Basis Universal)</td><td>As permissive, plus the authors grant any patents they hold on it, and lose that grant if they sue over it. The safest kind</td></tr>
+<tr><td><b>Copyleft</b></td><td>GPL (pymeshlab, Blender)</td><td>If you distribute software built with it, you must release your source under the GPL. Running a GPL program as a separate tool is generally fine; building it into our code isn't</td></tr>
+<tr><td><b>Network copyleft</b></td><td>AGPL (OpenMVS, Ultralytics YOLO)</td><td>Like GPL, but letting people <i>use</i> it over a network counts as distribution. A hosted service built on it must offer its source. That's why both are out</td></tr>
+<tr><td><b>Non-commercial</b></td><td>CC BY-NC, research licences (SuperPoint, SuperGlue, DUSt3R, the original 3D Gaussian splatting code, nvdiffrast, DAM-3B, FoundationPose)</td><td>Not allowed in the product at all</td></tr>
+<tr><td><b>Custom, commercial allowed with conditions</b></td><td>SAM License (SAM&nbsp;3, SAM&nbsp;3D Objects), Llama licence (SpatialLM's Llama version), NVIDIA Open Model License (Fixer, GEN3C)</td><td>Allowed, but each has conditions (trade controls, attribution, patent termination, use limits). Read the official text before use</td></tr>
+<tr><td><b>Use-restricted or revenue-limited</b></td><td>OpenRAIL licences (SDXL), Stability's community licence (free under $1M revenue)</td><td>Read case by case; some add "research only" notes on top</td></tr>
+<tr><td><b>No licence at all</b></td><td>MaskClustering, Group3D, MV-SAM3D</td><td>All rights reserved by default: the code can't be used. Ideas from the paper can be re-implemented</td></tr>
+</table>
+
+<div class="box fix"><span class="label">Corrected 4 Dec (reports 17–22)</span><b>SAM&nbsp;3D Objects</b> is not simply “allowed with conditions”: weights allowed, code only after stripping. <b>The SAM License's</b> real weight is the indemnity, terms Meta may change, and (for SAM&nbsp;3) no patent grant; attribution is owed only in research publications <span class="label-ev">published</span>. <b>TripoSG</b>: weights MIT, code only after stripping (report 22 §3).</div>
+<h2>11.3 Code, weights and data are separate</h2>
+<ul>
+<li><b>Code and weights carry separate licences.</b> MapAnything has two sets of weights loaded by the same code; only <code>map-anything-apache</code> allows a product, and the default weights don't.</li>
+<li><b>Dependencies count.</b> Gaussian Grouping says Apache-2.0, but it bundles Inria's non-commercial rasteriser. TRELLIS.2 is MIT, but needs nvdiffrast, which is non-commercial. A part is only as clean as everything it pulls in.</li>
+<li><b>Training data is an open question.</b> Some allowed models were trained on research-only data. Whether that taints them is unsettled; the project needs one rule for all such cases (report 16, V10).</li>
+<li><b>Verdicts go stale.</b> Three were overturned on 3 Dec alone: DAM-3B turned out non-commercial, MaskClustering has no licence, and SpatialLM's Llama version is allowed after all. So licences are re-read at the source before any part goes into code.</li>
+</ul>
+
+<div class="box fix"><span class="label">Corrected 4 Dec (reports 17–22)</span><b>A licence hides in what a package installs</b>: the CPU <code>pycolmap</code> wheel we use is clean of SiftGPU, LSD and CGAL, but bundles SuiteSparse's GPL parts (CHOLMOD's Supernodal and MatrixOps modules, and SPQR) <span class="label-ev">measured</span>. That's fine while it runs only on our servers. DeepLSD and LIMAP's full install pull in <code>pytlsd</code>'s AGPL LSD (report 22 §3).</div>
+<h2>11.4 Patents</h2>
+<p>A licence covers copyright in code. A <b>patent</b> covers an <i>idea</i>, however it's coded, so rewriting the code doesn't escape it. Patents last about 20 years.</p>
+<ul>
+<li><b>SIFT</b>, the classic feature detector, was patented until 2020; it's free now.</li>
+<li><b>The texturing warning</b> (mvs-texturing): forks warned of "a US patent on the main algorithm". It concerned an old optional build that linked a patented graph-cut library. That patent, US 6,744,923, is listed as expired in March 2022, and upstream now uses a BSD-3 replacement. <b>Likely resolved</b> (corrected 3 Dec; Part 14, 14.5).</li>
+<li><b>PatchMatch</b>: Adobe's US patent 8,285,055 is listed as active until about April 2031, and its main claims cover patch matching in general. It may touch patch-copying fills (Part 7) <i>and</i> PatchMatch stereo (COLMAP, OpenMVS; Part 8). Whether it covers stereo is a question for a lawyer (E1).</li>
+<li><b>GPU builds:</b> COLMAP's official CUDA builds bundle SiftGPU (non-commercial) and, by default, LSD (AGPL) and CGAL (GPL). A licence can hide inside a build, not only in a repository's LICENSE file.</li>
+<li>Apache-2.0's patent grant is one reason it's the most comfortable licence for us.</li>
+</ul>
+
+<div class="box fix"><span class="label">Corrected 4 Dec (reports 17–22)</span><b>“Its main claims cover patch matching in general”</b>: they need both propagation (take a neighbour's match) and perturbation (try variants) in an iterative loop. An exemplar fill without them misses both independent claims; claim&nbsp;23, not claim&nbsp;1, is the one close to COLMAP's stereo <span class="label-ev">published</span>, <span class="label-ev">inference</span> (not legal advice; report 22 §5). Eight more active patents that touch the design are listed in report 22 §6, with how to steer around each.</div>
+<h2>11.5 Out, and to check</h2>
+<div class="box warn"><span class="label">Known out</span>nvdiffrast; COLMAP's official CUDA builds as shipped (SiftGPU, LSD, CGAL); the pip libigl wheel; pymeshfix; MeshLib; pillow-heif wheels; OpenMVS; Ultralytics YOLO; YOLO-World; pymeshlab (as code we build in); SuperPoint and SuperGlue; DAM-3B; FoundationPose; DUSt3R and MASt3R; the original 3D Gaussian splatting code and everything derived from it (2DGS, PGSR, MILo, GOF, 3D Gaussian Flats); Gaussian Grouping as packaged; TRELLIS.2 as packaged; Hunyuan3D 2.1; FLUX.1 Fill [dev]; Lyra 2.0 (research-only card); ShapeNet and 3D-FUTURE assets. LaMa is not cleared. MaskClustering, Group3D and MV-SAM3D: ideas only.</div>
+<div class="box idea"><span class="label">To check before use (E1)</span>SAM&nbsp;3's official licence text; Infinigen; LIMAP; SDXL inpainting; the NVIDIA Open Model License; the PatchMatch patent's reach; the GPL FAQ's wording on separate programs. (Cleared on 3 Dec: xatlas MIT, PyTorch3D BSD, PoissonRecon MIT, CoACD MIT, V-HACD BSD-3, AliceVision MPL-2.0, LPIPS BSD-2 including its weights, Rapier Apache-2.0: Parts 14–15.)</div>
+
+<div class="box fix"><span class="label">Corrected 4 Dec (reports 17–22)</span><b>“To check before use” is checked</b> (report 22): SAM&nbsp;3's text (above); Infinigen (offline test rooms only); LIMAP (core install only); SDXL inpainting (allowed with conditions, never for removal fills); the NVIDIA Open Model License (allowed with conditions); the PatchMatch patent's reach (11.4). <b>Known out</b> grows: <code>pytlsd</code>, XRefine, <code>pyiqa</code>, <code>diso</code>, Bria's RMBG, <code>pymeshlab</code> and others (report 22 §13, proposed lines not yet applied).</div>
+<h2>11.6 Honesty: two kinds of label</h2>
+<p><b>How sure a number is</b> (in this guide and every report): measured, published, unverified, estimate, inference. The class's own rule is that results must be real, never made up.</p>
+<p><b>Where a surface's colour came from</b> (in the room itself): seen, recovered, filled, void, generated (Part&nbsp;7, section&nbsp;7.6). The product rule behind it is the measured room's: <b>never show a guess as if it were seen.</b> Filled and generated surfaces never feed a measurement, a pin or a size.</p>
+
+<div class="box brief"><span class="label">Changed 5 Dec (product brief)</span>Three rules from the brief join the others. <b>No editing</b>: the person is asked only for more capture (PB2). <b>Video</b> is allowed (PB1). <b>Splats</b> are reopened for a clutter stand-in only, undecided (PB3). And if a stand-in is used, it is labelled as one (Part&nbsp;P, P.4).</div>
+<h2>11.7 Privacy</h2>
+<p>Photos of someone's home are personal: they can show documents, bank cards, faces and the layout of where someone lives. Hence GPS removed at intake, "delete everything" reaching every copy, no third-party model services by default, and no images of your room in git without asking (Part&nbsp;10, section&nbsp;10.6).</p>
+
+<div class="box check"><span class="label">Check yourself</span><ol>
+<li>Why is an AGPL tool a problem for a web service in a way a GPL tool may not be?</li>
+<li>MapAnything's two sets of weights run on the same code. Why is only one allowed?</li>
+<li>Why wouldn't rewriting PatchMatch ourselves escape Adobe's patent, if the patent covers what we do?</li>
+<li>Which of the five surface labels may feed a measurement, and why?</li>
+</ol></div>

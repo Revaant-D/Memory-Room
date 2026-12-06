@@ -1,0 +1,86 @@
+<h1 id="part7">Part 7 · Removing and filling: what's behind the things</h1>
+<p class="chapter-intro">The first capture builds only the shell and big furniture; everything else is removed. This part explains how removal works, why most of what was "behind" a removed thing is actually in another photo, how the truly unseen remainder is filled, and how every surface keeps an honest record of where its colour came from.</p>
+
+<h2>7.1 What gets removed</h2>
+<p>Every pixel that isn't shell (wall, floor, ceiling, door, window) or confirmed big furniture is marked "removed" in each photo, using SAM&nbsp;3's masks (Part&nbsp;5). Removal needs no names: only "this isn't wall, floor or furniture". People, pets, mirrors, windows and screens are also masked, earlier, so they never distort the shell (Part&nbsp;4, section&nbsp;4.6).</p>
+<p>Masks are widened by a few pixels, so the soft edge and the contact shadow around each thing are removed with it (7.4).</p>
+
+<div class="box fix"><span class="label">Corrected 4 Dec (reports 17–22)</span><b>“Widened by a few pixels”</b>: 8–10&nbsp;px (5–6 with tiles), because SAM&nbsp;3's mask edges are only as fine as its 288-cell grid <span class="label-ev">published</span>, <span class="label-ev">estimate</span> (report 19 §3).</div>
+<div class="box brief"><span class="label">Changed 5 Dec (product brief)</span>What the person sees where removed things stood, until their close-ups exist, is open (PB3; Part&nbsp;P, P.4). The options are left removed (as here), a Gaussian-splat stand-in (you lean this way; the 3 Dec "no splats" rule is reopened for clutter only), rough labelled shapes, labelled generated shapes, or faint outlines. The shell and big furniture stay meshes either way.</div>
+<h2>7.2 Most of what's "behind" was seen from somewhere else</h2>
+<p>You walked around the room. So a spot of floor hidden behind your bag in one photo is usually visible in another, taken from the side, where the line of sight passes beside the bag. This is <b>parallax</b>: nearby things shift against the background as the viewpoint moves.</p>
+<figure>
+<svg viewBox="0 0 620 200" width="86%" xmlns="http://www.w3.org/2000/svg">
+  <line x1="20" y1="170" x2="600" y2="170" stroke="#555" stroke-width="2"/><text x="530" y="188" font-size="10" fill="#555">floor</text>
+  <rect x="280" y="120" width="60" height="50" fill="#d9c7a7" stroke="#8a6d3b"/><text x="286" y="114" font-size="10" fill="#8a6d3b">a bag (removed)</text>
+  <circle cx="352" cy="170" r="5" fill="#2f7d4f"/><text x="358" y="160" font-size="10" fill="#2f7d4f">floor spot P</text>
+  <circle cx="200" cy="30" r="6" fill="#2457a6"/><text x="150" y="22" font-size="10" fill="#2457a6">camera A</text>
+  <line x1="200" y1="30" x2="352" y2="170" stroke="#c0392b" stroke-dasharray="5 3"/>
+  <text x="170" y="96" font-size="10" fill="#c0392b">blocked: the line of sight</text><text x="170" y="108" font-size="10" fill="#c0392b">crosses the bag's mask</text>
+  <circle cx="520" cy="40" r="6" fill="#2457a6"/><text x="500" y="30" font-size="10" fill="#2457a6">camera B</text>
+  <line x1="520" y1="40" x2="352" y2="170" stroke="#2f7d4f"/>
+  <text x="440" y="120" font-size="10" fill="#2f7d4f">clear: P was seen</text>
+</svg>
+<figcaption>Recovery by parallax. Camera A's view of P is blocked by the bag (its pixel lies under the bag's mask), so A can't colour P. Camera B saw P past the bag's edge, so P gets B's real pixels: <b>recovered</b>, not invented.</figcaption>
+</figure>
+<p>This comes for free from Part&nbsp;6's visibility test. A photo whose pixel for <span class="m">P</span> lies under a removal mask simply isn't used for <span class="m">P</span>; any other photo that saw <span class="m">P</span> clearly is. Only where <i>every</i> photo's view is blocked is <span class="m">P</span> truly unseen. Usually that's just the thing's footprint and a thin band around it, because nothing can see under an object resting on the floor.</p>
+
+<div class="box fix"><span class="label">Corrected 4 Dec (reports 17–22)</span><b>“Just the footprint and a thin band”</b>: for a bag or a chair, the band hidden in every photo is about the size of the footprint again <span class="label-ev">estimate</span> (report 19).</div>
+<h2>7.3 Filling the truly unseen</h2>
+<p>What's left is filled as a <b>plain continuation of the surface</b>, never with invented objects (decided 3 Dec). The filling happens in the surface's own straight-on texture (Part&nbsp;6, section&nbsp;6.1), where a carpet's weave or a desk's stripes repeat regularly, with no perspective.</p>
+<div class="card"><div class="head"><b>Texture synthesis</b><span class="what">filling a hole from the same surface</span></div><div class="body"><dl>
+<dt>Job</dt><dd>Fill an unseen patch of carpet, wood grain or striped laminate so that it matches the texture around it.</dd>
+<dt>How</dt><dd>Grow the patch from its edges inwards: for each missing texel (or small patch), find the place on the <i>same surface</i> whose surroundings best match the hole's edge, and copy from there.</dd>
+<dt>Why this</dt><dd>It can only reuse what the surface really looks like, so it can't invent a socket, a stain or a doorway.</dd>
+<dt>Instead</dt><dd>Smooth inpainting (good for thin gaps, blurs texture); generative inpainting models (7.5).</dd>
+<dt>Limits</dt><dd>A unique detail hidden behind a thing (a socket, a poster's corner) can't be known; it becomes plain surface, and is labelled.</dd>
+<dt>Licence</dt><dd>Our own code, or OpenCV (Apache-2.0). The fast patch search, PatchMatch, is covered by Adobe's US patent 8,285,055, listed as active until about 2031 (Part 14, 14.5). The older, slower methods (one texel at a time; image quilting) avoid it (research area B3).</dd>
+<dt>Status</dt><dd><span class="tag t-designed">DESIGNED</span>: step 3.</dd>
+</dl></div></div>
+<div class="box math"><span class="label">The maths: patch matching</span>
+<p>Let a patch be a small square of texels, say 9 × 9. For a hole-edge patch <span class="m">Ψ</span> with some texels known, the best source is the fully known patch <span class="m">Φ</span> on the same surface minimising the difference over the known texels only:</p>
+<div class="eq"><span class="m">Φ</span>* = arg min<sub><span class="m">Φ</span></sub> Σ<sub>known <span class="m">q</span> ∈ <span class="m">Ψ</span></sub> ‖ <span class="m">Ψ</span>(<span class="m">q</span>) − <span class="m">Φ</span>(<span class="m">q</span>) ‖<sup>2</sup><span class="n">(7.1)</span></div>
+<p>Copy <span class="m">Φ</span>*'s values into <span class="m">Ψ</span>'s unknown texels, move the hole's edge inwards, and repeat. The classic methods differ in what they copy: one texel at a time (Efros and Leung, 1999), whole patches stitched along the least visible cut (image quilting, 2001), or a fast random search for matches that spreads good finds to neighbours (PatchMatch, 2009). Filling in the order of strong edges first keeps lines, such as a skirting board, straight.</p>
+</div>
+<table>
+<tr><th>Surface</th><th>Fill</th></tr>
+<tr><td>Plain wall, ceiling</td><td>The surface's own colour and faint texture: practically invisible</td></tr>
+<tr><td>Carpet, wood grain, stripes</td><td>Texture synthesis, aligned with the pattern</td></tr>
+<tr><td>Skirting boards, frames, edges</td><td>Lines extended by rule</td></tr>
+<tr><td>Thin cracks</td><td>Smooth inpainting (OpenCV)</td></tr>
+</table>
+
+<div class="box fix"><span class="label">Corrected 4 Dec (reports 17–22)</span><ul><li><b>The older methods</b>: texel by texel takes about 2 hours per 40&nbsp;cm hole at 1&nbsp;mm <span class="label-ev">estimate</span>; image quilting takes 5–11&nbsp;s <span class="label-ev">measured</span>. Name quilting only (report 19 §4).</li><li><b>“Filling in the order of strong edges first keeps lines straight”</b>: on your floor it produced a visible kink <span class="label-ev">measured</span>; lines such as a skirting board are drawn by rule.</li><li><b>The licence line</b>: plain <code>cv2.inpaint</code> and <code>matchTemplate</code> are fine; OpenCV's <code>INPAINT_SHIFTMAP</code> is not, because its search takes a neighbour's match, the PatchMatch step <span class="label-ev">published</span> (source), <span class="label-ev">inference</span> (patent reading). Adobe's patent needs both propagation and perturbation in a loop; an exemplar fill without them misses both its independent claims (report 22 §5).</li><li><b>Scoring fills</b>: RMSE and PSNR rank a flat grey square above a correct texture (1.52×) <span class="label-ev">measured</span>. Fills need a texture score (DISTS) and a blind look.</li></ul></div>
+<h2>7.4 Shadows</h2>
+<p>A thing on the floor darkens the floor around it: its contact shadow, baked into the photos. Remove the thing and leave the shadow, and a ghostly patch remains. So the removal band is a little wider than the thing, and the shadow is filled along with the footprint. When the person later places the captured thing back, the viewer draws a fresh shadow under it (Part&nbsp;9). Detecting shadows automatically is still open (research area B2).</p>
+
+<h2>7.5 Why not a generative model?</h2>
+<table class="alt">
+<tr><th>Option</th><th>Why not, for now</th></tr>
+<tr><td>Generative image inpainting (SDXL, FLUX Fill)</td><td>They invent plausible content, which is exactly what we must not show as seen. Licences too: FLUX.1 Fill [dev] is non-commercial; SDXL inpainting's card says "research purposes" despite an OpenRAIL++ licence (to read); LaMa is not cleared</td></tr>
+<tr><td>3D scene completion (InvisiSplat, NVIDIA's world generators)</td><td>The best indoor completer scores about 17&nbsp;dB on real rooms (blurry), with no released code <span class="label-ev">published</span>. Generators invent structure: Matterport itself warns of "a doorway to a nonexistent room"</td></tr>
+</table>
+<p>Large unseen areas, such as a whole unseen wall, stay <b>voids</b>, drawn plainly as "not recorded". The person can later re-photograph them (design §5.10).</p>
+
+<h2>7.6 Every texel remembers where it came from</h2>
+<table>
+<tr><th>Label</th><th>Meaning</th><th>Used for measuring?</th></tr>
+<tr><td><b>seen</b></td><td>Coloured by a photo that saw this spot clearly</td><td>Yes</td></tr>
+<tr><td><b>recovered</b></td><td>Seen from another photo, past a removed thing (7.2)</td><td>Yes: it's real</td></tr>
+<tr><td><b>filled</b></td><td>A plain continuation of the surface (7.3)</td><td>Never</td></tr>
+<tr><td><b>void</b></td><td>Nothing saw it, and it's too large to fill</td><td>Never</td></tr>
+<tr><td><b>generated</b></td><td>Made by a model (only unseen parts of things, Part 8)</td><td>Never</td></tr>
+</table>
+<p>A filled texel is replaced by real pixels as soon as they arrive: from a later photo, or after the thing is moved and the room captured again. The viewer can tint filled and void areas on request. For exported pictures, the C2PA standard can mark AI-filled regions inside an image file; it doesn't cover 3D files yet (report 16 §7).</p>
+<div class="box why"><span class="label">Why</span>This is the measured room's honesty rule carried over: never show a guess as if it were seen. Labels make fills acceptable. Without them, a plain filled patch would quietly claim to be a record of your room.</div>
+
+<div class="box idea"><span class="label">Still open</span><b>B2:</b> removal masks: inverse segmentation, edges, shadows, consistency across photos. <b>B3:</b> the fill method, keeping clear of the PatchMatch patent. <b>S6:</b> rewording the anti-goal "no approximated look", since labelled fills are a form of approximation.</div>
+
+<div class="box fix"><span class="label">Corrected 4 Dec (reports 17–22)</span><b>The labels</b>: the research notes now use ten values. One codebook, with a flag per value saying whether it may be measured, replaces the four here and the five in Part&nbsp;11 and Part&nbsp;16 (report 21, D3).</div>
+<div class="box brief"><span class="label">Changed 5 Dec (product brief)</span>If a stand-in is chosen (PB3), it needs its own label, <b>stand-in</b>: shown as seen from a distance, never measured, and replaced when the close-up arrives (Part&nbsp;P, P.4).</div>
+<div class="box check"><span class="label">Check yourself</span><ol>
+<li>Why is most of the floor under the edges of a removed bag "recovered" rather than "filled"?</li>
+<li>Why is filling done in the surface's straight-on texture rather than in a photo?</li>
+<li>Why can texture synthesis never invent a socket, while a generative model might?</li>
+<li>Which labels may a measurement use, and why?</li>
+</ol></div>

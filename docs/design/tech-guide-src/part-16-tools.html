@@ -1,0 +1,146 @@
+<h1 id="part15">Part 15 · Supporting software: the toolbox around the pipeline</h1>
+<p class="chapter-intro">Beyond photogrammetry packages, a set of smaller tools can save weeks: libraries that build and clean meshes, prepare files for the phone, fit shapes, score pictures, and let you <i>see</i> each step. This part says what each one does, exactly where it helps, its licence, and whether we'll use it. Researched 3 Dec 2026 from each project's LICENSE file and documentation (notes in <code>~/MemoryRoom/research_notes/Photogrammetry software/</code>).</p>
+
+<h2>15.1 Two rules for choosing tools</h2>
+<ul>
+<li><b>Shipped tools</b> (anything in the pipeline or the viewer) need licences that allow commercial use behind a hosted service (Part&nbsp;11). GPL or AGPL code may only run as a <i>separate program</i>, exchanging files, never imported into our code.</li>
+<li><b>Builder-only tools</b> (programs you run on your laptop to inspect results, which never ship) can be anything, GPL included.</li>
+</ul>
+<div class="box warn"><span class="label">Licence traps found on 3 Dec</span>A project's headline licence isn't always what you install:
+<ul>
+<li>the pip <code>libigl</code> wheel builds in CGAL (GPL), TetGen (AGPL) and Triangle (non-commercial);</li>
+<li><code>pymeshfix</code> is now AGPL-3.0;</li>
+<li>MeshLib is non-commercial;</li>
+<li><code>pillow-heif</code>'s wheels are GPLv2, because they bundle an x265 encoder (not needed: your photos are JPEGs);</li>
+<li>Kaolin is Apache-2.0, but has an option that calls nvdiffrast;</li>
+<li>COLMAP's CUDA builds bundle SiftGPU (Part 14).</li>
+</ul>
+All <span class="label-ev">published</span>. The lesson of Part 11 again: check what's actually inside the package, not just the repository's front page.</div>
+
+<h2>15.2 Building and cleaning meshes</h2>
+<table class="alt">
+<tr><th>Tool (licence)</th><th>Where it helps, exactly</th><th>Verdict</th></tr>
+<tr><td>trimesh (MIT)</td><td>The everyday mesh library: build and combine shapes, export glTF, cast rays, make convex hulls, and <code>revolve</code> a profile into a round thing (Part 8, 8.6)</td><td><b>Use</b></td></tr>
+<tr><td>Open3D 0.20 (MIT)</td><td>Ray casting (which photo sees which point: Part 6's visibility test), Poisson meshing, voxel carving (the visual hull), UV atlases. Its <code>project_images_to_albedo</code> projects calibrated photos onto a UV-mapped mesh: a quick first painter to compare our own texturer against (it has no hidden-surface handling or fill labels)</td><td><b>Use</b></td></tr>
+<tr><td>Manifold (Apache-2.0)</td><td>Exact mesh booleans: cutting door and window openings out of walls, building furniture templates from boxes (Parts 4–5)</td><td><b>Use</b></td></tr>
+<tr><td>shapely + mapbox-earcut</td><td>Wall outlines as 2D polygons with holes, then triangulated into wall meshes</td><td><b>Use</b></td></tr>
+<tr><td>scikit-image marching cubes (BSD-3)</td><td>Turns the visual hull's surviving voxels into a surface (Part 8, 8.5)</td><td><b>Use</b></td></tr>
+<tr><td>fast-simplification (MIT), meshoptimizer / gltfpack (MIT)</td><td>Bring things down to the phone's budget; final optimisation and compression</td><td><b>Use</b></td></tr>
+<tr><td>xatlas (MIT)</td><td>UV unwrapping (Part 6); Open3D's UVAtlas (MIT) is the fallback</td><td><b>Use</b></td></tr>
+<tr><td>Embree via embreex</td><td>Very fast ray casting for visibility, if Open3D is too slow</td><td>Use if needed</td></tr>
+<tr><td>MeshLab / PyMeshLab (GPL-3.0)</td><td>Remeshing and cleanup</td><td>Separate program only; probably unnecessary. As a desktop viewer for you: fine</td></tr>
+<tr><td>libigl wheel, CGAL, pymeshfix, MeshLib</td><td>—</td><td><b>No</b> (15.1)</td></tr>
+<tr><td>Instant Meshes, QuadriFlow, SoftRas, pyrender</td><td>—</td><td>No: unmaintained</td></tr>
+</table>
+
+<h2>15.3 Fitting shapes to photos</h2>
+<p>Part 5's template fitting (equation 5.1) needs an optimiser, and its silhouette term needs a way to render an outline.</p>
+<table class="alt">
+<tr><th>Tool (licence)</th><th>Where it helps</th><th>Verdict</th></tr>
+<tr><td>scipy.optimize (BSD)</td><td>A dresser template has only 7–9 numbers. Fit them to triangulated points plus the masks' <b>distance transforms</b> (each pixel's distance to the nearest mask edge, from OpenCV), with gravity holding it upright. No differentiable renderer is needed for that few unknowns</td><td><b>Use first</b></td></tr>
+<tr><td>PyTorch3D (BSD)</td><td>A differentiable silhouette renderer, if templates grow many parameters. Officially supports only older PyTorch versions, so it would need its own Modal image</td><td>In reserve</td></tr>
+<tr><td>Mitsuba 3 / Dr.Jit (BSD-3)</td><td>Handles silhouette edges correctly; best if we ever fit appearance as well as shape</td><td>In reserve</td></tr>
+<tr><td>Kaolin (Apache-2.0)</td><td>Similar to PyTorch3D; must never use its nvdiffrast option</td><td>Maybe, carefully</td></tr>
+</table>
+<div class="box math"><span class="label">The maths: a silhouette term without a differentiable renderer</span>
+<p>For each photo <span class="m">i</span>, OpenCV's distance transform turns SAM&nbsp;3's mask into an image <span class="m">D<sub>i</sub></span>, where each pixel holds its distance to the mask's edge. Project points sampled along the template's outline into photo <span class="m">i</span>; each should land on the mask's edge, where <span class="m">D<sub>i</sub></span> = 0. So add</p>
+<div class="eq"><span class="m">λ</span> Σ<sub><span class="m">i</span></sub> Σ<sub>outline points <span class="m">o</span></sub> <span class="m">D<sub>i</sub></span>( <span class="m">π<sub>i</sub></span>(<span class="m">o</span>(<span class="m">θ</span>)) )<sup>2</sup><span class="n">(15.1)</span></div>
+<p>to equation 5.1. It's smooth almost everywhere, so an ordinary optimiser can follow it downhill, and it plays the role of the IoU term.</p>
+</div>
+
+<div class="box fix"><span class="label">Corrected 4 Dec (reports 17–22)</span><b>“scipy.optimize is enough if the IoU term is replaced by a smooth distance-to-mask-edge term”</b>: only with PHOSA's occlusion rule, a rule for the photo's border and a coverage term. As written, 41–54&nbsp;cm-model off in simulation; with them, 0.7 <span class="label-ev">measured</span> (synthetic; report 18 §3).</div>
+<h2>15.4 Images: warping, colour, filling</h2>
+<table class="alt">
+<tr><th>Tool (licence)</th><th>Where it helps</th><th>Verdict</th></tr>
+<tr><td>OpenCV 5.1 (Apache-2.0)</td><td>Warping photos onto planes, gain compensation and multi-band seam blending (Part 6), small inpaints (Part 7), distance transforms (15.3), edge detection for the edge overlay (15.6), ChArUco calibration (15.7)</td><td><b>Use</b>. Check its Python names: version 5 is new</td></tr>
+<tr><td>scikit-image (BSD-3)</td><td>Mask clean-up, small smooth fills, PSNR and SSIM scores</td><td><b>Use</b></td></tr>
+<tr><td>Pillow</td><td>Reading and writing images</td><td><b>Use</b></td></tr>
+<tr><td>colour-science (BSD-3)</td><td>Converting to linear light and matching white balance (Part 6, 6.3)</td><td>Maybe</td></tr>
+<tr><td>Kornia (Apache-2.0)</td><td>The same warps on the GPU (each bundled model has its own licence)</td><td>Maybe</td></tr>
+<tr><td>ExifTool</td><td>Reading and stripping photo metadata; a separate program by nature</td><td>Maybe (Pillow covers most of it)</td></tr>
+</table>
+
+<div class="box fix"><span class="label">Corrected 4 Dec (reports 17–22)</span><b>OpenCV's fills</b>: not <code>xphoto</code>'s <code>INPAINT_SHIFTMAP</code> (Part&nbsp;7, 7.3). Colour between photos needs a 3 × 3 matrix and smooth spatial terms, not only mean and spread (Part&nbsp;6, 6.3).</div>
+<h2>15.5 Getting the room onto a phone</h2>
+<table class="alt">
+<tr><th>Tool (licence)</th><th>Where it helps</th><th>Verdict</th></tr>
+<tr><td>glTF-Transform 4.5 (MIT)</td><td>The export chain's workhorse: weld, simplify, compress textures to KTX2 and geometry with meshopt (Part 9, 9.3). Its KTX2 commands call KTX-Software, so that must be installed in the image</td><td><b>Use</b></td></tr>
+<tr><td>KTX-Software and Basis Universal (Apache-2.0)</td><td>Make the GPU-compressed textures</td><td><b>Use</b></td></tr>
+<tr><td>Khronos glTF Validator (Apache-2.0)</td><td>Checks every file before it reaches a phone</td><td><b>Use</b></td></tr>
+<tr><td>pygltflib (MIT)</td><td>Writing custom fields, such as the seen/recovered/filled labels</td><td>Maybe</td></tr>
+<tr><td>Draco (Apache-2.0)</td><td>Geometry compression</td><td>Maybe: meshopt preferred</td></tr>
+<tr><td>CoACD (MIT); V-HACD (BSD-3)</td><td>Split each thing into convex pieces for physics on the server, so the phone doesn't have to (Part 9, 9.5)</td><td><b>Use</b> CoACD; V-HACD as a fallback</td></tr>
+<tr><td>three-mesh-bvh (MIT)</td><td>Fast picking and snapping on the phone: which surface is under your finger</td><td><b>Use</b></td></tr>
+<tr><td>Rapier (Apache-2.0)</td><td>Physics (Part 9). Its separate JavaScript repository is archived and has moved into the main one; the npm packages are still published</td><td><b>Use</b></td></tr>
+</table>
+<p><b>The export chain:</b> trimesh or pygltflib writes glTF → glTF-Transform (KTX2 textures, meshopt geometry) or gltfpack → glTF Validator → three.js on the phone.</p>
+
+<div class="box fix"><span class="label">Corrected 4 Dec (reports 17–22)</span><b>CoACD and Rapier</b> aren't needed in the first version if the drop solver is chosen (Part&nbsp;9, 9.5); Rapier's <code>-compat</code> build is the heavier one, 1.65&nbsp;MB compressed <span class="label-ev">measured</span> (report 21, D1).</div>
+<h2>15.6 Seeing each step: inspection tools</h2>
+<p>You asked to look at every step on your own room. These tools make that easy and honest.</p>
+<div class="card"><div class="head"><b>Rerun</b><span class="what">a 3D logging and viewing tool</span></div><div class="body"><dl>
+<dt>Job</dt><dd>Record everything a pipeline run produces into one file: cameras with their photos, points, planes, masks, meshes. You open it on your laptop and move through it.</dd>
+<dt>How</dt><dd>The pipeline on Modal writes a <code>.rrd</code> file with the <code>rerun</code> Python library; you run <code>rerun file.rrd</code> on Windows. In each camera's 2D view, the 3D scene is drawn over the photo: a live edge overlay for step 1.</dd>
+<dt>Why this</dt><dd>One file per run, viewable without any server; built for exactly this kind of 3D pipeline.</dd>
+<dt>Limits</dt><dd>No plane type (walls go in as thin meshes or outlines). Keep the same version on Modal and the laptop.</dd>
+<dt>Licence</dt><dd>MIT or Apache-2.0 <span class="label-ev">published</span>.</dd>
+<dt>Status</dt><dd>Recommended for step 0.</dd>
+</dl></div></div>
+<table class="alt">
+<tr><th>Tool (licence)</th><th>What you'd look at or measure</th><th>Verdict</th></tr>
+<tr><td>COLMAP GUI (BSD-3), builder only</td><td>Opens stage 1's re-solve folder (<code>model/</code>, already written by <code>resolve.py</code>): every camera and point, every photo's matches</td><td><b>Use</b> (step 0)</td></tr>
+<tr><td>CloudCompare (GPL), builder only</td><td>Colours points by their distance to a mesh: the 2.3&nbsp;cm wall band and the 7.7&nbsp;cm offset, as a picture</td><td><b>Use</b></td></tr>
+<tr><td>MeshLab (GPL), builder only</td><td>Checking a thing's mesh: holes, flipped faces</td><td>Maybe</td></tr>
+<tr><td>viser (Apache-2.0)</td><td>A live web page with sliders for tuning, through a Modal tunnel (needs a token: the address is public)</td><td>Maybe</td></tr>
+<tr><td>Polyscope (MIT)</td><td>A quick desktop look at meshes</td><td>Maybe</td></tr>
+<tr><td>Playwright (Apache-2.0)</td><td>Takes the comparison page's pictures from <i>our actual three.js viewer</i> at fixed cameras, in headless Chromium, so the page shows what the phone will show</td><td><b>Use</b></td></tr>
+<tr><td>Blender (GPL), as a separate program</td><td>High-quality turntables and baked contact shadows; Modal publishes a Blender example. Its outputs are ours</td><td>Maybe; Playwright first</td></tr>
+</table>
+
+<div class="box fix"><span class="label">Corrected 4 Dec (reports 17–22)</span><b>The edge overlay</b> isn't a valid score yet: it needs like-for-like registration, edge direction, truncation, completeness and a chance level (about 7% and 3% here) <span class="label-ev">measured</span> (report 18 §5).</div>
+<h2>15.7 Scores, ground truth and calibration</h2>
+<table class="alt">
+<tr><th>Tool (licence)</th><th>What it measures</th><th>Verdict</th></tr>
+<tr><td>scikit-image PSNR / SSIM (BSD-3)</td><td>The basic "how close to the photo" scores, masked to the regions that matter</td><td><b>Use</b></td></tr>
+<tr><td>LPIPS (BSD-2, code and weights)</td><td>A learned "does it look different to a person" score, with a per-pixel map that can be masked</td><td><b>Use</b> as the main look score</td></tr>
+<tr><td>FLIP (NVIDIA, BSD-3)</td><td>A per-pixel error map designed to match what people notice: the best picture for the comparison page. Its wheels stop at Python 3.13, so it runs on Modal</td><td><b>Use</b></td></tr>
+<tr><td>labelme (GPL), builder only</td><td>Drawing true masks by hand on a few of your photos, to score SAM&nbsp;3 and the removal masks. Draw them by hand: SAM-assisted ground truth would flatter SAM</td><td><b>Use</b></td></tr>
+<tr><td>OpenCV ChArUco calibration (Apache-2.0)</td><td>A printed board photographed 20–30 times at varied angles: an independent check of the solve's 1422.5&nbsp;px focal length and distortion (research area A1)</td><td><b>Use</b></td></tr>
+<tr><td>Printed ArUco markers, development only</td><td>Squares of known size in one test capture: direct ground truth for the triangulation module's "1–2&nbsp;cm at 3&nbsp;m". The product's capture stays marker-free</td><td><b>Use</b> once</td></tr>
+<tr><td>MLflow, Weights &amp; Biases</td><td>Experiment tracking</td><td>No: one <code>run.json</code> per run, read by the comparison page, is the right size</td></tr>
+</table>
+<div class="box why"><span class="label">Two rules that keep the scores honest</span>
+<ol>
+<li><b>A held-out photo must never be used for painting,</b> or the score only measures copying. Scores are masked and split into seen, filled and excluded regions, with exposure normalised first.</li>
+<li><b>An edge-overlay distance for step 1.</b> Using OpenCV, take the median and 90th-percentile distance in pixels from the model's visible edges to the photo's own edges. Step 1's "done when" then becomes a number, not a feeling. (Your five held-back photos, taken 7 hours later after things moved, suit edge checks better than colour scores.)</li>
+</ol></div>
+
+<div class="box fix"><span class="label">Corrected 4 Dec (reports 17–22)</span><ul><li><b>LPIPS as the main look score</b>: DISTS tracks people's judgement better when views are slightly misaligned, 71.1% against 55.2–61.0% <span class="label-ev">published</span>. <b>FLIP</b> does no better than PSNR on rendered views (59.5% against 60.5%) <span class="label-ev">published</span>: a map only (report 18 §5).</li><li><b>Held-out photos</b> must also be left out of the re-solve and the triangulation (4–9% of points lose support), and a set of whole sectors is needed, because a photo's best partner shares 61% of its points <span class="label-ev">measured</span>.</li><li><b>Printed markers</b> print about 1% large and their corners are biased inward 1.5–2% <span class="label-ev">published</span>: use tape, centre to centre. <b>Test data</b>: ARKitScenes has had commercial terms since September 2024 (confirm with Apple); synthetic rooms (Infinigen) can't set real thresholds (report 18 §6).</li></ul></div>
+<h2>15.8 Testing on your phone</h2>
+<table class="alt">
+<tr><th>Tool (licence)</th><th>What it does for step 7</th><th>Verdict</th></tr>
+<tr><td>Chrome remote debugging over USB</td><td>Inspect the viewer running on your S25 FE from the laptop's Chrome; port forwarding lets the phone reach a local server (Samsung may need a USB driver on Windows)</td><td><b>Use</b></td></tr>
+<tr><td>WebGL Report (Apache-2.0)</td><td>Run once on the phone: its limits and the compressed-texture formats it supports</td><td><b>Use</b> once</td></tr>
+<tr><td>three.js <code>renderer.info</code> with stats-gl or stats.js (MIT)</td><td>A hidden overlay for frame rate, draw calls and texture memory</td><td><b>Use</b></td></tr>
+<tr><td>scrcpy (Apache-2.0)</td><td>Mirror and record the phone's screen on the laptop</td><td><b>Use</b></td></tr>
+<tr><td>Spector.js (MIT)</td><td>Capture one frame's WebGL calls when something draws wrong</td><td>Maybe</td></tr>
+</table>
+
+<h2>15.9 The toolbox, step by step</h2>
+<table>
+<tr><th>Step</th><th>Build with</th><th>Inspect with</th></tr>
+<tr><td>0 · groundwork</td><td>pycolmap (as now), the triangulation module (numpy)</td><td>Rerun; COLMAP GUI; CloudCompare; the comparison page (static HTML from each run's <code>run.json</code>) with Playwright renders; ArUco test, and ChArUco if A1 runs first</td></tr>
+<tr><td>1 · grey model</td><td>trimesh, shapely + earcut, Manifold, Open3D; templates fitted with scipy.optimize and OpenCV distance transforms</td><td>Rerun's overlays; the edge-overlay distance; point-to-model distances (Open3D, trimesh)</td></tr>
+<tr><td>2–3 · paint and fill</td><td>xatlas, Open3D or Embree visibility, our texturer (compared with Open3D's projection), OpenCV warps, gains and blending, scikit-image and OpenCV fills, with the fill mask stored</td><td>Masked PSNR, SSIM and LPIPS; FLIP maps; labelme masks to score removal</td></tr>
+<tr><td>4–6 · things</td><td>COLMAP dense stereo (our clean build) then Open3D Poisson; or Open3D carving then marching cubes; or trimesh <code>revolve</code>; fast-simplification, xatlas, our texturer; CoACD</td><td>Rerun; CloudCompare or MeshLab; a ruler or calipers on the real jar; side-by-side with AliceVision and KIRI's free credits (Part 14)</td></tr>
+<tr><td>5, 7 · placing and the phone</td><td>glTF-Transform with KTX-Software and meshopt, or gltfpack; glTF Validator; three.js, Rapier, three-mesh-bvh, contact shadows</td><td>Chrome remote debugging, WebGL Report, the debug overlay, scrcpy, Spector.js</td></tr>
+</table>
+
+<div class="box idea"><span class="label">Still to check</span>Whether Modal's GPU containers support GPU rendering without a display (EGL), which decides fast or software headless rendering. Which compressed-texture formats your phone offers (WebGL Report). Whether PyTorch3D builds against our PyTorch, only if scipy fitting proves too weak. The exact wording of the GPL FAQ on "separate programs" (gnu.org couldn't be reached on 3 Dec).</div>
+
+<div class="box check"><span class="label">Check yourself</span><ol>
+<li>Why can you use CloudCompare (GPL) freely, while the pipeline can't import a GPL library?</li>
+<li>Why is scipy.optimize enough to fit a dresser, and when would a differentiable renderer be needed?</li>
+<li>Why should the comparison page's pictures come from our own three.js viewer, rather than from Blender?</li>
+<li>Why must a held-out photo never be used for painting?</li>
+</ol></div>

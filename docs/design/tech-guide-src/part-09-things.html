@@ -1,0 +1,117 @@
+<h1 id="part8">Part 8 · Things: capturing an object up close</h1>
+<p class="chapter-intro">Small objects are the product's selling point, and the room photos can't detail them: a jar 2&nbsp;m away is only about 70 pixels wide. So each thing gets its own short capture. This part explains how those photos join the room, the three ways a thing's shape is built (stereo, outline carving, spun outlines), how it's painted, what happens to the parts nobody saw, and what the alternatives would do.</p>
+
+<h2>8.1 Why things need their own capture</h2>
+<p>Detail can't be recovered after the fact: if the photo didn't record it, no method can. From equation 1.1, a 10&nbsp;cm jar at 2&nbsp;m spans 1422.5 × 0.10 / 2 ≈ 71 pixels; at 40&nbsp;cm it spans about 356 <span class="label-ev">estimate</span>. Phone photogrammetry studies reach 1.3–1.7&nbsp;mm on small textured objects captured close up <span class="label-ev">published</span> (report 15 §6). Our own figures will come from step 4.</p>
+
+<div class="box brief"><span class="label">Changed 5 Dec (product brief)</span>The close-ups are now asked for in <b>the same visit</b> as the room, by the guided capture loop (Part&nbsp;P, P.3): the system ranks the things it saw poorly, the person adds their own picks (PB4), and each set is checked before they leave. Being in the room, in its light, at the same time, helps registration and colour.</div>
+<h2>8.2 Joining the room: the same cameras, the same scale</h2>
+<div class="card"><div class="head"><b>Registering into the room</b><span class="what">pycolmap, with the room held fixed</span></div><div class="body"><dl>
+<dt>Job</dt><dd>Give every close-up photo a camera in the room's own frame and scale, so the thing lands in the right place at the right size.</dd>
+<dt>How</dt><dd>Match each close-up against the room photos (ALIKED and LightGlue, as in Part&nbsp;3). Some of its points are already in the room's 3D model. From those 2D–3D matches, solve the photo's pose (below). Then triangulate the thing's own points and run bundle adjustment with the room's cameras held fixed.</dd>
+<dt>Why this</dt><dd>The room's scale and frame carry over for free, the room's cameras don't move (so pins stay valid), and it reuses stage 1's tools.</dd>
+<dt>Instead</dt><dd>Solving the thing on its own, then aligning it to the room afterwards: its scale is unknown (Part&nbsp;1, section&nbsp;1.6), and the first-draft app's "solve afresh, then align" was 1.16&nbsp;m off. Pose models like FoundationPose: non-commercial.</dd>
+<dt>Limits</dt><dd>Needs some of the room in every close-up, and close-ups not too much closer than the room photos (matchers degrade past about 4× in scale), so a bridging photo at about 1&nbsp;m may be needed.</dd>
+<dt>Licence</dt><dd>BSD-3 (pycolmap), Apache-2.0 (LightGlue), BSD-3 (ALIKED).</dd>
+<dt>Status</dt><dd><span class="tag t-designed">DESIGNED</span>: step 4. Test R2 (placing your 5 held-back photos with the room fixed) would check it for $0.</dd>
+</dl></div></div>
+<div class="box math"><span class="label">The maths: a camera from known 3D points (PnP)</span>
+<p>Given points <span class="m">X<sub>k</sub></span> already in the room and the pixels <span class="m">x<sub>k</sub></span> where a new photo sees them, find the photo's rotation <span class="m">R</span> and position <span class="m">C</span> (the focal length is already known) that minimise</p>
+<div class="eq">Σ<sub><span class="m">k</span></sub> <span class="m">ρ</span>( ‖ <span class="m">π</span>(<span class="m">R</span>, <span class="m">C</span>, <span class="m">X<sub>k</sub></span>) − <span class="m">x<sub>k</sub></span> ‖<sup>2</sup> )<span class="n">(8.1)</span></div>
+<p>This is the Perspective-n-Point (PnP) problem: equation 3.2 with only one camera free and the points fixed. Three points give a handful of exact solutions (P3P), and a fourth picks the right one, so RANSAC (equation 1.9 with <span class="m">s</span> = 4) finds the inliers, and least squares refines the pose. Because the <span class="m">X<sub>k</sub></span> are in the room's units, the photo comes out in the room's scale. No separate scale step is needed.</p>
+</div>
+<p><b>Its real spot, for free.</b> If the thing is photographed where it stands, before anyone moves it, its triangulated points are already in room coordinates, so its real spot is known directly. That's how "goes back to its real spot" works (design §5.7). A thing captured elsewhere needs its spot found later, by matching its shape to where it appears in the room photos (research area C3).</p>
+
+<div class="box fix"><span class="label">Corrected 4 Dec (reports 17–22)</span><ul><li><b>“The focal length is already known”</b>: close-ups need their own camera. The lens breathes, about 1.15% at 40&nbsp;cm <span class="label-ev">estimate</span>, and the room behind a 40&nbsp;cm close-up blurs by about 8&nbsp;px, so 2–3 bridging photos at about 1&nbsp;m carry the registration <span class="label-ev">estimate</span> (synthetic test <span class="label-ev">measured</span>; report 20 §5). The 4× scale limit was not found in its source; 2.5× was measured without loss <span class="label-ev">measured</span>.</li><li><b>“Its real spot, for free”</b>: a capture where the thing stands gives its <i>current</i> spot, which differs if it moved since the room photos; check it against the room photos' masks <span class="label-ev">inference</span> (report 20 §5).</li></ul></div>
+<h2>8.3 Three ways to build the shape</h2>
+<p>No single method works on every object, so three complementary ones are used, and chosen per thing, or even per region (research area C2):</p>
+<table>
+<tr><th>Method</th><th>Works on</th><th>Fails on</th></tr>
+<tr><td><b>Multi-view stereo</b> (8.4)</td><td>Textured things: books, labels, shoes, patterned fabric</td><td>Plain, shiny, dark or see-through surfaces</td></tr>
+<tr><td><b>Outline carving</b> (visual hull, 8.5)</td><td>Anything with a clear outline: plain, glossy or dark objects</td><td>Hollows (the inside of a mug), and cavities facing away from every camera</td></tr>
+<tr><td><b>Spun outlines</b> (surfaces of revolution, 8.6)</td><td>Round things: cups, bottles, jars, tumblers, vases. Even shiny ones</td><td>Anything not round</td></tr>
+</table>
+
+<div class="box fix"><span class="label">Corrected 4 Dec (reports 17–22)</span><b>The outline hull also fails on</b> flat tops not seen level, undersides, and sharp edges under camera error (simulated; report 20 §6).</div>
+<h2>8.4 Multi-view stereo: depth for every pixel, then a mesh</h2>
+<div class="card"><div class="head"><b>COLMAP's PatchMatch stereo</b><span class="what">dense multi-view stereo</span></div><div class="body"><dl>
+<dt>Job</dt><dd>Turn the sparse points of Part&nbsp;3 into dense depth: a depth for nearly every pixel of every close-up, then one surface.</dd>
+<dt>How</dt><dd>For each pixel, guess a depth and a surface orientation. Score the guess by how well the small patch around it matches the other photos when reprojected there. Spread good guesses to neighbouring pixels and try random changes, repeating until the guesses settle. Then fuse the depth maps that agree across photos into points, and mesh them.</dd>
+<dt>Why this</dt><dd>Accurate on textured surfaces, and part of COLMAP, BSD-3. Unlike MapAnything's depth, it's measured by photo agreement, not guessed.</dd>
+<dt>Instead</dt><dd>OpenMVS (AGPL, out); AliceVision/Meshroom (MPL-2.0; usable as a separate program, Part 14); learned multi-view stereo (licences vary).</dd>
+<dt>Limits</dt><dd>Plain and shiny surfaces give no consistent patch match. It needs a GPU (CUDA), so it runs on Modal.</dd>
+<dt>Licence</dt><dd>BSD-3 for COLMAP <span class="label-ev">published</span>. <b>But</b> the official CUDA builds compile in SiftGPU (non-commercial) and, by default, LSD (AGPL) and CGAL (GPL), so we need our own build with those turned off. Its PatchMatch method may also fall under Adobe's PatchMatch patent, a question for a lawyer (Part 14, 14.2 and 14.5).</dd>
+<dt>Status</dt><dd><span class="tag t-designed">DESIGNED</span>: step 4.</dd>
+</dl></div></div>
+<div class="box math"><span class="label">The maths: scoring a depth guess, and building a surface</span>
+<p><b>Photo-consistency.</b> A guess (depth and normal) at pixel <span class="m">p</span> defines a small piece of 3D plane. That plane maps <span class="m">p</span>'s patch into each neighbouring photo, where it can be compared. The comparison is <b>normalised cross-correlation</b>:</p>
+<div class="eq">NCC(<span class="m">a</span>, <span class="m">b</span>) = <span class="frac"><span>Σ (<span class="m">a<sub>k</sub></span> − <span class="m">ā</span>)(<span class="m">b<sub>k</sub></span> − <span class="m">b̄</span>)</span><span>√( Σ (<span class="m">a<sub>k</sub></span> − <span class="m">ā</span>)<sup>2</sup> Σ (<span class="m">b<sub>k</sub></span> − <span class="m">b̄</span>)<sup>2</sup> )</span></span><span class="n">(8.2)</span></div>
+<p>It runs from −1 to 1, and it ignores brightness and contrast differences between the photos, because each patch's mean is subtracted and the result is divided by its spread. On a plain patch both spreads are near zero, so the score is meaningless. That's the precise reason stereo fails on plain surfaces.</p>
+<p><b>Points to surface: Poisson reconstruction.</b> The fused points come with normals. Think of a function χ that is 1 inside the object and 0 outside. Its gradient is zero everywhere except at the surface, where it points along the normal. So find χ whose gradient best matches the normal field <span class="m">V</span>: minimise ‖∇χ − <span class="m">V</span>‖², which leads to the Poisson equation</p>
+<div class="eq">∇<sup>2</sup>χ = ∇ · <span class="m">V</span><span class="n">(8.3)</span></div>
+<p>and take the surface where χ crosses ½. Because it solves for the whole object at once, noise averages out and small gaps close (Kazhdan's PoissonRecon, MIT; trim its low-density parts so it doesn't invent surface across gaps).</p>
+</div>
+
+<div class="box fix"><span class="label">Corrected 4 Dec (reports 17–22)</span><ul><li><b>“30–60 photos from 30–50&nbsp;cm”</b>: from 40–60&nbsp;cm by size, with one ring level with the top (Part&nbsp;2, 2.5).</li><li><b>“Our own build with those turned off”</b>: there is no switch for SiftGPU; a one-line CMake patch removes it <span class="label-ev">published</span> (source). AliceVision is MPL-2.0 (read), and its CUDA images give a licence-clean GPU stereo too <span class="label-ev">published</span> (report 20 §6).</li><li>The learned-stereo licences that “vary” are checked: most are out (report 22 §13).</li></ul></div>
+<h2>8.5 Outline carving: the visual hull</h2>
+<figure>
+<svg viewBox="0 0 620 220" width="80%" xmlns="http://www.w3.org/2000/svg">
+  <path d="M260,120 C260,90 300,80 320,95 C335,105 345,100 350,90 C365,80 390,95 385,125 C380,150 340,165 310,160 C280,155 260,145 260,120 Z" fill="#d9c7a7" stroke="#8a6d3b"/>
+  <text x="285" y="128" font-size="10" fill="#8a6d3b">object</text>
+  <circle cx="60" cy="120" r="6" fill="#2457a6"/><line x1="60" y1="120" x2="420" y2="70" stroke="#2457a6" stroke-dasharray="4 3"/><line x1="60" y1="120" x2="420" y2="180" stroke="#2457a6" stroke-dasharray="4 3"/>
+  <circle cx="320" cy="15" r="6" fill="#2457a6"/><line x1="320" y1="15" x2="240" y2="200" stroke="#2457a6" stroke-dasharray="4 3"/><line x1="320" y1="15" x2="410" y2="200" stroke="#2457a6" stroke-dasharray="4 3"/>
+  <circle cx="580" cy="150" r="6" fill="#2457a6"/><line x1="580" y1="150" x2="230" y2="80" stroke="#2457a6" stroke-dasharray="4 3"/><line x1="580" y1="150" x2="230" y2="175" stroke="#2457a6" stroke-dasharray="4 3"/>
+  <text x="430" y="40" font-size="10" fill="#1d1f23">each camera's outline cone (dashed);</text>
+  <text x="430" y="54" font-size="10" fill="#1d1f23">the hull is where all cones overlap:</text>
+  <text x="430" y="68" font-size="10" fill="#1d1f23">it can't see the dent at the top</text>
+</svg>
+<figcaption>A cross-section. Each photo's outline (SAM&nbsp;3's mask) defines a cone of space the object must lie inside. Intersecting the cones from every photo carves away everything that isn't the object. A dent that no camera sees edge-on can't be carved.</figcaption>
+</figure>
+<div class="box math"><span class="label">The maths: carving</span>
+<p>Fill a box around the thing with small cubes (voxels). A voxel <span class="m">v</span> survives only if it projects inside the object's mask in <i>every</i> photo:</p>
+<div class="eq">keep <span class="m">v</span> &nbsp;⇔&nbsp; for all photos <span class="m">i</span>: &nbsp;<span class="m">π<sub>i</sub></span>(<span class="m">v</span>) ∈ mask<sub><span class="m">i</span></sub><span class="n">(8.4)</span></div>
+<p>The survivors are the <b>visual hull</b>: the largest shape consistent with all the outlines. It always contains the true object, and equals it wherever some camera saw that part of the surface edge-on. It needs no texture at all, which is why it works on plain, glossy and dark things. Its accuracy depends on the masks' edges and on the cameras, both measured: SAM&nbsp;3's masks and Part&nbsp;3's 0.62&nbsp;px. Where the hull and stereo both exist, they can be combined: the hull bounds the shape, and stereo adds concave detail.</p>
+</div>
+
+<div class="box fix"><span class="label">Corrected 4 Dec (reports 17–22)</span><b>“It always contains the true object, and equals it wherever some camera saw that part edge-on”</b>: the hull touches the object only along curves on the outer outline; between them it is an upper bound <span class="label-ev">published</span>. With real mask or camera error, “always contains” fails (simulated; report 20 §6).</div>
+<h2>8.6 Spun outlines: round things</h2>
+<p>Many small keepsakes are round: cups, bottles, jars, tumblers. A round object is fully described by its <b>axis</b> and its <b>profile</b>: the radius <span class="m">r(h)</span> at each height <span class="m">h</span> along the axis. Spinning the profile round the axis gives the surface (a surface of revolution).</p>
+<p>The axis is found from the outlines (it's the line every photo's outline is symmetric about, once the photo's perspective is accounted for) or from stereo points on a label. The profile comes from the outline's width at each height in each photo, triangulated through the cameras and averaged over all photos. The result is smooth and exact even for a shiny bottle, because only outlines are used, never texture. Detecting that a thing is round, and fitting it robustly, is research area C2.</p>
+
+<div class="box fix"><span class="label">Corrected 4 Dec (reports 17–22)</span><b>“Smooth and exact even for a shiny bottle”</b>: averaging the outline's width is biased under perspective, +1 to +4.8&nbsp;mm at a groove (simulated). Use the outline's tangent rays, or carve in 2D. Glass is only as good as its mask (report 20 §6).</div>
+<h2>8.7 Painting, and the parts nobody saw</h2>
+<p>Things are painted exactly as in Part&nbsp;6, from the sharpest square-on close-ups, with brightness matched. Two kinds of unseen surface remain:</p>
+<ul>
+<li><b>The underside</b> of something resting on a surface. A plain cap, flat and in the thing's average colour, labelled, is often the honest answer.</li>
+<li><b>Inside or behind</b> parts that matter for the shape. A generated fill from <b>SAM&nbsp;3D Objects</b> (SAM License, commercial use allowed; gated access) can complete it, scaled and placed by the measured shape and labelled <b>generated</b>. Its accuracy is limited (F1@1% = 0.234 <span class="label-ev">published</span>), so it's never used for measurement (research area C4).</li>
+</ul>
+
+<div class="box fix"><span class="label">Corrected 4 Dec (reports 17–22)</span><ul><li><b>SAM&nbsp;3D Objects</b>: its weights are allowed, but its code isn't clean as packaged: it imports a non-commercial Inria file and nvdiffrast <span class="label-ev">published</span>. A mesh-only path avoids both, and splats. Report 20 recommends flat, labelled caps for resting things, with generation a later opt-in (report 22 §3).</li><li><b>TripoSG “MIT”</b>: the weights are MIT, but the code imports <code>diso</code> (CC BY-NC), Bria's RMBG-1.4 and <code>pymeshlab</code> (GPL); strip them before use <span class="label-ev">published</span> (report 20 §7).</li></ul></div>
+<h2>8.8 What to expect, by kind of thing</h2>
+<table>
+<tr><th>Kind</th><th>Examples in your room</th><th>Expected result</th></tr>
+<tr><td>Matte, textured, rigid</td><td>books, the parcel, shoes, backpack, framed prints</td><td>Best: stereo shape, real texture; close to a photo from every side</td></tr>
+<tr><td>Round, rigid</td><td>the jar on your desk, the tumbler, the light-blue bottle</td><td>Very good: spun outline, real labels</td></tr>
+<tr><td>Plain or glossy</td><td>the lavender ball, plastic items</td><td>Good: carved shape; colour right, shine lost</td></tr>
+<tr><td>Soft</td><td>plush toys, folded fabric</td><td>Good if patterned; smoothed</td></tr>
+<tr><td>Hard</td><td>glass, mirrors, chrome, cables, a lit screen</td><td>Approximate, labelled (research area C5)</td></tr>
+</table>
+
+<div class="box fix"><span class="label">Corrected 4 Dec (reports 17–22)</span><b>The “hard” row</b>: split it into reflective, see-through and glowing. A lit screen photographed square-on is exact from the front <span class="label-ev">inference</span>. A mirror painted from its most square-on photo shows the photographer: check for a person, a phone or a hand first <span class="label-ev">inference</span> (report 20 §8).</div>
+<h2>8.9 The alternatives, and why not</h2>
+<table class="alt">
+<tr><th>Alternative</th><th>What it does well</th><th>Why not</th></tr>
+<tr><td>Apple Object Capture</td><td>Excellent guided capture and reconstruction</td><td>iPhone, iPad and Mac only; not available to an Android web app</td></tr>
+<tr><td>Polycam, KIRI and other capture services</td><td>Polished apps, good results</td><td>Your photos go to a third party under their terms; our pipeline would depend on their service</td></tr>
+<tr><td>Image-to-3D generators</td><td>A full object from one photo, in seconds</td><td>They guess shape: TRELLIS.2 is not allowed as packaged (it needs nvdiffrast); Hunyuan3D 2.1 excludes the EU, UK and South Korea; TripoSG (MIT) gives shape only. Kept only for unseen parts</td></tr>
+<tr><td>Gaussian splats per object</td><td>The most photographic look on fuzzy things</td><td>Ruled out on 3 Dec</td></tr>
+</table>
+
+<div class="box idea"><span class="label">Still open</span><b>C1:</b> the best licence-clean photogrammetry chain, and figures by photo count. <b>C2:</b> outline carving with SAM&nbsp;3 masks, and detecting round things. <b>C3:</b> registration, and finding the spot of things captured elsewhere. <b>C4:</b> unseen parts. <b>C5:</b> glass, mirrors, chrome. <b>C6:</b> the capture screen in a web page.</div>
+
+<div class="box check"><span class="label">Check yourself</span><ol>
+<li>Why does a thing captured with some room in view need no separate scale step?</li>
+<li>Equation 8.2 subtracts each patch's mean and divides by its spread. Why does that make stereo fail on a plain white mug?</li>
+<li>Why does the visual hull always contain the true object, and when does it equal it?</li>
+<li>Why can a spun outline handle a shiny bottle that stereo can't?</li>
+</ol></div>

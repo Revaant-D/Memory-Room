@@ -1,0 +1,68 @@
+<h1 id="part10">Part 10 · Where it runs: Modal, Django, storage and hosting</h1>
+<p class="chapter-intro">The pipeline needs GPUs for minutes at a time; the web app needs to be always on and cheap. This part explains how the pieces fit, how serverless GPUs work (and why they sometimes queue), what things cost on your measured runs, and what the alternatives were.</p>
+
+<h2>10.1 The pieces</h2>
+<figure>
+<svg viewBox="0 0 640 150" width="100%" xmlns="http://www.w3.org/2000/svg">
+  <defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#555"/></marker></defs>
+  <style>.b2{fill:#f3f5f8;stroke:#9aa3af}.t2{font-size:10.5px}.s2{font-size:8.5px;fill:#555b66}.l2{stroke:#555;stroke-width:1.2;marker-end:url(#ah);fill:none}</style>
+  <rect class="b2" x="5" y="45" width="110" height="60" rx="6"/><text x="14" y="66" class="t2">Phone browser</text><text x="14" y="82" class="s2">takes photos, views</text><text x="14" y="94" class="s2">the room (three.js)</text>
+  <rect class="b2" x="170" y="10" width="130" height="58" rx="6"/><text x="180" y="30" class="t2">Django web app</text><text x="180" y="46" class="s2">accounts, records, pages;</text><text x="180" y="58" class="s2">starts and tracks builds</text>
+  <rect class="b2" x="170" y="88" width="130" height="54" rx="6"/><text x="180" y="108" class="t2">Storage (R2)</text><text x="180" y="124" class="s2">photos and room files</text>
+  <rect class="b2" x="360" y="10" width="140" height="58" rx="6"/><text x="370" y="30" class="t2">Modal</text><text x="370" y="46" class="s2">GPU and CPU jobs, one</text><text x="370" y="58" class="s2">step after another</text>
+  <rect class="b2" x="360" y="88" width="140" height="54" rx="6"/><text x="370" y="108" class="t2">Database (Postgres)</text><text x="370" y="124" class="s2">rooms, things, pins, builds</text>
+  <path class="l2" d="M115,65 L168,40"/><path class="l2" d="M115,88 L168,110"/><path class="l2" d="M300,39 L358,39"/><path class="l2" d="M430,68 L300,108"/><path class="l2" d="M300,52 L358,108"/>
+  <text x="520" y="40" class="s2">uploads go straight to</text><text x="520" y="52" class="s2">storage, never through</text><text x="520" y="64" class="s2">the web server</text>
+</svg>
+<figcaption>The pieces. Photos go from the phone straight to storage. Django records them and asks Modal to build; Modal reads the photos, writes the room files back to storage, and reports progress after every step.</figcaption>
+</figure>
+
+<h2>10.2 Modal: serverless GPUs</h2>
+<div class="card"><div class="head"><b>Modal</b><span class="what">serverless containers with GPUs, billed per second</span></div><div class="body"><dl>
+<dt>Job</dt><dd>Run every pipeline step (MapAnything, matching, the camera solve, masks, stereo, painting) on a machine with the right GPU, only while it's needed.</dd>
+<dt>How</dt><dd>Each step is a Python function with a declared container image (its libraries) and GPU type. Calling it starts a container in Modal's cloud, runs it, returns the result, and stops. Model weights sit on a persistent volume, so they aren't downloaded each time.</dd>
+<dt>Why this</dt><dd>Per-second billing, scaling to zero (nothing to pay when idle), containers defined in Python with no local Docker, and $30 of free credit a month (report 11).</dd>
+<dt>Instead</dt><dd>Google Colab (a notebook, not a service you can call from an app: the first-draft pipeline); RunPod and similar GPU rentals (cheaper per hour, but you manage machines); your laptop's GPU (an RTX 4050 with 6&nbsp;GB and no working driver: not usable).</dd>
+<dt>Limits</dt><dd>Cold starts, and queues for popular GPUs (below). No spending alarm beyond the limit you set.</dd>
+<dt>Licence</dt><dd>A commercial service under its terms; our code stays ours.</dd>
+<dt>Status</dt><dd><span class="tag t-built">BUILT</span> <span class="tag t-run">RUN</span>: stage 1 runs there (<code>ai/stage1/modal_app.py</code>).</dd>
+</dl></div></div>
+<p><b>Cold starts and queues.</b> A function that isn't running must start a container (about a second) and load its model (seconds to minutes). Memory snapshots can shorten loading <span class="label-ev">published</span>. A different problem is <b>capacity</b>: on 30 Nov, requests for an L4 GPU waited 11–29 minutes before starting <span class="label-ev">measured</span>. That's a wait for a free machine, which snapshots don't fix. It matters for anything meant to happen "while the person is still in the room", which is why such checks should run on CPU or a GPU requested early.</p>
+<div class="box finding"><span class="label">On your room: what stage 1 cost</span>
+<table>
+<tr><th>Run</th><th>GPU</th><th>Time</th><th>Cost</th></tr>
+<tr><td>The camera solve, 71 photos</td><td>L4 (24&nbsp;GB)</td><td>457&nbsp;s</td><td>$0.093, GPU only</td></tr>
+<tr><td>The same</td><td>L40S (48&nbsp;GB)</td><td>335&nbsp;s</td><td>$0.118, GPU only</td></tr>
+<tr><td>MapAnything's first pass</td><td>L4</td><td>101&nbsp;s, 16.15&nbsp;GB peak memory</td><td>—</td></tr>
+<tr><td>Everything to 30 Nov (smoke run, three solves, held-back, first room twice, the L40S solve, timings)</td><td>—</td><td>—</td><td>$1.17 on the Usage page, against $0.35 added up from step times</td></tr>
+</table>
+<p>All <span class="label-ev">measured</span> (report 13 §7). The bill is about 3.3 times what the step times predict. The likeliest causes are container start-up, model loading and idle time before shutdown, all billed but not counted in the steps <span class="label-ev">inference</span>. Reading the per-function bill (B8) will settle it, and until then every cost estimate in the project carries that 3.3× multiplier. Prices on 3 Dec: L4 $0.000206 a second ($0.74 an hour), L40S $0.000553 ($1.99 an hour) <span class="label-ev">published</span>. Prices have changed between readings, so recheck before quoting.</p>
+</div>
+
+<div class="box brief"><span class="label">Changed 5 Dec (product brief)</span>The guided capture loop (Part&nbsp;P, P.3) needs answers within minutes, while the person is still in the room. So a GPU is requested when capture <b>starts</b>, and kept warm only for the session (about $0.25, <span class="label-ev">estimate</span>, report 16 §4), or the quick pass runs on CPU. The full build stays a batch job.</div>
+<h2>10.3 The web app: Django</h2>
+<p>Django is a Python web framework. The first-draft app is built on it: accounts, places, uploads and the Dollhouse viewer, with 281 tests. In the new design it keeps the records people refer to (rooms, builds, things, pins, edits), serves the pages, starts each build on Modal and tracks its progress. Everything else, the room's geometry and pictures, lives in the build's files. The web app is rebuilt around shell and things in step 8. Tests and local development keep SQLite and local files; deployment uses Postgres.</p>
+
+<h2>10.4 Storage: Cloudflare R2</h2>
+<p>Photos and room files are stored in R2, an object store that works like Amazon S3 (same interface), at $0.015 per GB-month, with free download traffic and the first 10&nbsp;GB free <span class="label-ev">published</span> (report 11). The browser uploads photos <i>directly</i> to R2 using short-lived signed addresses, so the web server never carries hundreds of megabytes. Free download traffic matters because every view of a room downloads its files.</p>
+
+<h2>10.5 Hosting the web app</h2>
+<p>Decided 27 Nov: Fly.io's free plan for the web app and its Postgres database. Fly has no spending cap and no billing alerts, so its month-to-date bill is watched by hand. Report 11 also compared Railway Hobby ($5 a month, recommended for the 8 Dec class track) and Render plus Neon (11 §7). Modal's spend limit is set to $0 out of pocket while building, so use stops at the free credit.</p>
+
+<h2>10.6 Privacy, by design</h2>
+<ul>
+<li><b>GPS removed</b> from stored photos at intake, keeping the focal length the pipeline needs.</li>
+<li><b>Delete everything</b> must reach every copy: storage, database, Modal volumes and logs (report 11 §5).</li>
+<li><b>No third-party model services</b> see the photos by default. Hosted vision models and capture services would send photos of people's homes elsewhere.</li>
+<li><b>Images of your room never go into git</b> without asking, which is why this guide's PDF lives outside the repository.</li>
+</ul>
+
+<div class="box idea"><span class="label">Still open</span><b>B8 / E0:</b> the per-function bill, to explain the 3.3×. Timings of every new step (stereo, masks, painting) on L4 against L40S. Whether a CPU path is fast enough for checks while the person is still in the room.</div>
+
+<div class="box fix"><span class="label">Corrected 4 Dec (reports 17–22)</span><b>“Delete everything must reach every copy”</b>: also Fly's volume snapshots (kept 5 days by default) <span class="label-ev">unverified</span> and export zips. Keying files by a per-user prefix, not by place as the measured room does, makes deletion a listing, not a search; shared files stored by content hash only within one user's files <span class="label-ev">inference</span> (report 21, D3).</div>
+<div class="box check"><span class="label">Check yourself</span><ol>
+<li>Why can't memory snapshots fix a 20-minute wait for an L4?</li>
+<li>Why do photos go straight from the phone to storage instead of through Django?</li>
+<li>What are the likely reasons the bill was 3.3× the step times, and how will we know?</li>
+<li>Why does scaling to zero matter more than the hourly price for this project?</li>
+</ol></div>

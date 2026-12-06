@@ -1,0 +1,97 @@
+<h1 id="part5">Part 5 · Big furniture: find it, measure it, fit a shape</h1>
+<p class="chapter-intro">Beds, desks, dressers and wardrobes are built in the first capture as fitted shapes. This part explains what counts as big furniture, how SAM&nbsp;3 outlines it, how its corners are measured by triangulation, how a template shape is fitted, and why we don't retrieve, generate or fuse shapes instead.</p>
+
+<h2>5.1 What counts as big furniture</h2>
+<p>A piece is big furniture when <b>all three</b> hold (decided 3 Dec, design §5.3):</p>
+<ol>
+<li>it stands on the floor, or is fixed to the room;</li>
+<li>you'd need both hands, or help, to move it;</li>
+<li>its shape is mostly flat faces, slabs or frames, so a template fits it.</li>
+</ol>
+<p>So: beds (with bedding as it lies), desks, tables, dressers, nightstands, wardrobes, shelving structures, sofas and large armchairs. Chairs, lamps, plants and anything you could carry with one hand are <i>things</i> (Part&nbsp;8). Flat items on surfaces (posters, rugs) are paint (Part&nbsp;6).</p>
+<div class="box why"><span class="label">Why</span>Rule 3 is the technical heart. A fitted template is only realistic if the real object really is that shape. A dresser is a box; a desk is a slab on legs. A chair with a curved chrome base isn't, so it's captured up close as a thing instead.</div>
+
+<div class="box fix"><span class="label">Corrected 4 Dec (reports 17–22)</span><b>A fourth group, fixtures</b>: by the third rule, curtains, ceiling lights, the blind and hanging clothes would become things needing close-ups nobody will take <span class="label-ev">inference</span>. Report 17 proposes fixtures, built by rule from how far they stand off the wall; painted flat, the blind slides 25–46&nbsp;px between views <span class="label-ev">estimate</span>. Wall TVs and mirrors stand off 3–8 and 2–4&nbsp;cm: shallow boxes, not paint <span class="label-ev">estimate</span>. The closet case fails in your room: no photo sees the wall behind the shirts <span class="label-ev">measured</span> (report 17 §8).</div>
+<div class="box fix"><span class="label">Corrected 5 Dec (report 23)</span>Two points in the box above are less settled than they read. The closet: “no photo sees the wall behind the shirts” was a look at the photos, not a count; a free coverage count (test G10) decides. The shallow boxes for wall TVs and mirrors are a proposal (K13): the standoffs are typical-room estimates and the line between paint and box is <span class="label-ev">inference</span>.</div>
+<div class="box brief"><span class="label">Changed 5 Dec (product brief)</span>The person no longer moves pieces between groups with a tap (PB2). The three-part rule is applied by the system. Moving a piece between groups becomes a possible <b>later editing feature</b>.</div>
+<h2>5.2 Finding it: SAM 3</h2>
+<div class="card"><div class="head"><b>SAM 3</b><span class="what">promptable segmentation (Meta, 2025)</span></div><div class="body"><dl>
+<dt>Job</dt><dd>For each photo, outline every pixel that belongs to "bed", "desk", "dresser"… and also walls, floor, doors, windows, mirrors and people.</dd>
+<dt>How</dt><dd>Given an image and a short phrase (a "concept prompt"), it finds every instance of that concept and returns a pixel-accurate mask (a yes/no per pixel) for each, with a score. A large image encoder reads the photo once; a detector proposes instances; a mask head draws their outlines.</dd>
+<dt>Why this</dt><dd>One model handles any word from our list; masks are accurate at edges; its licence allows commercial use; fast (about 30&nbsp;ms an image on a top-end GPU <span class="label-ev">published</span>).</dd>
+<dt>Instead</dt><dd>Grounding DINO plus SAM&nbsp;2 (two models doing the same job); OWLv2, Florence-2 (detectors, boxes not outlines); closed-list detectors such as YOLO (AGPL, so out) or RF-DETR (Apache-2.0, fixed classes).</dd>
+<dt>Limits</dt><dd>Names are its weak point: wrong or missing labels on unusual objects. The original SAM was weak on mirrors and glass (51.6 against 80.3 IoU for a specialised network <span class="label-ev">published</span>); SAM&nbsp;3's figures for them aren't published.</dd>
+<dt>Licence</dt><dd>The SAM License: commercial use allowed, with conditions (trade controls, attribution, patent termination). Read the official text before use (research area E1).</dd>
+<dt>Status</dt><dd><span class="tag t-designed">DESIGNED</span>: the masks step.</dd>
+</dl></div></div>
+<p>For big furniture the naming problem matters little: bed, desk and dresser are among the commonest training words, and the person confirms each piece with a tap anyway (the grey-model check, step 1). Masks are also the key to Part&nbsp;7: whatever isn't shell or confirmed furniture gets removed.</p>
+
+<div class="box fix"><span class="label">Corrected 4 Dec (reports 17–22)</span><ul><li><b>“Masks are accurate at edges”</b>: SAM&nbsp;3 decides on a grid of 288 cells, about 5 × 7 prepared pixels each, so exclude 8–10&nbsp;px at every edge (5–6 with tiles) <span class="label-ev">published</span> (code), <span class="label-ev">estimate</span> (report 19 §3).</li><li><b>Mirrors and glass</b>: SAM&nbsp;3's figures are published, 0.692 IoU on MSD and 0.585 on Trans10K, frozen <span class="label-ev">published</span> (arXiv 2611.25747).</li><li><b>The SAM License's conditions</b> are not “trade controls, attribution, patent termination”: attribution is owed only in research publications; we indemnify Meta; there is no patent grant; Meta may change the terms “effective immediately” <span class="label-ev">published</span> (the LICENSE; report 22 §3).</li></ul></div>
+<div class="box brief"><span class="label">Changed 5 Dec (product brief)</span>"The person confirms each piece with a tap anyway" no longer holds (PB2). Furniture is accepted automatically, so the masks and the template fit must be trusted without a check by the person. Where they disagree, the honest answers are a capture request or a labelled result, never a question to tap. Your clicks stay a development check (S4).</div>
+<h2>5.3 From masks in photos to one object in 3D</h2>
+<p>A mask is 2D, one per photo. To get one 3D object, the cameras link the masks:</p>
+<ul>
+<li>Every triangulated point (Part&nbsp;3) is seen in several photos. If its pixel falls inside the "dresser" mask in most of the photos that see it, it belongs to the dresser.</li>
+<li>Masks of the same object in different photos are grouped because they share points.</li>
+<li>Two rules from the research keep this honest: an object becomes its own piece only if it's masked in <b>at least 3 photos</b> with consistent overlap in 3D (report 13 §5); and a mask whose points carry mixed labels in more than 20% of the photos that see it is dropped (the MaskClustering rule, re-implemented from its paper, because its code has no licence).</li>
+</ul>
+
+<h2>5.4 Measuring it: triangulated corners</h2>
+<p>A dresser's size and position come from its corners and edges, triangulated exactly as in Part&nbsp;1, section&nbsp;1.5, from the second solve's cameras, never from MapAnything's depth. The <b>triangulation module</b> (step 0) does this. For a point found in two or more photos, it:</p>
+<ul>
+<li>intersects the rays by least squares (equation 1.6);</li>
+<li>reports each point's residual and the angle between its rays;</li>
+<li>rejects rays that are nearly parallel (a small angle makes equation 1.7's error explode).</li>
+</ul>
+<p>Corners can be clicked by the builder for testing, or found automatically: intersecting the mask's edges with image lines across views, or fitting a box to the triangulated feature points inside the mask (research area A3, decision S4).</p>
+<div class="box why"><span class="label">Why</span>The poster's furniture was shaped from fused depth and smeared. A dresser whose corners are triangulated to within a centimetre or two (equation 1.7) has flat faces in the right place, so the photo paint lines up with them from every viewpoint.</div>
+
+<div class="box fix"><span class="label">Corrected 4 Dec (reports 17–22)</span><ul><li><b>The module's spec needs three fixes</b> (report 18, L1): (1) undistort with <span class="m">k</span><sub>1</sub>: the plain pinhole drops it, up to 31&nbsp;px at the corners, 66&nbsp;mm-model sideways at 3 units <span class="label-ev">measured</span>; (2) use the re-solved cameras, not the second pass's (0.25° median, 0.64° worst off), and not its <code>sim3_pass2</code> shift, about 24&nbsp;cm-model <span class="label-ev">measured</span>; (3) click on the prepared photos, not the 392 × 518 views, where one pixel is 3.95 prepared pixels <span class="label-ev">measured</span>.</li><li><b>“Rejects rays that are nearly parallel”</b>: a fixed 5° is too loose, about 5&nbsp;cm-model at 5–10° with a 4&nbsp;px click <span class="label-ev">measured</span>. Accept a point by its expected error, from the click noise and the rays' geometry, and use 3+ photos for truth (the σ rule, L2). <b>“1–2&nbsp;cm at 3&nbsp;m”</b> is a best case: the cameras alone add about 0.4–1.4&nbsp;cm-model <span class="label-ev">inference</span>, and 3&nbsp;px clicks about 1.8&nbsp;cm <span class="label-ev">estimate</span>.</li><li><b>Corners “clicked or found automatically”</b>: corners come out of the template fit (5.5), not before it.</li></ul></div>
+<div class="box fix"><span class="label">Corrected 5 Dec (report 23)</span><b>Order:</b> build the module only after the lens model is chosen (K1), since the undistortion depends on it. <b>The accept rule's targets:</b> every point carries a camera floor of about 1&nbsp;cm-model (<b>measured 5 Dec, 18-M2:</b> two halves of the photos, each solved alone, put shared points 1.2&nbsp;cm-model apart at the median when split alternately and 1.8–3.0&nbsp;cm-model when split by time or place <span class="label-ev">measured</span>; by report 18's own rule that points to a 2&nbsp;cm target for tape ends), so the 1&nbsp;cm target for tape ends and 0.5&nbsp;cm for things can never pass; restate them before building (L2) <span class="label-ev">inference</span>. <b>The 24&nbsp;cm:</b> the door code as built is off by the second pass's pose difference (0.25° median, 0.64° worst), not by 24&nbsp;cm; that shift would come only from sending re-solved points through <code>sim3_pass2</code> <span class="label-ev">measured</span>.</div>
+<h2>5.5 Fitting a template shape</h2>
+<p>Each kind of big furniture has a <b>parametric template</b>: a shape defined by a few numbers.</p>
+<table>
+<tr><th>Template</th><th>Its numbers (besides position and turn)</th></tr>
+<tr><td>Box with fronts (dresser, nightstand, cabinet)</td><td>width, depth, height; number and height of drawer fronts</td></tr>
+<tr><td>Slab on legs (desk, table)</td><td>top size and thickness, height; leg inset and thickness, or a frame shape (your desk's loop legs)</td></tr>
+<tr><td>Bed</td><td>frame size and height; mattress block; a soft top surface for the bedding</td></tr>
+<tr><td>Wardrobe, shelving</td><td>outer box; shelf positions (contents are things)</td></tr>
+<tr><td>Sofa, large armchair</td><td>seat, back and arm blocks, with soft top surfaces</td></tr>
+</table>
+<div class="box math"><span class="label">The maths: fitting a template</span>
+<p>Let <span class="m">θ</span> be the template's numbers plus its position and its turn about the vertical axis. (Furniture stands upright, so its tilt is fixed by gravity: one constraint removed.) Two kinds of evidence are combined:</p>
+<div class="eq"><span class="m">E</span>(<span class="m">θ</span>) = Σ<sub>points <span class="m">k</span></sub> <span class="m">ρ</span>( dist(<span class="m">X<sub>k</sub></span>, surface(<span class="m">θ</span>))<sup>2</sup> ) &nbsp;+&nbsp; <span class="m">λ</span> Σ<sub>photos <span class="m">i</span></sub> ( 1 − IoU( silhouette<sub><span class="m">i</span></sub>(<span class="m">θ</span>), mask<sub><span class="m">i</span></sub> ) )<span class="n">(5.1)</span></div>
+<ul>
+<li>The first term pulls the template's faces onto the triangulated points, with a robust loss <span class="m">ρ</span> (Part 1, section 1.8).</li>
+<li>The second compares the template's outline, rendered into each photo through its camera, with SAM&nbsp;3's mask there. IoU (intersection over union) is the overlap divided by the combined area: 1 for a perfect match. This term helps exactly where points are scarce: on plain faces.</li>
+</ul>
+<p>The turn is searched coarsely first (furniture is usually parallel to a wall), then everything is refined by a local optimiser. With only 7–9 numbers, scipy.optimize is enough if the IoU term is replaced by a smooth distance-to-mask-edge term (Part 15, equation 15.1). A differentiable renderer (PyTorch3D or Mitsuba 3, both BSD; never nvdiffrast) is kept in reserve for templates with many more numbers (research area A4).</p>
+</div>
+<p><b>The check you'll look at (step 1):</b> the fitted grey shapes are drawn as outlines over your real photos, through the cameras. A wrong fit shows at once as an edge that doesn't sit on the real edge, with no texture to hide it.</p>
+
+<div class="box fix"><span class="label">Corrected 4 Dec (reports 17–22)</span><ul><li><b>Equation 5.1 as written</b> lands 41–54&nbsp;cm-model off in simulation; with PHOSA's occlusion rule, a rule for the photo's border and a coverage term, 0.7&nbsp;cm <span class="label-ev">measured</span> (synthetic). The same holds for equation 15.1 (report 18 §3).</li><li><b>The outline term</b>: in your room image edges carry more than points: the metal legs give no points and strong edges <span class="label-ev">measured</span>. Add an edge term. <b>Plain faces</b>: the foil fronts are textured but scatter about 2&nbsp;cm-model; metal parts give none <span class="label-ev">measured</span>.</li><li><b>“Its tilt is fixed by gravity”</b>: as a soft prior, from the triangulated floor. Stage&nbsp;1's floor is 12–13&nbsp;cm low and about 1.2° off, and the desk top sits 1.17° off the true floor <span class="label-ev">measured</span>.</li><li><b>The template table</b>: the dresser is two stacked units, offset 1.4–1.7&nbsp;cm-model <span class="label-ev">measured</span>.</li></ul></div>
+<h2>5.6 The bed: rigid underneath, soft on top</h2>
+<p>A bed with its bedding is one piece, but it isn't all box. Its frame and mattress are template blocks. The bedding on top is a soft surface built from the photos by classical multi-view stereo (Part&nbsp;8, section&nbsp;8.4). That works well on patterned fabric (your camo blanket), less well on plain sheets, which then fall back to the mattress block's top.</p>
+
+<div class="box fix"><span class="label">Corrected 4 Dec (reports 17–22)</span><b>The bedding</b>: a height field fitted to the triangulated bedding points is enough; no dense matcher <span class="label-ev">inference</span> (report 18, A4).</div>
+<h2>5.7 Faces nobody saw</h2>
+<p>A dresser against a wall has a back no photo saw, and often sides too. The template still has those faces (it's a solid box), but their texels are labelled <b>void</b> or <b>filled</b>, never painted as if seen (Part&nbsp;7). Usually nobody can look at them anyway, because the wall is in the way.</p>
+
+<h2>5.8 The alternatives, and why not</h2>
+<table class="alt">
+<tr><th>Alternative</th><th>What it does well</th><th>Why not</th></tr>
+<tr><td>CAD retrieval (find a matching model in a library)</td><td>Clean, detailed shapes</td><td>The big furniture libraries (ShapeNet, 3D-FUTURE) are research-only; the best method aligns only 17.6% of objects within 20&nbsp;cm, 20° and 20% scale; and it finds a <i>similar</i> object, not yours (report 16 §5)</td></tr>
+<tr><td>Generated shapes (SAM&nbsp;3D Objects)</td><td>A complete shape from a photo, including the unseen back</td><td>Allowed, but inaccurate: F1@1% = 0.234, so most of the surface is more than 1% of the object's size off <span class="label-ev">published</span>. Kept for unseen parts of things only</td></tr>
+<tr><td>Fused depth (TSDF)</td><td>Captures any shape</td><td>Inherits the doubled depth: the poster's lumpy, smeared furniture</td></tr>
+<tr><td>MeshSplatting</td><td>A solid mesh trained like splats; Apache-2.0</td><td>About 2.4&nbsp;dB behind splats on cluttered scenes; 48&nbsp;min per scene on an A100; untested indoors from phone photos. Whether it counts as "splats" is decision S7</td></tr>
+<tr><td>Gaussian splats</td><td>The most photographic look on clutter</td><td>You ruled them out on 3 Dec: not solid surfaces</td></tr>
+</table>
+
+<div class="box idea"><span class="label">Still open</span><b>A3:</b> the triangulation module's accept/reject rules, and automatic corners. <b>A4:</b> the template set, the fitting method, a licence-clean differentiable rasteriser, and how far off a template can be before painted textures slide. <b>S4:</b> automatic corners or clicked ones in step 1.</div>
+
+<div class="box check"><span class="label">Check yourself</span><ol>
+<li>Why is a chair a thing, while a nightstand of similar size is big furniture?</li>
+<li>How do masks drawn separately in 2D become one object in 3D?</li>
+<li>In equation 5.1, which term does the work on a plain, featureless dresser front, and why?</li>
+<li>Why not retrieve a dresser from a 3D library and save all the fitting?</li>
+</ol></div>

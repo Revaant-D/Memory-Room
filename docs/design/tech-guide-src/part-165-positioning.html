@@ -1,0 +1,112 @@
+<h1 id="part16">Part 16 · What's unique, and how we add our angle</h1>
+<p class="chapter-intro">After surveying all the software in Parts 14–15, you asked the hard question: if the 3D isn't unique, what is, and why not build on existing software? This part answers it with the research of 3 Dec 2026: competitors, whether people's own scans could be imported, and a proposed new order of work. The decisions at the end are yours; none is made yet. Notes in <code>~/MemoryRoom/research_notes/Uniqueness and strategy/</code>.</p>
+
+<h2>16.1 The honest starting point: the 3D isn't unique</h2>
+<p>Turning photos into 3D is a crowded, well-funded field (Polycam, Scaniverse, RealityScan, KIRI, Matterport, Meta, Apple), and Memory Room's pipeline is assembled from open tools (Part 14). If the pitch were "better 3D rooms", it would lose. <b>The memory side isn't an add-on to the 3D; it's the product, and the 3D is the stage.</b> Nobody chose a photo-sharing app for its camera.</p>
+
+<h2>16.2 What nobody offers: the comparison</h2>
+<p>Six features make up Memory Room's angle: (1) a real captured room; (2) your own photos <b>placed automatically</b> where they were taken; (3) <b>keepsakes</b> as separate objects with their stories; (4) <b>versions</b> of the room over time; (5) <b>honest</b> labels for what was seen and what was filled; (6) <b>ownership and sharing</b>: export, privacy, family. ✔ = offered, ◐ = partly, ✘ = no.</p>
+<table>
+<tr><th>Product</th><th>Room</th><th>Photos placed</th><th>Keepsakes</th><th>Versions</th><th>Honest</th><th>Own / share</th></tr>
+<tr><td>Polycam / Scaniverse / Teleport</td><td>✔</td><td>✘</td><td>◐ separate scans</td><td>✘</td><td>✘</td><td>◐ export</td></tr>
+<tr><td>Matterport</td><td>◐</td><td>✘</td><td>✘</td><td>◐ side-by-side, for renovation</td><td>◐ "AI Enhanced" label</td><td>◐ paid</td></tr>
+<tr><td>Meta Hyperscape</td><td>◐ Quest only</td><td>✘</td><td>✘</td><td>✘</td><td>✘</td><td>✘ sharing removed 2026, no export</td></tr>
+<tr><td>Apple spatial scenes; RoomPlan, Object Capture</td><td>◐ LiDAR</td><td>✘ (one photo made 3D)</td><td>◐ no stories</td><td>✘</td><td>✘</td><td>◐</td></tr>
+<tr><td>Google Photos / Android XR</td><td>✘</td><td>✘</td><td>✘</td><td>◐ 2D memories by date</td><td>✘</td><td>◐ shared albums</td></tr>
+<tr><td>Wist (startup, private beta)</td><td>◐ LiDAR video</td><td>✘</td><td>✘</td><td>◐ moments by date</td><td>✘</td><td>◐</td></tr>
+<tr><td>Rooms3d (Vision Pro)</td><td>◐</td><td>◐ painted on by hand, as texture</td><td>✘</td><td>✘</td><td>✘</td><td>✔ on-device</td></tr>
+<tr><td>MyMory (Mac)</td><td>◐</td><td>✘</td><td>◐ no stories</td><td>✘</td><td>✘</td><td>✔</td></tr>
+<tr><td>Artifcts</td><td>✘</td><td>✘</td><td>◐ stories, no 3D</td><td>✘</td><td>—</td><td>✔ legacy contact</td></tr>
+<tr><td>World Labs Marble</td><td>◐ generated</td><td>✘</td><td>✘</td><td>✘</td><td>✘ invents</td><td>◐</td></tr>
+<tr><td>Memorial apps (Memory Land, Eternal3D)</td><td>✘ invented rooms</td><td>✘</td><td>◐</td><td>✘</td><td>✘</td><td>◐</td></tr>
+<tr><td>Research: Re·Live (MIT), Spatial Diary (NYU)</td><td>◐</td><td>✘</td><td>◐ (Spatial Diary)</td><td>◐</td><td>✘</td><td>◐</td></tr>
+<tr><td>Photosynth (dead)</td><td>✘</td><td>✔ automatic, but sparse points and public landmarks</td><td>✘</td><td>✘</td><td>✘</td><td>✘</td></tr>
+<tr><td><b>Memory Room (planned)</b></td><td>✔</td><td>✔</td><td>✔</td><td>✔</td><td>✔</td><td>✔</td></tr>
+</table>
+<p class="small">From web research only, 3 Dec: nothing installed, no patent search, no download numbers. Each ◐/✘ judgement is an <span class="label-ev">inference</span> from the listing or paper. Not finding something isn't proof that it doesn't exist.</p>
+<div class="box finding"><span class="label">What's unclaimed</span>
+<ol>
+<li><b>Your own photos, old and new, placed automatically where they were taken inside your real room, and viewable from that exact spot.</b> The strongest claim. Re-photography apps only let you line an old photo up by eye.</li>
+<li><b>Versions of a personal room over time,</b> including rooms you no longer live in.</li>
+<li><b>Honest labels:</b> every consumer competitor either invents silently or leaves holes unlabelled.</li>
+<li><b>A keepsake with its story, back in its real spot.</b></li>
+</ol>
+Phone room capture, turning one photo into 3D, and on-device privacy with export already exist elsewhere, so on their own they don't set us apart.</div>
+
+<div class="box fix"><span class="label">Corrected 4 Dec (reports 17–22)</span><b>Polycam “◐ separate scans”</b> undersells it: Polycam Scenes already places a person's own object scans in their own room scan, by hand, free <span class="label-ev">published</span> (summary). What stays unclaimed is a thing back in its real spot <i>automatically, at real size</i>, with its story and honest labels (report 22 §7).</div>
+<h2>16.3 Threats, the opening, and the evidence of demand</h2>
+<ul>
+<li><b>The biggest threat is Apple:</b> it owns Photos, RoomPlan, Object Capture, spatial scenes and family sharing. Its 3D features have so far been Vision Pro and LiDAR first, and generated rather than reconstructed. Google could generate rooms from photo libraries, but they'd be invented, not honest. Polycam and Scaniverse are moving towards business users. MyHeritage and Ancestry are a distribution threat: they have the old family photos and the audience <span class="label-ev">inference</span>.</li>
+<li><b>The opening:</b> big players ship and withdraw. Hyperscape lost sharing and has no export; Luma closed its capture products; Photosynth died. That makes "your room stays yours, exportable" a promise with real value.</li>
+<li><b>Demand is plausible but unproven.</b> MyHeritage's photo animation made 26 million animations in 11 days <span class="label-ev">published</span> (company figures): an appetite for bringing old photos to life. Two small studies (Re·Live, MemoryDiorama) found stronger emotion and richer recall with 3D <span class="label-ev">published</span>. But the startup closest to the idea (Wist) has been in private beta for years, and nobody has shown that people will photograph a room for this or pay for it. <b>The invited users are the test.</b></li>
+</ul>
+
+<h2>16.4 Why not build on existing software?</h2>
+<p>There are three ways it could be done:</p>
+<table class="alt">
+<tr><th>Route</th><th>What the research found</th><th>Verdict</th></tr>
+<tr><td>Run existing photogrammetry software as our engine</td><td>Every desktop package forbids processing other people's photos as a service. Cloud APIs (KIRI, Autodesk) are allowed, but users' photos go to another company (Part 14)</td><td>Blocked, or needs users' consent</td></tr>
+<tr><td>People scan the <b>room</b> with an app, then upload it to us</td><td>Every good true-scale room scan needs LiDAR: iPhone Pro or iPad Pro only. Android apps give splats, coarse meshes or floor-plan boxes. Only Polycam's raw export (iOS, LiDAR, Developer Mode) hands over the photos and camera positions that placing memories needs</td><td><b>No</b>, for the first version; maybe later as an option for iPhone Pro users</td></tr>
+<tr><td>People scan <b>things</b> with an app, then upload them to us</td><td>Works on Android. KIRI: free GLB/OBJ exports, a mode for shiny or plain objects, scale set by hand. RealityScan: free GLB export, keeps photos and camera files on the phone. Users own their exports under both apps' terms</td><td><b>Yes</b>, as a first source of things</td></tr>
+</table>
+<div class="box warn"><span class="label">The apps' terms, which travel with an imported scan</span>
+<ul>
+<li><b>Users own their output</b> under Polycam, Scaniverse, KIRI and RealityScan.</li>
+<li><b>Matterport is the exception:</b> it owns exported meshes and licenses them back.</li>
+<li><b>Polycam:</b> asks for credit wherever a model is shown publicly, and needs written consent before another product integrates with it. A user uploading their own file needs none; a "connect your Polycam account" button would.</li>
+<li><b>Scaniverse:</b> its personal terms are non-commercial.</li>
+<li><b>Training on your scans:</b> Polycam may license users' images to third parties, AI training included; Scaniverse, KIRI and Matterport take perpetual licences to content. RealityScan uses scans for training only if you opt in, so it's the one to recommend.</li>
+</ul>
+All <span class="label-ev">published</span> in the apps' terms, read 3 Dec, except where the notes mark otherwise.</div>
+
+<div class="box brief"><span class="label">Changed 5 Dec (product brief)</span>The route "people scan things with an app, then upload them to us" conflicts with the brief's "no second app" (PB2). Claude now recommends no for S11 (Part&nbsp;P, P.8). The verdicts on running photogrammetry products as our engine stand.</div>
+<h2>16.5 Why the room's camera solve stays ours</h2>
+<p>This is the point the whole strategy turns on. <b>Our camera solve isn't reinventing photogrammetry: it's the memory-placement engine.</b> Placing a memory photo means matching it against the capture photos and solving its camera against the room (the PnP step of Part 8, equation 8.1). That needs the capture's own photos and cameras, which no Android app hands over.</p>
+<div class="box finding"><span class="label">On your room: the core feature already half-works</span>Your five held-back photos were taken about 7 hours after the capture, after things in the room had moved. Placed against the solved room, they landed within 1.6&nbsp;cm and 0.43° of their true positions <span class="label-ev">measured</span> (Part 3, 3.6). That's exactly the "memory photo" case. Untested: photos that are months or years old, in other light, after furniture has moved.</div>
+<p><b>Placing photos without the capture's cameras</b>, for example into an imported mesh, is possible in research. MeshLoc (2022) placed photos against meshes about as well as standard methods, but its renders came from known camera positions. In a small room, wide textured shots would probably place within 10–20&nbsp;cm, while close-ups, plain walls and changed rooms would often fail <span class="label-ev">inference</span>. Our own capture is simply the more reliable route.</p>
+
+<div class="box fix"><span class="label">Corrected 4 Dec (reports 17–22)</span><b>“The core feature already half-works”</b> reads too much into five easy photos. The 1.6&nbsp;cm is 0.016 model units (about 1.9&nbsp;cm at a scale of 1.18) <span class="label-ev">estimate</span>, measured against the photos-65 solve, not ground truth, on five photos from the same phone and lens, the same night, aimed at unchanged areas, with 261–1,399 inliers <span class="label-ev">measured</span>. It shows that placement works on a photo close to the capture, nothing yet about other phones, missing focal lengths or years of change. The box's own “Untested” sentence is right; its title overstates (report 21, F5).</div>
+<h2>16.6 How we add our angle, feature by feature</h2>
+<table>
+<tr><th>Feature</th><th>How it works</th><th>Built from</th></tr>
+<tr><td><b>Memories in place</b></td><td>Each memory photo is matched against the room's capture photos (ALIKED and LightGlue), and its camera solved against the fixed room model (PnP inside RANSAC, then refined). It appears as a framed photo at the spot it was taken. Tap it, and the view flies to its exact position (equation 9.1) while the photo fades in over the room. When matching fails, as with a very old photo, the person taps where they stood and drags the way they faced (the measured room's stage 7 hint)</td><td>Stage 1 (built), Part 8's registration, Part 9's viewer</td></tr>
+<tr><td><b>Keepsakes</b></td><td>A thing, imported from KIRI or RealityScan or captured with our own chain later, carries a title, a date, a story, linked photos and a voice note. It sits at its real spot, scaled from the room photos so nobody measures, and labelled "imported from &lt;app&gt;"</td><td>Imports first; Part 8 later</td></tr>
+<tr><td><b>Time</b></td><td>A later capture is lined up with the first, with the room's cameras held fixed, and becomes a version; a timeline slider moves between them. A room you've left is kept as it was</td><td>Part 8's registration, versions (design §5.10)</td></tr>
+<tr><td><b>Honest record</b></td><td>Every surface labelled seen, recovered, filled, void or generated, and shown on request</td><td>Part 7</td></tr>
+<tr><td><b>Family and ownership</b></td><td>A shared link to visit; family members can add their own memories; export everything (models, photos, a JSON record) at any time; delete everything on request</td><td>Steps 8–9</td></tr>
+</table>
+
+<div class="box fix"><span class="label">Corrected 4 Dec (reports 17–22)</span><b>Memories in place “built from Stage&nbsp;1”</b>: <code>register_photos</code> can't place a photo from another camera (Part&nbsp;9, 9.7); a new <code>place_memory</code> is needed. MapAnything can't supply another phone's focal length either: it keeps its own whatever it's given <span class="label-ev">measured</span>. Report 21 proposes two levels, placed (about 5&nbsp;cm and 1°) and pinned (15&nbsp;cm and 5°), and refusing by default.</div>
+<div class="box brief"><span class="label">Changed 5 Dec (product brief)</span>Two rows change. <b>Memories in place</b>: the fallback "the person taps where they stood" is out, and "integrated" replaces "a framed photo" as the aim (RB1). <b>Keepsakes</b>: imports from KIRI or RealityScan are out; things come from the guided close-ups (P.3). <b>Time</b> moves into the core (P.7).</div>
+<h2>16.7 A proposed new order of work: angle first</h2>
+<p>The current design (section 7) perfects the room's look before any memory feature exists. That's backwards for finding out whether the product is worth building. The proposed order keeps everything already built and everything the angle needs, and moves 3D polish to after the user test:</p>
+<table>
+<tr><th>Order</th><th>Step</th><th>What it proves</th></tr>
+<tr><td>1</td><td>Step 0, as planned: B6 walls, triangulation, the comparison page</td><td>The foundation</td></tr>
+<tr><td>2</td><td><b>A good-enough room:</b> shell and furniture shapes painted from your photos (steps 1–2, not yet perfected)</td><td>A stage for memories</td></tr>
+<tr><td>3</td><td><b>Memories in place:</b> your <i>other</i> photos, old ones included, matched and shown as frames you can step into; measured on your room with photos from different days and years</td><td>Feature 2: the strongest unique claim</td></tr>
+<tr><td>4</td><td><b>Keepsakes:</b> import a GLB from KIRI or RealityScan, with a title, date, story and photos</td><td>Feature 3</td></tr>
+<tr><td>5</td><td><b>On your phone, then to the 3–5 invited people,</b> with sharing</td><td>Whether people want it, which is the real test</td></tr>
+<tr><td>6</td><td><b>Versions:</b> a second capture, lined up with the first</td><td>Feature 4</td></tr>
+<tr><td>Later</td><td>Our own things chain, fills, physics polish, more 3D quality</td><td>Only where users notice the gap</td></tr>
+</table>
+<div class="box why"><span class="label">Why</span>The risk that could sink Memory Room isn't "the walls are 3&nbsp;cm off". It's "people don't care enough to photograph a room". The cheapest way to learn that is to get the unique features into invited people's hands on a good-enough room, then spend effort where they actually notice. One caution: the poster showed that looks matter to you, so "good enough" must still be honest and clean, not smeared.</div>
+
+<div class="box brief"><span class="label">Changed 5 Dec (product brief)</span>Your 5 December goal is <b>the first proper build</b>: the room plus the close-ups asked for in the same visit. This order puts memories before things. The two disagree on what comes first. S10 is settled when the step order is fixed, with the brief's research in hand (Part&nbsp;P, P.10).</div>
+<h2>16.8 Decisions for you (open)</h2>
+<table>
+<tr><th>#</th><th>Decision</th><th>Recommendation</th></tr>
+<tr><td>S10</td><td>Re-sequence to angle first (16.7)?</td><td>Yes</td></tr>
+<tr><td>S11</td><td>Things in the first version from user-side apps (RealityScan or KIRI), with our own things pipeline deferred?</td><td>Yes. Recommend RealityScan for privacy; fit scale from the room photos</td></tr>
+<tr><td>S12</td><td>The room stays our own pipeline, with no imported room scans in the first version?</td><td>Yes. An iPhone LiDAR import could come later</td></tr>
+</table>
+
+<div class="box idea"><span class="label">Still open</span>Whether people will photograph a room for this, and pay for it (the invited-user test). Placing photos that are years old (step 3's test). Whether RealityScan's camera files can be read. Two cheap tests on your phone: scan the jar with KIRI and with RealityScan.</div>
+<div class="box fix"><span class="label">Corrected 5 Dec (report 23)</span><b>S11's “Yes” has conditions.</b> Reports 20 (N1) and 21 (M17) recommend imported things only if the scale <i>and</i> the position are fitted automatically from the room photos, with placing by hand as the fallback. That fit's accuracy is probably optimistic <span class="label-ev">inference</span>, and RealityScan's terms for a person's own exports are unchecked (report 22). Every open decision, S1–S12 and the about 120 from reports 17–22, is now in one register, <code>docs/decisions.md</code>, in the order the steps need them (report 23).</div>
+
+<div class="box check"><span class="label">Check yourself</span><ol>
+<li>Which of Memory Room's six features does no product offer, and which already exist elsewhere?</li>
+<li>Why can't an imported room scan from an Android app support placing memory photos?</li>
+<li>What did your held-back photos already show about the core feature, and what haven't they shown?</li>
+<li>Why test the memory features with invited people before perfecting the room's look?</li>
+</ol></div>

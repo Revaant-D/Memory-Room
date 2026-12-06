@@ -1,0 +1,95 @@
+<h1 id="part14">Part 14 · Photogrammetry software: what exists, how it works, and whether we can use it</h1>
+<p class="chapter-intro">Many programs already turn photos into textured 3D models. This part explains what they all do inside, how the main open-source and commercial packages differ, and the question that matters most for a product: can Memory Room use them directly, legally and practically? Researched 3 Dec 2026, from the packages' own licence files, terms and documentation (notes in <code>~/MemoryRoom/research_notes/Photogrammetry software/</code>).</p>
+
+<h2>14.1 What every photogrammetry package does</h2>
+<p>However they're branded, they run the same five stages, which Parts 3, 6 and 8 explained one by one:</p>
+<table>
+<tr><th>Stage</th><th>What happens</th><th>Main method families</th><th>In this guide</th></tr>
+<tr><td>1. Features and matching</td><td>Find distinctive points; match them across photos</td><td>SIFT, learned features (ALIKED, SuperPoint), learned matchers (LightGlue)</td><td>Part 3, 3.2–3.3</td></tr>
+<tr><td>2. Structure from motion</td><td>Solve every camera and a sparse set of 3D points</td><td><b>Incremental</b> (start from two photos, add one at a time, adjust repeatedly: COLMAP's classic mapper) or <b>global</b> (solve all rotations at once, then all positions: GLOMAP, now inside COLMAP)</td><td>Part 3, 3.4</td></tr>
+<tr><td>3. Dense matching</td><td>A depth for nearly every pixel</td><td><b>PatchMatch stereo</b> (random guesses spread between neighbours: COLMAP, OpenMVS) or <b>semi-global matching</b> (SGM: costs added along several directions across the image: AliceVision)</td><td>Part 8, 8.4</td></tr>
+<tr><td>4. Meshing</td><td>Turn dense points into a surface</td><td><b>Poisson</b> (smooth and watertight; can invent surface across gaps), <b>Delaunay</b> (split space into tetrahedra and label each inside or outside using camera rays), <b>advancing front</b> (grow triangles across the points)</td><td>Part 8, 8.4</td></tr>
+<tr><td>5. Texturing</td><td>Paint the mesh from the photos</td><td>Choose a photo per face, then level colours and blend seams ("Let There Be Color!" and its relatives)</td><td>Part 6</td></tr>
+</table>
+<div class="box why"><span class="label">Why this matters for us</span>Memory Room already does stage 2 itself (pycolmap) and must do several things no package does: build walls by rules, fit furniture templates, remove things and label fills. So the useful question isn't "which package builds our room?". It's <b>which stages we could hand to a package</b>, mainly stages 3–5 for <i>things</i>, without breaking a licence or the privacy of people's photos.</div>
+
+<h2>14.2 Open-source packages</h2>
+<div class="card"><div class="head"><b>COLMAP 4.x and pycolmap</b><span class="what">the reference open pipeline (ETH Zürich and others)</span></div><div class="body"><dl>
+<dt>Job</dt><dd>All five stages. Since version 4.0 (March 2026) it goes from photos to a textured mesh by itself: a new <code>mesh_texturer</code> (based on "Let There Be Color!", simplified), mesh simplification, and in 4.1 an advancing-front mesher. GLOMAP is now its "global" mapper.</dd>
+<dt>How</dt><dd>Incremental or global structure from motion; PatchMatch stereo with photometric and geometric consistency; Poisson, Delaunay or advancing-front meshing; then texturing.</dd>
+<dt>Why this</dt><dd>BSD-3, the most used and tested pipeline, and already the core of stage 1.</dd>
+<dt>Limits</dt><dd><b>A licence trap in GPU builds.</b> Dense stereo needs CUDA, and every CUDA build, including the official <code>pycolmap-cuda12</code> wheel, compiles in <b>SiftGPU</b>, licensed for "educational, research and non-profit" use only. Default source builds also include <b>LSD</b> (AGPL-3.0) and, when installed, <b>CGAL</b> (GPL; used by Delaunay meshing, advancing front and the texturer's occlusion check) <span class="label-ev">published</span>. The texturer runs only from the command line.</dd>
+<dt>Licence</dt><dd>BSD-3 for COLMAP itself. The CPU <code>pycolmap</code> 4.2.1 wheel we use is clean: built without LSD, CGAL and SiftGPU, confirmed from its build script <span class="label-ev">published</span>.</dd>
+<dt>Verdict</dt><dd><b>Use directly.</b> Keep the CPU wheel for cameras. For dense stereo, build our own CUDA version with SiftGPU, LSD, CGAL and the GUI turned off. Never ship the official CUDA wheel.</dd>
+</dl></div></div>
+<table class="alt">
+<tr><th>Package</th><th>What it is</th><th>Licence</th><th>Verdict for us</th></tr>
+<tr><td>OpenMVS</td><td>Dense stereo, meshing and texturing; high quality (ETH3D benchmark F1 79.77)</td><td>AGPL-3.0</td><td><b>Not usable</b> under the product rule; a quality reference only</td></tr>
+<tr><td>AliceVision / Meshroom</td><td>A full pipeline with a node-graph GUI; depth by semi-global matching; actively developed</td><td>MPL-2.0 (file-level copyleft: changes to its own files must be shared; our code stays ours)</td><td><b>Usable as a separate program.</b> Needs CUDA for depth maps. Worth testing against COLMAP on the jar</td></tr>
+<tr><td>mvs-texturing (texrecon)</td><td>The cleanest stand-alone texturer ("Let There Be Color!")</td><td>BSD-3</td><td><b>Usable as a separate program</b>; barely maintained. Its old patent warning is likely resolved (14.5)</td></tr>
+<tr><td>OpenMVG</td><td>Structure from motion only; last release 2023</td><td>MPL-2.0</td><td>Usable, but redundant with COLMAP</td></tr>
+<tr><td>MicMac</td><td>A French survey-grade suite</td><td>CeCILL-B (BSD-like)</td><td>Usable as a separate program in principle; awkward to drive, survey-oriented</td></tr>
+<tr><td>OpenSfM</td><td>Structure from motion from Mapillary; no release since 2020</td><td>BSD-2</td><td>Adds nothing; no meshing or texturing</td></tr>
+<tr><td>Regard3D</td><td>A desktop GUI over OpenMVG, MVE and texrecon</td><td>MIT</td><td>Not a pipeline component</td></tr>
+<tr><td>PoissonRecon</td><td>Kazhdan's (screened) Poisson surface reconstruction</td><td>MIT</td><td><b>Use directly</b>; trim low-density parts so it doesn't invent surface</td></tr>
+<tr><td>Open3D</td><td>Python toolbox: point clouds, TSDF fusion (CUDA), meshing, simplification</td><td>MIT</td><td><b>Use directly</b></td></tr>
+<tr><td>hloc</td><td>Matching and localisation toolkit</td><td>Apache-2.0</td><td>Only with ALIKED or DISK plus LightGlue (its SuperPoint/SuperGlue defaults are non-commercial); adds little</td></tr>
+<tr><td>ACMMP</td><td>Research dense stereo, top open scores (ETH3D F1 85.89)</td><td>MIT</td><td>Clean licence, research-quality code; the PatchMatch patent question applies (14.5)</td></tr>
+<tr><td>Theia, VisualSFM, CMVS/PMVS, MVE (dense)</td><td>Older pipelines</td><td>BSD (dead) / closed non-commercial / GPL / BSD with patent notes</td><td><b>Not usable</b>, or not worth it</td></tr>
+<tr><td>nerfstudio, splat and neural-surface pipelines</td><td>Train a NeRF or splats, export a mesh</td><td>Mixed: Apache to NVIDIA and Inria non-commercial</td><td>Out: splats are rejected; the mesh-capable ones are non-commercial or stale</td></tr>
+</table>
+<div class="box finding"><span class="label">The realistic open chain for things</span>Our ALIKED + LightGlue → pycolmap cameras (CPU wheel) → our masks → COLMAP PatchMatch stereo and fusion from our own clean CUDA build → Poisson, trimmed (or Open3D fusion of COLMAP's depth maps) → simplification → texrecon or COLMAP's <code>mesh_texturer</code>, or our own texturer → our own glTF export. <b>Gaps:</b> we'd maintain the GPU build ourselves; the PatchMatch patent question; the open texturers are basic or barely maintained; nothing labels filled holes; thin, shiny and plain objects still defeat stereo (hence outline carving and spun outlines, Part 8).</div>
+
+<div class="box fix"><span class="label">Corrected 4 Dec (reports 17–22)</span><b>“The CPU pycolmap wheel we use is clean”</b>: of SiftGPU, LSD and CGAL, yes; but it bundles SuiteSparse's GPL parts, so it stays on our servers <span class="label-ev">measured</span> (Part&nbsp;11, 11.3). <b>“Turned off”</b>: SiftGPU has no switch; a one-line CMake patch removes it <span class="label-ev">published</span>. AliceVision's CUDA images (MPL-2.0) and NVIDIA's commercial stereo weights are licence-clean GPU stereo as well (report 20 §6).</div>
+<h2>14.3 Commercial packages: excellent, but their normal licences forbid our use</h2>
+<p>The commercial tools are the best-known in photogrammetry, and several are free or cheap. But <b>every desktop tool's normal licence forbids running it as a "service bureau", "SaaS" or "hosted" backend for other people's photos, including the free tiers</b> <span class="label-ev">published</span>. Memory Room processes invited people's photos on a server, which is exactly that.</p>
+<table class="alt">
+<tr><th>Product</th><th>How it runs</th><th>The catch</th><th>Verdict</th></tr>
+<tr><td>Epic RealityScan (formerly RealityCapture)</td><td>Windows desktop; since 2.1, a command-line Linux build inside Wine, with Docker documented as "nearly production-ready". Can import cameras from COLMAP</td><td>Free under $1M revenue, but EULA §1.2(d) bans SaaS, hosted and service-bureau use. On Linux it needs a virtual display, an Epic login inside the container, and has a known texture bug</td><td><b>Prototype only</b>: you comparing it on your own photos. A service would need a custom licence from Epic</td></tr>
+<tr><td>Agisoft Metashape Professional</td><td>Linux, headless, a Python module, network processing</td><td>A hosted service needs its Service Provider Licence: at least $155.90 a month on a one-year term (about $1,871 a year), or $6,736 a year per machine</td><td>Usable later, with that licence: the clearest commercial route, but far over budget</td></tr>
+<tr><td>Pix4D (Matic, Mapper, Cloud; Engine SDK)</td><td>Drone-survey software; the Engine is a server SDK</td><td>The desktop and cloud EULAs bar third-party use; Engine pricing is by quote, with prepaid usage</td><td>Not for us: built for drone mapping</td></tr>
+<tr><td>3DF Zephyr / FlowEngine SDK</td><td>Zephyr: Windows desktop. FlowEngine: a C++ library for Windows and Linux, with an explicit server and cloud licence</td><td>Zephyr's free edition is 50 photos, personal use. FlowEngine's server licence is negotiated; its internal-server tier starts at €8,500 a year</td><td>Usable later with a licence; too costly now</td></tr>
+<tr><td>Bentley iTwin Capture Modeler / Engine</td><td>Windows engine; iTwin cloud APIs</td><td>The engine starts at $4,000; the APIs cost $199 a month plus credits, and the free tier is non-commercial</td><td>Too costly now</td></tr>
+<tr><td>Apple Object Capture</td><td>macOS and iOS only, on Apple hardware</td><td>Your users have Android phones; macOS's licence bars service-bureau use</td><td><b>Not usable</b></td></tr>
+</table>
+
+<h2>14.4 Cloud photogrammetry APIs: usable now, with a privacy cost</h2>
+<table class="alt">
+<tr><th>Service</th><th>What you get</th><th>Price</th><th>Privacy and risk</th></tr>
+<tr><td>KIRI Engine API</td><td>Upload 20–300 photos, get a textured mesh (OBJ, GLB, USDZ…), with automatic object masking. Terms allow integration into your own product; you own the output</td><td>$1 per model; minimum top-up 500 credits ($500); 10 free credits to test. Pricing still marked "testing stage"</td><td>A Hong Kong company; server location undisclosed. Inputs deleted after the job, outputs after 3 days; no training on your data</td></tr>
+<tr><td>Autodesk Reality Capture API</td><td>Cloud photogrammetry to textured meshes, up to 300 hand-held photos a job</td><td>1 Flex token per 50 photos, about $3 a token: roughly $3–6 per object (the minimum purchase is <span class="label-ev">unverified</span>)</td><td>US only; data kept up to 30 days unless deleted. Barely changed since 2022, so check it's still live</td></tr>
+<tr><td>Polycam Reconstruction API</td><td>Enterprise API, prepaid credits</td><td>Price from sales</td><td>Its standard terms give Polycam a broad licence to your content; an enterprise contract would need to narrow that</td></tr>
+<tr><td>Luma AI, Sketchfab, NVIDIA</td><td>—</td><td>—</td><td>Luma dropped its capture API; Sketchfab hosts models; NVIDIA offers single-image generation, not photogrammetry</td></tr>
+</table>
+<div class="box warn"><span class="label">Before any photo leaves our servers</span>Sending invited people's home photos to a company in Hong Kong or the US is a privacy change: they'd need to be told and to agree. Cloud APIs also bring lock-in (Luma dropped its API; Polycam can suspend access "for any or no reason"). Keeping our own camera solve and the glTF format means a backend can be swapped.</div>
+
+<h2>14.5 Two patent questions, updated 3 Dec</h2>
+<ul>
+<li><b>The texturing patent warning is likely resolved.</b> The warning in mvs-texturing's forks concerned an old optional build (<code>-DRESEARCH=ON</code>) that linked a patented graph-cut library. Upstream dropped that build and uses a BSD-3 replacement. The patent behind it, US 6,744,923, is listed by Google Patents as expired in March 2022 <span class="label-ev">published</span>. Our reading that this ends the concern is an <span class="label-ev">inference</span>. This corrects Parts 6 and 11, which called it unresolved.</li>
+<li><b>A newer risk: Adobe's PatchMatch patent</b>, US 8,285,055, is listed as active until about April 2031, and its main claims cover patch matching in general <span class="label-ev">published</span>. That may touch PatchMatch <i>stereo</i> (COLMAP, OpenMVS, ACMMP) as well as patch-copying fills (Part 7). AliceVision's semi-global matching is a different method. Whether the patent actually covers stereo is a question for a lawyer, not for us.</li>
+</ul>
+
+<div class="box fix"><span class="label">Corrected 4 Dec (reports 17–22)</span><b>PatchMatch's “main claims”</b>: narrower than this says; see Part&nbsp;11, 11.4 (report 22 §5).</div>
+<h2>14.6 What this means for Memory Room</h2>
+<ol>
+<li><b>Keep building our own pipeline from clean parts:</b> pycolmap for cameras (as now); for things, COLMAP's dense stereo from our own clean build, PoissonRecon and Open3D, then texrecon, COLMAP's texturer or our own.</li>
+<li><b>Use the others as yardsticks, not backends.</b> In step 4, run the jar through:
+<ul>
+<li>our chain;</li>
+<li>AliceVision, an independent open pipeline;</li>
+<li>KIRI's 10 free credits, using <i>your</i> photos only;</li>
+<li>optionally RealityScan on your own laptop.</li>
+</ul>
+Put them side by side on the comparison page. That tells us how far our chain is from the best available, honestly and cheaply.</li>
+<li><b>Revisit only if our chain falls clearly short:</b> a cloud API with users' consent, or a server licence, once there's revenue to pay for it.</li>
+</ol>
+
+<div class="box idea"><span class="label">Still open</span>A clean CUDA build of COLMAP, and its upkeep (C1). The PatchMatch patent's reach (E1). Whether Autodesk's API is still live. AliceVision on Modal. Thin, shiny and plain objects (C2, C5).</div>
+
+<div class="box brief"><span class="label">Changed 5 Dec (product brief)</span>You allowed existing software inside the pipeline (5 Dec), under the licence rules above. The brief adds one limit: the person never uses a second app. So scanning things in another product and importing them is against the brief; open tools that run on our servers are the main source (Part&nbsp;P, P.8).</div>
+<div class="box check"><span class="label">Check yourself</span><ol>
+<li>Name the five stages every photogrammetry package runs, and which of them Memory Room already does itself.</li>
+<li>Why can't we use RealityScan for invited users, even though it's free under $1M revenue?</li>
+<li>Why is the official <code>pycolmap-cuda12</code> wheel a problem when COLMAP itself is BSD-3?</li>
+<li>What would change for users' privacy if things were reconstructed by KIRI's API?</li>
+</ol></div>

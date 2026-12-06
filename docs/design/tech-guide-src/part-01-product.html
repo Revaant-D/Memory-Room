@@ -1,0 +1,59 @@
+<h1 id="part0">Part 0 · The product and the pipeline on one page</h1>
+<p class="chapter-intro">What we're building, why it has to look real, and the one principle that decides which tool goes where.</p>
+
+<h2>What we're building</h2>
+<p>You photograph a room once. From those photos the system builds the room's <b>shell</b>: walls, floor and ceiling, the doors and windows in them, and the big furniture (bed, desk, dresser, wardrobe). Each is shaped accurately and painted with your own photos. Everything small is taken out of that first build. Then, over time, you add your <b>things</b>: you photograph an object up close for a few minutes, it becomes a detailed 3D object, and it goes back to its real spot, or you pick it up and place it yourself and it settles with gravity. Your memories are pinned where they were taken.</p>
+
+<div class="box brief"><span class="label">Changed 5 Dec (product brief)</span>Since 5 December a <b>product brief</b> sits above this description (Part&nbsp;P). The person gives <b>photos and videos</b>; close-ups of things are asked for <b>in the same visit</b>, while the shell is built (the guided capture loop, P.3), not only over time; memories are <b>integrated</b> into the room, not just pinned (P.5); and comparing <b>versions</b> is part of the core (P.7). The person is never asked to edit, only for more capture.</div>
+<h2>Why it has to look real, and what went wrong last time</h2>
+<p>The product is about memory, and people recognise their room by how it looks. The 30&nbsp;November poster preview (right) was a one-evening hack, and it shows what happens when the shapes are wrong:</p>
+<div class="pair">
+  <figure><img class="photo" src="img:real-photo-70.jpg"><figcaption>Your photo 70.</figcaption></figure>
+  <figure><img class="photo" src="img:poster-inside.jpg"><figcaption>The poster preview, inside view (30 Nov). The walls, the neon strip and the mountain poster look real, because a wall really is flat. The desk, dresser and bed smear, the chair is a ghost on the floor, and the bed's sides are missing.</figcaption></figure>
+</div>
+<div class="box why"><span class="label">Why</span>A photo painted onto a shape looks real from every angle <b>if the shape underneath is right</b>. The poster's walls were right. Its furniture was shaped from depth that MapAnything guessed separately for each photo, and those guesses disagree by several centimetres, so the photos slid across the wrong shapes. Part&nbsp;3 shows that disagreement on your own walls. The whole design follows from this: <b>get the shape right with geometry, then paint it with the photos.</b></div>
+
+<h2>The pipeline</h2>
+<figure>
+<svg viewBox="0 0 640 300" width="100%" xmlns="http://www.w3.org/2000/svg">
+  <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#555"/></marker></defs>
+  <style>.b{fill:#f3f5f8;stroke:#9aa3af;rx:6}.t{font-size:10.5px;fill:#1d1f23}.s{font-size:8.5px;fill:#555b66}.h{font-size:11px;font-weight:700;fill:#2457a6}.l{stroke:#555;stroke-width:1.2;marker-end:url(#ar);fill:none}</style>
+  <text x="8" y="16" class="h">The room capture (once)</text>
+  <rect class="b" x="8" y="26" width="92" height="58"/><text x="16" y="44" class="t">~70 photos</text><text x="16" y="58" class="s">phone, 1× lens,</text><text x="16" y="70" class="s">upright, stills</text>
+  <rect class="b" x="118" y="26" width="104" height="58"/><text x="126" y="44" class="t">Cameras</text><text x="126" y="58" class="s">features, matching,</text><text x="126" y="70" class="s">bundle adjustment</text><text x="126" y="80" class="s">Part 3 · BUILT</text>
+  <rect class="b" x="240" y="26" width="100" height="58"/><text x="248" y="44" class="t">Shell</text><text x="248" y="58" class="s">walls, floor, ceiling,</text><text x="248" y="70" class="s">openings · Part 4</text>
+  <rect class="b" x="358" y="26" width="104" height="58"/><text x="366" y="44" class="t">Big furniture</text><text x="366" y="58" class="s">masks + triangulated</text><text x="366" y="70" class="s">corners + templates</text><text x="366" y="80" class="s">Part 5</text>
+  <rect class="b" x="480" y="26" width="152" height="58"/><text x="488" y="44" class="t">Remove the rest, then paint</text><text x="488" y="58" class="s">recover what's behind from</text><text x="488" y="70" class="s">other photos; fill the rest,</text><text x="488" y="80" class="s">labelled · Parts 6–7</text>
+  <path class="l" d="M100,55 H116"/><path class="l" d="M222,55 H238"/><path class="l" d="M340,55 H356"/><path class="l" d="M462,55 H478"/>
+  <text x="8" y="126" class="h">Things (over time)</text>
+  <rect class="b" x="8" y="136" width="92" height="58"/><text x="16" y="154" class="t">30–60 close</text><text x="16" y="166" class="t">photos of one</text><text x="16" y="178" class="t">object</text>
+  <rect class="b" x="118" y="136" width="104" height="58"/><text x="126" y="154" class="t">Into the room</text><text x="126" y="168" class="s">same cameras and scale</text><text x="126" y="180" class="s">as the room · Part 8</text>
+  <rect class="b" x="240" y="136" width="100" height="58"/><text x="248" y="154" class="t">Shape</text><text x="248" y="168" class="s">stereo, outline carving,</text><text x="248" y="180" class="s">spun outlines</text>
+  <rect class="b" x="358" y="136" width="104" height="58"/><text x="366" y="154" class="t">Paint</text><text x="366" y="168" class="s">from the sharpest</text><text x="366" y="180" class="s">close-ups</text>
+  <rect class="b" x="480" y="136" width="152" height="58"/><text x="488" y="154" class="t">Place</text><text x="488" y="168" class="s">its real spot by default, or</text><text x="488" y="180" class="s">by hand with gravity · Part 9</text>
+  <path class="l" d="M100,165 H116"/><path class="l" d="M222,165 H238"/><path class="l" d="M340,165 H356"/><path class="l" d="M462,165 H478"/>
+  <rect x="8" y="222" width="624" height="66" fill="#fff" stroke="#c9ced6" rx="6"/>
+  <text x="18" y="242" class="h">One room, viewed in the browser (three.js), on a phone</text>
+  <text x="18" y="260" class="s">The shell and big furniture from the room capture · the things placed in it · memory photos pinned where they were taken</text>
+  <text x="18" y="276" class="s">Every surface remembers where its colour came from: seen in a photo, recovered from another photo, filled, or void</text>
+  <path class="l" d="M632,62 H637 V221"/><path class="l" d="M556,194 V220"/>
+</svg>
+<figcaption>The pipeline. Only the cameras (stage 1) are built so far; everything else is designed. Each box is a part of this guide.</figcaption>
+</figure>
+
+<div class="box brief"><span class="label">Changed 5 Dec (product brief)</span>The pipeline above gains a <b>quick pass</b> between the room capture and the cameras: rough cameras and outlines within minutes, to find the things seen poorly and ask for their close-ups while the person is still in the room (Part&nbsp;P, P.3). The room capture may be photos or video (P.6).</div>
+<h2>The one principle: learned models propose, geometry measures</h2>
+<p>Two families of tool appear throughout the pipeline, and knowing which is which explains most of our choices.</p>
+<table>
+<tr><th></th><th>Classical geometry</th><th>Learned models (neural networks)</th></tr>
+<tr><td><b>What it is</b></td><td>Exact mathematics of how cameras see: projection, triangulation, least squares</td><td>A function with millions of numbers, tuned on huge collections of images to produce good guesses</td></tr>
+<tr><td><b>Strength</b></td><td>Its answers can be checked: it reports how far each measurement is off, in pixels</td><td>Works where geometry has nothing to hold on to: plain walls, one photo, recognising "a bed"</td></tr>
+<tr><td><b>Weakness</b></td><td>Needs good inputs and a good starting guess; plain surfaces give it nothing</td><td>Can be confidently wrong, and its stated confidence understates its errors (by at least 2.4× in a 2026 audit of seven 3D models <span class="label-ev">published</span>)</td></tr>
+<tr><td><b>In our pipeline</b></td><td>Bundle adjustment, triangulation, plane fitting, template fitting, projection painting</td><td>MapAnything (a first guess at the cameras), ALIKED and LightGlue (finding and matching points), SAM&nbsp;3 (outlining things)</td></tr>
+</table>
+<div class="box why"><span class="label">Why</span>Our rule is to let learned models <i>propose</i> and geometry <i>measure</i>. MapAnything proposes cameras, and bundle adjustment corrects them against the photos. SAM&nbsp;3 proposes which pixels are the dresser, and triangulation measures where its corners are. When a learned model's output goes straight into the final room without a geometric check, its errors go with it. That is exactly what happened to the poster's furniture.</div>
+
+<div class="box idea"><span class="label">See also Part 16</span>The 3D on its own isn't unique: many apps make 3D rooms. What no product offers is <b>your photos placed where they were taken in your real room</b>, keepsakes with their stories, the room kept over time, and an honest record. Part 16 sets out the evidence and proposes building those features first.</div>
+
+<h2>What is built and what is designed</h2>
+<p>Built and run on your photos (28–30 Nov): stage&nbsp;1, the cameras, which is Part&nbsp;3 of this guide. Designed (3 Dec), not yet built: everything after it. The design is <code>docs/design/2026-12-03-shell-and-things.md</code>, and the open research questions are in its research agenda.</p>

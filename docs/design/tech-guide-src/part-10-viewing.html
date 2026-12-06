@@ -1,0 +1,80 @@
+<h1 id="part9">Part 9 · Placing and viewing: the room in a phone's browser</h1>
+<p class="chapter-intro">The room is seen in a web page, on a phone. This part explains how a browser draws 3D, the file formats that carry the room, how the phone's limits shape the budget, and how placing a thing with gravity works: the physics, collision shapes, snapping to the real spot, and the shadow that makes it look set down.</p>
+
+<h2>9.1 How a browser draws 3D</h2>
+<p>A browser draws 3D through <b>WebGL2</b>, a standard way for a web page to use the phone's graphics chip (GPU). The GPU runs the pinhole camera of Part&nbsp;1 at enormous speed, in a fixed sequence (the "pipeline"):</p>
+<ol>
+<li><b>Vertex stage:</b> a small program (a vertex shader) moves each vertex into the virtual camera's view and projects it: equations 1.4 and 1.1, written as 4 × 4 matrices.</li>
+<li><b>Rasterisation:</b> each projected triangle is filled in, pixel by pixel.</li>
+<li><b>Fragment stage:</b> a second program (a fragment shader) colours each pixel, here by looking up the texture at that point's UV coordinates.</li>
+<li><b>Depth test:</b> a pixel is kept only if it's nearer than whatever was already drawn there (the depth buffer, Part&nbsp;1, section&nbsp;1.7).</li>
+</ol>
+<div class="box math"><span class="label">The maths: from K to a projection matrix</span>
+<p>The GPU wants every visible point mapped into a cube from −1 to 1 on each axis, so it adds two things to equation 1.2: a <b>near</b> and a <b>far</b> plane (<span class="m">n</span>, <span class="m">f<sub>z</sub></span>) bounding what's drawn, and a rescaling from pixels to that cube. For a camera like yours, with focal length <span class="m">f</span> on an image of width <span class="m">W</span> and height <span class="m">H</span> (centre in the middle), the matrix three.js builds amounts to</p>
+<div class="eq"><span class="mat"><span><span><span class="frac"><span>2<span class="m">f</span></span><span><span class="m">W</span></span></span></span><span>0</span><span>0</span><span>0</span></span><span><span>0</span><span><span class="frac"><span>2<span class="m">f</span></span><span><span class="m">H</span></span></span></span><span>0</span><span>0</span></span><span><span>0</span><span>0</span><span><span class="frac"><span>−(<span class="m">f<sub>z</sub></span> + <span class="m">n</span>)</span><span><span class="m">f<sub>z</sub></span> − <span class="m">n</span></span></span></span><span><span class="frac"><span>−2<span class="m">f<sub>z</sub>n</span></span><span><span class="m">f<sub>z</sub></span> − <span class="m">n</span></span></span></span></span><span><span>0</span><span>0</span><span>−1</span><span>0</span></span></span><span class="n">(9.1)</span></div>
+<p>(OpenGL's camera looks down −<span class="m">z</span> with <span class="m">y</span> up, the opposite of our code's convention, hence the signs.) The first two rows are equation 1.1 rescaled; the third maps depth into the cube for the depth test; the last row's −1 copies depth into the "divide by <span class="m">Z</span>". This is why a memory photo can be shown from exactly where it was taken: set the virtual camera to that photo's <span class="m">R</span>, <span class="m">C</span> and <span class="m">f</span>, and the room lines up behind it.</p>
+</div>
+
+<h2>9.2 three.js</h2>
+<div class="card"><div class="head"><b>three.js</b><span class="what">a 3D library for the web</span></div><div class="body"><dl>
+<dt>Job</dt><dd>Hold the room (shell, furniture, things, pins) as a scene, load it from files, and draw it through WebGL2 every frame as you move.</dd>
+<dt>How</dt><dd>A scene graph of meshes, materials, lights and cameras; loaders for glTF and compressed textures; controls for moving through the room.</dd>
+<dt>Why this</dt><dd>The most widely used web 3D library, with a large ecosystem; the first-draft app's Dollhouse viewer already uses it; MIT licence.</dd>
+<dt>Instead</dt><dd>Babylon.js (Apache-2.0, a fuller game engine); PlayCanvas (MIT, an editor-centred engine); Unity's web export (a heavier download, proprietary engine); a native app (later, if ever).</dd>
+<dt>Limits</dt><dd>WebGL2 only on your phone, so performance must be measured there.</dd>
+<dt>Licence</dt><dd>MIT <span class="label-ev">published</span>.</dd>
+<dt>Status</dt><dd><span class="tag t-built">BUILT</span> in the first-draft app (points and pins); <span class="tag t-designed">DESIGNED</span> for meshes (step 5).</dd>
+</dl></div></div>
+
+<h2>9.3 The files: glTF and compressed textures</h2>
+<ul>
+<li><b>glTF 2.0</b> is the open standard for 3D scenes (Khronos), often called "the JPEG of 3D": meshes, materials, textures and the scene tree in one file, loadable by three.js and every major tool. Each shell part and each thing is its own node, so things can move independently. Our labels (seen, recovered, filled) and ids travel in its "extras" fields or a side file.</li>
+<li><b>KTX2 with Basis Universal</b> (Apache-2.0) compresses textures into a form the GPU can use <i>without</i> unpacking. A JPEG must be expanded to raw pixels in GPU memory; a KTX2 texture stays compressed there.</li>
+<li><b>meshopt or Draco</b> compress the geometry for download.</li>
+</ul>
+<div class="box math"><span class="label">The arithmetic: why compressed textures matter on a phone</span>
+<p>A 3 × 2.5&nbsp;m wall at 2&nbsp;mm per texel is 1500 × 1250 texels (Part&nbsp;6). As raw colour plus transparency, 4 bytes a texel, that's 7.5&nbsp;MB of GPU memory, about 10&nbsp;MB with the smaller copies the GPU keeps for distant viewing (mipmaps add a third). Basis's higher-quality mode uses 1 byte a texel: about 2.5&nbsp;MB <span class="label-ev">estimate</span>. Across a room of walls, furniture and dozens of things, that factor of four decides whether the phone copes.</p>
+</div>
+
+<div class="box fix"><span class="label">Corrected 4 Dec (reports 17–22)</span><ul><li><b>KTX2's “factor of four”</b> holds only if the phone's WebGL2 offers ASTC or ETC2; otherwise three.js falls back to uncompressed textures <span class="label-ev">published</span> (<code>KTX2Loader.js</code>). Download size is a separate question (report 21, D2).</li><li><b>Labels “in its extras fields”</b>: per-texel labels can't go there (it's JSON, and a wall has about 1.9&nbsp;million texels). <code>extras</code> carries the id, group and a pointer; the labels are a side file, and the phone gets outlines (report 21, D3).</li></ul></div>
+<h2>9.4 Your phone</h2>
+<p>Your Galaxy S25 FE's graphics chip (Samsung's Xclipse) has no WebGPU in Chrome, so everything runs on WebGL2. A Chrome drawing bug was also reported on this exact model (report 14 §6). For meshes, the usual limit is <b>fill rate</b>, the number of pixels drawn per frame, and texture memory, rather than triangle count. The design's step 7 measures load time, frame rate and memory on the phone itself, in Chrome and Samsung Internet.</p>
+
+<h2>9.5 Placing with gravity</h2>
+<div class="card"><div class="head"><b>Rapier</b><span class="what">a physics engine, compiled to WebAssembly</span></div><div class="body"><dl>
+<dt>Job</dt><dd>When you let go of a thing, drop it onto the surface below and let it settle, without passing through furniture or walls.</dd>
+<dt>How</dt><dd>Each frame: apply gravity to moving bodies, detect contacts between collision shapes, and push bodies apart with impulses so they rest instead of sinking.</dd>
+<dt>Why this</dt><dd>Fast, written in Rust and compiled to WebAssembly for the browser, widely used with three.js; a separate build offers cross-platform determinism if ever needed.</dd>
+<dt>Instead</dt><dd>cannon-es (MIT, simpler, slower); Ammo.js (a port of the Bullet engine); Jolt (MIT, a strong newer engine); or no physics engine, just "drop straight down until touching" (simplest).</dd>
+<dt>Limits</dt><dd>Only as good as the collision shapes; tumbling, stacking and thin objects need care.</dd>
+<dt>Licence</dt><dd>Apache-2.0, per Rapier's own documentation <span class="label-ev">published</span>.</dd>
+<dt>Status</dt><dd><span class="tag t-designed">DESIGNED</span>: step 5.</dd>
+</dl></div></div>
+<div class="box math"><span class="label">The maths: one physics step</span>
+<p>For a body with velocity <span class="m">v</span> and position <span class="m">x</span>, a time step Δ<span class="m">t</span> (1/60&nbsp;s) of gravity <span class="m">g</span> is integrated as</p>
+<div class="eq"><span class="m">v</span> ← <span class="m">v</span> + <span class="m">g</span> Δ<span class="m">t</span>,&nbsp;&nbsp;&nbsp; <span class="m">x</span> ← <span class="m">x</span> + <span class="m">v</span> Δ<span class="m">t</span><span class="n">(9.2)</span></div>
+<p>(updating velocity first, "semi-implicit Euler", which keeps resting bodies stable). Then contacts: a cheap first pass compares bounding boxes to find pairs that might touch, and an exact pass on the convex shapes finds the touching points and how deep they overlap. For each contact, an impulse along the contact normal removes the velocity pushing into the surface, so the body comes to rest. Bodies that stop moving are put to "sleep", costing nothing until touched.</p>
+</div>
+<p><b>Collision shapes.</b> Physics doesn't use the detailed mesh, which would be far too slow. A thing gets a simple <b>convex hull</b>: the shape a rubber band would make stretched round it. A cup's handle or a bag's strap would make that too fat, so concave things are split into a few convex pieces (convex decomposition: CoACD, believed MIT; V-HACD, believed BSD). The shell and big furniture are fixed (static) boxes and planes.</p>
+<div class="box why"><span class="label">Why a "constrained drop", not full physics</span>The measured room's anti-goal "full physics" stands. Things move only when you move them. Dropped, they fall straight down, settle and stop; you turn them about the vertical axis by hand. Nothing tumbles across the room, gets knocked over or falls through a gap. That keeps the room calm, predictable, and cheap on a phone (report 09 §B).</div>
+
+<div class="box fix"><span class="label">Corrected 4 Dec (reports 17–22)</span><b>A drop solver, not a physics engine</b> (recommended, report 21, D1). A rigid-body engine is full physics, which the design rules out, and a body locked against rotation hangs on a desk edge <span class="label-ev">inference</span>. Rapier adds 1.17–1.65&nbsp;MB compressed, against 64&nbsp;KB for three-mesh-bvh <span class="label-ev">measured</span>. The proposal: drop the thing on three-mesh-bvh until it touches, settle it into one of its stable resting poses (trimesh), no engine. Surfaces use their real meshes, so no convex pieces (CoACD) are needed. Equation&nbsp;9.2 can stay as the fall's animation; in an engine, rest comes mainly from the contact solver and sleeping, not the update order <span class="label-ev">inference</span>.</div>
+<div class="box brief"><span class="label">Changed 5 Dec (product brief)</span>Under the brief, placing by hand is not needed for the result: every captured thing goes to its real spot automatically (9.6). Picking things up and dropping them stays a <b>feature</b> the person may use, alongside later editing features (PB2). S2's "placing by hand is the main motion" is worth revisiting.</div>
+<h2>9.6 Back to its real spot, and the shadow that makes it look set down</h2>
+<p>A thing captured where it stood already has its real position in room coordinates (Part&nbsp;8, section&nbsp;8.2), so it appears there with no physics at all. Moving it by hand uses the drop above.</p>
+<p>A placed thing needs a <b>contact shadow</b>. The room's paint is baked light (Part&nbsp;6, section&nbsp;6.7), which includes no shadow for a thing placed afterwards, and without one the thing seems to float. The viewer draws a soft darkening under and around it: a blurred footprint, or ambient occlusion computed for its shape. Matching the thing's brightness to the room's paint is research area B4.</p>
+
+<div class="box fix"><span class="label">Corrected 4 Dec (reports 17–22)</span><b>The contact shadow</b>: screen-space ambient occlusion would darken the photographed room twice. Use a baked quad under the footprint, its darkness fitted to the room, its opacity calibrated for sRGB blending (report 19 §5). <b>Matching brightness</b> must be per colour channel: white balance moved 1.56× within one session <span class="label-ev">measured</span>.</div>
+<h2>9.7 Memories</h2>
+<p>Memory photos are pinned where they were taken. A pin holds a camera (<span class="m">R</span>, <span class="m">C</span>, <span class="m">f</span>), so tapping it can fly the virtual camera to that exact view (equation 9.1), with the photo laid over the room it came from. A pin can also sit on a thing, so it moves with the thing. Placing old photos automatically is the measured room's stage 7, unchanged in intent.</p>
+
+<div class="box idea"><span class="label">Still open</span><b>D1:</b> the placing stack on a phone: engine, collision shapes, touch controls, frame-rate cost. <b>D2:</b> per-room and per-thing budgets, and export settings. <b>D3:</b> the room's data model: shell, things, labels, placements, versions.</div>
+
+<div class="box fix"><span class="label">Corrected 4 Dec (reports 17–22)</span><b>Memories</b>: <code>register_photos</code> as built can't place a photo from another camera: it keeps the room's focal length and distortion, accepts 12&nbsp;px errors and 30 inliers, and checks nothing else <span class="label-ev">measured</span>. A new <code>place_memory</code> is needed; report 21 gives a recipe from tools already installed (F5).</div>
+<div class="box brief"><span class="label">Changed 5 Dec (product brief)</span>Memories are the core of the product, and must be <b>integrated</b> into the room, not standalone pins (Part&nbsp;P, P.5). The person never places a photo by hand as the normal route, so 16.6's "tap where you stood" fallback is out. What to do with photos that can't be placed, how to show people in photos and how to place and play <b>videos</b> are research RB1. Comparing versions (P.7) is researched with them.</div>
+<div class="box check"><span class="label">Check yourself</span><ol>
+<li>Which two rows of equation 9.1 are equation 1.1 in disguise, and what do the other two add?</li>
+<li>Why does a KTX2 texture use less GPU memory than the same JPEG?</li>
+<li>Why does physics use a convex hull instead of the detailed mesh, and when isn't one hull enough?</li>
+<li>Why does a placed thing need a drawn shadow, when the room's furniture doesn't?</li>
+</ol></div>

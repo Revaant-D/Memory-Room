@@ -1,0 +1,138 @@
+<h1 id="part1">Part 1 · Foundations</h1>
+<p class="chapter-intro">The handful of ideas every later part rests on: what a photo is, how a camera turns the world into one, why a pixel is a ray, how two rays give a point, why photos don't know metres, what a mesh is, and the one piece of maths behind almost every step: least squares.</p>
+
+<h2>1.1 What a photo really is</h2>
+<p>A photo is a grid of numbers. Your prepared photos are 1536 pixels wide and 2048 tall: about 3.1 million pixels. Each pixel holds three numbers from 0 to 255, for how much red, green and blue light reached that spot on the sensor.</p>
+<figure><img src="img:what-a-photo-is.png" style="width:100%"><figcaption>Photo 61, a crop of it, and 16 × 16 of its pixels enlarged until each is a visible square, with three of them labelled by their R, G, B values. The bright row is the dresser's metal edge.</figcaption></figure>
+<p>Two things about phone photos matter later:</p>
+<ul>
+<li><b>The phone has already processed them.</b> Before you see a photo, the phone fills in colours between sensor sites (each site sees only one colour), merges several exposures, sharpens, reduces noise, and compresses to JPEG. That's why two photos of the same wall can differ in brightness and colour. Part&nbsp;6 corrects for this when painting.</li>
+<li><b>The file records the lens.</b> The photo's EXIF data (information stored in the file beside the pixels) says it was taken at a focal length equivalent to 23&nbsp;mm. That number is our first guess at the camera's zoom, as section&nbsp;1.2 shows.</li>
+</ul>
+
+<h2>1.2 The pinhole camera: how the world becomes a photo</h2>
+<p>Every geometric step in this project uses the same model of a camera: the <b>pinhole camera</b>. Light from a point in the room travels in a straight line through a single point, the camera centre, and lands on the image plane. A real phone has a lens, not a pinhole, but a good lens behaves almost exactly like one (section&nbsp;1.4 covers the "almost").</p>
+<figure>
+<svg viewBox="0 0 620 230" width="94%" xmlns="http://www.w3.org/2000/svg">
+  <defs><marker id="a1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#333"/></marker></defs>
+  <line x1="40" y1="150" x2="600" y2="150" stroke="#999" stroke-dasharray="4 3"/>
+  <text x="565" y="166" font-size="10" fill="#555">Z (depth)</text>
+  <circle cx="90" cy="150" r="5" fill="#2457a6"/><text x="56" y="176" font-size="10" fill="#2457a6">camera centre</text>
+  <line x1="190" y1="40" x2="190" y2="210" stroke="#2457a6" stroke-width="2"/>
+  <text x="168" y="30" font-size="10" fill="#2457a6">image plane</text>
+  <line x1="90" y1="150" x2="530" y2="60" stroke="#c0392b" stroke-width="1.6"/>
+  <circle cx="530" cy="60" r="6" fill="#c0392b"/><text x="540" y="56" font-size="10.5" fill="#c0392b">point in the room (X, Y, Z)</text>
+  <circle cx="190" cy="129.5" r="4" fill="#c0392b"/><text x="198" y="122" font-size="10" fill="#c0392b">where it lands: x</text>
+  <line x1="530" y1="60" x2="530" y2="150" stroke="#c0392b" stroke-dasharray="3 3"/>
+  <text x="536" y="108" font-size="10" fill="#c0392b">X</text>
+  <line x1="90" y1="196" x2="190" y2="196" stroke="#333" marker-end="url(#a1)"/><text x="122" y="211" font-size="10">f</text>
+  <line x1="90" y1="222" x2="530" y2="222" stroke="#333" marker-end="url(#a1)"/><text x="300" y="218" font-size="10">Z</text>
+  <text x="250" y="70" font-size="10" fill="#333">similar triangles:  x / f = X / Z</text>
+</svg>
+<figcaption>The pinhole camera, seen from the side. The point's ray passes through the camera centre and crosses the image plane at a distance f (the focal length) from it. Similar triangles give the projection formula.</figcaption>
+</figure>
+<div class="box math"><span class="label">The maths: projection</span>
+<p>Put the camera centre at the origin, looking along Z, with X to the right and Y down (the convention our code uses). A point at <span class="m">(X, Y, Z)</span> lands at pixel</p>
+<div class="eq"><span class="m">u</span> = <span class="m">f</span> <span class="frac"><span class="m">X</span><span class="m">Z</span></span> + <span class="m">c<sub>x</sub></span>,&nbsp;&nbsp;&nbsp;&nbsp; <span class="m">v</span> = <span class="m">f</span> <span class="frac"><span class="m">Y</span><span class="m">Z</span></span> + <span class="m">c<sub>y</sub></span><span class="n">(1.1)</span></div>
+<p>Here <span class="m">f</span> is the focal length <i>in pixels</i>, and <span class="m">(c<sub>x</sub>, c<sub>y</sub>)</span> is the principal point, where the optical axis meets the image (about the image's centre: 768, 1024 for your photos). Dividing by <span class="m">Z</span> is what makes far things small. Written with a matrix, the <b>intrinsic matrix</b> <span class="m">K</span>:</p>
+<div class="eq"><span class="m">λ</span> <span class="mat"><span><span class="m">u</span></span><span><span class="m">v</span></span><span><span>1</span></span></span> = <span class="mat"><span><span class="m">f</span><span>0</span><span class="m">c<sub>x</sub></span></span><span><span>0</span><span class="m">f</span><span class="m">c<sub>y</sub></span></span><span><span>0</span><span>0</span><span>1</span></span></span> <span class="mat"><span><span class="m">X</span></span><span><span class="m">Y</span></span><span><span class="m">Z</span></span></span>,&nbsp;&nbsp; <span class="m">λ = Z</span><span class="n">(1.2)</span></div>
+<p><b>Worked example on your camera.</b> Stage&nbsp;1 found <span class="m">f</span> = 1422.5&nbsp;px <span class="label-ev">measured</span>. A point 2&nbsp;m in front of the camera and 0.5&nbsp;m to the right lands at <span class="m">u</span> = 1422.5 × 0.5/2 + 768 = 1123.6, about a quarter of the way in from the right edge.</p>
+<p><b>Field of view.</b> The edge of the image is 768&nbsp;px from the centre, so the half-angle is arctan(768/1422.5) = 28.4°. Your photos see 56.7° across and 71.5° up and down <span class="label-ev">measured</span>.</p>
+</div>
+<div class="box math"><span class="label">The maths: from "23 mm" to pixels</span>
+<p>Phones report a "35&nbsp;mm-equivalent" focal length: the focal length a full-frame camera (a 36 × 24&nbsp;mm sensor, 43.27&nbsp;mm across the diagonal) would need for the same view. Matching diagonals:</p>
+<div class="eq"><span class="m">f</span><sub>px</sub> = <span class="m">f</span><sub>eq</sub> × <span class="frac"><span>image diagonal in pixels</span><span>43.27 mm</span></span> = 23 × <span class="frac"><span>2560</span><span>43.27</span></span> = 1360.8 px<span class="n">(1.3)</span></div>
+<p>That is exactly the starting value stage&nbsp;1 used (1360.76&nbsp;px) <span class="label-ev">measured</span>. The camera solve then corrected it to 1422.5&nbsp;px, which corresponds to 24.0&nbsp;mm. The phone's "23&nbsp;mm" is a rounded label, and a 4.5% error in focal length would distort every distance in the room. That's why the solve refines it rather than trusting the file.</p>
+</div>
+
+<h2>1.3 Where the camera is: position and rotation</h2>
+<p>Equation 1.1 assumes the camera sits at the origin looking along Z. In the room, each of the 71 cameras is somewhere else and faces another way. Each needs six numbers: three for its position <span class="m">C</span>, and three for its rotation <span class="m">R</span>. These are its <b>extrinsics</b>. To project a room point, first move it into that camera's own frame, then apply equation&nbsp;1.1:</p>
+<div class="eq"><span class="m">X</span><sub>cam</sub> = <span class="m">R</span> ( <span class="m">X</span><sub>room</sub> − <span class="m">C</span> )<span class="n">(1.4)</span></div>
+<p>Our records store each camera as a 4 × 4 "camera-to-world" matrix, which holds the same <span class="m">R</span> and <span class="m">C</span> the other way round. So "finding the cameras" (Part&nbsp;3) means finding 71 × 6 = 426 numbers, plus the shared focal length and the lens distortion of section&nbsp;1.4.</p>
+
+<h2>1.4 Lens distortion: why straight lines bend</h2>
+<p>A real lens bends rays slightly, more towards the edges of the image: straight lines near the edge curve. Phones correct most of this in software before saving the JPEG, but not all of it. The simplest model, the one stage&nbsp;1 uses, scales every point outwards (or inwards) by an amount that grows with the square of its distance from the centre:</p>
+<div class="box math"><span class="label">The maths: one-term radial distortion (COLMAP's SIMPLE_RADIAL)</span>
+<p>Take the ideal position <span class="m">(x, y) = (X/Z, Y/Z)</span> before multiplying by <span class="m">f</span>, and let <span class="m">r</span><sup>2</sup> = <span class="m">x</span><sup>2</sup> + <span class="m">y</span><sup>2</sup>. The lens moves it to</p>
+<div class="eq">(<span class="m">x</span><sub>d</sub>, <span class="m">y</span><sub>d</sub>) = (1 + <span class="m">k</span><sub>1</sub><span class="m">r</span><sup>2</sup>) (<span class="m">x</span>, <span class="m">y</span>),&nbsp;&nbsp;&nbsp; then &nbsp;&nbsp;<span class="m">u</span> = <span class="m">f x</span><sub>d</sub> + <span class="m">c<sub>x</sub></span>,&nbsp; <span class="m">v</span> = <span class="m">f y</span><sub>d</sub> + <span class="m">c<sub>y</sub></span><span class="n">(1.5)</span></div>
+<p><b>On your camera:</b> the solve found <span class="m">k</span><sub>1</sub> = 0.032 <span class="label-ev">measured</span>. At a corner of the image, <span class="m">r</span><sup>2</sup> = (768² + 1024²)/1422.5² = 0.81, so the factor is 1 + 0.032 × 0.81 = 1.026. The corner is 1280&nbsp;px from the centre, so it moves about 0.026 × 1280 ≈ 33&nbsp;px. Ignore that, and points near the edges of every photo are tens of pixels off, which the camera solve would then "explain" by moving cameras to the wrong places.</p>
+</div>
+<div class="box idea"><span class="label">Still open (A1)</span>One distortion term, with the principal point held at the exact centre, is the simplest model. Richer models (two radial terms; tangential terms; a refined principal point) might lower the solve's error, or might just fit noise. Comparing them on your photos costs nothing and is research area A1.</div>
+
+<div class="box fix"><span class="label">Corrected 4 Dec (reports 17–22)</span><b>“One radial term … is the simplest model”</b>: for your phone it is too simple. Its leftover errors form a ripple outward from the centre and grow with track length <span class="label-ev">measured</span>. Two radial terms (RADIAL) bring the mean error to 0.949&nbsp;px, passing the ≤&nbsp;1.0&nbsp;px target; a fuller model 0.894&nbsp;px; adding a separate image centre per photo, 0.759&nbsp;px <span class="label-ev">measured</span>. Under a richer model the focal length is about 1,407&nbsp;px, so figures derived from 1,422.5 (the corner distortion, the 24&nbsp;mm) move about 1% <span class="label-ev">measured</span>. Which model is decision K1 (report 17 §2, §4).</div>
+<h2>1.5 A pixel is a ray, and two rays give a point</h2>
+<p>Run equation&nbsp;1.1 backwards. Given a pixel <span class="m">(u, v)</span>, we know the direction the light came from, but not how far it travelled: every point along that line lands on the same pixel. <b>One photo gives a ray, not a point.</b> This single fact is why depth from one photo is a guess, whoever makes it.</p>
+<p>With two photos of the same spot, taken from different places, there are two rays. Where they cross is the point. This is <b>triangulation</b>, and it's how we measure anything in 3D without a depth sensor.</p>
+<figure>
+<svg viewBox="0 0 620 210" width="88%" xmlns="http://www.w3.org/2000/svg">
+  <circle cx="80" cy="170" r="6" fill="#2457a6"/><text x="40" y="196" font-size="10" fill="#2457a6">camera 1</text>
+  <circle cx="300" cy="185" r="6" fill="#2457a6"/><text x="270" y="204" font-size="10" fill="#2457a6">camera 2</text>
+  <line x1="80" y1="170" x2="470" y2="40" stroke="#c0392b" stroke-width="1.5"/>
+  <line x1="300" y1="185" x2="460" y2="28" stroke="#c0392b" stroke-width="1.5"/>
+  <circle cx="440" cy="50" r="6" fill="none" stroke="#1d1f23" stroke-width="1.6"/>
+  <text x="300" y="20" font-size="10.5">the point: where the rays (nearly) cross</text>
+  <line x1="80" y1="170" x2="300" y2="185" stroke="#555" stroke-dasharray="4 3"/><text x="150" y="196" font-size="10" fill="#555">baseline B</text>
+  <path d="M 404,62 A 40 40 0 0 1 421,70" stroke="#2f7d4f" fill="none" stroke-width="1.5"/><text x="360" y="92" font-size="10" fill="#2f7d4f">angle between rays</text>
+</svg>
+<figcaption>Triangulation. In practice the two rays never meet exactly, because every measured pixel is a little off, so we take the point closest to both. A small angle between the rays (cameras close together, or a far point) makes the answer sensitive to those small errors.</figcaption>
+</figure>
+<div class="box math"><span class="label">The maths: triangulation, and how accurate it is</span>
+<p><b>The point closest to several rays.</b> Each ray starts at a camera centre <span class="m">C<sub>i</sub></span> and runs along a unit direction <span class="m">d<sub>i</sub></span>. The squared distance from a point <span class="m">X</span> to ray <span class="m">i</span> is ‖(<span class="m">I</span> − <span class="m">d<sub>i</sub>d<sub>i</sub></span><sup>T</sup>)(<span class="m">X</span> − <span class="m">C<sub>i</sub></span>)‖², where <span class="m">I</span> − <span class="m">d d</span><sup>T</sup> removes the part along the ray. Adding these up and setting the derivative to zero gives a 3 × 3 linear system:</p>
+<div class="eq">( Σ<sub><span class="m">i</span></sub> (<span class="m">I</span> − <span class="m">d<sub>i</sub>d<sub>i</sub></span><sup>T</sup>) ) <span class="m">X</span> = Σ<sub><span class="m">i</span></sub> (<span class="m">I</span> − <span class="m">d<sub>i</sub>d<sub>i</sub></span><sup>T</sup>) <span class="m">C<sub>i</sub></span><span class="n">(1.6)</span></div>
+<p>It works for two photos or twenty. (COLMAP's own triangulation minimises the error in pixels rather than in metres, which is better when cameras are at different distances, but the idea is the same.)</p>
+<p><b>How accurate.</b> For two cameras a baseline <span class="m">B</span> apart, looking at a point at depth <span class="m">Z</span>, a pixel error <span class="m">δx</span> becomes a depth error of about</p>
+<div class="eq"><span class="m">δZ</span> ≈ <span class="frac"><span><span class="m">Z</span><sup>2</sup></span><span class="m">f B</span></span> <span class="m">δx</span><span class="n">(1.7)</span></div>
+<p>Depth error grows with the <i>square</i> of distance, and shrinks with a longer baseline. <b>On your camera:</b> at <span class="m">Z</span> = 3&nbsp;m, <span class="m">B</span> = 1.5&nbsp;m and <span class="m">f</span> = 1422.5&nbsp;px, a 0.62&nbsp;px error (the solve's median, Part&nbsp;3) gives <span class="m">δZ</span> ≈ 9/(1422.5 × 1.5) × 0.62 ≈ 2.6&nbsp;mm. A point clicked by hand, perhaps 3&nbsp;px off, gives about 1.3&nbsp;cm <span class="label-ev">estimate</span>. That is where the planning figure of "1–2&nbsp;cm at 3&nbsp;m" for the tape ends comes from.</p>
+</div>
+<div class="box finding"><span class="label">On your room</span>Stage&nbsp;1 triangulated 22,216 points from your photos <span class="label-ev">measured</span>. Here is one of them, seen in four photos; the red circle is where the matcher found it in each. It's the top of a head in one of the collage prints. The solved cameras put the 3D point within 0.04–0.78&nbsp;px of all four <span class="label-ev">measured</span>.
+<img src="img:one-point-four-photos.png" style="width:100%;margin-top:0.4em"></div>
+
+<div class="box fix"><span class="label">Corrected 4 Dec (reports 17–22)</span><b>“COLMAP's own triangulation minimises the error in pixels”</b>: it solves on the rays directly (a DLT) inside LO-RANSAC on the angle between rays, 2° by default <span class="label-ev">published</span> (source read; report 18 §12). Equation&nbsp;1.7's example uses the fitted 0.62&nbsp;px; the noise a triangulated point really carries is 1.1–1.3&nbsp;px <span class="label-ev">measured</span>.</div>
+<h2>1.6 Why photos don't know metres</h2>
+<p>Imagine the whole room, and every camera with it, built twice as large. Every ray hits the same pixel: equation&nbsp;1.1 divides <span class="m">X</span> by <span class="m">Z</span>, and doubling both changes nothing. <b>Photos alone fix a room's shape, but not its size.</b> The same is true of where the room sits and which way it faces. So any reconstruction from photos is "up to" seven numbers nobody can see in the pixels: three for position, three for rotation, and one for scale.</p>
+<figure>
+<svg viewBox="0 0 620 150" width="80%" xmlns="http://www.w3.org/2000/svg">
+  <rect x="300" y="40" width="40" height="40" fill="#e9edf3" stroke="#2457a6"/><rect x="480" y="10" width="80" height="80" fill="#e9edf3" stroke="#2457a6"/>
+  <circle cx="60" cy="120" r="5" fill="#2457a6"/>
+  <line x1="60" y1="120" x2="560" y2="10" stroke="#c0392b"/><line x1="60" y1="120" x2="560" y2="90" stroke="#c0392b"/>
+  <text x="80" y="144" font-size="10">a camera</text><text x="270" y="102" font-size="10">a small box, near</text><text x="460" y="112" font-size="10">a box twice as big, twice as far</text>
+</svg>
+<figcaption>Both boxes fill the same part of the photo. Without something of known size, the photos can't tell them apart.</figcaption>
+</figure>
+<p>Our reconstructions are in "model units": MapAnything's estimate of metres, which carried a 10% error on the first room <span class="label-ev">measured</span>. To get true size, something of known length has to appear in the photos: a door, a bed, or a tape-measured length used to test the method (B5, B7). That is the size step. It matters less for looks than for honesty (Part&nbsp;5), and for things captured somewhere else (Part&nbsp;8).</p>
+
+<h2>1.7 Surfaces: points, meshes and textures</h2>
+<p>Triangulation gives <b>points</b>. You can't walk through points, and you can't paint a photo onto them. The room we show is made of <b>meshes</b>: surfaces built from triangles, each defined by its three corner points (vertices). A wall is two triangles; a jar might be twenty thousand.</p>
+<p>The colour comes from a <b>texture</b>: an ordinary image wrapped onto the mesh. Each vertex carries a <b>UV coordinate</b>, a position in the texture image, so each triangle knows which piece of the image covers it. Making the texture means finding, for every texture pixel (texel), the photo that saw that spot best, and copying its colour (Part&nbsp;6).</p>
+<p><b>Rendering</b> is the pinhole camera run again: for each triangle, project its corners with equations 1.4 and 1.1 into a virtual camera, fill in the pixels between them, and keep only the nearest surface at each pixel (the depth buffer). A phone's graphics chip does this millions of times a second (Part&nbsp;9).</p>
+<p>Other representations exist. The best known is <b>Gaussian splats</b>: millions of soft coloured blobs trained to reproduce the photos. They look more photographic on fuzzy things, but they aren't solid surfaces, and you decided against them on 3&nbsp;December. Report 13 compares the options.</p>
+
+<h2>1.8 Least squares, robust losses and RANSAC</h2>
+<p>Almost every measuring step in this project has the same shape: <b>many slightly wrong measurements, a model with a few unknowns, and we want the unknowns that fit the measurements best.</b> Finding cameras (Part&nbsp;3), fitting a wall (Part&nbsp;4) and fitting a dresser (Part&nbsp;5) are all this.</p>
+<div class="box math"><span class="label">The maths: least squares</span>
+<p>Let the unknowns be <span class="m">θ</span> (for a wall: its direction and offset). Each measurement <span class="m">i</span> has a <b>residual</b> <span class="m">r<sub>i</sub>(θ)</span>, how far it is from the model (for a wall: a point's distance from the plane). Least squares picks</p>
+<div class="eq"><span class="m">θ</span>* = arg min<sub><span class="m">θ</span></sub> Σ<sub><span class="m">i</span></sub> <span class="m">r<sub>i</sub></span>(<span class="m">θ</span>)<sup>2</sup><span class="n">(1.8)</span></div>
+<p>Why squares? If measurement errors are random and bell-shaped (Gaussian), equation&nbsp;1.8 gives the most likely <span class="m">θ</span>. Squares are also smooth, so the minimum can be found by calculus: exactly, when the model is linear (equation&nbsp;1.6 is an example), or step by step, when it isn't (bundle adjustment, Part&nbsp;3).</p>
+<p><b>The catch: outliers.</b> A residual of 10 contributes 100; a wrong match 200&nbsp;px off contributes 40,000, and drags the answer towards itself. Two defences, both used in stage&nbsp;1:</p>
+<ul>
+<li><b>A robust loss</b> replaces <span class="m">r</span>² with something that grows more slowly for large errors. Stage&nbsp;1 uses the Cauchy loss, <span class="m">ρ</span>(<span class="m">r</span>) = <span class="m">s</span>² log(1 + <span class="m">r</span>²/<span class="m">s</span>²) with <span class="m">s</span> = 1&nbsp;px. Near zero it behaves like <span class="m">r</span>², but a 200&nbsp;px outlier now contributes about 10.6 instead of 40,000.</li>
+<li><b>RANSAC</b> (random sample consensus) finds the inliers first. Repeatedly: pick the smallest set of measurements that defines a model (3 points for a plane); fit it; count how many other measurements agree within a tolerance. Keep the model with the most agreement, then refit it on its inliers alone.</li>
+</ul>
+<p><b>How many tries?</b> If a fraction <span class="m">w</span> of measurements are good and each try picks <span class="m">s</span> of them, a try is all-good with probability <span class="m">w<sup>s</sup></span>. To succeed at least once with probability <span class="m">p</span>, you need</p>
+<div class="eq"><span class="m">N</span> = <span class="frac"><span>log(1 − <span class="m">p</span>)</span><span>log(1 − <span class="m">w<sup>s</sup></span>)</span></span><span class="n">(1.9)</span></div>
+<p>For a plane (<span class="m">s</span> = 3) with half the points good and <span class="m">p</span> = 0.99: <span class="m">N</span> = 35 tries. For the five-point relative pose between two photos (Part&nbsp;3, <span class="m">s</span> = 5) with half the matches good: 145 tries.</p>
+</div>
+
+<h2>1.9 Learned models: what they are and when to trust them</h2>
+<p>A neural network is a very large function: millions to billions of numbers ("weights") arranged in layers, each layer combining the previous layer's outputs. "Training" adjusts the weights so the outputs match the answers on a large collection of examples. It's least squares again, at enormous scale. Once trained, the weights are fixed, and running the network is just arithmetic.</p>
+<p>This makes learned models excellent at things nobody can write rules for: recognising a bed, guessing depth from one photo, finding the same corner in two photos despite different lighting. It also makes them <b>guessers</b>. A model outputs whatever was most plausible in its training data, including for situations it never saw. And its confidence can't be taken at face value: a 2026 audit of seven 3D models found their confidence scores ranked errors sensibly but understated them by at least 2.4 times <span class="label-ev">published</span> (report 07 §4).</p>
+<div class="box why"><span class="label">Why</span>This is the reason for Part&nbsp;0's principle. Where a learned model's output can be checked against the photos with geometry, we check it. Where it can't, as with a generated underside of an object, the result is labelled as generated and never used for measurement.</div>
+<p><b>The licence matters as much as the model.</b> A model's weights carry their own licence, often different from the code's. Several of the best 3D models allow research use only, so they can't go into a product (Part&nbsp;11 explains the licence types).</p>
+
+<div class="box check"><span class="label">Check yourself</span><ol>
+<li>Your phone says 23&nbsp;mm. Why does stage&nbsp;1 start at 1360.8&nbsp;px, and why doesn't it keep that value?</li>
+<li>Why can't any method, learned or not, know the depth of a pixel from a single photo? What does a learned depth model do instead?</li>
+<li>Using equation&nbsp;1.7, what happens to triangulation accuracy at 6&nbsp;m instead of 3&nbsp;m, with the same cameras?</li>
+<li>Why can't photos alone tell us the room is 3.4&nbsp;m wide, and what does the pipeline do about it?</li>
+<li>A wall has 1,000 points on it, 300 of which are on a poster hanging 2&nbsp;cm in front. What would plain least squares do, and what would RANSAC do?</li>
+</ol></div>

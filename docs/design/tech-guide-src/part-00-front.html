@@ -1,0 +1,99 @@
+<section class="cover">
+  <h1 class="notoc" id="cover">How the technology works</h1>
+  <div class="sub">Memory Room, shell and things: every tool, how it works, why we use it, what else we could have used, and what we still don't know</div>
+  <div class="meta">
+    <b>3 December 2026, with corrections of 4 and 5 December, and the product brief of 5 December (Part&nbsp;P), which now prevails.</b> Eighteen parts (Part P, the product brief, first) and three appendices. Parts 0–3 explain the foundations and stage 1, which is built and has run on your photos. Parts 4–9 explain the design, not yet built. Parts 10–13 cover where it runs, the rules, the decisions and the open questions. Parts 14–15 survey existing photogrammetry software and the supporting toolbox, and say what we can use directly. Part 16 asks what is genuinely unique, and proposes building the memory features first.<br>
+    Every picture of your room in this guide is made from your own 71 photos and stage&nbsp;1's real records. Numbers are labelled <span class="label-ev">measured</span> when computed from those records.<br>
+    Source: <code>docs/design/tech-guide-src/</code>. Figures: <code>figures/make_figures.py</code>. The pictures stay outside git because they show the inside of your room; the PDF itself, pictures embedded, is in the repository at <code>docs/design/memory-room-technology-guide.pdf</code> (your choice, 5 December).
+  </div>
+</section>
+
+<!--TOC-->
+
+<h1 id="read-first">How to read this guide</h1>
+<p class="chapter-intro">This guide is for understanding, not for reporting results. By the end of each part you should be able to explain how its tools work, why we chose them over the alternatives, and where our knowledge stops.</p>
+
+<h2>What is different from the November guide</h2>
+<p>The November guide (<code>2026-11-30-measured-room-guide.pdf</code>) grew out of the build: it reports what was measured on stage&nbsp;1. This guide starts from the ideas. Numbers appear only where they justify a choice or show a limit.</p>
+
+<h2>Every tool gets a card</h2>
+<p>Each tool or technique the pipeline uses is introduced with a <b>tool card</b> like the one below. The card gives the facts at a glance; the text around it explains them.</p>
+<div class="card"><div class="head"><b>Tool name</b><span class="what">what kind of thing it is</span></div><div class="body"><dl>
+  <dt>Job</dt><dd>The problem it solves in our pipeline, and where it sits.</dd>
+  <dt>How</dt><dd>The idea in one or two sentences. The section explains it properly.</dd>
+  <dt>Why this</dt><dd>The reason we chose it.</dd>
+  <dt>Instead</dt><dd>The main alternatives, each with why not.</dd>
+  <dt>Limits</dt><dd>What goes wrong, and how we'd notice.</dd>
+  <dt>Licence</dt><dd>Whether its code and weights allow a product.</dd>
+  <dt>Status</dt><dd><span class="tag t-built">BUILT</span> <span class="tag t-run">RUN</span> <span class="tag t-designed">DESIGNED</span> <span class="tag t-later">LATER</span></dd>
+</dl></div></div>
+
+<h2>The boxes</h2>
+<div class="box math"><span class="label">The maths</span>A derivation or formula, explained line by line. You can skip these boxes and still follow the text, but they are where the "why" becomes exact.</div>
+<div class="box why"><span class="label">Why</span>The reasoning behind a choice: what would go wrong without it.</div>
+<div class="box finding"><span class="label">On your room</span>Something computed from your photos that shows the idea in practice.</div>
+<div class="box idea"><span class="label">Still open</span>A question we haven't answered yet, linked to the research agenda (areas A1–E2).</div>
+<div class="box brief"><span class="label">Changed 5 Dec (product brief)</span>A place where the product brief of 5 December (Part&nbsp;P) changes what the section says: what the person does, what comes first, or a rule. The text above it is left as written; the box says what now holds.</div>
+<div class="box check"><span class="label">Check yourself</span>Questions you should be able to answer after the part. If you can't, the part failed, and it should be rewritten.</div>
+<div class="box fix"><span class="label">Corrected 4 Dec (reports 17–22)</span>A statement above it in the same section that the research of 3–4 December found wrong or incomplete, with what the evidence now says and where it comes from. The text above the box is left as written, as the research reports are.</div>
+
+<h2>How sure each number is</h2>
+<p>Every figure carries one of five labels, as in the research reports: <span class="label-ev">measured</span> (computed from your photos or stage&nbsp;1's records), <span class="label-ev">published</span> (a paper, model card or documentation), <span class="label-ev">unverified</span> (seen only second-hand), <span class="label-ev">estimate</span> (our arithmetic) and <span class="label-ev">inference</span> (our reasoning).</p>
+
+<h2>What changed on 4 December</h2>
+<p>On 3–4 December every area of the research agenda (A1–E2), and five gaps found in this guide (F1–F5), were researched, one agent per area, mostly on your own photos and records. The findings are reports 17–22 in <code>docs/reference/</code>. They correct 57 places in this guide; each carries a red <b>Corrected 4 Dec</b> box at the end of its section. The ones that matter most:</p>
+<ul>
+<li><b>The cameras are right; the check that seemed to doubt them was wrong.</b> The independent solve held the phone's EXIF lens. With the lens refined, COLMAP alone agrees with the re-solve to 0.11–0.12°, so MapAnything is probably not needed to start the solve (Part&nbsp;3).</li>
+<li><b>The lens model is too simple</b>, and a richer one passes the 1.0&nbsp;px target (Part&nbsp;1).</li>
+<li><b>Stage&nbsp;1's floor is 13&nbsp;cm low and tilted 1.2°</b>, and the 7.7&nbsp;cm on wall&nbsp;2 is MapAnything's depth (Parts&nbsp;3–4).</li>
+<li><b>The triangulation module's spec needs three fixes</b> and an error-based accept rule (Part&nbsp;5).</li>
+<li><b>The capture wasn't exposure-locked</b>, so painting needs more than one gain per photo (Parts&nbsp;2 and 6).</li>
+<li><b>Licences</b>: SAM&nbsp;3D Objects and TripoSG only after stripping parts of their code; the pycolmap wheel stays on our servers; Adobe's PatchMatch patent is narrower than this guide said (Part&nbsp;11).</li>
+<li><b>Memory photos and positioning</b>: placing a photo from another phone needs new code, and Polycam already offers placing your own scans by hand (Parts&nbsp;9 and 16).</li>
+</ul>
+<p>About 120 decisions came out of the reports (K, L, P, N, M and R in each report's "Decisions for the builder"). None is made yet; the boxes say "recommended" where a report recommends.</p>
+
+<h2>What changed on 5 December</h2>
+<p>On 5 December two checks were run on the research, and two free tests on your room's records (G1 and 18-M2). An audit of reports 17–22 (report 23) asked whether each recommendation stands on its evidence and whether the summaries, this guide among them, state the reports correctly. And every item in the reports' "What contradicts earlier documents" lists was checked against the places it names. Eight places in this guide get a red <b>Corrected 5 Dec</b> box, which works like the 4 December ones:</p>
+<ul>
+<li><b>Part&nbsp;4:</b> the floor's 13&nbsp;cm is in model units, about 14–15&nbsp;cm real (4.2); wall&nbsp;6 is more likely real, and the ledger line that seemed to support it was Claude's own ruling (4.3); the 7.7&nbsp;cm on wall&nbsp;2, still called unexplained in 4.4, is MapAnything's depth.</li>
+<li><b>Part&nbsp;5:</b> the closet finding was a look, not a count, and the shallow boxes for TVs and mirrors are a proposal (5.1); the triangulation module waits for the lens choice, its accept rule's targets must be restated, and the door code is off by a pose difference, not 24&nbsp;cm (5.4).</li>
+<li><b>Part&nbsp;3:</b> test G1 ran on the raw matches: all 71 photos register without MapAnything, but whether it can go stays open, and the lens choice narrows to RADIAL or per-photo image centres (3.6). The split test 18-M2 measured the camera floor (5.4).</li>
+<li><b>Parts&nbsp;13 and 16:</b> S11's "Yes" has conditions (13.3, 16.8); the free test G1 decides K1 and K2, not K3 (13.4).</li>
+</ul>
+<p>Every open decision is now in one register, <code>docs/decisions.md</code>, in the order the steps need them.</p>
+
+<h2>What changed on 5 December: the product brief</h2>
+<p>Later on 5 December you set a <b>product brief</b> above the design: a person gives photos and videos, gets a great result with no editing, and is asked only for more capture. It is explained in the new <b>Part&nbsp;P</b>, right after this introduction, and it prevails where the rest of the guide disagrees. Twenty-one blue <b>Changed 5 Dec (product brief)</b> boxes mark the places:</p>
+<ul>
+<li><b>Part&nbsp;0:</b> the product now includes video, close-ups asked for in the same visit, integrated memories and versions; the pipeline gains a quick pass.</li>
+<li><b>Part&nbsp;2:</b> video is allowed as a capture input and a memory (2.1); things are asked for in the guided capture loop (2.5).</li>
+<li><b>Parts&nbsp;4–5:</b> the person no longer confirms or redraws the floor plan, or taps to confirm furniture (4.4, 4.5, 5.1, 5.2). Your own checks stay as development checks.</li>
+<li><b>Part&nbsp;7:</b> what stands in for removed things before close-ups is open, with splats reopened for that only (7.1, 7.6).</li>
+<li><b>Parts&nbsp;8–10:</b> close-ups in the same visit (8.1); placing by hand becomes a feature, not a need (9.5); memories integrated, videos included (9.7); a GPU warm during capture (10.2).</li>
+<li><b>Parts&nbsp;11–16:</b> the new rules (11.6), the decisions PB1–PB7 (12.3, 13.3), existing software allowed but no second app, so S11 is against the brief (14.6, 16.4, 16.6), and the "first proper build" goal against angle first (16.7).</li>
+</ul>
+
+<h2>The plan for the full guide</h2>
+<table>
+<tr><th>Part</th><th>Subject</th><th>Status of what it describes</th></tr>
+<tr><td>P</td><td>The product brief: the promise, the first minute, the guided capture loop, the clutter stand-in, integrated photos and videos, versions, what changes</td><td>Draft, 5 Dec; research RB1–RB4 waiting</td></tr>
+<tr><td>0</td><td>The product and the pipeline on one page</td><td>—</td></tr>
+<tr><td>1</td><td>Foundations: photos, cameras, rays, triangulation, scale, surfaces, least squares, learned vs classical</td><td>—</td></tr>
+<tr><td>2</td><td>Capture: why stills, the lens, the shot list, held-back photos, the things recipe</td><td>Done for the room (29 Nov)</td></tr>
+<tr><td>3</td><td>Finding the cameras: features, matching, bundle adjustment, MapAnything</td><td>Built and run</td></tr>
+<tr><td>4</td><td>The shell: levelling, walls, floor, ceiling, openings</td><td>Partly built (levelling, wall finder)</td></tr>
+<tr><td>5</td><td>Big furniture: SAM&nbsp;3, triangulated corners, templates</td><td>Designed</td></tr>
+<tr><td>6</td><td>Painting with photos: UV maps, projection, colour, seams</td><td>Designed</td></tr>
+<tr><td>7</td><td>Removing and filling: recovery, texture synthesis, labels</td><td>Designed</td></tr>
+<tr><td>8</td><td>Things: registration, stereo, outline carving, spun outlines</td><td>Designed</td></tr>
+<tr><td>9</td><td>Placing and viewing: WebGL2, three.js, glTF, physics</td><td>Designed (viewer partly built)</td></tr>
+<tr><td>10</td><td>Where it runs: Modal, Django, R2, hosting</td><td>Modal in use</td></tr>
+<tr><td>11</td><td>The rules: licences, patents, honesty, privacy</td><td>—</td></tr>
+<tr><td>12</td><td>The decisions record</td><td>—</td></tr>
+<tr><td>13</td><td>What we still don't know</td><td>—</td></tr>
+<tr><td>14</td><td>Photogrammetry software: open-source and commercial packages, cloud APIs, whether we can use them</td><td>Researched 3 Dec</td></tr>
+<tr><td>15</td><td>Supporting software: meshes, fitting, images, phone delivery, inspection, scores, calibration</td><td>Researched 3 Dec</td></tr>
+<tr><td>16</td><td>What's unique, and how we add our angle: competitors, imported scans, a proposed angle-first order of work</td><td>Researched 3 Dec; decisions S10–S12 open</td></tr>
+<tr><td>App.</td><td>Glossary; measured results; reading list</td><td>—</td></tr>
+</table>

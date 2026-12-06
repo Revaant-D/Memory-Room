@@ -1,0 +1,46 @@
+<h1 id="part12">Part 12 · The decisions record</h1>
+<p class="chapter-intro">Every decision that shapes the technology, with why it was made, what it was chosen over, and what would make us reconsider it. The full record, with links to the research behind each, is in <code>docs/features.md</code>.</p>
+
+<h2>12.1 Capture and geometry</h2>
+<table>
+<tr><th>When, who</th><th>Decision</th><th>Why</th><th>Instead of</th><th>Revisit if</th></tr>
+<tr><td>26 Nov, you</td><td>Still photos at a known zoom, not video</td><td>Sharper, less processed, known focal length (Part 2)</td><td>The first draft's video</td><td>A test shows the phone's video matches stills (report 15, T8)</td></tr>
+<tr><td>28 Nov, you</td><td>Upright at 1×, exposure locked, the shot list (B3)</td><td>One lens, one image shape, coverage with baseline (Part 2)</td><td>Mixed lenses, sideways photos</td><td>Coverage maps show gaps the list doesn't fix</td></tr>
+<tr><td>28 Nov, you</td><td>Keypoints at the full 2,048&nbsp;px (D1 option C)</td><td>The 1&nbsp;px camera test then measures the cameras, not a smaller copy's noise</td><td>A 1,600&nbsp;px copy</td><td>The GPU time grows large</td></tr>
+<tr><td>28 Nov, you</td><td>Every pair of photos matched; an independent solve as a check; held-back photos</td><td>Each catches a different kind of wrong camera (Part 3, 3.6)</td><td>Matching neighbours only</td><td>Rooms get large enough for all pairs to cost too much</td></tr>
+<tr><td>26 Nov, you</td><td>The room built from recognised parts by rules</td><td>Rooms are planes; rules average away noise (Part 4)</td><td>A raw mesh from depth</td><td>Walls fitted from triangulated points still fail on real rooms</td></tr>
+<tr><td>3 Dec, Claude (you agreed)</td><td>Shapes from triangulated points, never from MapAnything's depth</td><td>Its depth disagrees by 18.8% between photos; walls doubled (Part 3, 3.5)</td><td>Fused depth (the poster)</td><td>A future learned depth model is shown consistent on your room</td></tr>
+</table>
+
+<h2>12.2 What gets built, and how it looks</h2>
+<table>
+<tr><th>When, who</th><th>Decision</th><th>Why</th><th>Instead of</th><th>Revisit if</th></tr>
+<tr><td>26 Nov, reaffirmed 3 Dec, you</td><td>No Gaussian splats</td><td>Not solid surfaces; "I do not want a gaussian splat"</td><td>Splats as the surface (reports 13–14)</td><td>Your call only</td></tr>
+<tr><td>26 Nov, you</td><td>Visual accuracy over exact dimensions</td><td>It's a memory product; looks are what people recognise</td><td>Measurement first</td><td>—</td></tr>
+<tr><td>3 Dec, you</td><td>Shell and things: the first capture builds walls, floor, ceiling and big furniture and removes the rest; things are captured up close over time</td><td>Small objects sell the product and need their own capture; avoids naming every object (Part 0)</td><td>"Identify everything, then build" (report 16)</td><td>People won't capture things</td></tr>
+<tr><td>3 Dec, Claude (at your request)</td><td>Big furniture: on the floor or fixed, two hands to move, mostly flat faces</td><td>Templates only look real on objects that really are that shape (Part 5)</td><td>A fixed list of furniture words</td><td>Edge cases look wrong on your room in step 1</td></tr>
+<tr><td>3 Dec, you</td><td>Behind removed things: real pixels from other photos first; plain fills, labelled; real pixels replace fills</td><td>Most of it was seen (parallax); fills keep the room whole without lying (Part 7)</td><td>Voids everywhere; generative fill</td><td>Fills look wrong on patterned surfaces</td></tr>
+<tr><td>3 Dec, Claude</td><td>Write our own texturer for the shell and furniture</td><td>Labels and removal masks built in; OpenMVS is AGPL. (The mvs-texturing patent worry, a first reason, turned out likely resolved: Part 14)</td><td>mvs-texturing, OpenMVS, COLMAP's texturer</td><td>An existing texturer does as well on your walls (compare in step 2)</td></tr>
+<tr><td>26 Nov, you</td><td>Never show a guess as if it were seen</td><td>Honesty; labels make fills acceptable (Part 11)</td><td>Unlabelled fills</td><td>—</td></tr>
+</table>
+
+<h2>12.3 People and motion</h2>
+<table>
+<tr><th>When, who</th><th>Decision</th><th>Why</th><th>Instead of</th><th>Revisit if</th></tr>
+<tr><td>27 Nov, you</td><td>The person never measures anything</td><td>Nobody should need a tape; size comes from clues in the photos</td><td>A typed length</td><td>Size clues prove too weak (B5, B7 will tell)</td></tr>
+<tr><td>3 Dec, you</td><td>The person placing things is the main motion; automatic motion between versions is a possible future feature</td><td>Fits building the room over time</td><td>Automatic glides between versions (27 Nov)</td><td>Versions arrive</td></tr>
+<tr><td>3 Dec, Claude</td><td>A captured thing goes back to its real spot by default</td><td>The capture already knows where it stood (Part 8)</td><td>Always placing by hand</td><td>—</td></tr>
+<tr><td>27 Nov, you</td><td>No full physics; a constrained drop</td><td>Calm, predictable, cheap on a phone (Part 9)</td><td>Things that tumble and knock over</td><td>—</td></tr>
+</table>
+
+<div class="box brief"><span class="label">Changed 5 Dec (product brief)</span><b>5 December, you:</b> photos and videos in, a great result out; the person is never asked to edit, only for more capture; editing features later (PB2). Video is a capture input and a memory (PB1). Close-ups are chosen by both the system and the person (PB4). Open: the clutter stand-in (PB3), the guided capture loop (PB7) and the brief itself (PB6). Part&nbsp;P has them all.</div>
+<h2>12.4 Building and running</h2>
+<table>
+<tr><th>When, who</th><th>Decision</th><th>Why</th><th>Instead of</th><th>Revisit if</th></tr>
+<tr><td>27 Nov, you</td><td>Product work; 8 Dec is a separate track</td><td>The idea outgrew the class brief</td><td>Shaping it around the brief</td><td>—</td></tr>
+<tr><td>27 Nov, you</td><td>The first version for you plus 3–5 invited people; invite-only</td><td>Small enough to check every room by hand</td><td>Open sign-up</td><td>After the invited rooms</td></tr>
+<tr><td>27 Nov, you</td><td>Modal for the pipeline, R2 for files, Fly.io's free plan for the web app</td><td>Per-second GPUs with free credit; free egress; free hosting (Part 10)</td><td>Colab, RunPod, Railway, Render</td><td>The 3.3× multiplier, once explained, changes the sums</td></tr>
+<tr><td>Throughout, you</td><td>Only parts whose code and weights allow commercial use</td><td>It's a product (Part 11)</td><td>Research-only models</td><td>—</td></tr>
+<tr><td>27 Nov, you</td><td>Claude writes all the code; you decide, test and capture</td><td>Your choice of how to work</td><td>—</td><td>—</td></tr>
+<tr><td>3 Dec, you</td><td>Step by step, each step something to look at on your room</td><td>The poster preview disappointed; judge by looking</td><td>Building the whole pipeline first</td><td>—</td></tr>
+</table>
