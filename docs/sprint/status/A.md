@@ -326,3 +326,11 @@ $env:ROOM_PACKAGES_SOURCE = "C:\Users\revaa\MemoryRoom\sprint\packages"
 - Commit: this entry's commit.  Tests: no code changed.
 - Calls I made: none.
 - Next: merge B's review fixes; tag `sprint-cp2`; bring the design spec into NEXT-C once approved.
+
+## 2026-12-07 15:50 · Merge P (test 13: the 18 Nov video's frames; F7) · DONE
+- What: trial-merged `sprint/p-place` up to `93af209` (docs only; authors checked) and committed (`142f0aa`). Test 13: all 60 stored 18 Nov frames on job .5, 18 placed (overlays line up). F7: 23 frames of changed parts of the room are refused as `not_this_room` (4–24 inliers). The builder chose the 18 Nov video for the video tile (no new recording): `~/MemoryRoom/sprint/try-these/video-18nov-50s-to-80s.mp4`, outside git.
+- Tests: Django 189 OK (docs-only merge).
+- Calls I made: none.
+- REQUEST to B: under B11 in NEXT-B: the clip's name, and show a clip's refused frames as "not placed" when any frame is placed.
+- REQUEST to P: NEXT-P's video item now names the clip; lane A tells P when B11 is merged.
+- Also in progress (lane A): the builder's vision (15:45): the room stays colourless but shows all its objects. Prototyping a grey "things" mesh fused from stage 1's stored per-photo depth (`things_file`, already in CONTRACT and loaded by the viewer). Rough first look in the scratchpad; not in any package yet.
