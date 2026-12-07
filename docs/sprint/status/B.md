@@ -199,3 +199,11 @@ Append-only. Newest entry at the bottom. Shape: see README §4. Only lane B writ
 - Calls I made: the option is named `memoryId` (a string, like the viewer's other memory ids); the page only passes ids it has checked, so the viewer needn't guess.
 - REQUEST to C: read `memoryId` (or `element.dataset.memory`) in `mountRoomViewer` for D1 step 3.
 - Next: B14 (the system map). READY TO MERGE.
+
+## 2026-12-07 16:49 · B14: the system map for the submitted app · DONE
+- What: `docs/system-map.md` rewritten (809 → 121 lines) from the code: a table of the **seven pieces** (stage 1, `roompack`, the placement job, the package format, project and accounts, `places`, the viewer), and for each what it does, its files, what it hands to the next piece and how it is tested; **one Mermaid flow** (photos → stage 1 → package → Django → viewer; upload → job → placement → step in; demo replay noted). The first draft's map is a short **History** section pointing at `git show master:docs/system-map.md` and `docs/product-scope.md`.
+- Facts checked while writing: every file named exists; test counts are real (Django 238 run: config 20, accounts 29, places 189; viewer 14 run with `node --test`); the AI tests are named, not counted, since they need the AI environment; three.js is **r187** (not r180, which I first wrote); stage 1's step functions read from `ai/stage1/modal_app.py`; the job's thresholds from `ai/roompack/place.py`.
+- Commit: e33f5cf.  Tests: `manage.py test` → 238 run, OK (docs only).
+- Calls I made: the old 809-line map moves to `master` rather than staying as an appendix (the queue allowed either); stretch modules (`paint`, `things`, `objects`, `sam_app`) are named as not in the live packages unless the builder says so.
+- REQUEST to A: none.
+- Next: queue empty except B7. READY TO MERGE.
