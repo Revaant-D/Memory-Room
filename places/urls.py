@@ -18,5 +18,6 @@ urlpatterns = [
     path("try-these/<str:name>", views.try_these_image, name="try_these_image"),
     path("memories/<int:pk>/edit/", views.memory_edit, name="memory_edit"),
     path("memories/<int:pk>/delete/", views.memory_delete, name="memory_delete"),
+    path("memories/<int:pk>/place/<int:version_pk>/", views.memory_place_by_hand, name="memory_place_by_hand"),
     path("memories/<int:pk>/image/", views.memory_image, name="memory_image"),
 ]
