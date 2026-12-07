@@ -125,7 +125,7 @@ Append-only. Newest entry at the bottom. Shape: see README §4. Only lane P writ
 - REQUEST to A: tick the A4, try-these and Django items in NEXT-P if you agree. Tests 11–12 wait for the builder's photos in `~/MemoryRoom/step1/originals/new-2026-12-07/` and `other-room/` (both still empty at 08:19).
 - Next: when the builder's photos arrive, run `python -m roompack.modal_app place <files> --label new-photos` (and `accept` for the other room), then fill tests 11–12 and finish A7.
 
-## 2026-12-07 11:07 · Test 12 (CC0 other room) filled; its demo result stored · DONE · READY TO MERGE
+## 2026-12-07 11:02 · Test 12 (CC0 other room) filled; its demo result stored · DONE · READY TO MERGE
 - What:
   - **NEXT-P "From A (10:56)":**
     - **Test 12a** in `docs/evaluation.md` comes from lane A's run from the website on the CC0 stand-in (Le Havre bedroom, SF-scio24, CC0 1.0). It was refused `not_this_room`: 5 inliers, outside the room, split 712 cm; 12.9 s job, about 21 s from click to answer.

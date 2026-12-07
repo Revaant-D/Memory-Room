@@ -1,6 +1,6 @@
 # Evaluation: placing a photo in the room (the AI job)
 
-**Status: draft of 7 Dec 2026, 08:20 (updated 11:05).** Test 12 (another room) has run on a CC0 stand-in photo; the tests on the builder's new photos and on the builder's own photo of another room are still to run (§5). Every number below comes from a run of this repository's code, and the run's log is kept in `~/MemoryRoom/sprint/eval/` (named in each table).
+**Status: draft of 7 Dec 2026, 08:20 (updated 11:02).** Test 12 (another room) has run on a CC0 stand-in photo; the tests on the builder's new photos and on the builder's own photo of another room are still to run (§5). Every number below comes from a run of this repository's code, and the run's log is kept in `~/MemoryRoom/sprint/eval/` (named in each table).
 
 ## 1. What is measured
 
