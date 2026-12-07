@@ -80,6 +80,12 @@ Every failure becomes a job with a plain message: Modal unreachable or not insta
 - **Private photos sent off the machine.** Only to our own Modal functions, with GPS removed, never to a third-party AI API.
 - **Cost runaway.** Per-user limits, Modal spend alerts, and the 3.3× rule when estimating.
 
-## Optional: a hosted demo
+## Optional: a hosted demo (B7)
 
-A hosted demo (Render, demo backend, the made-up sample package only) is planned as a stretch (B7). If it's done, its link goes in the README; if not, the local-plus-Modal deployment above is the graded one.
+The configuration is written; whether it goes live depends on the builder's free Render account and the repository being pushed. If it isn't live by Tuesday 10 AM, the local-plus-Modal deployment above is the graded one.
+
+- **`render.yaml`** (a Render Blueprint): free plan; build `pip install -r requirements.txt -r requirements-deploy.txt` and `collectstatic`; start `migrate`, `load_demo --sample-only`, then `gunicorn config.wsgi --workers 1 --threads 4` (one process, because jobs are tracked in the process that runs them).
+- **`requirements-deploy.txt`:** gunicorn and WhiteNoise (both MIT), only for a deployed site.
+- **Settings from the environment** (`config/deploy.py`): `DJANGO_DEBUG=0`; a generated `DJANGO_SECRET_KEY`; `ALLOWED_HOSTS` and `CSRF_TRUSTED_ORIGINS` include Render's own host name (`RENDER_EXTERNAL_HOSTNAME`); `DJANGO_HTTPS=1` turns on secure cookies, the proxy's HTTPS header, HTTPS redirects and HSTS; `DJANGO_WHITENOISE=1` serves the static files. `manage.py check --deploy` with these settings leaves only the two HSTS warnings about subdomains and the preload list, which don't apply to a host name we don't own.
+- **Privacy:** only the made-up sample room is online. `load_demo --sample-only` makes no "My room", and `ROOM_PACKAGES_SOURCE`, `TRY_THESE_DIR` and `DEMO_RESULTS_DIR` point at an empty folder, so no photo of the builder's room is served. Uploaded photos in the demo answer honestly that demo mode has no stored result for them.
+- **The disk is temporary** on Render's free plan: every restart runs `migrate` and `load_demo` again, and uploads disappear.

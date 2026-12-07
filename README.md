@@ -158,6 +158,7 @@ All optional. Nothing needs setting to run the demo on your own computer. `.env.
 | `DJANGO_SECRET_KEY` | the key Django signs logins and forms with | a random key is made on first run and saved in `.secret_key` (git-ignored) |
 | `DJANGO_DEBUG` | `1` shows detailed error pages; anything else turns them off | on (`1`); a deployed site must set `0` |
 | `DJANGO_ALLOWED_HOSTS` | the host names the site answers to, comma-separated | only this computer while debug is on |
+| `DJANGO_CSRF_TRUSTED_ORIGINS`, `DJANGO_HTTPS`, `DJANGO_WHITENOISE` | for a deployed site only: trusted origins; secure cookies, HTTPS redirects and HSTS behind a TLS proxy; static files served by WhiteNoise (`requirements-deploy.txt`). See [`docs/deployment.md`](docs/deployment.md) | off |
 
 ## Run the tests
 

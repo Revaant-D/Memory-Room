@@ -116,3 +116,47 @@ class EnvPathTests(SimpleTestCase):
 
         for name in ("TRY_THESE_DIR", "DEMO_RESULTS_DIR"):
             self.assertIsInstance(getattr(settings, name), Path, name)
+
+
+class DeployHelperTests(SimpleTestCase):
+    """config.deploy: host names and HTTPS settings from the environment (for the hosted demo)."""
+
+    def test_hosts_from_env(self):
+        from config.deploy import allowed_hosts
+
+        self.assertEqual(allowed_hosts({}), [])
+        self.assertEqual(allowed_hosts({"DJANGO_ALLOWED_HOSTS": "a.example, b.example"}), ["a.example", "b.example"])
+        # Render names the service's own host in RENDER_EXTERNAL_HOSTNAME.
+        self.assertEqual(
+            allowed_hosts({"DJANGO_ALLOWED_HOSTS": "a.example", "RENDER_EXTERNAL_HOSTNAME": "memroom.onrender.com"}),
+            ["a.example", "memroom.onrender.com"],
+        )
+
+    def test_trusted_origins_follow_the_hosts(self):
+        from config.deploy import csrf_trusted_origins
+
+        self.assertEqual(csrf_trusted_origins({}), [])
+        self.assertEqual(
+            csrf_trusted_origins({"RENDER_EXTERNAL_HOSTNAME": "memroom.onrender.com"}),
+            ["https://memroom.onrender.com"],
+        )
+
+    def test_https_settings_only_when_asked(self):
+        from config.deploy import https_settings
+
+        self.assertEqual(https_settings({}), {})
+        on = https_settings({"DJANGO_HTTPS": "1"})
+        self.assertTrue(on["SESSION_COOKIE_SECURE"])
+        self.assertTrue(on["CSRF_COOKIE_SECURE"])
+        self.assertEqual(on["SECURE_PROXY_SSL_HEADER"], ("HTTP_X_FORWARDED_PROTO", "https"))
+        self.assertGreater(on["SECURE_HSTS_SECONDS"], 0)
+
+    def test_render_blueprint_keeps_the_real_room_offline(self):
+        # The hosted demo shows only the made-up sample room: every folder that
+        # can hold the builder's real room points somewhere empty.
+        text = (Path(__file__).resolve().parent.parent / "render.yaml").read_text(encoding="utf-8")
+        for name in ("ROOM_PACKAGES_SOURCE", "TRY_THESE_DIR", "DEMO_RESULTS_DIR"):
+            self.assertIn(f"key: {name}", text)
+        self.assertIn("load_demo --sample-only", text)
+        self.assertIn("DJANGO_DEBUG", text)
+        self.assertIn("--workers 1", text)  # jobs are tracked in one process

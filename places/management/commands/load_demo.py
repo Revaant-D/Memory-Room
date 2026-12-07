@@ -102,6 +102,8 @@ class Command(BaseCommand):
     def add_arguments(self, parser):
         parser.add_argument("--sample", nargs="+", help="Made-up sample package folders (default demo/sample-package and demo/sample-package-2).")
         parser.add_argument("--packages", help="The folder of real packages (default $ROOM_PACKAGES_SOURCE or demo/packages).")
+        parser.add_argument("--sample-only", action="store_true",
+                            help="Load only the made-up sample room (the hosted demo): no real room at all.")
 
     def handle(self, *args, **options):
         samples = [Path(s) for s in (options["sample"] or settings.DEMO_SAMPLE_PACKAGES)]
@@ -110,7 +112,6 @@ class Command(BaseCommand):
 
         user = self.demo_user()
         sample_place, _ = Place.objects.get_or_create(owner=user, name=SAMPLE_PLACE)
-        real_place, _ = Place.objects.get_or_create(owner=user, name=REAL_PLACE)
 
         for sample in samples:
             if (sample / "room.json").exists():
@@ -118,11 +119,15 @@ class Command(BaseCommand):
             else:
                 self.stdout.write(f"No sample package at {sample}; skipped.")
 
-        real = sorted(p for p in packages.iterdir() if (p / "room.json").exists()) if packages.is_dir() else []
-        for folder in real:
-            self.load_package(folder, real_place)
-        if not real:
-            self.stdout.write(f"No real packages in {packages}; \"My room\" has no versions yet.")
+        if options["sample_only"]:
+            self.stdout.write("Sample only: no real room loaded.")
+        else:
+            real_place, _ = Place.objects.get_or_create(owner=user, name=REAL_PLACE)
+            real = sorted(p for p in packages.iterdir() if (p / "room.json").exists()) if packages.is_dir() else []
+            for folder in real:
+                self.load_package(folder, real_place)
+            if not real:
+                self.stdout.write(f"No real packages in {packages}; \"My room\" has no versions yet.")
 
         self.stdout.write(self.style.SUCCESS(
             f"Loaded. Demo user: {DEMO_USERNAME} / {DEMO_PASSWORD}"
