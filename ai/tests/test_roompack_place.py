@@ -275,6 +275,16 @@ class Verdicts(unittest.TestCase):
         self.assertEqual(place.verdict(self.checks(f35=3.0)), ("refused", "not_this_room"))
         self.assertEqual(place.verdict(self.checks(cells=3)), ("refused", "too_few_matches"))
 
+    def test_a_weak_pose_outside_the_room_is_too_few_matches(self):
+        # The builder's daylight photo of the closet (7 Dec, 15:18): 39 inliers, its weak pose just outside.
+        # A pose too weak to place is too weak to say where the camera stood: the reason is the matches.
+        weak = dict(inliers=39, cells=4, f35=31.85, inside=False, split_cm=8.4, split_deg=0.76)
+        self.assertEqual(place.verdict(self.checks(**weak)), ("refused", "too_few_matches"))
+        # Strong enough to place, yet outside: still another room (the mirrored 010718: 127 inliers).
+        self.assertEqual(place.verdict(self.checks(inliers=127, inside=False)), ("refused", "not_this_room"))
+        # An impossible lens still says another room, whatever the inliers (the mirrored 010558: 75, 5.7 mm).
+        self.assertEqual(place.verdict(self.checks(inliers=75, cells=1, f35=5.69)), ("refused", "not_this_room"))
+
 
 class RunJob(unittest.TestCase):
     @classmethod
