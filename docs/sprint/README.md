@@ -32,12 +32,20 @@ A **walking skeleton** of the product in the [product brief](../design/2026-12-0
 
 **Rule of ownership:** a lane edits only the files it owns. If it needs a change elsewhere, it writes a `REQUEST to <lane>:` line in its status file (§4) and carries on with something else. This is what lets three agents work at once without merge conflicts. **If the session-start merge conflicts in a file you don't own, run `git merge --abort`, write a BLOCKED entry with a `REQUEST to A`, and carry on with work that doesn't need the merge. Don't resolve it yourself.** `.gitignore` is lane A's alone: ask, don't edit (for example, `media/` is already ignored).
 
+### 2a. The lead: one voice to the builder (the builder, 7 Dec 16:00)
+
+- **The lead** is a supervising Claude chat on account 1, in the main folder (`memory-room-4f`). It watches lanes A, P, B and C and the design chat, checks their claims by running them, and **is the only chat that reports to the builder**.
+- **Every other chat** writes its progress, blocks and needs in its board section and status file. Its needs from the builder are written as `→ Lead (for the builder): …`. The lead asks the builder and writes the answer into that lane's queue.
+- **Builder's suggestions** go to the lead, which turns them into `NEXT-*.md` items, board lines and `CALLS.md` entries. If the builder speaks to a lane directly, the lane does it and notes `Builder said here (time): …` on the board.
+- **The one exception:** a lane that can't write the board or commit (a sandbox or permission error) may tell the builder in its own chat.
+- **Lane A's working chat** keeps doing lane A's tasks (merging, the room, checkpoints) and reports through the board like the others.
+
 **Each lane's brief:** [lane-A.md](lane-A.md) (this session), [lane-B.md](lane-B.md), [lane-C.md](lane-C.md). Each is self-contained.
 
 **Every lane, at the start of every session, without being asked:**
 1. read your instruction file (CLAUDE.md or AGENTS.md), **the shared board** (`C:\Users\revaa\MemoryRoom\sprint\BOARD.md`), **your queue `NEXT-<lane>.md`** (the top unchecked item is your next task), your status file's last entry, and the other lanes' REQUESTs to you (`git show <branch>:docs/sprint/status/X.md | grep -A1 "REQUEST to <you>"`). Read this README, your brief and CONTRACT.md when a task needs them, not every time;
 2. merge the integration branch into yours;
-3. **tell the builder in a few lines where you stand and whether you need anything from them**, usually nothing;
+3. **write where you stand in your board section, and don't report to the builder in your chat:** the lead reports to them (§2a). Anything you need from the builder goes on the board as `→ Lead (for the builder): …`;
 4. work through your queue **without stopping between items**, updating your section of the board when you start, finish or get blocked.
 
 Stop only for things only the builder can do.
@@ -87,7 +95,7 @@ git show shell-and-things:docs/sprint/CONTRACT.md    # read the current contract
 
 - **At the start of every session**, a lane follows the four steps in §2. Merging the integration branch (`git merge --no-edit shell-and-things`) picks up contract changes and other lanes' merged work.
 - **Contract changes:** only lane A changes [CONTRACT.md](CONTRACT.md). Each change bumps its version line and gets a "Changes" entry. B and C ask with a REQUEST line.
-- **The builder relays nothing.** They start each tool with its wake prompt (below), and re-wake a lane only if it stops. Everything else is in the files.
+- **The builder relays nothing.** They start each tool with its wake prompt (below), and re-wake a lane only if it stops. Everything else is in the files, and the lead reports it to them (§2a).
 - **Local messages (optional):** if both Claude sessions run on this machine, lane A may also use SendMessage to nudge lane B. The status files stay the record.
 
 ### Wake prompts (the builder pastes these, one per tool)
