@@ -34,9 +34,14 @@ class App(unittest.TestCase):
         self.assertEqual(t.as_posix(), "/data/roompack/photos-60/resolve-tracks.npz")
         self.assertEqual(r.as_posix(), "/data/roompack/photos-60/resolve-resolve.json")
 
-    def test_the_transform_lives_beside_the_room_on_the_volume(self):
-        self.assertEqual(modal_app.build_json_path("builder-room-2026-11-29").as_posix(),
-                         "/data/roompack/packages/builder-room-2026-11-29/build.json")
+    def test_the_transform_is_lane_a_code(self):
+        from roompack import frame
+
+        to_package = modal_app.package_transform("builder-room-2026-11-29")
+        c2w = np.eye(4)
+        c2w[:3, 3] = [0.1, 0.2, 0.3]
+        np.testing.assert_allclose(to_package(c2w), frame.resolve_to_package(c2w, "builder-room-2026-11-29"))
+        self.assertIsNone(modal_app.package_transform("sample-room-2026-11-20"))
 
     def test_job_for_a_file_follows_the_contract(self):
         raw = jpeg_bytes(focal35=26)
@@ -50,6 +55,14 @@ class App(unittest.TestCase):
         self.assertEqual(job["image_sha256"], hashlib.sha256(raw).hexdigest())
         self.assertEqual(job["focal_35mm"], 26.0)
         self.assertEqual(job["package_id"], place.REAL_PACKAGE)
+
+    def test_job_for_a_file_that_is_not_a_picture_still_goes_to_the_job(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            p = Path(tmp) / "x.jpg"
+            p.write_bytes(b"not a picture")
+            job = modal_app.job_for(p)
+        self.assertIsNone(job["focal_35mm"])
+        self.assertEqual(base64.b64decode(job["image_b64"]), b"not a picture")
 
     def test_against_reference(self):
         c2w = np.eye(4)
@@ -65,6 +78,10 @@ class App(unittest.TestCase):
                 self.assertEqual(modal_app.against_reference("a.jpg", out), {"cm": 3.0, "deg": 0.0})
                 self.assertIsNone(modal_app.against_reference("b.jpg", out))
                 self.assertIsNone(modal_app.against_reference("a.jpg", {"ok": False}))
+                ref.write_text(json.dumps({"20261130_010718.jpg": {"c2w": c2w.tolist()}}))
+                # the EXIF-stripped try-these copies are named by the photo's time
+                self.assertEqual(modal_app.against_reference("held-010718.jpg", out), {"cm": 3.0, "deg": 0.0})
+                self.assertIsNone(modal_app.against_reference("held-010719.jpg", out))
             finally:
                 modal_app.HELD_REFERENCE = saved
 
@@ -88,6 +105,21 @@ class DemoResults(unittest.TestCase):
                 self.assertEqual(stored["recorded"]["file"], src.name)
                 self.assertEqual(stored["recorded"]["run_log"], "eval/x.json")
                 self.assertEqual(stored["ran_at"], "2026-12-07T08:04:23-06:00")  # lane B's request
+
+    def test_the_git_copy_never_carries_a_photo_of_the_room(self):
+        # CLAUDE.md: never commit photos of the room. The builder decides at M3 what goes in demo/.
+        out = {"ok": True, "backend": "modal", "placement": {"world_from_cam_gl": [1.0] * 16},
+               "picture_b64": "AAAA", "seconds": 3.0, "log": "x"}
+        with tempfile.TemporaryDirectory() as tmp:
+            src = Path(tmp) / "a.jpg"
+            src.write_bytes(b"a")
+            (kept,) = modal_app.store_result(Path(tmp) / "full", "pkg", out, [src])
+            (git,) = modal_app.store_result(Path(tmp) / "git", "pkg", out, [src], keep_picture=False)
+            self.assertEqual(json.loads(kept.read_text())["picture_b64"], "AAAA")
+            stored = json.loads(git.read_text())
+            self.assertIsNone(stored["picture_b64"])
+            self.assertIn("withheld", stored["recorded"]["picture"])
+            self.assertEqual(stored["placement"], out["placement"])
 
     def test_a_refusal_is_a_real_verdict_too(self):
         out = {"ok": False, "backend": "modal", "error_code": "not_this_room", "message": "m", "seconds": 4.0}

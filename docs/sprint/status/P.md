@@ -84,3 +84,43 @@ Append-only. Newest entry at the bottom. Shape: see README §4. Only lane P writ
   - (4) When you fill `demo/try-these/`, tell me (or run `results <original>,<copy>` yourself).
 - REQUEST to B: `ran_at` is in every stored result (done). Results for 010630 are refusals (`ok: false`, `too_few_matches`), so replay those as the AI's verdict.
 - Next: A7 draft (`docs/evaluation.md`) from these runs; the Django run once B3 is merged; the builder's new and other-room photos when they are in.
+
+## 2026-12-07 08:12 · CONTRACT A4 changes adopted (transform in code, picture_b64) · DONE · READY TO MERGE
+- What:
+  - **Transform:** the job now calls lane A's `roompack.frame.resolve_to_package(c2w, package_id)` instead of a `build.json` on the Volume. That route is removed, so there is one source of truth. The Volume's `/roompack/packages/` was deleted.
+  - **`picture_b64` (CONTRACT "The picture"):** placed results carry the picture, undistorted and cropped with the solved lens by A's `roompack.memory.undistort_crop` (max side 2048, JPEG q92).
+    - `vfov_deg` and `aspect` describe that picture; `placement.picture` has its size, f_px and crop.
+    - Measured: crops of 15–30 px per side; vfov 69.5–70.8°; about 1500×2000.
+  - **Job `2026-12-07.4`, deployed.** The old warm container was stopped (`modal container stop -y`). All results below are from .4.
+  - **Demo results re-run:** the same verdicts and poses (the job is deterministic).
+    - **The git copies withhold the picture** (`picture_b64: null`, with a note in `recorded.picture`). CLAUDE.md says never commit photos of the room.
+    - The full results with pictures are outside git in `~/MemoryRoom/sprint/demo-results/builder-room-2026-11-29/`. At M3 the builder decides whether they go into `demo/results/`; it is one copy.
+- Commit: 45865fc, 94b53fb + this entry.  Tests: `cd ai && python -m unittest tests.test_roompack_place tests.test_roompack_place_app` → 38 ran, OK.
+- How to see it: `~/MemoryRoom/sprint/eval/20261207-081047-demo-results.json`; the stored results in `demo/results/builder-room-2026-11-29/`.
+- Calls I made: (P8) the picture is withheld from git until the builder's M3 review.
+- REQUEST to A: at M3, ask the builder whether the pictures may be committed. If yes, copy `~/MemoryRoom/sprint/demo-results/<package>/*.json` over `demo/results/<package>/`. Note: in demo mode without them, B shows the upload uncropped while `vfov_deg` describes the cropped picture (about 1.5° narrower).
+- REQUEST to B: replayed placed results currently have `picture_b64: null` (see above).
+- Next: A7 draft (`docs/evaluation.md`) from the real runs so far.
+
+## 2026-12-07 08:23 · A4 items, try-these results, A7 draft · DONE · READY TO MERGE
+- What:
+  - **NEXT-P "From A (A4)":** done in 45865fc. The job uses `roompack.frame.resolve_to_package` and returns `picture_b64` from `roompack.memory.undistort_crop`; `vfov_deg` and `aspect` come from its info. Merged `shell-and-things` (no conflicts).
+  - **NEXT-P "From A (08:11)":** the job ran on the 3 EXIF-stripped copies in `~/MemoryRoom/sprint/try-these/`. Each hash maps to a run on exactly that file.
+    - held-010718 `2e60bc85…`: placed, 0.32 cm / 0.11°;
+    - held-010825 `44272db6…`: placed, 1.79 cm / 0.27°;
+    - held-010630 `a7f70744…`: refused, too_few_matches (101 inliers).
+    - The full results with pictures are in `~/MemoryRoom/sprint/results/builder-room-2026-11-29/`, your folder; I moved my earlier 5 there too, 8 files in all. The committed `demo/results/` copies have `picture_b64: null`.
+  - **A7 draft:** `docs/evaluation.md`.
+    - Metrics and the 1–10 scale come first. The scale is defined on the on-screen misalignment at the 592 px overlay.
+    - 10 real tests, plus 2 still to run (the builder's new photos and another real room).
+    - 5 failures (010630; the first split check refusing the best photo; the optimistic agreement and the mirrored near miss; the floor tuned on its own test photos; the stale container).
+    - 2 before → afters: the solve's repeatability, from the new `python -m roompack.modal_app stability`, and the split check.
+    - Your Django run is test 10. The same photo saved three ways lands 0.3–1.7 cm from the reference: the job's honest noise floor.
+  - **Also fixed:** the runner sends a non-picture to the job, which answers `bad_image`, instead of crashing on the laptop.
+- Commit: efadba1, 5b11cf3, ab4c729, 680bc13, ff6d897 + this entry.  Tests: `cd ai && python -m unittest tests.test_roompack_place tests.test_roompack_place_app` → 40 ran, OK.
+- How to see it: `docs/evaluation.md`; logs `~/MemoryRoom/sprint/eval/20261207-081816-demo-results.json`, `*-081406-stability.json`, `*-081447-errors-sample-package.json`, `*-081508-errors-bad-image.json`.
+- Calls I made:
+  - (P9) a try-these hash maps to a run on that exact file, not to the original's run;
+  - (P10) the quality scale is on-screen misalignment at 592 px, with a 2 m nominal wall distance.
+- REQUEST to A: tick the A4, try-these and Django items in NEXT-P if you agree. Tests 11–12 wait for the builder's photos in `~/MemoryRoom/step1/originals/new-2026-12-07/` and `other-room/` (both still empty at 08:23).
+- Next: when the builder's photos arrive, run `python -m roompack.modal_app place <files> --label new-photos` (and `accept` for the other room), then fill tests 11–12 and finish A7.

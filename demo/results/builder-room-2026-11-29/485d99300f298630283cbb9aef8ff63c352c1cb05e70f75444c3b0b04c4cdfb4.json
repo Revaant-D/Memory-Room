@@ -21,8 +21,8 @@
    0.0,
    1.0
   ],
-  "vfov_deg": 71.0595,
-  "aspect": 0.75,
+  "vfov_deg": 69.4561,
+  "aspect": 0.749497,
   "quality": {
    "method": "aliked-lightglue-all71-lensfree-pnp",
    "inliers": 1238,
@@ -37,14 +37,25 @@
    "width": 1536,
    "height": 2048,
    "focal_35mm": 24.2,
-   "note": "vfov_deg is for the picture as sent, before undistortion"
+   "note": "the solved lens of the picture as sent"
+  },
+  "picture": {
+   "size": [
+    1490,
+    1988
+   ],
+   "f_px": 1434.019,
+   "crop_px": [
+    23.0,
+    30.0
+   ]
   },
   "checks": {
    "inliers": 1238,
    "cells": 8,
    "f35": 24.24,
    "inside": true,
-   "split_cm": 0.19833209750544467,
+   "split_cm": 0.19833209750544384,
    "split_deg": 0.08068445660660434
   },
   "frame": "photos-60",
@@ -67,13 +78,15 @@
    1.0
   ]
  },
- "seconds": 5.86,
- "log": "   0.4 s  job 2026-12-07.3; photo 1536x2048; room builder-room-2026-11-29: 71 photos\n   0.8 s  4096 keypoints\n   2.7 s  matched against 71 room photos: 13013 matches\n   2.8 s  1530 keypoints tied to the room's 3D points\n   5.9 s  pose: 1238 inliers, 1.00 px, f 1434.0 px (24.2 mm), k1 0.0398; 8 cells; inside True; split 0.2 cm, 0.08 deg\n   5.9 s  verdict: placed",
- "ran_at": "2026-12-07T08:05:48-06:00",
+ "picture_b64": null,
+ "seconds": 5.14,
+ "log": "   0.3 s  job 2026-12-07.4; photo 1536x2048; room builder-room-2026-11-29: 71 photos\n   0.4 s  4096 keypoints\n   2.1 s  matched against 71 room photos: 13013 matches\n   2.3 s  1530 keypoints tied to the room's 3D points\n   4.5 s  pose: 1238 inliers, 1.00 px, f 1434.0 px (24.2 mm), k1 0.0398; 8 cells; inside True; split 0.2 cm, 0.08 deg\n   4.5 s  verdict: placed\n   5.1 s  picture: undistorted and cropped to 1490x1988, vfov 69.46 deg",
+ "ran_at": "2026-12-07T08:10:48-06:00",
  "recorded": {
   "from": "a real run of place_memory on Modal",
   "file": "20261130_010558.jpg",
-  "at": "2026-12-07T08:06:23-06:00",
-  "run_log": "20261207-080547-demo-results.json"
+  "at": "2026-12-07T08:11:23-06:00",
+  "run_log": "20261207-081047-demo-results.json",
+  "picture": "withheld: it is a photo of the room, which is not committed without the builder's review (M3); the full result is in C:\\Users\\revaa\\MemoryRoom\\sprint\\demo-results"
  }
 }

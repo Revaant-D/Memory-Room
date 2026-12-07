@@ -11,13 +11,13 @@
   "split_cm": 6.257915347546591,
   "split_deg": 1.7207405651648742
  },
- "seconds": 3.66,
- "log": "   0.4 s  job 2026-12-07.3; photo 1536x2048; room builder-room-2026-11-29: 71 photos\n   0.6 s  4096 keypoints\n   2.4 s  matched against 71 room photos: 4688 matches\n   2.4 s  501 keypoints tied to the room's 3D points\n   3.7 s  pose: 109 inliers, 2.30 px, f 1434.7 px (24.3 mm), k1 0.0014; 8 cells; inside True; split 6.3 cm, 1.72 deg\n   3.7 s  verdict: refused (too_few_matches)",
- "ran_at": "2026-12-07T08:06:03-06:00",
+ "seconds": 2.82,
+ "log": "   0.2 s  job 2026-12-07.4; photo 1536x2048; room builder-room-2026-11-29: 71 photos\n   0.4 s  4096 keypoints\n   2.0 s  matched against 71 room photos: 4688 matches\n   2.0 s  501 keypoints tied to the room's 3D points\n   2.8 s  pose: 109 inliers, 2.30 px, f 1434.7 px (24.3 mm), k1 0.0014; 8 cells; inside True; split 6.3 cm, 1.72 deg\n   2.8 s  verdict: refused (too_few_matches)",
+ "ran_at": "2026-12-07T08:11:03-06:00",
  "recorded": {
   "from": "a real run of place_memory on Modal",
   "file": "20261130_010630.jpg",
-  "at": "2026-12-07T08:06:23-06:00",
-  "run_log": "20261207-080547-demo-results.json"
+  "at": "2026-12-07T08:11:23-06:00",
+  "run_log": "20261207-081047-demo-results.json"
  }
 }

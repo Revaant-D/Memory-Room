@@ -184,6 +184,14 @@ class SolvePose(unittest.TestCase):
         self.assertEqual(place.RANSAC_RUNS, 8)
         self.assertEqual(place.RANSAC_MIN_TRIALS, 2000)
 
+    def test_the_old_single_run_is_still_available_for_the_before_and_after(self):
+        rng = np.random.default_rng(4)
+        xyz = rng.uniform([-2, -2, 3], [2, 2, 6], (200, 3))
+        c2w = look([0, 0, 0], [0.1, 0.1, 4])
+        uv, _ = project(c2w, xyz, f=1300)
+        ans = place.solve_pose_single(uv, xyz, (W, H), f_guess=1500)
+        self.assertLess(np.linalg.norm(ans["c2w"][:3, 3] - c2w[:3, 3]), 0.01)
+
     def test_spread_counts_cells_of_a_4x4_grid(self):
         self.assertEqual(place.spread_cells(np.array([[10, 10], [20, 20], [W - 1, H - 1]]), (W, H)), 2)
 
@@ -299,8 +307,13 @@ class RunJob(unittest.TestCase):
         self.assertLess(np.linalg.norm(c2w[:3, 3] - self.true_c2w[:3, 3]), 0.01)
         gl = np.asarray(p["world_from_cam_gl"], float).reshape(4, 4)
         np.testing.assert_allclose(gl, c2w @ place.CV_TO_GL, atol=1e-5)
-        self.assertAlmostEqual(p["vfov_deg"], np.degrees(2 * np.arctan(H / 2 / p["lens"]["f_px"])), places=3)
-        self.assertAlmostEqual(p["aspect"], W / H)
+        # CONTRACT "The picture": the undistorted, cropped picture, which vfov_deg and aspect describe
+        pic = Image.open(io.BytesIO(base64.b64decode(out["picture_b64"])))
+        self.assertEqual(pic.format, "JPEG")
+        self.assertAlmostEqual(p["aspect"], pic.size[0] / pic.size[1], places=5)
+        self.assertEqual(p["picture"]["size"], list(pic.size))
+        self.assertAlmostEqual(p["vfov_deg"], np.degrees(2 * np.arctan(pic.size[1] / 2 / p["picture"]["f_px"])), places=3)
+        self.assertLessEqual(max(pic.size), 2048)
         q = p["quality"]
         self.assertEqual(q["method"], place.METHOD)
         self.assertGreaterEqual(q["inliers"], place.INLIER_FLOOR)
@@ -317,6 +330,7 @@ class RunJob(unittest.TestCase):
     def test_too_few_matches(self):
         out = self.run_job(a_job(jpeg_bytes()), match=matcher_for(self.room, self.cams, self.query_order[:40]))
         self.assertFalse(out["ok"])
+        self.assertIsNone(out.get("picture_b64"))
         self.assertIn(out["error_code"], ("too_few_matches", "not_this_room"))
         self.assertTrue(out["message"])
 
@@ -356,24 +370,6 @@ class RunJob(unittest.TestCase):
         self.assertTrue(out["ok"])
         self.assertIsNone(out["placement"]["world_from_cam_gl"])
         self.assertIn("transform", out["log"])
-
-
-class PackageTransform(unittest.TestCase):
-    def test_lane_a_build_json_maps_a_resolve_pose_to_the_package(self):
-        m = np.eye(4)
-        m[:3, :3] = [[1, 0, 0], [0, 0, 1], [0, -1, 0]]
-        m[:3, 3] = [0.1, 1.4, -0.2]
-        to_package = place.package_transform({"package_id": "p", "package_from_resolve": m.reshape(16).tolist()}, "p")
-        c2w = look([1, 2, 0.5], [3, 2, 0.4])
-        np.testing.assert_allclose(to_package(c2w), m @ c2w @ place.CV_TO_GL)
-        self.assertAlmostEqual(np.linalg.det(to_package(c2w)[:3, :3]), 1.0)
-
-    def test_refuses_another_package_or_a_non_rigid_matrix(self):
-        with self.assertRaises(ValueError):
-            place.package_transform({"package_id": "q", "package_from_resolve": np.eye(4).reshape(16).tolist()}, "p")
-        with self.assertRaises(ValueError):
-            place.package_transform({"package_id": "p", "package_from_resolve": (2 * np.eye(4)).reshape(16).tolist()},
-                                    "p")
 
 
 class CallRemote(unittest.TestCase):

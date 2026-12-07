@@ -8,7 +8,6 @@ descriptors from the Volume, because the tracks tie to them by keypoint index (c
 What the job reads (Volumes):
     memory-room-step1   /data/solves/photos-60/match/{features.npz, descriptors.npz, sizes.json}
                         /data/roompack/photos-60/{resolve-tracks.npz, resolve-resolve.json}
-                        /data/roompack/packages/<package_id>/build.json (lane A's package_from_resolve)
                         (copied up from ~/MemoryRoom/step1/records/photos-60/ on 7 Dec)
     memory-room-weights /weights/torch/hub/checkpoints/ (ALIKED and LightGlue), TORCH_HOME=/weights/torch
 
@@ -18,7 +17,7 @@ Deploy (Function.from_name needs a deployed app, not `modal run`), from ai/ in G
 
 Run the deployed job on files from the laptop (each run is logged in ~/MemoryRoom/sprint/eval/):
     python -m roompack.modal_app place <photo> [<photo> ...] [--package <id>] [--label <name>]
-    python -m roompack.modal_app upload-build [<package_id>]   lane A's build.json -> the Volume (the transform)
+    python -m roompack.modal_app stability [<repeats>]   before/after of the solve, local, on stored links
     python -m roompack.modal_app accept       the 5 held-back photos and the other room's photos
     python -m roompack.modal_app results <original>[,<stripped copy>...] ...   -> demo/results/<package>/<sha>.json
 
@@ -75,18 +74,13 @@ def _room(package_id: str):
     return _rooms[package_id]
 
 
-def build_json_path(package_id: str, root: Path = ROOT) -> Path:
-    return root / "roompack" / "packages" / package_id / "build.json"
+def package_transform(package_id: str):
+    """Lane A's re-solve -> package transform (roompack.frame), or None for a package without one."""
+    from roompack import frame
 
-
-def _package_transform(package_id: str):
-    """Lane A's re-solve -> package transform: package_from_resolve from the package's build.json
-    (roompack.build, A2), copied to the Volume with `python -m roompack.modal_app upload-build`.
-    Without it, the job reports the pose in the re-solve frame only and world_from_cam_gl is null."""
-    path = build_json_path(package_id)
-    if not path.exists():
+    if package_id not in frame.PACKAGE_FROM_RESOLVE:
         return None
-    return place.package_transform(json.loads(path.read_text()), package_id)
+    return lambda c2w: frame.resolve_to_package(c2w, package_id)
 
 
 @app.function(image=image, gpu="L4", timeout=10 * 60, memory=8 * 1024, scaledown_window=5 * 60,
@@ -107,7 +101,7 @@ def place_memory(job: dict) -> dict:
         return {b: m for (_, b), m in found.items()}
 
     rooms = {pid: (lambda pid=pid: _room(pid)) for pid in place.ROOM_CACHES}
-    to_package = _package_transform(job.get("package_id", ""))
+    to_package = package_transform(job.get("package_id", ""))
     return place.run_job(job, rooms=rooms, extract=extract, match=match, to_package=to_package)
 
 
@@ -115,13 +109,15 @@ def place_memory(job: dict) -> dict:
 
 STEP1 = Path.home() / "MemoryRoom" / "step1"
 EVAL = Path.home() / "MemoryRoom" / "sprint" / "eval"
-PACKAGES = Path.home() / "MemoryRoom" / "sprint" / "packages"  # lane A's built packages (A2)
 HELD_REFERENCE = Path.home() / "MemoryRoom" / "research_notes" / "P5 memories" / "work" / "held_reference.json"
 
 
 def job_for(path: Path, package_id: str = place.REAL_PACKAGE, memory_id: str | None = None) -> dict:
     raw = Path(path).read_bytes()
-    _, _, focal = place.prepare_photo(raw)
+    try:
+        _, _, focal = place.prepare_photo(raw)  # the app reads the EXIF focal before stripping (CONTRACT)
+    except place.BadImage:
+        focal = None  # the job itself gives the verdict, bad_image
     return {"job": "place_memory", "package_id": package_id, "memory_id": memory_id or Path(path).stem,
             "image_b64": base64.b64encode(raw).decode(), "image_sha256": hashlib.sha256(raw).hexdigest(),
             "focal_35mm": focal, "kind": "photo", "clip": None}
@@ -131,7 +127,11 @@ def against_reference(name: str, out: dict) -> dict | None:
     """How far the job's pose is from report 28's known-lens reference (self-consistency, not truth)."""
     import numpy as np
 
-    ref = json.loads(HELD_REFERENCE.read_text()).get(name) if HELD_REFERENCE.exists() else None
+    refs = json.loads(HELD_REFERENCE.read_text()) if HELD_REFERENCE.exists() else {}
+    ref = refs.get(name)
+    if ref is None:  # a renamed copy (demo/try-these: held-010718.jpg): match the photo's time, HHMMSS
+        same = [v for k, v in refs.items() if f"-{Path(k).stem[-6:]}" in f"-{Path(name).stem}"]
+        ref = same[0] if len(same) == 1 else None
     if not ref or not out.get("ok"):
         return None
     a = np.asarray(out["placement"]["resolve_c2w"], float).reshape(4, 4)
@@ -140,11 +140,12 @@ def against_reference(name: str, out: dict) -> dict | None:
 
 
 REPO = Path(__file__).resolve().parents[2]
+FULL_RESULTS = Path.home() / "MemoryRoom" / "sprint" / "results"  # outside git, with the pictures (lane A, 7 Dec)
 STORABLE_REFUSALS = {"not_this_room", "too_few_matches", "bad_image"}
 
 
 def store_result(results_dir: Path, package_id: str, out: dict, files, run_log: str | None = None,
-                 ran_at: str | None = None) -> list:
+                 ran_at: str | None = None, keep_picture: bool = True) -> list:
     """Write one real job output to results_dir/<package_id>/<sha256>.json, once under each file's
     hash (the original, and its EXIF-stripped copy in demo/try-these/), so either upload replays it
     (CONTRACT, "The AI job interface"). Only real Modal verdicts are stored, never a demo replay,
@@ -165,6 +166,10 @@ def store_result(results_dir: Path, package_id: str, out: dict, files, run_log: 
         stored = {**out, "ran_at": ran_at, "recorded": {"from": "a real run of place_memory on Modal", "file": f.name,
                                       "at": datetime.now().astimezone().isoformat(timespec="seconds"),
                                       "run_log": run_log}}
+        if not keep_picture and out.get("picture_b64"):
+            stored["picture_b64"] = None
+            stored["recorded"]["picture"] = ("withheld: it is a photo of the room, which is not committed without "
+                                             "the builder's review (M3); the full result is in " + str(FULL_RESULTS))
         target = where / f"{sha}.json"
         target.write_text(json.dumps(stored, indent=1))
         written.append(target)
@@ -202,11 +207,60 @@ def run_files(paths, label: str, package_id: str = place.REAL_PACKAGE) -> tuple:
     return rows, log
 
 
+def stability(repeats: int = 10) -> dict:
+    """Before and after (local, no Modal): the first version's single lens-free run against the job's
+    seeded best-of-8 solve, repeated on stage 1's STORED links for the 5 held-back photos
+    (g1/in/heldback_features.npz: the same features and matches the reference used), each compared
+    with the known-lens reference. Logged in ~/MemoryRoom/sprint/eval/<time>-stability.json."""
+    import math
+
+    import numpy as np
+
+    h = np.load(STEP1 / "g1" / "in" / "heldback_features.npz")
+    names = json.loads(str(h["names"]))
+    pairs = [tuple(p) for p in json.loads(str(h["pairs"]))]
+    rec = STEP1 / "records" / "photos-60"
+    resolve = json.loads((rec / "resolve-resolve.json").read_text())
+    with np.load(rec / "resolve-tracks.npz") as tr:
+        tracks = {n: (tr[f"idx{k}"].astype(np.int64), tr[f"xyz{k}"]) for k, n in enumerate(resolve["names"])}
+    ref = json.loads(HELD_REFERENCE.read_text())
+    wh = (1536, 2048)
+    rows = []
+    for name in names:
+        kp = h[f"kp{names.index(name)}"]
+        votes = place.tie_to_3d({b: h[f"m{j}"] for j, (a, b) in enumerate(pairs) if a == name}, tracks)
+        keys, p3, _ = place.correspondences(votes)
+        _, _, focal = place.prepare_photo((STEP1 / "originals" / "held" / name).read_bytes())
+        f_guess = focal * math.hypot(*wh) / place.FULL_FRAME_DIAGONAL_MM
+        rc = np.asarray(ref[name]["c2w"], float)
+
+        def off(ans):
+            return (round(100 * float(np.linalg.norm(ans["c2w"][:3, 3] - rc[:3, 3])), 2),
+                    round(place.rot_deg(ans["c2w"], rc), 3), ans["inliers"])
+
+        before = [off(place.solve_pose_single(kp[keys], p3, wh, f_guess)) for _ in range(repeats)]
+        after = [off(place.solve_pose(kp[keys], p3, wh, f_guess)) for _ in range(3)]
+        row = {"name": name, "links": len(keys), "before": before, "after": after}
+        rows.append(row)
+        b = np.array([x[0] for x in before])
+        print(f"{name}  before (1 run, {repeats} repeats): {b.min():5.2f} to {b.max():5.2f} cm, median "
+              f"{np.median(b):5.2f}   after (job): {after[0][0]:5.2f} cm {after[0][1]:.3f} deg, the same "
+              f"{sum(a == after[0] for a in after)}/3 times", flush=True)
+    EVAL.mkdir(parents=True, exist_ok=True)
+    log = EVAL / f"{datetime.now().strftime('%Y%m%d-%H%M%S')}-stability.json"
+    log.write_text(json.dumps({"job_version": place.JOB_VERSION, "repeats": repeats, "rows": rows}, indent=1))
+    print(f"logged: {log}")
+    return {"rows": rows, "log": str(log)}
+
+
 def _main(argv):
     if not argv:
         print(__doc__)
         return 2
     cmd, rest = argv[0], argv[1:]
+    if cmd == "stability":
+        stability(int(rest[0]) if rest else 10)
+        return 0
     if cmd == "accept":
         held = sorted((STEP1 / "originals" / "held").glob("*.jpg"))
         other = sorted(p for p in (STEP1 / "originals" / "other-room").glob("*") if p.is_file())
@@ -215,16 +269,6 @@ def _main(argv):
             run_files(other, "accept-other-room")
         else:
             print("no other-room photos yet in", STEP1 / "originals" / "other-room")
-        return 0
-    if cmd == "upload-build":
-        # lane A's build.json for a built package -> the Volume, where the job reads the transform
-        package_id = rest[0] if rest else place.REAL_PACKAGE
-        local = PACKAGES / package_id / "build.json"
-        place.package_transform(json.loads(local.read_text()), package_id)  # check it first
-        remote = build_json_path(package_id, Path("/")).as_posix()
-        with data.batch_upload(force=True) as batch:
-            batch.put_file(str(local), remote)
-        print(f"uploaded {local} -> memory-room-step1:{remote}")
         return 0
     if cmd == "results":
         # each argument: the original, then its EXIF-stripped copies, comma-separated
@@ -238,8 +282,9 @@ def _main(argv):
         rows, log = run_files([g[0] for g in groups], "demo-results", package_id)
         for g, row in zip(groups, rows):
             try:
+                store_result(FULL_RESULTS, package_id, row["result"], g, run_log=log.name, ran_at=row["ran_at"])
                 for f in store_result(REPO / "demo" / "results", package_id, row["result"], g, run_log=log.name,
-                                      ran_at=row["ran_at"]):
+                                      ran_at=row["ran_at"], keep_picture=False):
                     print(f"stored {f.relative_to(REPO)}  ({row['name']})")
             except ValueError as problem:
                 print(f"NOT stored for {row['name']}: {problem}")
