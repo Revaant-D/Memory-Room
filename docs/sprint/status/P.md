@@ -49,3 +49,38 @@ Append-only. Newest entry at the bottom. Shape: see README §4. Only lane P writ
   - (4) Undistortion: the job returns `lens.k1` and an uncropped `vfov_deg` for the picture as sent. Undistorting and cropping an uploaded memory (H2) needs an owner, B or A.
 - REQUEST to B: call the deployed job with `modal.Function.from_name("memory-room-roompack", "place_memory").remote(job)`. Or copy `place.call_remote` (in `ai/roompack/place.py`), which turns any Modal failure into `backend_down`. Licences for README_AI are above.
 - Next: the demo results (`demo/results/`) from real runs. The other-room and new photos wait for the builder.
+
+## 2026-12-07 08:07 · A5b corrections + demo results (held-back originals) · DONE · READY TO MERGE
+- What:
+  - **The package transform is in.** The job reads lane A's `build.json` (`package_from_resolve`) from the Volume (`python -m roompack.modal_app upload-build`). `world_from_cam_gl` is now in the package frame.
+    - Checked: det 1.0; every pose is inside room.json's bounds, at 1.17–1.47 m (capture cameras: median 1.33 m).
+    - Re-upload after every A2 rebuild.
+  - **Bug 2 (systematic debugging):** the split check gave each keypoint to its "first voter" in name order. 010558's halves had 1,227 and 18 inliers, so a 1.2 cm photo read 16 cm and was REFUSED.
+    - **Fix:** each half uses only its own room photos' votes, with the lens fixed at the full solve's.
+    - Good photos now agree within 0.1–0.4 cm. This understates the real error (1.2–1.9 cm vs the reference), and A7 will say so.
+  - **Bug 3:** right after a deploy, a warm container of the *old* code answered the first call (twice).
+    - Every log now starts with `job <JOB_VERSION>`.
+    - The 08:02 acceptance's first row was such a stale run; it was re-run.
+  - **Acceptance on job 2026-12-07.3 (real runs; self-consistency, not ground truth):**
+    - 010558: 1.22 cm / 0.09°;
+    - 010609: 1.37 cm / 0.22°;
+    - 010718: 1.72 cm / 0.17°;
+    - 010825: 1.87 cm / 0.32°.
+    - All 4 good photos are `placed`. 010630 is refused (too_few_matches: 109 inliers < 120).
+    - The 5 mirrored photos are all refused. Mirrored 010718 (127 inliers, split 1.6 cm) is caught only by the inside-the-room check.
+    - The job is deterministic: 3 runs gave identical numbers. Warm job 3.4–5.9 s.
+  - **Demo results:** `demo/results/builder-room-2026-11-29/<sha>.json` for the 5 held-back originals (4 placed, 010630 refused), from real runs. Each has `ran_at` (B's request), `recorded`, and the job's own output unchanged.
+    - The EXIF-stripped try-these copies get the same result under their own hash: `python -m roompack.modal_app results <original>,<copy>` once A fills `demo/try-these/` (M3).
+- Commit: 742e9be, 4144fde, d0c26f0 + this entry.  Tests: `cd ai && python -m unittest tests.test_roompack_place tests.test_roompack_place_app` → 39 ran, OK; the whole AI suite after merging shell-and-things → 365 ran, OK.
+- How to see it: `~/MemoryRoom/sprint/eval/20261207-080221-accept-held.json`, `*-080355-accept-held-010558-rerun.json`, `*-080311-accept-mirrored.json`, `*-080547-demo-results.json`.
+- Calls I made:
+  - (P6) the split check's halves use their own votes and a fixed lens. This was chosen after seeing the 5 photos; A7 says so.
+  - (P7) a refused verdict (`not_this_room`, `too_few_matches`) is stored as a demo result too, since it is the job's real answer.
+- Spend so far: about 33 placements; estimated under $1.
+- REQUEST to A:
+  - (1) Answered by your build.json, thanks; no `roompack.frame` is needed.
+  - (2) Still open: add `no_room_cache` to the CONTRACT.
+  - (3) Still open: who undistorts uploaded memories (H2)? The job returns `lens.f_px`, `lens.k1` and an uncropped `vfov_deg`.
+  - (4) When you fill `demo/try-these/`, tell me (or run `results <original>,<copy>` yourself).
+- REQUEST to B: `ran_at` is in every stored result (done). Results for 010630 are refusals (`ok: false`, `too_few_matches`), so replay those as the AI's verdict.
+- Next: A7 draft (`docs/evaluation.md`) from these runs; the Django run once B3 is merged; the builder's new and other-room photos when they are in.
