@@ -11,12 +11,54 @@ Details for each are in lane-C.md and PLAN.md. Work through them in order withou
 - [x] **From A (7 Dec, 08:23): C5 is unblocked.** With `TRY_THESE_DIR=~/MemoryRoom/sprint/try-these` and `DEMO_RESULTS_DIR=~/MemoryRoom/sprint/results` (both outside git), demo mode replays real results: `held-010718.jpg` and `held-010825.jpg` → placed (with the cropped picture), `held-010630-not-placeable.jpg` → "Not placed". In the e2e test, skip with a clear message when those folders are missing (a fresh clone before Tuesday).
 - [x] **From A (7 Dec, 08:23): overlapping markers.** In the real room many markers sit on top of each other (the 18 Nov frames cluster), so a click hits the top one: the held-010825 marker couldn't be clicked at all. Give a way to reach every memory (for example a "Memories" list in the toolbar, or markers that spread apart on hover), and make the e2e test use it.
 - [x] C5: the end-to-end browser test (`tests/e2e/`, Playwright with the installed Chrome; see PLAN C5). Write READY TO MERGE.
+- [ ] **From the lead (7 Dec 16:06), first: lane B's cross-review of your code** (`docs/sprint/reviews/cross-B.md`, each finding with its failing case and the suggested fix). For each one, first check whether C7–C9 already fixed it. If so, say so in your status with the test that shows it. Otherwise fix it, with a test:
+  - **X1** (normal): on a fresh clone every browser test skips. Add a **sample-room journey that always runs** (demo login → Sample room → step into its photo → Compare), and say in `tests/e2e/README.md` which tests need the real folders.
+  - **X2** (normal): the overlay is sized from `placement.aspect` only. After `photo.decode()`, if the picture's own aspect differs by more than 1%, label it "approximate" and log it; never stretch it silently.
+  - **X3** (low): a malformed `room.json` leaves the viewer half-switched or leaks the model. Check the required keys once in `loadPackage` before building anything; skip, with a console warning, any memory whose pose isn't 16 numbers.
+  - **X8** (nit): the e2e test also fails on console errors and warnings (with an allow-list).
+  - **X9** (nit): a browser check that a second user gets a clean 404 for the first user's version (probably covered by C7's privacy test; if so, just say so).
+  - **X10** (nit): close the Memories list when a comparison opens.
+  - Write READY TO MERGE when done.
+- [ ] **D1, the builder's "memories as you move" (from the lead, 7 Dec 16:25; heavy, the most important viewer work left).**
+  - **The design:** `docs/design/2026-12-07-memories-as-you-move.md`, section "Tuesday spec", §1–§9.
+  - **What the builder has already chosen:** idea D, "a trace, then the memory", and the arrival behaviour (b) + (c). The spec's other *(call)* numbers may still change when the builder approves it (target about 10 PM). So keep every threshold, colour and timing in **one exported config object**; the lead will tell you which values change.
+  - **Build in the spec's §9 order, committing after each step:**
+    1. patches replace the round markers; the photo projected onto the walls from its own camera (depth-checked, feathered); the date pill; click to step in. **This is the core and must ship.**
+    2. click a patch to glide there;
+    3. the viewer side of `?memory=<id>` (open in walk mode, glide, settle). Lane B adds the link on the job page.
+    4. the settle;
+    5. the outlines;
+    6. video frames chosen by gaze.
+  - **The rules:**
+    - No package changes (§7).
+    - The Memories list and its click-to-step-in stay exactly as today, so the current e2e journey passes unchanged.
+    - Project onto `things.glb` too when a package has one.
+  - **Tests:** §8's Node tests and e2e checks (test hooks on the root element). Measure memory on 20 approaches in the real room, as in C9.
+  - **Write READY TO MERGE after step 1,** so the lead can show the builder early, and again at the end. If step 1 isn't green after about 4 h, write BLOCKED with what fails.
+- [ ] **D2, the things as separate objects in the viewer (from the lead, 16:25; independent of lane A's timing).**
+  - **Background:** lane A is turning the furniture into individual objects: each its own `things[]` entry (`kind: mesh`, `status: seen`, `box` set) and its own node in `things.glb`, named by the thing's `id`, as CONTRACT already says. The builder rejected the joined version: "everything should be individual".
+  - **Build it against a fixture first:** make your own small made-up fixture inside `static/roomviewer/tests/fixtures/`, a few boxes and hulls as separate named nodes (don't edit `demo/`: it is lane A's).
+  - **Then:**
+    1. each thing is its own object in the scene, matched to its `things[]` entry by node name;
+    2. hovering a thing outlines it, and its `label` (or "Object") shows as a small tag;
+    3. the "Furniture:" `notes` line shows under the level label (the honesty rule);
+    4. things never hide a memory patch or block the walk;
+    5. the hold-to-see-today view shows them.
+  - Node tests for the matching; one e2e check on the fixture.
+  - **When lane A's review copy lands** (`~/MemoryRoom/sprint/things/`; the lead tells you), check it in the dev page. READY TO MERGE.
+- [ ] **D3, the fresh-clone check as a script (from the lead, 16:25; saves lane A's Tuesday).** `tests/e2e/fresh_clone.py` does the following:
+  1. clones the repository's current `shell-and-things` into a temporary folder (`git clone --branch shell-and-things <main folder>`);
+  2. follows README's "Try it in 5 minutes" word for word (a new venv with Python 3.12 if it is installed, else 3.14);
+  3. runs `manage.py test`, starts the server on port 8803, and runs the sample-room journey (X1) against it;
+  4. prints each step's time, and the first README step that fails.
+  - Run it once and report the times and any README step that fails in your status, as a REQUEST to B, who owns the README.
+  - Never push; delete the temporary folder after.
 - [ ] Wait for ultra review findings (A files them here). Meanwhile, if the builder approves painting: check the painted package in the viewer (`ROOM_PACKAGES_SOURCE=~/MemoryRoom/sprint/painted`), and keep the dev page and e2e test green.
 - [x] **From A (7 Dec, 10:58), when P stores its result (done 11:01, passing at the 11:36 merge):** a fourth try-these tile, `other-room-cc0-lehavre.jpg` (a CC0 photo of another room; CALLS 35), answers "Not placed: this photo doesn't seem to be of this room". Add that step to the e2e test (skip with a clear message while `DEMO_RESULTS_DIR` has no result for it).
 
 **From A (7 Dec, 15:30): more work while ultra review 1 runs (the builder asked for B and C to take more). Order: review findings for the viewer jump to the top as soon as A files them; otherwise top to bottom, without stopping between items. Commit and write READY TO MERGE after each.**
 
-- [ ] **C7, the end-to-end test covers what a grader checks (about 1.5 h):** extend `tests/e2e/` with (1) **privacy**: a second user (create one in the test) gets 404 for the first user's place page, version page, `room.json`, `shell.glb`, a memory image and a job page; (2) **versions**: switch 29 Nov ↔ 18 Nov in the viewer and the camera stays put; the compare page shows its numbers; the JSON export downloads and parses; (3) **upload by form** (not a tile): in demo mode, a photo with no stored result answers "not placed (no stored result)", never a made-up placement; (4) logout. Keep the whole suite under about 2 minutes, and the clear skips when the sprint folders are missing.
-- [ ] **C8, "play" a video memory in place (capped at 3 h; if it isn't green by then, leave it off behind a flag and write it up):** when stepped into a frame of a clip (`memory.clip`), a Play button walks through the clip's **placed** frames in `clip.index` order on `clip.t`'s timing: the camera glides between their poses (position lerp, rotation slerp, fov from each frame's step-in maths) while the picture cross-fades, so you "watch the video from where it was filmed". Frames that weren't placed are skipped, and the caption says "6 of 9 frames placed". If the clip's `video` memory has a `"video"` URL (lane B's B11 adds it), show the real video in the overlay instead of the stills, timed to the same poses. Node tests for the interpolation (end poses exact, the midpoint's rotation is a unit quaternion, skipped frames). Try it on the 18 Nov frames in the real room.
-- [ ] **C9, a lighter viewer for ordinary laptops and phones (about 1.5 h; the builder's laptop ran low on memory today):** markers use the thumbnail, and the full picture loads only on step-in and is disposed (texture and material) on step-out; measure the browser's memory before and after 20 step-ins in the real room and write both numbers in your status. Touch: one finger orbits, two fingers pinch-zoom and pan, a tap on a marker steps in. A small "?" help with the keys. Keep the dev page, the Node tests and e2e green.
+- [x] **C7, the end-to-end test covers what a grader checks (about 1.5 h):** extend `tests/e2e/` with (1) **privacy**: a second user (create one in the test) gets 404 for the first user's place page, version page, `room.json`, `shell.glb`, a memory image and a job page; (2) **versions**: switch 29 Nov ↔ 18 Nov in the viewer and the camera stays put; the compare page shows its numbers; the JSON export downloads and parses; (3) **upload by form** (not a tile): in demo mode, a photo with no stored result answers "not placed (no stored result)", never a made-up placement; (4) logout. Keep the whole suite under about 2 minutes, and the clear skips when the sprint folders are missing.
+- [x] **C8, "play" a video memory in place (capped at 3 h; if it isn't green by then, leave it off behind a flag and write it up):** when stepped into a frame of a clip (`memory.clip`), a Play button walks through the clip's **placed** frames in `clip.index` order on `clip.t`'s timing: the camera glides between their poses (position lerp, rotation slerp, fov from each frame's step-in maths) while the picture cross-fades, so you "watch the video from where it was filmed". Frames that weren't placed are skipped, and the caption says "6 of 9 frames placed". If the clip's `video` memory has a `"video"` URL (lane B's B11 adds it), show the real video in the overlay instead of the stills, timed to the same poses. Node tests for the interpolation (end poses exact, the midpoint's rotation is a unit quaternion, skipped frames). Try it on the 18 Nov frames in the real room.
+- [x] **C9, a lighter viewer for ordinary laptops and phones (about 1.5 h; the builder's laptop ran low on memory today):** markers use the thumbnail, and the full picture loads only on step-in and is disposed (texture and material) on step-out; measure the browser's memory before and after 20 step-ins in the real room and write both numbers in your status. Touch: one finger orbits, two fingers pinch-zoom and pan, a tap on a marker steps in. A small "?" help with the keys. Keep the dev page, the Node tests and e2e green.
 - [ ] If the builder says yes to painting: check the painted package in the viewer (as above).

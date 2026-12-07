@@ -16,6 +16,24 @@ Make a work-in-progress commit plus a DOING status entry about every 45 minutes 
 - [x] Checkpoint 2's checks that don't need the builder (10:58): versions, "In numbers", JSON export; another room refused for real from Django (CC0 stand-in, CALLS 35).
 - [ ] Merge each lane on READY TO MERGE; the checkpoint 2 notes (Mon ~10 PM, or as soon as the builder's photos are in and P finishes A7); tag `sprint-cp2`. Ask the builder for ultra review 1 at about 4 PM (`/code-review ultra places/`).
 - [x] A3 painting, done early as prep: `~/MemoryRoom/sprint/painted/` (review copy; the live packages stay grey). **The builder decides** from `~/MemoryRoom/sprint/eval/a3-painted-vs-photos.jpg` whether it replaces grey.
-- [ ] **The "memories as you move" design (from the setup chat, 7 Dec 15:45):** a design chat with the builder (account 1, main folder) edits only `docs/design/2026-12-07-memories-as-you-move.md` and does not commit. When that file (or the board's DESIGN section) says the **Tuesday spec is approved** (target about 10 PM Mon), commit the file, put the spec into NEXT-C at the right place (after C7; before, or instead of, C9's marker changes), and add a CALLS line if a choice was made without the builder. Until then, C9 keeps marker changes minimal.
+- [ ] **Changed by the lead (16:25): lane C already has the spec as D1 in NEXT-C (core first; all numbers in one config object). On approval, lane A only tells C which *(call)* values changed, and commits the design file.** Was: **The "memories as you move" design (from the setup chat, 7 Dec 15:45):** a design chat with the builder (account 1, main folder) edits only `docs/design/2026-12-07-memories-as-you-move.md` and does not commit. When that file (or the board's DESIGN section) says the **Tuesday spec is approved** (target about 10 PM Mon), commit the file, put the spec into NEXT-C at the right place (after C7; before, or instead of, C9's marker changes), and add a CALLS line if a choice was made without the builder. Until then, C9 keeps marker changes minimal.
 - [ ] **Deferred (builder, 7 Dec 15:28): keep the room grey for now; painted is decided Tuesday, after the builder has seen the whole thing built today.** If the builder then says yes: swap the painted shell into the 29 Nov package (and the 18 Nov one, labelled as painted from 29 Nov photos), reload, check the app.
+- [ ] **Things as individual objects (the builder, 7 Dec 16:17; queued by the lead), next, capped at about 4 h (stop by about 9 PM Mon), first sight for the builder Tue about 9 AM.** The builder looked at the height-field review copy (`aa2c30b`): "the entire thing looks like a connected blob. I don't want that and everything should be individual." Checkpoint 1 itself: **fine** ("that is the shape of my room"). The furniture stays a review copy; the live packages don't change until the builder says so.
+  - **Approach (CALLS 39):**
+    1. Run **SAM 2 / 2.1** (Apache-2.0 code and weights; report 22: allowed) on Modal over the 71 capture photos, for class-agnostic masks.
+    2. Lift each mask into 3D with stage 1's stored per-photo depth and poses, and drop the floor, wall and ceiling points against the shell.
+    3. Merge masks across photos that share most of their 3D points, re-implementing the MaskClustering idea from the paper (no code from its repo, which has no licence).
+  - **Each object is its own grey solid:**
+    - a closed hull of its points, or an oriented box when there are few points;
+    - its own `things[]` entry (`kind: mesh`, `status: seen`, `box` set) and its own node in `things.glb`, named by its `id` (CONTRACT);
+    - with visible gaps between objects. Never one merged surface.
+    - Label: "Furniture: rough shapes, one per object".
+  - **Fallback inside the cap, if SAM 2 on Modal fights back:** split the existing height field into separate pieces at height steps and gaps (connected components). It is weaker (objects that touch, like bed and side table, stay joined), so say so.
+  - **Done means:**
+    - a new review copy in `~/MemoryRoom/sprint/things/`;
+    - a picture with the objects in different colours, to show they are separate, plus the grey view, in `~/MemoryRoom/sprint/things-proto/`;
+    - the count of objects found, and which big ones are missing or merged;
+    - Modal cost logged (stop and ask the lead before $3).
+  - Lane C's things item (NEXT-C) waits for this review copy.
+- [ ] **At M3 (Tue): the builder said yes (7 Dec 16:08) to the 18 Nov video's result pictures in `demo/results/`.** Copy them in with the rest (the other pictures still wait on the contact-sheet review).
 - [ ] Stretch, only once checkpoint 2 is green: A8 boxes or A8s splats (furniture is painted flat today).

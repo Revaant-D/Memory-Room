@@ -10,3 +10,7 @@ ipython==9.18.1  # only for rehearse_notebook.py
 pycolmap==4.2.1     # CPU wheel, BSD-3: the re-solve and the independent solve
 modal==1.6.4        # the client that runs stage1/modal_app.py on Modal
 pillow-heif==1.9.0  # reads iPhone HEIC originals in stage1 prepare (installed 28 Nov)
+# roompack/ (the sprint's room packages), listed 7 Dec 2026 (they were installed but not written here)
+trimesh==5.2.2       # MIT: meshes and glb files
+scipy==1.18.1        # BSD-3
+scikit-image==0.26.0 # BSD-3: marching cubes for roompack.things (the grey things mesh)
