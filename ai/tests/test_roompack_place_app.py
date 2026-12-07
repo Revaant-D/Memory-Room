@@ -34,9 +34,14 @@ class App(unittest.TestCase):
         self.assertEqual(t.as_posix(), "/data/roompack/photos-60/resolve-tracks.npz")
         self.assertEqual(r.as_posix(), "/data/roompack/photos-60/resolve-resolve.json")
 
-    def test_the_transform_lives_beside_the_room_on_the_volume(self):
-        self.assertEqual(modal_app.build_json_path("builder-room-2026-11-29").as_posix(),
-                         "/data/roompack/packages/builder-room-2026-11-29/build.json")
+    def test_the_transform_is_lane_a_code(self):
+        from roompack import frame
+
+        to_package = modal_app.package_transform("builder-room-2026-11-29")
+        c2w = np.eye(4)
+        c2w[:3, 3] = [0.1, 0.2, 0.3]
+        np.testing.assert_allclose(to_package(c2w), frame.resolve_to_package(c2w, "builder-room-2026-11-29"))
+        self.assertIsNone(modal_app.package_transform("sample-room-2026-11-20"))
 
     def test_job_for_a_file_follows_the_contract(self):
         raw = jpeg_bytes(focal35=26)

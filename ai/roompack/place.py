@@ -38,7 +38,7 @@ import numpy as np
 METHOD = "aliked-lightglue-all71-lensfree-pnp"
 # Bumped with every change to the job, and written in each log: right after a deploy, a warm
 # container of the old version can still answer (seen 7 Dec), and the log must show which ran.
-JOB_VERSION = "2026-12-07.3"
+JOB_VERSION = "2026-12-07.4"
 APP_NAME = "memory-room-roompack"
 FUNCTION_NAME = "place_memory"
 
@@ -277,19 +277,6 @@ def verdict(c: dict):
     return "refused", "too_few_matches"
 
 
-def package_transform(build: dict, package_id: str):
-    """Lane A's transform, from the package's build.json (roompack.build):
-    package_pose = package_from_resolve . c2w . diag(1, -1, -1, 1). -> a function of c2w."""
-    if build.get("package_id") != package_id:
-        raise ValueError(f"build.json is for {build.get('package_id')!r}, not {package_id!r}")
-    m = np.asarray(build["package_from_resolve"], float).reshape(4, 4)
-    r = m[:3, :3]
-    if not (np.allclose(r.T @ r, np.eye(3), atol=1e-6) and abs(np.linalg.det(r) - 1) < 1e-6
-            and np.allclose(m[3], [0, 0, 0, 1])):
-        raise ValueError("package_from_resolve is not a rotation plus a translation")
-    return lambda c2w: m @ np.asarray(c2w, float) @ CV_TO_GL
-
-
 def failure(code: str, message: str | None = None, backend: str = "modal", **extra) -> dict:
     return {"ok": False, "backend": backend, "error_code": code, "message": message or MESSAGES[code], **extra}
 
@@ -302,7 +289,7 @@ def run_job(job: dict, *, rooms: dict, extract, match, to_package=None, backend:
     """CONTRACT.md's place_memory, given the GPU steps:
     extract(path) -> (keypoints in COLMAP pixels, descriptors, (w, h));
     match(keypoints, descriptors, (w, h)) -> {room photo: M x 2 (query keypoint, room keypoint)};
-    to_package(c2w) -> world_from_cam_gl in the package frame (lane A's transform), or None.
+    to_package(c2w) -> world_from_cam_gl in the package frame (lane A's roompack.frame), or None.
     rooms: {package_id: Room}, or {package_id: a function that returns the Room}."""
     t0 = time.time()
     log = []
@@ -369,22 +356,34 @@ def run_job(job: dict, *, rooms: dict, extract, match, to_package=None, backend:
         gl = _row_major(to_package(ans["c2w"]))
     else:
         say("note: the package transform is not installed yet, so world_from_cam_gl is null")
+    # CONTRACT "The picture": undistort and crop with the solved lens (lane A's roompack.memory);
+    # vfov_deg and aspect describe the returned picture, so the viewer uses a plain pinhole camera.
+    from PIL import Image
+
+    from roompack.memory import jpeg_bytes, undistort_crop
+
+    with Image.open(io.BytesIO(prepared)) as sent:
+        picture, info = undistort_crop(sent, ans["f_px"], ans["k1"], max_side=MAX_SIDE)
+    say(f"picture: undistorted and cropped to {info['size'][0]}x{info['size'][1]}, vfov {info['vfov_deg']:.2f} deg")
     placement = {
         "status": state,
         "world_from_cam_gl": gl,
-        "vfov_deg": round(math.degrees(2 * math.atan(wh[1] / (2 * ans["f_px"]))), 4),
-        "aspect": round(wh[0] / wh[1], 6),
+        "vfov_deg": round(info["vfov_deg"], 4),
+        "aspect": round(info["aspect"], 6),
         "quality": {"method": METHOD, "inliers": ans["inliers"], "reproj_px": round(ans["reproj_px"], 3),
                     "agreement_cm": round(split_cm, 2), "agreement_deg": round(split_deg, 3)},
         "placed_by": "ai",
         # beyond the CONTRACT (unknown fields are ignored): what the viewer or the packager may want
         "lens": {"f_px": round(ans["f_px"], 2), "k1": round(ans["k1"], 5), "width": wh[0], "height": wh[1],
-                 "focal_35mm": round(f35, 1), "note": "vfov_deg is for the picture as sent, before undistortion"},
+                 "focal_35mm": round(f35, 1), "note": "the solved lens of the picture as sent"},
+        "picture": {"size": list(info["size"]), "f_px": round(info["f_px"], 3),
+                    "crop_px": [round(float(c), 2) for c in info["crop_px"]]},
         "checks": checks,
         "frame": ROOM_CACHES[package_id] if package_id in ROOM_CACHES else None,
         "resolve_c2w": _row_major(ans["c2w"]),
     }
-    return done({"ok": True, "backend": backend, "placement": placement})
+    return done({"ok": True, "backend": backend, "placement": placement,
+                 "picture_b64": base64.b64encode(jpeg_bytes(picture, quality=92)).decode()})
 
 
 # ---------------------------------------------------------------- calling the deployed job (laptop / Django)

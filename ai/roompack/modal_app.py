@@ -8,7 +8,6 @@ descriptors from the Volume, because the tracks tie to them by keypoint index (c
 What the job reads (Volumes):
     memory-room-step1   /data/solves/photos-60/match/{features.npz, descriptors.npz, sizes.json}
                         /data/roompack/photos-60/{resolve-tracks.npz, resolve-resolve.json}
-                        /data/roompack/packages/<package_id>/build.json (lane A's package_from_resolve)
                         (copied up from ~/MemoryRoom/step1/records/photos-60/ on 7 Dec)
     memory-room-weights /weights/torch/hub/checkpoints/ (ALIKED and LightGlue), TORCH_HOME=/weights/torch
 
@@ -18,7 +17,6 @@ Deploy (Function.from_name needs a deployed app, not `modal run`), from ai/ in G
 
 Run the deployed job on files from the laptop (each run is logged in ~/MemoryRoom/sprint/eval/):
     python -m roompack.modal_app place <photo> [<photo> ...] [--package <id>] [--label <name>]
-    python -m roompack.modal_app upload-build [<package_id>]   lane A's build.json -> the Volume (the transform)
     python -m roompack.modal_app accept       the 5 held-back photos and the other room's photos
     python -m roompack.modal_app results <original>[,<stripped copy>...] ...   -> demo/results/<package>/<sha>.json
 
@@ -75,18 +73,13 @@ def _room(package_id: str):
     return _rooms[package_id]
 
 
-def build_json_path(package_id: str, root: Path = ROOT) -> Path:
-    return root / "roompack" / "packages" / package_id / "build.json"
+def package_transform(package_id: str):
+    """Lane A's re-solve -> package transform (roompack.frame), or None for a package without one."""
+    from roompack import frame
 
-
-def _package_transform(package_id: str):
-    """Lane A's re-solve -> package transform: package_from_resolve from the package's build.json
-    (roompack.build, A2), copied to the Volume with `python -m roompack.modal_app upload-build`.
-    Without it, the job reports the pose in the re-solve frame only and world_from_cam_gl is null."""
-    path = build_json_path(package_id)
-    if not path.exists():
+    if package_id not in frame.PACKAGE_FROM_RESOLVE:
         return None
-    return place.package_transform(json.loads(path.read_text()), package_id)
+    return lambda c2w: frame.resolve_to_package(c2w, package_id)
 
 
 @app.function(image=image, gpu="L4", timeout=10 * 60, memory=8 * 1024, scaledown_window=5 * 60,
@@ -107,7 +100,7 @@ def place_memory(job: dict) -> dict:
         return {b: m for (_, b), m in found.items()}
 
     rooms = {pid: (lambda pid=pid: _room(pid)) for pid in place.ROOM_CACHES}
-    to_package = _package_transform(job.get("package_id", ""))
+    to_package = package_transform(job.get("package_id", ""))
     return place.run_job(job, rooms=rooms, extract=extract, match=match, to_package=to_package)
 
 
@@ -115,7 +108,6 @@ def place_memory(job: dict) -> dict:
 
 STEP1 = Path.home() / "MemoryRoom" / "step1"
 EVAL = Path.home() / "MemoryRoom" / "sprint" / "eval"
-PACKAGES = Path.home() / "MemoryRoom" / "sprint" / "packages"  # lane A's built packages (A2)
 HELD_REFERENCE = Path.home() / "MemoryRoom" / "research_notes" / "P5 memories" / "work" / "held_reference.json"
 
 
@@ -215,16 +207,6 @@ def _main(argv):
             run_files(other, "accept-other-room")
         else:
             print("no other-room photos yet in", STEP1 / "originals" / "other-room")
-        return 0
-    if cmd == "upload-build":
-        # lane A's build.json for a built package -> the Volume, where the job reads the transform
-        package_id = rest[0] if rest else place.REAL_PACKAGE
-        local = PACKAGES / package_id / "build.json"
-        place.package_transform(json.loads(local.read_text()), package_id)  # check it first
-        remote = build_json_path(package_id, Path("/")).as_posix()
-        with data.batch_upload(force=True) as batch:
-            batch.put_file(str(local), remote)
-        print(f"uploaded {local} -> memory-room-step1:{remote}")
         return 0
     if cmd == "results":
         # each argument: the original, then its EXIF-stripped copies, comma-separated
