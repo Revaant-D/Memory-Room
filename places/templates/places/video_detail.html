@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+
+{% block title %}{% if waiting %}Placing the frames…{% else %}{{ video }}{% endif %} · Memory Room{% endblock %}
+
+{% block head %}
+  {# While frames are being placed, the page asks again every 2 seconds. #}
+  {% if waiting %}<meta http-equiv="refresh" content="2">{% endif %}
+{% endblock %}
+
+{% block content %}
+  <a class="back" href="{{ place.get_absolute_url }}">{{ place.name }}</a>
+  <video class="photo-large" src="{% url 'memory_video' video.pk %}" controls preload="metadata" playsinline></video>
+  {% if waiting %}
+    <h1>Placing the frames…</h1>
+    <p class="status" role="status">{{ done }} of {{ total }} frames done{% if version %}, in {{ version.label }}{% endif %}.</p>
+  {% else %}
+    <h1>Placed {{ placed }} of {{ total }} frame{{ total|pluralize }}</h1>
+    <p class="meta">{{ video }}{% if version %} · {{ version.label }}{% endif %}. The AI placed about one frame a second of this video, each on its own.{% if replayed %} Demo mode: each frame's answer is a stored real result, replayed; a frame without one isn't placed.{% endif %}</p>
+  {% endif %}
+  {% if placed and version %}
+    <p class="actions"><a class="act" href="{{ version.get_absolute_url }}">See it in the room</a></p>
+  {% endif %}
+  <ul class="list">
+    {% for row in rows %}
+      <li>
+        {% if row.memory.thumb %}<img src="{% url 'memory_image' row.memory.pk %}?thumb=1" alt="" loading="lazy">{% endif %}
+        <div class="list__main">
+          <span class="list__name">Frame {{ forloop.counter }} of {{ total }}</span>
+          <span class="meta">at {{ row.memory.clip.t|floatformat:1 }} s</span>
+          <span class="badge badge--{% if row.status == 'waiting' %}unplaced{% else %}{{ row.status }}{% endif %}">{{ row.text }}</span>
+        </div>
+      </li>
+    {% endfor %}
+  </ul>
+{% endblock %}

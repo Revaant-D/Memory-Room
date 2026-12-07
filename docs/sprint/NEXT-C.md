@@ -19,7 +19,40 @@ Details for each are in lane-C.md and PLAN.md. Work through them in order withou
   - **X9** (nit): a browser check that a second user gets a clean 404 for the first user's version (probably covered by C7's privacy test; if so, just say so).
   - **X10** (nit): close the Memories list when a comparison opens.
   - Write READY TO MERGE when done.
-- [ ] **From A (7 Dec 16:08), after the cross-review fixes: the things mesh (the builder's 15:45 vision: colourless, but all the room's objects).** Lane A's `roompack.things` writes a review copy of the 29 Nov package with `things_file: "things.glb"` (grey solids of the furniture, "rough shape from above") in `~/MemoryRoom/sprint/things/`. Check it in the viewer (`ROOM_PACKAGES_SOURCE=~/MemoryRoom/sprint/things`, dev page). Then: (1) when a package has a `things_file`, show its `notes` line that starts "Furniture:" under the level label in the corner (the label honesty rule: what's under a desk is guessed solid); (2) make sure the things mesh never hides a memory marker or blocks the walk (walking through it is fine); (3) the hold-to-see-today view shows the things too (it does today). An e2e or Node test for (1). READY TO MERGE.
+- [ ] **D1, the builder's "memories as you move" (from the lead, 7 Dec 16:25; heavy, the most important viewer work left).**
+  - **The design:** `docs/design/2026-12-07-memories-as-you-move.md`, section "Tuesday spec", §1–§9.
+  - **What the builder has already chosen:** idea D, "a trace, then the memory", and the arrival behaviour (b) + (c). The spec's other *(call)* numbers may still change when the builder approves it (target about 10 PM). So keep every threshold, colour and timing in **one exported config object**; the lead will tell you which values change.
+  - **Build in the spec's §9 order, committing after each step:**
+    1. patches replace the round markers; the photo projected onto the walls from its own camera (depth-checked, feathered); the date pill; click to step in. **This is the core and must ship.**
+    2. click a patch to glide there;
+    3. the viewer side of `?memory=<id>` (open in walk mode, glide, settle). Lane B adds the link on the job page.
+    4. the settle;
+    5. the outlines;
+    6. video frames chosen by gaze.
+  - **The rules:**
+    - No package changes (§7).
+    - The Memories list and its click-to-step-in stay exactly as today, so the current e2e journey passes unchanged.
+    - Project onto `things.glb` too when a package has one.
+  - **Tests:** §8's Node tests and e2e checks (test hooks on the root element). Measure memory on 20 approaches in the real room, as in C9.
+  - **Write READY TO MERGE after step 1,** so the lead can show the builder early, and again at the end. If step 1 isn't green after about 4 h, write BLOCKED with what fails.
+- [ ] **D2, the things as separate objects in the viewer (from the lead, 16:25; independent of lane A's timing).**
+  - **Background:** lane A is turning the furniture into individual objects: each its own `things[]` entry (`kind: mesh`, `status: seen`, `box` set) and its own node in `things.glb`, named by the thing's `id`, as CONTRACT already says. The builder rejected the joined version: "everything should be individual".
+  - **Build it against a fixture first:** make your own small made-up fixture inside `static/roomviewer/tests/fixtures/`, a few boxes and hulls as separate named nodes (don't edit `demo/`: it is lane A's).
+  - **Then:**
+    1. each thing is its own object in the scene, matched to its `things[]` entry by node name;
+    2. hovering a thing outlines it, and its `label` (or "Object") shows as a small tag;
+    3. the "Furniture:" `notes` line shows under the level label (the honesty rule);
+    4. things never hide a memory patch or block the walk;
+    5. the hold-to-see-today view shows them.
+  - Node tests for the matching; one e2e check on the fixture.
+  - **When lane A's review copy lands** (`~/MemoryRoom/sprint/things/`; the lead tells you), check it in the dev page. READY TO MERGE.
+- [ ] **D3, the fresh-clone check as a script (from the lead, 16:25; saves lane A's Tuesday).** `tests/e2e/fresh_clone.py` does the following:
+  1. clones the repository's current `shell-and-things` into a temporary folder (`git clone --branch shell-and-things <main folder>`);
+  2. follows README's "Try it in 5 minutes" word for word (a new venv with Python 3.12 if it is installed, else 3.14);
+  3. runs `manage.py test`, starts the server on port 8803, and runs the sample-room journey (X1) against it;
+  4. prints each step's time, and the first README step that fails.
+  - Run it once and report the times and any README step that fails in your status, as a REQUEST to B, who owns the README.
+  - Never push; delete the temporary folder after.
 - [ ] Wait for ultra review findings (A files them here). Meanwhile, if the builder approves painting: check the painted package in the viewer (`ROOM_PACKAGES_SOURCE=~/MemoryRoom/sprint/painted`), and keep the dev page and e2e test green.
 - [x] **From A (7 Dec, 10:58), when P stores its result (done 11:01, passing at the 11:36 merge):** a fourth try-these tile, `other-room-cc0-lehavre.jpg` (a CC0 photo of another room; CALLS 35), answers "Not placed: this photo doesn't seem to be of this room". Add that step to the e2e test (skip with a clear message while `DEMO_RESULTS_DIR` has no result for it).
 

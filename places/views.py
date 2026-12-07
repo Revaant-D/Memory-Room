@@ -3,6 +3,7 @@ so another person's place, version or memory is a 404, never a 403 that
 would confirm it exists."""
 
 import math
+import re
 from datetime import datetime
 from pathlib import Path
 
@@ -10,7 +11,7 @@ from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.http import FileResponse, Http404, HttpResponseBadRequest
+from django.http import FileResponse, Http404, HttpResponse, HttpResponseBadRequest, StreamingHttpResponse
 from django.db import transaction
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_http_methods
@@ -18,10 +19,15 @@ from PIL import Image
 
 from places import jobs, stats
 from places.forms import MemoryDetailsForm, MemoryUploadForm, PlaceForm, VersionUploadForm
-from places.memories import add_memory_photo
+from places.memories import BadVideo, add_memory_photo, add_memory_video
 from places.models import CaptureFile, Job, Memory, Place, Placement, Version
 
-TRY_THESE_ENDINGS = (".jpg", ".jpeg", ".png", ".webp")
+TRY_THESE_PHOTOS = (".jpg", ".jpeg", ".png", ".webp")
+TRY_THESE_VIDEOS = (".mp4", ".mov")
+
+
+def is_video_name(name):
+    return Path(name).suffix.lower() in TRY_THESE_VIDEOS
 
 
 def home(request):
@@ -144,6 +150,10 @@ def memory_delete(request, pk):
     memory = get_object_or_404(Memory.objects.owned_by(request.user).select_related("place"), pk=pk)
     place = memory.place
     if request.method == "POST":
+        if memory.kind == "video":
+            for frame in clip_frames(memory):
+                frame.delete_files()
+                frame.delete()
         memory.delete_files()
         memory.delete()
         messages.success(request, "Deleted the memory and its picture.")
@@ -159,12 +169,125 @@ def memory_delete(request, pk):
 def memory_image(request, pk):
     """A memory's picture (or ?thumb=1 its thumbnail), for its owner only."""
     memory = get_object_or_404(Memory.objects.owned_by(request.user), pk=pk)
-    field = memory.thumb if request.GET.get("thumb") and memory.thumb else memory.shown_file
+    wants_thumb = request.GET.get("thumb") or memory.kind == "video"  # a video's picture is its thumbnail
+    field = memory.thumb if wants_thumb and memory.thumb else memory.shown_file
     if not field or not field.name or not field.storage.exists(field.name):
         raise Http404("No picture.")
     response = FileResponse(field.open("rb"))
     response["Cache-Control"] = "private, max-age=3600"
     return response
+
+
+@login_required
+def memory_video(request, pk):
+    """A video memory's file, for its owner only."""
+    memory = get_object_or_404(Memory.objects.owned_by(request.user), pk=pk, kind="video")
+    field = memory.video
+    if not field or not field.name or not field.storage.exists(field.name):
+        raise Http404("No video.")
+    kind = "video/quicktime" if field.name.lower().endswith(".mov") else "video/mp4"
+    size = field.size
+    wanted = byte_range(request.headers.get("Range", ""), size)
+    if wanted == "unsatisfiable":
+        response = HttpResponse(status=416)
+        response["Content-Range"] = f"bytes */{size}"
+        return response
+    if wanted is None:
+        response = FileResponse(field.open("rb"), content_type=kind)
+    else:
+        # A browser's <video> asks for parts of the file (to seek, or to read an index at
+        # its end); Django's FileResponse always sends the whole file.
+        start, end = wanted
+        handle = field.open("rb")
+        handle.seek(start)
+        response = StreamingHttpResponse(_read_part(handle, end - start + 1), status=206, content_type=kind)
+        response["Content-Range"] = f"bytes {start}-{end}/{size}"
+        response["Content-Length"] = str(end - start + 1)
+    response["Accept-Ranges"] = "bytes"
+    response["Cache-Control"] = "private, max-age=3600"
+    return response
+
+
+def byte_range(header, size):
+    """A single "bytes=a-b", "bytes=a-" or "bytes=-n" range → (start, end) inclusive;
+    None for no (or an unsupported) range; "unsatisfiable" for one past the end."""
+    match = re.fullmatch(r"bytes=(\d*)-(\d*)", header.strip())
+    if not match or match.groups() == ("", ""):
+        return None
+    first, last = match.groups()
+    if first == "":
+        start, end = max(0, size - int(last)), size - 1
+    else:
+        start = int(first)
+        end = min(int(last), size - 1) if last else size - 1
+    if start >= size or start > end:
+        return "unsatisfiable"
+    return start, end
+
+
+def _read_part(handle, length, chunk=64 * 1024):
+    try:
+        while length > 0:
+            data = handle.read(min(chunk, length))
+            if not data:
+                break
+            length -= len(data)
+            yield data
+    finally:
+        handle.close()
+
+
+def clip_frames(video):
+    """A video memory's frame memories, in order."""
+    frames = Memory.objects.filter(place=video.place, kind="video_frame", clip__id=str(video.pk))
+    return sorted(frames, key=lambda m: (m.clip or {}).get("index", 0))
+
+
+FRAME_NOT_PLACED = "The AI couldn't place this frame; other frames of the same video are in the room."
+
+
+def frame_message(job, frames_placed):
+    """What a frame's job says. One frame can't tell a changed part of the room from
+    another room, so once any frame of the clip is placed a refusal is "not placed",
+    never "not this room" (lane P's test 13)."""
+    if job is None:
+        return "Waiting to be placed."
+    if job.error_code == "no_stored_result":
+        return "Not placed (no stored result for this frame in demo mode)."
+    if job.refused and frames_placed:
+        return FRAME_NOT_PLACED
+    return job.message
+
+
+@login_required
+def video_detail(request, pk):
+    """A video memory: the video, and how many of its frames the AI placed."""
+    video = get_object_or_404(Memory.objects.owned_by(request.user).select_related("place"), pk=pk, kind="video")
+    frames = clip_frames(video)
+    frame_jobs = {j.memory_id: j for j in Job.objects.filter(memory__in=frames, kind="place_memory")
+                  .select_related("version").order_by("created", "pk")}
+    for job in frame_jobs.values():
+        jobs.fail_if_orphaned(job)
+    placements = {p.memory_id: p for p in Placement.objects.filter(memory__in=frames)}
+    placed = sum(1 for f in frames if f.pk in placements and placements[f.pk].status in ("placed", "pinned"))
+    rows = []
+    for frame in frames:
+        job, placement = frame_jobs.get(frame.pk), placements.get(frame.pk)
+        if placement and placement.status in ("placed", "pinned"):
+            status, text = placement.status, placement.get_status_display()
+        elif job and job.status in ("queued", "running"):
+            status, text = "waiting", "Placing…"
+        else:
+            status, text = "unplaced", frame_message(job, placed)
+        rows.append({"memory": frame, "status": status, "text": text})
+    any_job = next(iter(frame_jobs.values()), None)
+    waiting = any(j.status in ("queued", "running") for j in frame_jobs.values())
+    return render(request, "places/video_detail.html", {
+        "video": video, "place": video.place, "rows": rows, "placed": placed, "total": len(frames),
+        "done": sum(1 for j in frame_jobs.values() if j.status in ("done", "failed")),
+        "waiting": waiting, "version": any_job.version if any_job else None,
+        "replayed": any(j.backend == "demo" for j in frame_jobs.values()),
+    })
 
 
 # --- Adding a memory photo: upload or a try-these tile → job → result ---------
@@ -174,7 +297,8 @@ def try_these_names():
     folder = Path(settings.TRY_THESE_DIR)
     if not folder.is_dir():
         return []
-    return sorted(p.name for p in folder.iterdir() if p.is_file() and p.suffix.lower() in TRY_THESE_ENDINGS)
+    endings = TRY_THESE_PHOTOS + (TRY_THESE_VIDEOS if settings.VIDEO_MEMORIES else ())
+    return sorted(p.name for p in folder.iterdir() if p.is_file() and p.suffix.lower() in endings)
 
 
 @login_required
@@ -182,29 +306,46 @@ def try_these_names():
 def memory_add(request, pk):
     version = get_object_or_404(Version.objects.owned_by(request.user).select_related("place"), pk=pk)
     form = MemoryUploadForm()
+    uploaded = video = None
     if request.method == "POST":
         if "try_this" in request.POST:
             name = request.POST["try_this"]
             if name not in try_these_names():
-                return HttpResponseBadRequest("That sample photo doesn't exist.")
-            uploaded = SimpleUploadedFile(name, (Path(settings.TRY_THESE_DIR) / name).read_bytes())
-            title = f"Sample photo {Path(name).stem}"
+                return HttpResponseBadRequest("That sample doesn't exist.")
+            data = (Path(settings.TRY_THESE_DIR) / name).read_bytes()
+            if is_video_name(name):
+                video, title = SimpleUploadedFile(name, data), f"Sample video {Path(name).stem}"
+            else:
+                uploaded, title = SimpleUploadedFile(name, data), f"Sample photo {Path(name).stem}"
         else:
             form = MemoryUploadForm(request.POST, request.FILES)
-            uploaded = form.cleaned_data["photo"] if form.is_valid() else None
-            title = form.cleaned_data.get("title", "") if uploaded else ""
-        if uploaded is not None:
+            if form.is_valid():
+                uploaded, video = form.cleaned_data["photo"], form.cleaned_data.get("video")
+                title = form.cleaned_data.get("title", "")
+        if uploaded is not None or video is not None:
             try:
+                if video is not None:
+                    memory, _ = add_memory_video(request.user, version, video, title)
+                    return redirect("video_detail", pk=memory.pk)
                 job = add_memory_photo(request.user, version, uploaded, title)
+                return redirect("job_detail", pk=job.pk)
             except jobs.JobLimitReached as limit:
                 return render(request, "places/memory_add.html", {
                     "version": version, "place": version.place, "form": form,
-                    "tiles": try_these_names(), "limit_message": str(limit),
+                    "tiles": tile_list(), "limit_message": str(limit),
                 }, status=429)
-            return redirect("job_detail", pk=job.pk)
+            except BadVideo as problem:
+                if form.is_bound:
+                    form.add_error("video", str(problem))
+                else:
+                    return HttpResponseBadRequest(str(problem))
     return render(request, "places/memory_add.html", {
-        "version": version, "place": version.place, "form": form, "tiles": try_these_names(),
+        "version": version, "place": version.place, "form": form, "tiles": tile_list(),
     })
+
+
+def tile_list():
+    return [{"name": name, "video": is_video_name(name)} for name in try_these_names()]
 
 
 @login_required
@@ -246,6 +387,11 @@ def job_detail(request, pk):
     job = get_object_or_404(Job.objects.owned_by(request.user).select_related("version__place", "memory"), pk=pk)
     jobs.fail_if_orphaned(job)
     placement = job.placements.first() if job.status == "done" else None
+    if job.memory and job.memory.kind == "video_frame" and job.refused:
+        clip_id = (job.memory.clip or {}).get("id")
+        if Placement.objects.filter(memory__place=job.memory.place, memory__kind="video_frame",
+                                    memory__clip__id=clip_id, status__in=["placed", "pinned"]).exists():
+            job.message = FRAME_NOT_PLACED  # shown only, not saved
     return render(request, "places/job_detail.html", {
         "job": job,
         "version": job.version,

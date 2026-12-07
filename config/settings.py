@@ -163,6 +163,15 @@ MEDIA_URL = "/media/"
 # places/validators.py reads this number; the message a person sees uses it too.
 MAX_VIDEO_BYTES = 500 * 1024 * 1024
 
+# A video added as a memory (not a room capture): at most this long and this large.
+# Its frames (about one a second, at most VIDEO_FRAMES_MAX, blurred ones skipped)
+# are each placed by the AI; the whole video counts as one upload for the hourly limit.
+# VIDEO_MEMORIES=0 removes the choice from the form and the API.
+VIDEO_MEMORIES = os.environ.get("VIDEO_MEMORIES", "1") == "1"
+MAX_MEMORY_VIDEO_BYTES = 100 * 1024 * 1024
+MAX_MEMORY_VIDEO_SECONDS = 30
+VIDEO_FRAMES_MAX = 10
+
 # The largest single photo the app accepts. Phone photos are 2 to 12 MB.
 MAX_PHOTO_BYTES = 20 * 1024 * 1024
 

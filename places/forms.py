@@ -4,7 +4,7 @@ from django import forms
 from django.conf import settings
 
 from places.models import Memory, Place
-from places.validators import validate_photo, validate_video
+from places.validators import validate_memory_video, validate_photo, validate_video
 
 
 class PlaceForm(forms.ModelForm):
@@ -31,11 +31,35 @@ class MemoryDetailsForm(forms.ModelForm):
 
 
 class MemoryUploadForm(forms.Form):
-    """A memory photo. The AI places it; the person never places it by hand here."""
+    """A memory photo, or a short video. The AI places it (each sampled frame of a
+    video); the person never places it by hand here."""
 
-    photo = forms.FileField(label="Photo", validators=[validate_photo],
+    photo = forms.FileField(label="Photo", validators=[validate_photo], required=False,
                             help_text="A JPEG, PNG or WebP photo taken in this room.")
+    video = forms.FileField(label="Or a short video", validators=[validate_memory_video], required=False)
     title = forms.CharField(label="Title (optional)", max_length=200, required=False)
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if settings.VIDEO_MEMORIES:
+            self.fields["video"].help_text = (
+                f"MP4 or MOV, at most {settings.MAX_MEMORY_VIDEO_SECONDS} seconds. "
+                f"The AI places about one frame a second (up to {settings.VIDEO_FRAMES_MAX})."
+            )
+        else:
+            del self.fields["video"]
+
+    def clean(self):
+        cleaned = super().clean()
+        if self.errors:
+            return cleaned
+        has_video = bool(cleaned.get("video"))
+        if cleaned.get("photo") and has_video:
+            raise forms.ValidationError("Choose a photo or a video, not both.")
+        if not cleaned.get("photo") and not has_video:
+            raise forms.ValidationError(
+                "Choose a photo or a video." if "video" in self.fields else "Choose a photo.")
+        return cleaned
 
 
 class MultipleFileInput(forms.ClearableFileInput):
