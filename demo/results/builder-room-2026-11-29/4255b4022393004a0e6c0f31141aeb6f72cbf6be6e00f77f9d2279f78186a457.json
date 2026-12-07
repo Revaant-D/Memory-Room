@@ -1,0 +1,23 @@
+{
+ "ok": false,
+ "backend": "modal",
+ "error_code": "too_few_matches",
+ "message": "Part of this photo matches the room, but not enough to place it reliably.",
+ "checks": {
+  "inliers": 39,
+  "cells": 4,
+  "f35": 31.85,
+  "inside": false,
+  "split_cm": 8.409261593402755,
+  "split_deg": 0.7604948546240886
+ },
+ "seconds": 5.24,
+ "log": "   0.0 s  job 2026-12-07.5; photo 1200x1600; room builder-room-2026-11-29: 71 photos\n   0.2 s  4096 keypoints\n   2.7 s  matched against 71 room photos: 2449 matches\n   2.7 s  576 keypoints tied to the room's 3D points\n   5.2 s  pose: 39 inliers, 1.13 px, f 1472.0 px (31.8 mm), k1 -0.1403; 4 cells; inside False; split 8.4 cm, 0.76 deg\n   5.2 s  verdict: refused (too_few_matches)",
+ "ran_at": "2026-12-07T15:28:02-06:00",
+ "recorded": {
+  "from": "a real run of place_memory on Modal",
+  "file": "WhatsApp Image 2026-12-07 at 3.16.03 PM (2).jpeg",
+  "at": "2026-12-07T15:28:16-06:00",
+  "run_log": "20261207-152802-demo-results.json"
+ }
+}
