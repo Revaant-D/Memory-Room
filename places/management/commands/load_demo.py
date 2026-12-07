@@ -3,9 +3,9 @@
     python manage.py load_demo
 
 1. Creates (or resets the password of) the demo user.
-2. Copies the made-up sample package (``demo/sample-package/``) into
-   ``MEDIA_ROOT/packages/<package_id>/`` and makes the place
-   "Sample room (made-up test data)" with one version from it.
+2. Copies the made-up sample packages (``demo/sample-package/`` and
+   ``demo/sample-package-2/``) into ``MEDIA_ROOT/packages/<package_id>/`` and
+   makes the place "Sample room (made-up test data)" with one version from each.
 3. Copies every real package found in ``ROOM_PACKAGES_SOURCE`` (default
    ``demo/packages``) the same way, as versions of the place "My room".
 4. Imports each package's memories and placements into the database, which is
@@ -73,11 +73,11 @@ class Command(BaseCommand):
     help = "Create the demo user and load the sample and real room packages."
 
     def add_arguments(self, parser):
-        parser.add_argument("--sample", help="The made-up sample package folder (default demo/sample-package).")
+        parser.add_argument("--sample", nargs="+", help="Made-up sample package folders (default demo/sample-package and demo/sample-package-2).")
         parser.add_argument("--packages", help="The folder of real packages (default $ROOM_PACKAGES_SOURCE or demo/packages).")
 
     def handle(self, *args, **options):
-        sample = Path(options["sample"] or settings.DEMO_SAMPLE_PACKAGE)
+        samples = [Path(s) for s in (options["sample"] or settings.DEMO_SAMPLE_PACKAGES)]
         packages_source = options["packages"] or settings.ROOM_PACKAGES_SOURCE
         packages = Path(os.path.expanduser(str(packages_source)))
 
@@ -85,10 +85,11 @@ class Command(BaseCommand):
         sample_place, _ = Place.objects.get_or_create(owner=user, name=SAMPLE_PLACE)
         real_place, _ = Place.objects.get_or_create(owner=user, name=REAL_PLACE)
 
-        if (sample / "room.json").exists():
-            self.load_package(sample, sample_place)
-        else:
-            self.stdout.write(f"No sample package at {sample} yet; skipped.")
+        for sample in samples:
+            if (sample / "room.json").exists():
+                self.load_package(sample, sample_place)
+            else:
+                self.stdout.write(f"No sample package at {sample}; skipped.")
 
         real = sorted(p for p in packages.iterdir() if (p / "room.json").exists()) if packages.is_dir() else []
         for folder in real:

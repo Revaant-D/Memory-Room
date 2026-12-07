@@ -18,7 +18,7 @@ PACKAGES = str(FIXTURES / "packages")
 class LoadDemoTests(TempMediaMixin, TestCase):
     def run_load_demo(self, packages=PACKAGES):
         out = io.StringIO()
-        call_command("load_demo", sample=SAMPLE, packages=packages, stdout=out)
+        call_command("load_demo", sample=[SAMPLE], packages=packages, stdout=out)
         return out.getvalue()
 
     def test_creates_demo_user_and_both_places(self):
@@ -87,6 +87,18 @@ class LoadDemoTests(TempMediaMixin, TestCase):
             self.run_load_demo(packages="~/somewhere")
         expand.assert_called()
         self.assertTrue(Version.objects.filter(place__name="My room").exists())
+
+    def test_default_loads_both_committed_samples_as_two_versions(self):
+        empty = self.media_root.parent / (self.media_root.name + "-none")
+        call_command("load_demo", packages=str(empty), stdout=io.StringIO())
+        sample = Place.objects.get(name="Sample room (made-up test data)")
+        self.assertEqual(
+            list(sample.versions.values_list("package_dir", flat=True)),
+            ["packages/sample-room-2026-12-01", "packages/sample-room-2026-11-20"],
+        )
+        self.assertEqual(set(sample.versions.values_list("frame_id", flat=True)), {"sample-frame"})
+        later = Memory.objects.get(place=sample, source_id="photo-later")
+        self.assertEqual(later.placements.get().version.package_dir, "packages/sample-room-2026-12-01")
 
     def test_refuses_a_package_with_an_unsafe_id(self):
         bad = self.media_root.parent / (self.media_root.name + "-bad")

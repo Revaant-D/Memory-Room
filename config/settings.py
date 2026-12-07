@@ -154,8 +154,9 @@ MAX_PHOTOS_PER_UPLOAD = 50
 
 # --- Room packages and the demo -------------------------------------------
 
-# The made-up sample package (committed), loaded by `manage.py load_demo`.
-DEMO_SAMPLE_PACKAGE = BASE_DIR / "demo" / "sample-package"
+# The made-up sample packages (committed): two versions of one made-up room,
+# loaded by `manage.py load_demo`.
+DEMO_SAMPLE_PACKAGES = [BASE_DIR / "demo" / "sample-package", BASE_DIR / "demo" / "sample-package-2"]
 
 # Where load_demo looks for the real room's packages. "~" is expanded.
 ROOM_PACKAGES_SOURCE = os.environ.get("ROOM_PACKAGES_SOURCE", str(BASE_DIR / "demo" / "packages"))
