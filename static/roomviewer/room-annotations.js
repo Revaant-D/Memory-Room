@@ -34,6 +34,9 @@ export function roomAnnotations(root, { room, model }) {
     if (room.shell.note?.toLowerCase().includes("assumed unchanged")) {
         describe(info, "p", "rv-shell-note", room.shell.note);
     }
+    const furniture = Array.isArray(room.notes) && room.notes.find(note =>
+        typeof note === "string" && /^Furniture:/i.test(note));
+    if (furniture) describe(info, "p", "rv-shell-note rv-furniture-note", furniture);
     if (room.surfaces.some(surface => surface.status === "guessed")) {
         describe(info, "p", "rv-guessed-legend", "Guessed surface");
     }

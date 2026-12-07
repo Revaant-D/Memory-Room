@@ -103,6 +103,62 @@ class SampleJourney(BrowserJourney):
         self.page_errors[:] = [error for error in self.page_errors if not any(message in error for message in expected)]
 
 
+class ThingFixtureJourney(BrowserJourney):
+    def test_individual_things_can_be_hovered_and_walked_through(self):
+        self.start_browser()
+        page = self.page
+        page.goto("/static/roomviewer/dev.html?pkg=/static/roomviewer/tests/fixtures/object-room/")
+        viewer = page.get_by_role("region", name="3D room viewer")
+        expect(viewer).to_have_attribute("data-state", "ready")
+        expect(viewer).to_have_attribute("data-things", "3")
+        expect(viewer.get_by_text("Furniture: three made-up individual objects.")).to_be_visible()
+        expect(viewer).to_have_attribute("data-memory-traces", "1")
+        page.evaluate("""async () => {
+            const { Camera, Vector3 } = await import("three");
+            const update = Camera.prototype.updateMatrixWorld;
+            let view;
+            const canvas = document.querySelector(".rv-canvas");
+            Camera.prototype.updateMatrixWorld = function (...args) {
+                if (this.isPerspectiveCamera && !view) {
+                    view = this;
+                    window.fixtureCamera = view;
+                }
+                return update.apply(this, args);
+            };
+            window.projectThing = coordinates => {
+                const p = new Vector3(...coordinates).project(view);
+                const rect = canvas.getBoundingClientRect();
+                return [rect.left + (p.x + 1) * rect.width / 2, rect.top + (1 - p.y) * rect.height / 2];
+            };
+            canvas.dispatchEvent(new WheelEvent("wheel", {deltaY: 1}));
+        }""")
+        page.wait_for_function("window.fixtureCamera")
+        tag = viewer.locator(".rv-thing-tag")
+        for position, name in (([1.35, 0.35, 2.52], "Fixture desk"), ([2.76, 0.4, 2.6], "Fixture wedge"),
+                               ([3.05, 0.19, 1.35], "Object")):
+            page.mouse.move(*page.evaluate("position => window.projectThing(position)", position))
+            expect(tag).to_be_visible()
+            expect(tag).to_have_text(name)
+
+        viewer.get_by_role("button", name="Walk", exact=True).click()
+        page.evaluate("window.fixtureCamera.position.set(2.65, 1.55, 1.5)")
+        page.keyboard.down("w")
+        page.wait_for_function("window.fixtureCamera.position.z > 3")
+        page.keyboard.up("w")
+        expect(viewer).to_have_attribute("data-memory-traces", "1")
+        viewer.get_by_role("button", name="Memories", exact=True).click()
+        viewer.get_by_role("complementary", name="Memories").get_by_role("button", name=re.compile("^Step into")).click()
+        photo = viewer.locator(".rv-memory-photo")
+        expect(photo).to_have_css("opacity", "1")
+        hold = viewer.get_by_role("button", name=re.compile("^Hold"))
+        hold.focus()
+        page.keyboard.down("Space")
+        expect(photo).to_have_css("opacity", "0")
+        expect(viewer).to_have_attribute("data-things", "3")
+        page.keyboard.up("Space")
+        expect(photo).to_have_css("opacity", "1")
+
+
 class DemoJourney(BrowserJourney):
     @classmethod
     def setUpClass(cls):

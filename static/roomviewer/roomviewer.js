@@ -11,6 +11,7 @@ import { button, describe } from "./viewer-dom.js";
 import { validateRoomPackage } from "./room-package.js";
 import { memoryTraces } from "./memory-traces.js";
 import { settleDecision, smoothstep, traceConfig } from "./trace-math.js";
+import { roomThings } from "./room-things.js";
 
 const walkKeys = new Map([
     ["w", [0, -1]], ["a", [-1, 0]], ["s", [0, 1]], ["d", [1, 0]],
@@ -125,7 +126,8 @@ async function loadPackage(urls, signal) {
     try {
         const baseMeshes = [];
         model.traverse(object => { if (object.isMesh && object.geometry.attributes.normal) baseMeshes.push(object); });
-        return { room, model, baseMeshes, surfaces: surfaceMeshes(model.children[0], room.surfaces), urls,
+        return { room, model, baseMeshes, thingsModel: room.things_file ? model.children[1] : undefined,
+            surfaces: surfaceMeshes(model.children[0], room.surfaces), urls,
             target: new THREE.Vector3(...room.start_view.target) };
     } catch (error) {
         disposeModel(model);
@@ -156,9 +158,10 @@ export function mountRoomViewer(element, {
     canvas.hidden = true;
     let renderer;
     try {
-        const context = canvas.getContext("webgl2", { antialias: true });
+        // The projector switches framebuffers within a frame. Keep the canvas framebuffer single-sampled.
+        const context = canvas.getContext("webgl2", { antialias: false });
         if (!context) throw new Error("WebGL 2 unavailable");
-        renderer = new THREE.WebGLRenderer({ canvas, context, antialias: true });
+        renderer = new THREE.WebGLRenderer({ canvas, context });
     } catch {
         message.textContent = "The 3D room needs WebGL 2. Try a browser or device with 3D graphics enabled.";
         root.dataset.state = "no-webgl";
@@ -223,6 +226,7 @@ export function mountRoomViewer(element, {
         open: openMemory, arrive: guideToMemory, invalidate, reducedMotion,
     });
     let picturePress;
+    let hover;
     const versions = versionView(toolbar, listen, { setVersion, compareVersion, closeComparison });
     versions.addVersions(versionOptions);
 
@@ -286,6 +290,7 @@ export function mountRoomViewer(element, {
     function renderViews(time) {
         const [primary, secondary] = panes();
         traces.prepare(camera, width, height, !step && !comparison, mode === "walk", time, preferredMemory);
+        active.thingView.pick(camera, !step && !comparison ? hover : undefined, width, height);
         if (!comparison) {
             renderPane(active, scene, camera, primary);
             traces.draw(camera);
@@ -757,6 +762,11 @@ export function mountRoomViewer(element, {
         pointers.set(event.pointerId, [event.clientX, event.clientY]);
     }, { capture: true });
     listen(canvas, "pointermove", event => {
+        if (active?.thingView.count && (event.pointerType === "mouse" || event.pointerType === "pen")) {
+            const rect = canvas.getBoundingClientRect();
+            hover = event.buttons ? undefined : { x: event.clientX - rect.left, y: event.clientY - rect.top };
+            invalidate();
+        }
         if (picturePress?.[0] === event.pointerId
             && Math.hypot(event.clientX - picturePress[1], event.clientY - picturePress[2]) > traceConfig.clickSlop) {
             picturePress = undefined;
@@ -808,6 +818,11 @@ export function mountRoomViewer(element, {
             1 - 2 * (event.clientY - rect.top) / rect.height);
     });
     listen(canvas, "pointercancel", () => { picturePress = undefined; });
+    listen(canvas, "pointerleave", () => {
+        if (!hover) return;
+        hover = undefined;
+        invalidate();
+    });
 
     function zoomWalk(amount) {
         walkFov = clamp(walkFov * Math.exp(amount), 25, 100);
@@ -828,6 +843,7 @@ export function mountRoomViewer(element, {
     function removePackage(pkg) {
         pkg.model.removeFromParent();
         pkg.annotations?.dispose();
+        pkg.thingView?.dispose();
         disposeModel(pkg.model);
     }
 
@@ -900,6 +916,9 @@ export function mountRoomViewer(element, {
             previous = active;
             const mapping = previous && viewMapping(previous, next);
             next.annotations = roomAnnotations(root, next);
+            next.thingView = roomThings(root, next);
+            root.dataset.things = next.thingView.count;
+            hover = undefined;
             traces.clear();
             if (previous) removePackage(previous);
             scene.add(next.model);
