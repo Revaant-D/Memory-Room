@@ -9,5 +9,6 @@ Make a work-in-progress commit plus a DOING status entry about every 45 minutes 
 - [x] A4: memories (2 held-back placed, 010630 unplaced, the 18 Nov frames; undistorted and cropped, vfov recomputed; see external-1 H2).
 - [x] M0: as soon as B1 and C1 exist, trial-merge both and load the sample through B's API in C's viewer (port 8002).
 - [x] .gitignore: add `db.sqlite3-wal` and `db.sqlite3-shm`; remove the stale `!rooms/demo_room/points.ply` line.
-- [ ] Merge lane P's job as soon as it is READY TO MERGE; then A6 (the 18 Nov version).
+- [x] A6 (the 18 Nov version): data done; switching waits on C3.
+- [ ] Merge lane P's job as soon as it is READY TO MERGE; merge C3 when ready and check switching keeps the camera.
 - [ ] M1, the checkpoint 1 notes, then the stretch: A3 painting → A8 boxes or A8s splats.

@@ -106,6 +106,17 @@ class RealMemoriesTest(unittest.TestCase):
         self.assertLessEqual(states.count("unplaced"), A.UNPLACED_FRAMES_KEPT)
         self.assertEqual({m["clip"]["id"] for m in frames}, {"nov18"})
 
+    def test_nov18_version_shares_the_frame_and_shape(self):
+        nov = A.PACKAGE.parent / A.NOV18_ID
+        room18 = json.loads((nov / "room.json").read_text(encoding="utf-8"))
+        self.assertEqual(room18["frame"]["id"], self.room["frame"]["id"])
+        self.assertNotEqual(room18["package_id"], self.room["package_id"])
+        self.assertEqual((nov / "shell.glb").read_bytes(), (A.PACKAGE / "shell.glb").read_bytes())
+        self.assertIn("assumed unchanged", room18["shell"]["note"])
+        self.assertTrue(room18["memories"])
+        self.assertTrue(all(m["kind"] == "video_frame" for m in room18["memories"]))
+        self.assertEqual(room18["version"]["captured_at"], "2026-11-18")
+
     def test_pictures_are_small_and_match_their_numbers(self):
         for m in self.room["memories"]:
             with Image.open(A.PACKAGE / m["image"]) as im:
