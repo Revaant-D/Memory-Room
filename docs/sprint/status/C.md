@@ -181,3 +181,19 @@ Append-only. Newest entry at the bottom. Shape: see README §4. Only lane C writ
 - Calls I made: Uploaded clip captions show the known number placed. The app manifest currently omits refused sampled frames, so the original static 18 Nov package still shows 12 of 23 while the app's video details page shows the authoritative 5 of 10.
 - REQUEST to B: Include refused sampled frames as unplaced in room.json or expose an authoritative sampled-frame total, so the viewer can show the same denominator as the video details page.
 - Next: Use the total in the viewer if the API handoff is queued.
+
+## 2026-12-07 17:35-06:00 · E1 recorded demo footage · DONE
+- What: Recorded all ten requested demo moments in ten 1920×1080 H.264 clips at 30 fps, 7.00–12.03 s each. SHOTS.md indexes the clips outside git. READY TO MERGE.
+- Commit: 0272887. The footage recorder and its README note. Verified each MP4's dimensions, frame rate and duration. Viewer 23 passed. Shot 07 replayed on 8002 as demo job 7, placed. Shot 08 replayed as demo job 8, not_this_room.
+- How to see it: ~/MemoryRoom/sprint/video-clips/SHOTS.md. Reproduce with tests/e2e/record_footage.py and the FFmpeg path documented in tests/e2e/README.md.
+- Calls I made: Used Chrome's compositor through Playwright and an FFmpeg binary in a scratch environment. The shared Django app was restarted before the final capture of shots 07 and 08. Shots 01–09 are from 8002 and shot 10 from the coloured review on 8805. The footage has no audio and stays outside git.
+- REQUEST to A: E1 is ready to merge and the footage is ready for the builder's edit. The stale-app handoff is resolved.
+- Next: E2 phone and slow-laptop checks.
+
+## 2026-12-07 17:35-06:00 · D3 post-merge fresh clone · DONE
+- What: The current integration clone now passes the previous Compare failure. The temporary clone and server were cleaned up.
+- Commit: 945f3f0. Python 3.12.12. Clone 6.83 s, environment 24.52 s, install 73.58 s, migrate 3.11 s, seed 2.56 s, Django 15.57 s (239 passed), server 1.88 s, Chrome 0.42 s, demo login 2.26 s and Sample room 4.67 s. No failed step.
+- How to see it: python tests/e2e/fresh_clone.py. Log in %TEMP%/memory-room-post-merge-fresh-e45186f0-7cc0-40cc-85a1-b132481df27a.log.
+- Calls I made: Retested after integration included the X10 fix.
+- REQUEST to A: Tick D3. Lane B can use these timings for the README check.
+- Next: No fresh-clone blocker.
