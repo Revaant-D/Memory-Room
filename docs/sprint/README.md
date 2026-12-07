@@ -104,8 +104,14 @@ git show shell-and-things:docs/sprint/CONTRACT.md    # read the current contract
   > /loop Sprint: you are lane B. Follow CLAUDE.md's session start, then take the top unchecked item of docs/sprint/NEXT-B.md, and keep going.
 - **Lane C (Codex), in `C:\Users\revaa\AI Projects\memory-room-c`, full access:**
   > You are lane C. Follow AGENTS.md's session start, then work through every unchecked item of docs/sprint/NEXT-C.md in order, without stopping between items, until the queue is empty or you are blocked.
-- **Lane A (account 1, chat 1, main folder):** first `/add-dir C:\Users\revaa\MemoryRoom\sprint`, then:
-  > /loop Sprint: continue lane A; take the top unchecked item of docs/sprint/NEXT-A.md
+- **The lead (account 1, main folder; §2a):** first `/add-dir C:\Users\revaa\MemoryRoom\sprint`, then:
+  > /loop Sprint: you are the lead. Supervise lanes A, P, B, C and the design chat through the board, the status files and the branches; check their claims by running them; ask me every "→ Lead (for the builder)" line; turn my answers into the NEXT-*.md queues. Report to me only when something is done, blocked or needs me.
+- **Lane A's working chat (account 1, main folder):** first `/add-dir C:\Users\revaa\MemoryRoom\sprint`, then:
+  > /loop Sprint: you are lane A's working chat, not the lead. Report only through the board and status/A.md, never to me. Take the top unchecked item of docs/sprint/NEXT-A.md and keep going.
+- **The design chat (account 2, main folder):** first `/add-dir C:\Users\revaa\MemoryRoom\sprint`, then:
+  > You are the design chat, not lane A and not the lead: skip CLAUDE.md's session-start steps. Read docs/design/2026-12-07-memories-as-you-move.md and continue the design conversation with me from "Where the conversation stands". Edit only that file and docs/design/mockups-2026-12-07/, and don't commit. Report progress only in the board's DESIGN section, and write there when I approve the Tuesday spec.
+- **A lane that is already running** picks up a rule change from this one line:
+  > The lead (memory-room-4f) is now the only chat that reports to me. Read the board's "The reporting line" section, then carry on with your queue, reporting only on the board.
 - **Lane P (account 1, chat 2, in `C:\Users\revaa\AI Projects\memory-room-p`):** first `/add-dir C:\Users\revaa\MemoryRoom\sprint`, then:
   > /loop Sprint: you are lane P. Follow CLAUDE.md's session start, then take the top unchecked item of docs/sprint/NEXT-P.md, and keep going.
 
