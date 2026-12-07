@@ -17,6 +17,7 @@ Deploy (Function.from_name needs a deployed app, not `modal run`), from ai/ in G
 
 Run the deployed job on files from the laptop (each run is logged in ~/MemoryRoom/sprint/eval/):
     python -m roompack.modal_app place <photo> [<photo> ...] [--package <id>] [--label <name>]
+    python -m roompack.modal_app stability [<repeats>]   before/after of the solve, local, on stored links
     python -m roompack.modal_app accept       the 5 held-back photos and the other room's photos
     python -m roompack.modal_app results <original>[,<stripped copy>...] ...   -> demo/results/<package>/<sha>.json
 
@@ -199,11 +200,60 @@ def run_files(paths, label: str, package_id: str = place.REAL_PACKAGE) -> tuple:
     return rows, log
 
 
+def stability(repeats: int = 10) -> dict:
+    """Before and after (local, no Modal): the first version's single lens-free run against the job's
+    seeded best-of-8 solve, repeated on stage 1's STORED links for the 5 held-back photos
+    (g1/in/heldback_features.npz: the same features and matches the reference used), each compared
+    with the known-lens reference. Logged in ~/MemoryRoom/sprint/eval/<time>-stability.json."""
+    import math
+
+    import numpy as np
+
+    h = np.load(STEP1 / "g1" / "in" / "heldback_features.npz")
+    names = json.loads(str(h["names"]))
+    pairs = [tuple(p) for p in json.loads(str(h["pairs"]))]
+    rec = STEP1 / "records" / "photos-60"
+    resolve = json.loads((rec / "resolve-resolve.json").read_text())
+    with np.load(rec / "resolve-tracks.npz") as tr:
+        tracks = {n: (tr[f"idx{k}"].astype(np.int64), tr[f"xyz{k}"]) for k, n in enumerate(resolve["names"])}
+    ref = json.loads(HELD_REFERENCE.read_text())
+    wh = (1536, 2048)
+    rows = []
+    for name in names:
+        kp = h[f"kp{names.index(name)}"]
+        votes = place.tie_to_3d({b: h[f"m{j}"] for j, (a, b) in enumerate(pairs) if a == name}, tracks)
+        keys, p3, _ = place.correspondences(votes)
+        _, _, focal = place.prepare_photo((STEP1 / "originals" / "held" / name).read_bytes())
+        f_guess = focal * math.hypot(*wh) / place.FULL_FRAME_DIAGONAL_MM
+        rc = np.asarray(ref[name]["c2w"], float)
+
+        def off(ans):
+            return (round(100 * float(np.linalg.norm(ans["c2w"][:3, 3] - rc[:3, 3])), 2),
+                    round(place.rot_deg(ans["c2w"], rc), 3), ans["inliers"])
+
+        before = [off(place.solve_pose_single(kp[keys], p3, wh, f_guess)) for _ in range(repeats)]
+        after = [off(place.solve_pose(kp[keys], p3, wh, f_guess)) for _ in range(3)]
+        row = {"name": name, "links": len(keys), "before": before, "after": after}
+        rows.append(row)
+        b = np.array([x[0] for x in before])
+        print(f"{name}  before (1 run, {repeats} repeats): {b.min():5.2f} to {b.max():5.2f} cm, median "
+              f"{np.median(b):5.2f}   after (job): {after[0][0]:5.2f} cm {after[0][1]:.3f} deg, the same "
+              f"{sum(a == after[0] for a in after)}/3 times", flush=True)
+    EVAL.mkdir(parents=True, exist_ok=True)
+    log = EVAL / f"{datetime.now().strftime('%Y%m%d-%H%M%S')}-stability.json"
+    log.write_text(json.dumps({"job_version": place.JOB_VERSION, "repeats": repeats, "rows": rows}, indent=1))
+    print(f"logged: {log}")
+    return {"rows": rows, "log": str(log)}
+
+
 def _main(argv):
     if not argv:
         print(__doc__)
         return 2
     cmd, rest = argv[0], argv[1:]
+    if cmd == "stability":
+        stability(int(rest[0]) if rest else 10)
+        return 0
     if cmd == "accept":
         held = sorted((STEP1 / "originals" / "held").glob("*.jpg"))
         other = sorted(p for p in (STEP1 / "originals" / "other-room").glob("*") if p.is_file())

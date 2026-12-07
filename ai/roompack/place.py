@@ -172,7 +172,7 @@ def correspondences(votes: dict, keep=None):
     return keys, p3, [votes[k][0][0] for k in keys]
 
 
-def _solve_once(p2, p3, wh, f_guess, seed, lens=None):
+def _solve_once(p2, p3, wh, f_guess, seed, lens=None, min_trials=RANSAC_MIN_TRIALS):
     import pycolmap
 
     w, h = wh
@@ -180,8 +180,9 @@ def _solve_once(p2, p3, wh, f_guess, seed, lens=None):
     cam = pycolmap.Camera(model="SIMPLE_RADIAL", width=int(w), height=int(h), params=[f0, w / 2, h / 2, k10])
     est = pycolmap.AbsolutePoseEstimationOptions()
     est.ransac.max_error = RANSAC_PX * max(w, h) / 2048
-    est.ransac.min_num_trials = RANSAC_MIN_TRIALS
-    est.ransac.max_num_trials = max(RANSAC_MIN_TRIALS, est.ransac.max_num_trials)
+    if min_trials is not None:
+        est.ransac.min_num_trials = min_trials
+        est.ransac.max_num_trials = max(min_trials, est.ransac.max_num_trials)
     est.ransac.random_seed = seed
     est.estimate_focal_length = lens is None
     ref = pycolmap.AbsolutePoseRefinementOptions()
@@ -198,6 +199,13 @@ def _solve_once(p2, p3, wh, f_guess, seed, lens=None):
     return dict(c2w=np.linalg.inv(w2c), inliers=int(mask.sum()), mask=mask,
                 reproj_px=float(np.median(err)) if err else float("nan"),
                 f_px=float(cam.params[0]), k1=float(cam.params[3]))
+
+
+def solve_pose_single(p2, p3, wh, f_guess):
+    """The first version (job 2026-12-07.1, as in ref_held2.py): ONE lens-free run with pycolmap's
+    default trials and a random seed. Kept only for the evaluation's before and after."""
+    return _solve_once(np.asarray(p2, float).reshape(-1, 2), np.asarray(p3, float).reshape(-1, 3), wh, f_guess,
+                       seed=-1, min_trials=None)
 
 
 def solve_pose(p2, p3, wh, f_guess, lens=None):

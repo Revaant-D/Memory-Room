@@ -184,6 +184,14 @@ class SolvePose(unittest.TestCase):
         self.assertEqual(place.RANSAC_RUNS, 8)
         self.assertEqual(place.RANSAC_MIN_TRIALS, 2000)
 
+    def test_the_old_single_run_is_still_available_for_the_before_and_after(self):
+        rng = np.random.default_rng(4)
+        xyz = rng.uniform([-2, -2, 3], [2, 2, 6], (200, 3))
+        c2w = look([0, 0, 0], [0.1, 0.1, 4])
+        uv, _ = project(c2w, xyz, f=1300)
+        ans = place.solve_pose_single(uv, xyz, (W, H), f_guess=1500)
+        self.assertLess(np.linalg.norm(ans["c2w"][:3, 3] - c2w[:3, 3]), 0.01)
+
     def test_spread_counts_cells_of_a_4x4_grid(self):
         self.assertEqual(place.spread_cells(np.array([[10, 10], [20, 20], [W - 1, H - 1]]), (W, H)), 2)
 
