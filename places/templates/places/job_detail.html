@@ -38,7 +38,7 @@
       <p class="notice">The AI is less sure of this one (within about 15 cm and 5°), so it's shown as pinned, not placed.</p>
     {% endif %}
     <p class="actions">
-      <a class="act" href="{{ version.get_absolute_url }}">See it in the room</a>
+      <a class="act" href="{{ version.get_absolute_url }}?memory={{ job.memory.pk }}">See it in the room</a>
       <a class="quiet" href="{% url 'memory_add' version.pk %}">Add another</a>
     </p>
   {% elif placement %}

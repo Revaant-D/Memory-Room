@@ -95,8 +95,14 @@ def version_detail(request, pk):
     version = get_object_or_404(Version.objects.owned_by(request.user).select_related("place"), pk=pk)
     build = version.jobs.filter(kind="build_room", status="done").first()
     replayed_from = (build.result or {}).get("source_label") if build else None
+    # ?memory=<id> (from "See it in the room" after an upload): the viewer glides onto that
+    # memory. Only a memory placed (or pinned) in this version; anything else opens as usual.
+    arrive = request.GET.get("memory", "")
+    if not (arrive.isdigit() and version.placements.filter(memory_id=int(arrive),
+                                                           status__in=["placed", "pinned"]).exists()):
+        arrive = ""
     return render(request, "places/version_detail.html", {
-        "version": version, "place": version.place, "replayed_from": replayed_from,
+        "version": version, "place": version.place, "replayed_from": replayed_from, "arrive": arrive,
     })
 
 
@@ -287,6 +293,7 @@ def video_detail(request, pk):
         "done": sum(1 for j in frame_jobs.values() if j.status in ("done", "failed")),
         "waiting": waiting, "version": any_job.version if any_job else None,
         "replayed": any(j.backend == "demo" for j in frame_jobs.values()),
+        "arrive": next((r["memory"].pk for r in rows if r["status"] in ("placed", "pinned")), None),
     })
 
 

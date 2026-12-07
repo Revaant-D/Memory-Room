@@ -60,6 +60,8 @@ class ObjectParams:
     to_floor: float = 0.9       # m: an object whose lowest seen point is below this stands on the floor
     gap: float = 0.03           # m: the gap left between neighbouring objects
     boxes: bool = False         # draw each object as its oriented box instead of its voxel shape
+    part_overlap: float = 0.6   # footprint share (of the smaller) for two pieces to be one object
+    on_top: float = 0.07        # m: unless the smaller's bottom is within this of the larger's top (it stands on it)
     panel_thin: float = 0.18    # m: thinner than this and
     panel_tall: float = 0.8     # m: taller than this is a panel (door, board), left to the walls
     min_support: int = 2        # masks that must cover a voxel for it to count
@@ -155,6 +157,40 @@ def merge_masks(masks, lo, p):
             if t >= p.min_support:
                 table[int(key)] = int(b)
     return labels, table
+
+
+def join_parts(objects, vox, p):
+    """Join pieces of one piece of furniture: two objects whose footprints mostly overlap, where the
+    smaller one doesn't stand on top of the larger (a bed's top and its side; a desk's top and its
+    body are one object). Something standing on top of another (a laptop on a desk) stays separate."""
+    keys = list(objects)
+    def footprint(c):
+        # the cells under the object, grown by one cell: seen surfaces are sparse
+        g = np.floor(c[:, [0, 2]] / vox + 1e-6).astype(int)
+        return {(x + dx, z + dz) for x, z in map(tuple, g) for dx in (-1, 0, 1) for dz in (-1, 0, 1)}
+    foot = {k: footprint(objects[k]) for k in keys}
+    yr = {k: (objects[k][:, 1].min() - vox / 2, objects[k][:, 1].max() + vox / 2) for k in keys}
+    parent = {k: k for k in keys}
+
+    def find(k):
+        while parent[k] != k:
+            parent[k] = parent[parent[k]]
+            k = parent[k]
+        return k
+    for a in keys:
+        for b in keys:
+            if a >= b:
+                continue
+            small, big = (a, b) if len(foot[a]) <= len(foot[b]) else (b, a)
+            if len(foot[small] & foot[big]) < p.part_overlap * len(foot[small]):
+                continue
+            (s0, _), (_, b1) = yr[small], yr[big]
+            if s0 < b1 - p.on_top:                  # not standing on top of the other: one piece
+                parent[find(a)] = find(b)
+    out = {}
+    for k in keys:
+        out.setdefault(find(k), []).append(objects[k])
+    return {k: np.unique(np.concatenate(v), axis=0) for k, v in out.items()}
 
 
 def object_voxels(table, lo, vox, min_voxels):
@@ -266,7 +302,7 @@ def build_objects(room, views, p):
     if not masks:
         return []
     labels, table = merge_masks(masks, lo, p)
-    vox = object_voxels(table, lo, p.vox, p.min_voxels)
+    vox = join_parts(object_voxels(table, lo, p.vox, p.min_voxels), p.vox, p)
     log(f"{len(set(labels[labels >= 0]))} groups; {len(vox)} objects with enough voxels")
     out = []
     floor_y = float(room.get("floor_y", 0.0))
