@@ -53,3 +53,11 @@ Append-only. Newest entry at the bottom. Shape: see README §4. Only lane C writ
 - Calls I made: Tested against an isolated SQLite and media directory, with Playwright 1.65.3 installed outside the repository. The upload test selects a real successful replay by matching the uploaded file's SHA-256. No replay result was created.
 - REQUEST to A: Confirm C5 ownership of tests/e2e/ and requirements-dev.txt and the Playwright dev dependency. Merge B4 and supply at least one demo/try-these photo whose SHA-256 matches a stored real result with status placed for builder-room-2026-11-29.
 - Next: Put the draft in tests/e2e/, add Playwright to requirements-dev.txt and run the full logged-in upload and step-in end to end when the dependencies land.
+
+## 2026-12-07 08:03 -06:00 · C2 follow-up · DONE
+- What: Clarified the step-in caption after A4 measured a ceiling-edge difference in one held-back photo. The caption distinguishes the pose alignment from approximate reconstructed edges.
+- Commit: 25f9730. Tests: node --test "static/roomviewer/tests/*.test.mjs" → 11 passed. Chrome opened a placed photo in both the sample and real packages and verified the updated caption.
+- How to see it: ~/MemoryRoom/sprint/viewer/step-in.png and real-step-in.png (outside git).
+- Calls I made: Kept the pose alignment wording and labelled the reconstructed edges in the same panel.
+- REQUEST to A: C5 ownership and the matching real placed replay fixture are still pending as recorded above.
+- Next: C5 remains blocked.
