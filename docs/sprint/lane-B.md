@@ -24,20 +24,30 @@ The AI runs on Modal (GPU and CPU functions). The app must call it from Django, 
 - `Place`: owner, name, created.
 - `Version`: place, label, captured_at, source (`photos` | `video` | `mixed`), status (`uploaded` | `building` | `ready` | `failed`), `package_dir` (a path under `MEDIA_ROOT/packages/`), `frame_id`, created.
 - `CaptureFile`: version, file, kind (`photo` | `video`).
-- `Memory`: place, file, kind (`photo` | `video`), taken_at (optional), title, created.
-- `Placement`: memory, version, status (`placed` | `pinned` | `unplaced`), `pose` (JSON: `world_from_cam_gl`, `vfov_deg`, `aspect`), quality (JSON), placed_by (`ai` | `person`), job.
+- `Memory`: place, file, kind (`photo` | `video_frame` | `video`), `clip` (JSON, optional, as in CONTRACT.md), taken_at (optional), title, created.
+- `Placement`: memory, version, status (`placed` | `pinned` | `unplaced`), `pose` (JSON: `world_from_cam_gl`, `vfov_deg`, `aspect`), quality (JSON), placed_by (`ai` | `person`), job (nullable: rows that `load_demo` imports have no job).
 - `Job`: kind (`build_room` | `place_memory`), version, memory (optional), status (`queued` | `running` | `done` | `failed`), backend (`demo` | `modal`), input (JSON), result (JSON), error_code, message, started, finished.
 
+**Traps found in the current code (6 Dec), handle them in B1:**
+- **`templates/base.html` depends on `rooms`.** Line 1 loads the `backdrop` template tag, and line 22 calls `backdrop_url`. Removing `rooms` breaks every page, including login and sign-up, so rewrite `base.html` in the same commit.
+- **`base.html`'s import map points at the old r170 viewer** (`static/viewer/vendor`). Repoint it to `/static/roomviewer/vendor/three/build/three.module.js` and `/static/roomviewer/vendor/three/examples/jsm/`, as the `README.md` in that folder says.
+- **The URL name `home` must exist.** `accounts/views.py`, `LOGIN_REDIRECT_URL`, `LOGOUT_REDIRECT_URL`, `base.html` and `404.html` use it.
+- **`/` stays public.** The accounts test `test_header_logged_out` expects 200 with login and sign-up links when logged out. Show a public landing page to visitors and the places list to people who are logged in.
+- **Validators:** copy what you need from `rooms/validators.py` into `places`.
+- **HEIC photos:** refuse them with a clear message. `pillow-heif` is excluded by licence.
+
 **Pages** (class- or function-based, templates inheriting `base.html`):
-- **Home:** your places.
+- **Home (`/`, named `home`):** the public landing page when logged out; your places when logged in.
 - **Place:** its versions, newest first, and its memories.
 - **Version:** the 3D room. It embeds lane C's viewer from `static/roomviewer/`; see "Embedding the viewer".
-- **Add a memory:** an upload form with validation: type, size, an image that opens. On submit it creates a `Memory` and a `place_memory` Job, then shows the job's status, then the result: "placed", or a plain message such as "This photo doesn't look like this room".
+- **Add a memory (photos, for Tuesday):** an upload form with validation: type, size, an image that opens. Video memories come only from packages (pre-placed frames) until a later version. On submit it creates a `Memory` and a `place_memory` Job, then shows the job's status, then the result: "placed", or a plain message such as "This photo doesn't look like this room".
 - **Add a version:** upload photos or a video, which creates a `build_room` Job.
 - **Compare versions:** the data feature, below.
 - **Fallback:** the person places an unplaced memory by hand. Keep it simple; it's the fallback, never the normal route.
 
-**The JSON API** (login required, JSON errors, owner-only):
+**Package files are private.** Serve them through an owner-checked view (for example `GET /api/versions/<id>/package/<path>`, with path traversal refused), never as public files under `/media/`. Memory pictures go through the same kind of view.
+
+**The JSON API** (owner-only). A logged-out request gets a JSON 401, not a redirect to login, so write a small decorator for it. Another user's object gets a JSON 404. CSRF stays on for the multipart POST:
 - `GET /api/places/`
 - `GET /api/places/<id>/versions/`
 - `GET /api/versions/<id>/room.json`: the package's `room.json`, with the memories and placements from the database merged in, so the viewer sees memories added after the build;
@@ -48,7 +58,14 @@ The AI runs on Modal (GPU and CPU functions). The app must call it from Django, 
 **The AI job runner** (`places/jobs.py`):
 - `run_job(job)` picks the backend from `settings.AI_BACKEND` (`demo` by default, `modal` when set in the environment). It validates the result against the contract, stores it, and fails gracefully on every error code.
 - Run jobs in a background thread started by the view. No Celery: keep it simple and document why.
-- **The demo backend** reads stored results from `demo/results/<memory file sha256>.json`; lane A provides real ones. A file it doesn't know gets `too_few_matches` or `not_this_room` from a simple stored rule; document which.
+  - **SQLite traps:** close the database connection at the end of the thread.
+  - Add a setting `AI_JOBS_INLINE`, true in tests, that runs the job in the request instead, because a thread inside a `TestCase` can't see uncommitted rows.
+  - Set the SQLite timeout to avoid "database is locked".
+  - A job left "running" after a server restart is shown as failed, with a plain message.
+- **Tests mock `modal`**, which isn't installed in the `.venv`.
+- **The input sent to a backend** follows CONTRACT.md: the picture as `image_b64`, plus `image_sha256` and `package_id`.
+- **The demo backend** reads stored results from `demo/results/<package_id>/<image_sha256>.json`; lane A provides real ones. A picture it doesn't know gets `too_few_matches`. For your tests, put fixtures in `places/tests/fixtures/`, never in `demo/` (lane A's).
+- **The demo backend's `build_room`:** it doesn't run a build. It attaches the stored package that matches (the sample, or the real room's), marks the result "replayed", and says so on the page.
 - **The modal backend** calls `modal.Function.from_name("memory-room-roompack", "place_memory")`. Import `modal` lazily, so the app runs without it.
 - Every result shows its backend on the page: "Placed by the AI (replayed result)" for demo.
 
@@ -61,9 +78,11 @@ The AI runs on Modal (GPU and CPU functions). The app must call it from Django, 
 **`manage.py load_demo`:**
 - reads packages from `demo/sample-package/` and from the folder in the environment variable `ROOM_PACKAGES_SOURCE` (default `demo/packages`; lane A points it at `~/MemoryRoom/sprint/packages` until Tuesday), and copies them into `MEDIA_ROOT/packages/` (see CONTRACT.md, "Where packages come from");
 - creates the demo user (credentials printed, and documented in the README);
-- creates a place "My room";
-- creates two versions pointing at packages: the made-up `demo/sample-package/` now, and the real ones from `demo/packages/` when lane A puts them there on Tuesday;
-- creates the memories and placements from each `room.json`.
+- creates a place **"Sample room"**, with one version from the made-up `demo/sample-package/`;
+- creates a place **"My room"**, with one version per real package it finds (29 Nov photos, and 18 Nov video after A6), or none yet;
+- imports each package's memories and placements into the database (the database is then the source of truth; see CONTRACT.md).
+
+The made-up room never sits beside the real one as a "version".
 
 It must be idempotent.
 
@@ -97,7 +116,7 @@ Each document must state real things only; mark anything planned as planned.
   - why each was chosen, and the workflow (input → Django view → job → Modal → validation → database → viewer);
   - limitations and safety: photos are private to their owner, jobs only on the owner's data, invalid inputs handled.
 
-  Ask lane A for the AI facts with a REQUEST line, and don't guess them.
+  Sources you may use: the technology guide (`docs/design/tech-guide-src/` and its PDF), report 28 (`docs/reference/28-…`), `ai/stage1/` and lane A's `ai/roompack/`. For any number not written there, ask lane A with a REQUEST line, write "TBD (lane A)" in its place, and carry on. Don't stall.
 - **`docs/deployment.md`:**
   - two approaches compared, for example Render + Modal against a single GPU VM: hardware, monthly cost, latency, maintenance, scaling, privacy;
   - the resources needed;
@@ -115,4 +134,7 @@ Contract changes, new dependencies, AI facts and numbers, and the real packages.
 - **No `Co-Authored-By` line, and no "Generated with Claude Code" line or any mention of AI tools in commit messages** (the builder's rule; turn off any default that adds them).
 - Never push, never touch `master`, never `git add .`.
 - Never commit `CLAUDE.md`, keys, `.env` or room photos.
+- Never open a pull request. Never use a "finish the branch", "merge" or "create worktree" skill. Merging is lane A's.
+- `.gitignore` is lane A's file. To change it (for example, the stale `!rooms/demo_room/points.ply` line), write a REQUEST to A.
+- Start `runserver` in the background, because it never returns. In PowerShell, run the venv's python with `&` in front of the quoted path.
 - Real results only.

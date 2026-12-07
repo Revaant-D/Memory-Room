@@ -69,7 +69,7 @@ git show shell-and-things:docs/sprint/CONTRACT.md    # read the current contract
   - Next: <the task you take next>.
   ```
 
-- **At the start of every session**, a lane follows the four steps in §2. Merging the integration branch (`git merge shell-and-things`) picks up contract changes and other lanes' merged work.
+- **At the start of every session**, a lane follows the four steps in §2. Merging the integration branch (`git merge --no-edit shell-and-things`) picks up contract changes and other lanes' merged work.
 - **Contract changes:** only lane A changes [CONTRACT.md](CONTRACT.md). Each change bumps its version line and gets a "Changes" entry. B and C ask with a REQUEST line.
 - **The builder relays nothing.** At the start of each block they paste the lane's wake prompt (below) into each tool. Everything else is in the files.
 - **Local messages (optional):** if both Claude sessions run on this machine, lane A may also use SendMessage to nudge lane B. The status files stay the record.
@@ -95,9 +95,9 @@ No lane claims "done" without having run the command and read its output.
 
 | Lane | Tests | How to see it |
 |---|---|---|
-| A | From `ai/`: `~/MemoryRoom/venvs/ai/Scripts/python.exe -m unittest discover -s tests` (the package's tests are `ai/tests/test_roompack_*.py`), and `~/MemoryRoom/venvs/ai/Scripts/python.exe -m roompack.check <package folder>` | `python demo/serve.py` (written in A1) serves the repo root plus the real packages at `/packages/`; then open `http://127.0.0.1:8800/static/roomviewer/dev.html?pkg=/packages/<version id>/` |
+| A | From `ai/`: `~/MemoryRoom/venvs/ai/Scripts/python.exe -m unittest discover -s tests` (the package's tests are `ai/tests/test_roompack_*.py`), and `~/MemoryRoom/venvs/ai/Scripts/python.exe -m roompack.check <package folder>` | `python demo/serve.py` (written in A1) serves the repo root plus the real packages at `/packages/`; then open `http://127.0.0.1:8800/static/roomviewer/dev.html?pkg=/packages/<package_id>/` |
 | B | `"C:\Users\revaa\AI Projects\memory-room\.venv\Scripts\python.exe" manage.py test` (the main folder's `.venv`; worktrees have none) | `manage.py migrate && manage.py load_demo && manage.py runserver`, then log in as the demo user |
-| C | `node --test "static/roomviewer/tests/*.test.mjs"` (a glob; a bare folder name fails) | The dev page above, with `?pkg=/demo/sample-package/` |
+| C | `node --test "static/roomviewer/tests/*.test.mjs"` (a glob; a bare folder name fails; more than 0 tests must run) | `python -m http.server 8801 --bind 127.0.0.1` from the repo root (in the background), then `http://127.0.0.1:8801/static/roomviewer/dev.html?pkg=/demo/sample-package/` |
 
 **Merging (lane A only), at the three merges and whenever a lane writes `READY TO MERGE`:**
 1. Check the lane's commits: `git log shell-and-things..sprint/<lane> --format="%h %an|%cn|[%(trailers)]"`. The builder's name must appear twice, with empty brackets. Fix before merging if not.
@@ -110,7 +110,7 @@ No lane claims "done" without having run the command and read its output.
 ## 5a. Ultra reviews (3 available)
 
 - **Who runs them:** lane A can't launch an ultra review; only the builder can.
-- **What gets reviewed:** for code a lane is unsure of, lane A freezes it on a branch `review/<n>-<topic>`, checks that branch out in the worktree `C:\Users\revaa\AI Projects\memory-room-review`, and writes the exact command into `status/A.md` and its next message to the builder. Name the folders to review, for example `/code-review ultra ai/package`, run in that folder. A bare `/code-review ultra` reviews the whole branch against `master`, which is the old app, so the diff would be the entire new project.
+- **What gets reviewed:** for code a lane is unsure of, lane A freezes it on a branch `review/<n>-<topic>`, checks that branch out in the worktree `C:\Users\revaa\AI Projects\memory-room-review`, and writes the exact command into `status/A.md` and its next message to the builder. Name the folders to review, for example `/code-review ultra ai/roompack`, run in that folder. A bare `/code-review ultra` reviews the whole branch against `master`, which is the old app, so the diff would be the entire new project.
 - **What happens to findings:** they go into `docs/sprint/reviews/<n>-<topic>.md`. The owning lane fixes them; anything not fixed becomes a written limitation.
 - **Planned use:**
   1. Mon evening: `ai/roompack/` (placement, pose and frame maths).

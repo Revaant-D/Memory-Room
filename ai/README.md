@@ -1,5 +1,7 @@
 # ai/: building the 3D room
 
+> **6 Dec 2026: the AI environment moved.** `%TEMP%\ai-venv` was found broken (Windows had emptied its numpy and pip). It was rebuilt at `C:\Users\revaa\MemoryRoom\venvs\ai` (Python 3.14, this folder's `requirements.txt` plus trimesh and scipy). Wherever this file says `$env:TEMP\ai-venv`, use that path instead.
+
 > **The current work is a new project, "shell and things"** (from 3 Dec, branch `shell-and-things`; design `docs/design/2026-12-03-shell-and-things.md`). It keeps `ai/stage1/` as its foundation (the cameras) and uses of `roompipe` and `roomgeom` only what `stage1` imports. The notebook and the video pipeline described below are the first-draft app's, kept as history.
 
 > **Changes needed (28 Nov):** a `stage1/` section (step-1 plan, Task 19): its tests, `prepare`, `mark`, the Modal commands. The AI tests are now 289 (109 here plus 180 for `stage1/`), and `requirements.txt` adds pycolmap, modal and pillow-heif.

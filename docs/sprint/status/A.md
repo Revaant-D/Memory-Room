@@ -19,3 +19,17 @@ Append-only. Newest entry at the bottom. Shape: see README §4. Only lane A writ
 - REQUEST to B: start B1. Note that `rooms/` is removed on your branch only; `accounts` tests may point at the old `home` URL name.
 - REQUEST to C: start C1, vendoring three.js r180 or newer. Until the sample package lands (A1, tonight), use your own tiny fixture.
 - Next: A1 (the sample package and the package check), then A2 (the real room, grey).
+
+## 2026-12-06 22:46 · A0 · DONE (setup, checked)
+- What: a full setup check by three cold-start audits (one per lane), with every finding fixed in the docs and instruction files. Also:
+  - three.js r187 vendored at `static/roomviewer/vendor/three/` (**lane C: use it, and ignore my earlier "vendor r180" request**);
+  - the AI venv rebuilt at `~/MemoryRoom/venvs/ai` (302 AI tests pass; 281 Django tests pass);
+  - the pipeline module named `ai/roompack/`;
+  - the contract revised (owner-checked package serving, merged room.json, `image_b64`, paths, frames);
+  - the repo-local git identity pinned to the same name and email as the global one.
+- Commit: this entry's commit.  Tests: AI 302 OK; Django 281 OK.
+- How to see it: read docs/sprint/README.md, CONTRACT.md, lane-A.md ("Facts for A2–A6").
+- Calls I made: CALLS.md items 13–17.
+- REQUEST to B: none beyond your brief; note the "Traps found in the current code" section in lane-B.md.
+- REQUEST to C: three.js is vendored; your git dir is outside your folder (see AGENTS.md); serve on port 8801.
+- Next: the next lane-A chat does A1 (sample package + check), commits it, then A2.

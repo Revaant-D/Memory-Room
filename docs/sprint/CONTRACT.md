@@ -13,11 +13,11 @@
   thumbs/<id>.jpg      the same, at most 320 px
 ```
 
-All paths inside `room.json` are relative to the package folder. The app serves a package at a URL such as `/media/packages/<version id>/`, and the viewer loads `room.json` from there.
+All paths inside `room.json` are relative to the package folder. **The app serves a package only through an owner-checked view**, for example `/api/versions/<id>/package/<path>`, never as public files under `/media/`, because a package shows the inside of someone's room. The viewer is given two URLs: the `room.json` URL and the package base URL. On disk, the app keeps each package in `MEDIA_ROOT/packages/<package_id>/`, where `package_id` is the value in its `room.json`. URLs use the database's version id.
 
 **Where packages come from:**
 - `demo/sample-package/`: made-up, committed, used by B and C from the start;
-- `demo/packages/<version id>/`: the real room's minimal packages, copied in by lane A only at Tuesday's submission review;
+- `demo/packages/<package_id>/`: the real room's minimal packages, copied in by lane A only at Tuesday's submission review;
 - until then, the real packages live outside git, in `~/MemoryRoom/sprint/packages/`. The app finds them through the environment variable `ROOM_PACKAGES_SOURCE` (default `demo/packages`).
 
 `manage.py load_demo` copies whichever packages it finds into `MEDIA_ROOT/packages/` (git-ignored).
@@ -30,7 +30,8 @@ All paths inside `room.json` are relative to the package folder. The app serves 
 - **Every pose** (a capture camera or a memory) is `world_from_cam_gl`: 16 numbers, a **row-major** 4×4 matrix.
   - It takes points from the camera's frame to the room's.
   - The camera follows the OpenGL/three.js convention: it looks down its own −z, with +y up in the picture and +x to the right.
-  - In three.js: `m = new Matrix4().fromArray(a).transpose(); camera.matrixAutoUpdate = false; camera.matrix.copy(m);`, or use decompose for position and quaternion.
+  - In three.js: `m = new Matrix4().fromArray(a).transpose(); m.decompose(camera.position, camera.quaternion, new Vector3());`. Decompose rather than setting `matrixAutoUpdate = false`, which fights the orbit and walk controls.
+  - When the window's aspect differs from the photo's, letterbox the photo, and widen the camera's field of view if the window is narrower than the photo, so the whole photo stays lined up.
 - **`vfov_deg`** is the vertical field of view of the picture, and **`aspect`** is width ÷ height. A portrait photo has an aspect below 1.
 
 ## room.json
@@ -57,6 +58,7 @@ All paths inside `room.json` are relative to the package folder. The app serves 
   "eye_height": 1.55,
 
   "shell": { "file": "shell.glb", "level": "grey", "note": "Walls from the wall finder. The alcove's left side is missing." },
+  "things_file": null,
 
   "surfaces": [
     { "id": "wall-1", "kind": "wall", "polygon": [[3.4, 0, 1.1], [3.4, 0, -0.3], [3.4, 2.5, -0.3], [3.4, 2.5, 1.1]],
@@ -94,7 +96,13 @@ All paths inside `room.json` are relative to the package folder. The app serves 
 
 ## Field rules
 
-- **`shell.level`:** `grey` (shape only), `painted` (real photo pixels only; holes left visible) or `filled` (holes filled and labelled). The viewer shows the level in its corner, for example "Painted, rough preview".
+- **Paths:** resolve every relative path with `new URL(path, packageBaseUrl)`, where `packageBaseUrl` ends with `/` (add the slash if it is missing). Absolute URLs are used as they are.
+- **glb files** are plain glTF 2.0 binary, with no Draco, KTX2 or meshopt compression, because the viewer has no decoders. Each surface is its own node, named by `mesh_name`. Faces point into the room; the viewer may draw them double-sided.
+- **`things_file`:** `null`, or the name of a glb with detailed things (for example `things.glb`).
+- **`shell.level`:** `grey` (shape only), `painted` (real photo pixels only; holes left visible) or `filled` (holes filled and labelled). The viewer shows the level in its corner, with exactly these labels: "Grey shape", "Painted (rough preview)" and "Filled (labelled)".
+- **`surfaces[].kind`:** `wall`, `floor`, `ceiling` or `opening`. In the overview the viewer hides the ceiling and fades the walls nearest the camera.
+- **`start_view`** is the overview camera and may lie outside `bounds`. **Walk mode** starts at `start_view.target`'s x and z, at `eye_height`, kept inside `bounds`.
+- **`things[].box.yaw_deg`:** rotation about +y, counter-clockwise seen from above (+y looking down).
 - **`surfaces[].status`:**
   - `seen`: photos cover it;
   - `partly_seen`;
@@ -105,27 +113,35 @@ All paths inside `room.json` are relative to the package folder. The app serves 
   - `stand_in`: a placeholder until a close-up exists. **It must be labelled on screen.**
   - `seen`: built from the photos;
   - `built`: a detailed thing from close-ups.
-- **`memories[].kind`:** `photo`, `video_frame` or `video`.
+- **`memories[].kind`:** `photo`, `video_frame` or `video`. A `video` memory may carry `"video": "<path or URL>"`. On Tuesday the viewer lists videos without placing or playing them.
   - The frames of one video share a `clip`, with this shape: `{ "id": "nov18", "index": 4, "t": 0.53 }`.
 - **`memories[].placement.status`:**
   - `placed`: within about 5 cm and 1°;
   - `pinned`: rough, about 15 cm and 5°;
-  - `unplaced`: the AI could not place it. Its pose is `null`, and the app offers it in a list, not in the room.
+  - `unplaced`: the AI could not place it. `world_from_cam_gl`, `vfov_deg` and `aspect` are `null` (the `placement` object and its `status` are still there), and the app offers it in a list, not in the room.
 - **`placement.placed_by`:** `ai`, or `person` (the fallback only, never the normal route).
-- **`frame`:** two packages can be compared from the same viewpoint only if they share a `frame.id`, or one has `aligned_to` set to the other's frame id and `transform_to_reference` (16 numbers, row-major, metres). Otherwise the viewer only switches between them.
+- **`frame`:** two packages can be compared from the same viewpoint only if:
+  - they share a `frame.id`; or
+  - one has `aligned_to` equal to the other's `frame.id`, plus `transform_to_reference`. That is `reference_from_this`: 16 numbers, row-major, a similarity (rotation, translation and one scale) that maps this package's coordinates into the reference's.
+
+  Otherwise the viewer only switches between them. When it switches between two comparable packages, it keeps the camera (mapped through the transform).
+- **`memories[].image` and `thumb`** are relative to the package, **or** absolute URLs, starting with `/` or `http`. The app's merged `room.json` (below) uses absolute URLs for memories uploaded after the build. The viewer uses an absolute URL as it is.
+- **The app's merged `room.json`:** the database is the source of truth for memories. When the app serves a version's `room.json`, it **replaces** the package's `memories` list with the memories and placements in its database, which `load_demo` first imported from the package, so nothing appears twice.
 - **Unknown fields are ignored.** Optional lists may be empty, but are never missing.
 
 ## The AI job interface (lane B's runner ↔ lane A's jobs)
 
 Django runs AI work as a `Job`. The runner calls one of two backends with the same input and output:
 - **`modal`:** the real job on Modal, from lane A's `ai/roompack/modal_app.py`;
-- **`demo`:** replays a stored result of the real job, for the demo and for tests. Its result carries `"backend": "demo"`, and the page says so.
+- **`demo`:** replays a stored result of the real job, for the demo and for tests. Its result carries `"backend": "demo"`, and the page says so. Stored results live at `demo/results/<package_id>/<image_sha256>.json`; lane A writes them from real runs. A picture with no stored result gets `too_few_matches`.
+
+The picture travels as bytes (`image_b64`), because a Modal container can't read a path on this laptop.
 
 **`place_memory`:**
 - **input:**
   ```
   { "job": "place_memory", "package_id": "...", "memory_id": "...",
-    "image_path": "<absolute path or URL>",
+    "image_b64": "<the picture's bytes, base64>", "image_sha256": "<hex>",
     "kind": "photo" | "video_frame", "clip": null | {...} }
   ```
 - **output:**
@@ -145,4 +161,9 @@ Django runs AI work as a `Job`. The runner calls one of two backends with the sa
 
 ## Changes
 
-- **room-package/1** (6 Dec 2026): first version.
+- **room-package/1** (6 Dec 2026): first version, revised the same night before any code used it:
+  - package files are served only through an owner-checked view;
+  - the app's merged `room.json` replaces the memories list;
+  - memory images may be absolute URLs;
+  - pictures travel as `image_b64`, and demo results are keyed by package and sha256;
+  - added `things_file`, the surface kinds, path resolution, plain glb, the walk start, the yaw sign, the null fields when unplaced, the direction of `transform_to_reference`, and the level labels.

@@ -4,7 +4,7 @@
 
 > **6 Dec (the final sprint):** the web app is being rebuilt on `shell-and-things` (a new `places` app replaces `rooms`; see `sprint/README.md`). This map is rewritten for the new app at the sprint's freeze (Tue 8 Dec, lane A's task A9). Until then, what follows describes the first-draft app only.
 
-> **Changes needed (28 Nov):** add Piece 11, stage 1 (`ai/stage1/`), after the step-1 plan's Task 19 walk-through: what it does, how one solve flows, every decision and why, and the known gaps (the plan's "While building (28 Nov)").
+> **Changes needed (28 Nov; after the sprint):** add Piece 11, stage 1 (`ai/stage1/`), after the step-1 plan's Task 19 walk-through: what it does, how one solve flows, every decision and why, and the known gaps (the plan's "While building (28 Nov)").
 
 What has been built, where it lives, how a request moves through it, and why each decision was made. One section per piece. Each section is added when its piece is built, so anything described here exists and has been run.
 
