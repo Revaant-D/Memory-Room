@@ -61,6 +61,9 @@ class ObjectParams:
     gap: float = 0.03           # m: the gap left between neighbouring objects
     boxes: bool = False         # draw each object as its oriented box instead of its voxel shape
     part_overlap: float = 0.6   # footprint share (of the smaller) for two pieces to be one object
+    join_views: int = 2         # photos whose single mask covers two objects, to join them
+    join_cover: float = 0.3     # the share of each object such a mask must cover
+    join_inside: float = 0.7    # and the share of the mask that lies on objects
     on_top: float = 0.07        # m: unless the smaller's bottom is within this of the larger's top (it stands on it)
     panel_thin: float = 0.18    # m: thinner than this and
     panel_tall: float = 0.8     # m: taller than this is a panel (door, board), left to the walls
@@ -193,6 +196,56 @@ def join_parts(objects, vox, p):
     return {k: np.unique(np.concatenate(v), axis=0) for k, v in out.items()}
 
 
+def join_by_masks(masks, table, lo, p):
+    """Join objects that several photos see as one: a mask from at least p.join_views photos that
+    covers p.join_cover of each of two objects, and lies mostly on them, says they are one piece
+    (a bed's two halves, a desk's top and its rail). Rewrites the voxel table in place."""
+    sizes = {}
+    for o in table.values():
+        sizes[o] = sizes.get(o, 0) + 1
+    seen = {}
+    for v, X in masks:
+        keys = voxel_keys(X, lo, p.vox)
+        objs = [table.get(int(k)) for k in keys]
+        counts = {}
+        for o in objs:
+            if o is not None:
+                counts[o] = counts.get(o, 0) + 1
+        if sum(counts.values()) < p.join_inside * len(keys):
+            continue
+        big = sorted(o for o, c in counts.items() if c >= p.join_cover * sizes[o])
+        for i in range(len(big)):
+            for j in range(i + 1, len(big)):
+                seen.setdefault((big[i], big[j]), set()).add(v)
+    parent = {o: o for o in sizes}
+    # each object's height range and footprint, to keep what stands on top of another separate
+    ymin, ymax, foot = {}, {}, {}
+    for k, o in table.items():
+        gy = (k // 1_000) % 1_000
+        y = lo[1] + (gy + 0.5) * p.vox
+        ymin[o] = min(ymin.get(o, y), y)
+        ymax[o] = max(ymax.get(o, y), y)
+        foot.setdefault(o, set()).add((k // 1_000_000, k % 1_000))
+
+    def stands_on(a, b):
+        small, big = (a, b) if len(foot[a]) <= len(foot[b]) else (b, a)
+        return ymin[small] - p.vox / 2 >= ymax[big] + p.vox / 2 - p.on_top
+
+    def find(o):
+        while parent[o] != o:
+            parent[o] = parent[parent[o]]
+            o = parent[o]
+        return o
+    joined = 0
+    for (a, b), views in seen.items():
+        if len(views) >= p.join_views and find(a) != find(b) and not stands_on(a, b):
+            parent[find(a)] = find(b)
+            joined += 1
+    for k in table:
+        table[k] = find(table[k])
+    return joined
+
+
 def object_voxels(table, lo, vox, min_voxels):
     """{object: (K, 3) voxel centres}, dropping objects with too few voxels."""
     by = {}
@@ -302,6 +355,8 @@ def build_objects(room, views, p):
     if not masks:
         return []
     labels, table = merge_masks(masks, lo, p)
+    joined = join_by_masks(masks, table, lo, p)
+    log(f"{joined} pairs joined because photos see them as one")
     vox = join_parts(object_voxels(table, lo, p.vox, p.min_voxels), p.vox, p)
     log(f"{len(set(labels[labels >= 0]))} groups; {len(vox)} objects with enough voxels")
     out = []

@@ -384,3 +384,9 @@ $env:ROOM_PACKAGES_SOURCE = "C:\Users\revaa\MemoryRoom\sprint\packages"
 - Calls I made: none new (CALLS 39 is the lead's).
 - REQUEST to P: B11 is merged (`d5a71f6`); your video results too.
 - Next: the things (inside the cap, stop by about 9 PM); merges as lanes get ready.
+
+## 2026-12-07 16:54 · Things as individual objects, work in progress · DOING
+- What since 16:45: (1) **join the pieces of one piece of furniture** that are stacked (`join_parts`: footprints overlap, the smaller doesn't stand on the larger); (2) **join objects that several photos see as one** (`join_by_masks`: a single mask in ≥ 2 photos covering ≥ 30% of each and lying ≥ 70% on objects; never when one stands on the other). The desk is now one object. Lane P's test 14 (on the 15-object copy): 5 right, 4 split into 10 pieces (bed 3, desk 3, dresser 2, bag 2), 6 missed (chair, bin, ball, box, lamp, helmet figure), 0 false; verdicts `~/MemoryRoom/sprint/eval/objects14/verdict.json`.
+- Merged B13 (`a72bfec`: the arrival link, system map rewritten by B; Django 238, viewer 14 OK).
+- Tests: `test_roompack_objects` 12 OK.
+- **Resume from:** the bed's two halves (x ≈ 1.9 and 3.0) don't join: only 2 masks touch both, each covering < 25% of one half; try adjacency (touching footprints with tops within 5 cm), and look at whether the bed's whole-bed masks are dropped as "mostly shell". Then the missed things (the chair first): try `min_views=2`, `min_voxels=8`. Rebuild with `python -m roompack.objects` (from `ai/`), recolour with the scratch `recolour.py` (or re-run the coloured copy), view on 8804 (grey) and 8805 (colour). Cap: stop by about 9 PM. Modal spend so far about $0.10 (estimate).
