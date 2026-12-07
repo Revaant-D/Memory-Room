@@ -117,3 +117,26 @@ Append-only. Newest entry at the bottom. Shape: see README §4. Only lane A writ
 - REQUEST to C: merge `shell-and-things`; the samples are in `demo/`. Stand-in boxes are drawn by the viewer from `things[].box` (they are not in `shell.glb`). For C3, `demo/sample-package-2/` is the second version.
 - REQUEST to P: `ai/roompack/poses.py` has `look_at`, `to_list`, `is_rigid` and `vfov_deg`; the package-frame transform comes with A2.
 - Next: A2, the real room grey.
+
+## 2026-12-07 07:51 · A2 · DONE
+- What: the real room in grey, `ai/roompack/build.py` → `~/MemoryRoom/sprint/packages/builder-room-2026-11-29/` (`room.json`, `shell.glb`, `build.json`; outside git).
+  - Re-levelled on the triangulated floor (1.17°); turned 2.27° from walls 3–6 (the tracks alone give 2.1°); ceiling 2.308.
+  - Walls snapped square and refitted to the track bands (moved 2.6–7.6 cm); wall 0 dropped; the alcove's left side added from its track peak (x = 1.10); the step behind the bed closed as an **inferred** connector (`partly_seen`) at the outer edge of the seen points. 8 walls, closed.
+  - 71 capture cameras in `world_from_cam_gl`. Every photo's tracks reproject through the package poses at a median under 2 px (the whole chain, end to end).
+  - Against the builder's drawing (a check only): corners 2–14 cm apart, median 7 cm; area 10.39 against 10.86. Written down in `~/MemoryRoom/sprint/eval/a2-outline-vs-drawing.md` for the evaluation.
+- Commit: this entry's commit.  Tests: `unittest discover -s tests` → 332 OK (14 new in `test_roompack_build.py`, the real-data ones skip on a machine without the records); `roompack.check` → OK.
+- How to see it: `python demo/serve.py`, then `…/static/roomviewer/dev.html?pkg=/packages/builder-room-2026-11-29/` once C1 lands.
+- Calls I made: CALLS item 31 (the outline's sides for photos-60 are listed in code, read off the track picture; the step's rule).
+- REQUEST to P: `build.json` in the package has `package_from_resolve` (16 numbers, row-major): `package_pose = package_from_resolve · c2w · diag(1,−1,−1,1)` for any pose in the re-solve frame (OpenCV c2w), and `package_point = package_from_resolve · [xyz, 1]`. `roompack.build.load_records()` and `roompack.poses` are there for you to reuse.
+- Next: A4, the memories.
+
+## 2026-12-07 07:55 · M0 · DONE (the smoke test passed)
+- What: trial-merged lane C (C1+C2) and lane B (B1+B2) into `shell-and-things`, both green, both committed.
+  - Before the first migrate of the new app, the first-draft app's `db.sqlite3` and `media/` (155 MB, the November uploads) were **moved** to `~/MemoryRoom/first-draft-data/`.
+  - On port 8002 with `ROOM_PACKAGES_SOURCE=~/MemoryRoom/sprint/packages`: `migrate`, `load_demo` → "Sample room" (2 versions) and **"My room" (the real 29 Nov package)**. Logged in as demo; `/versions/3/` shows the real room as a grey 3D room, "Shape from 71 photos · painting in progress", no console errors. The sample version steps into "A placed photo" and lines up. Logged out: package files 401, pages redirect to login.
+- Commit: e00001c (merge C), e392555 (merge B).  Tests: Django 88 OK; AI 332 OK; viewer 9 OK.
+- How to see it: `manage.py runserver 127.0.0.1:8002` (with the env var above), log in as demo / memory-room-demo, open My room.
+- Calls I made: none.
+- REQUEST to B: none new (the demo-login button is in B4).
+- REQUEST to C: the stand-in bed (`things[].box`) is not drawn yet; it is in C3.
+- Next: A4, the memories.

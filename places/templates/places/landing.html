@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+
+{% block content %}
+  <section class="hero">
+    <h1>Your photos, back in the room where you took them.</h1>
+    <p class="lede">Give Memory Room photos or a video of a room. The AI builds the room in 3D and puts each of your photos at the exact spot it was taken, so you can walk around and step into one.</p>
+    <p class="actions">
+      <a class="act" href="{% url 'signup' %}">Sign up</a>
+      <a class="act act--quiet" href="{% url 'login' %}">Log in</a>
+    </p>
+  </section>
+{% endblock %}
