@@ -227,3 +227,13 @@ $env:ROOM_PACKAGES_SOURCE = "C:\Users\revaa\MemoryRoom\sprint\packages"
 - Calls I made: CALLS item 34 (MapAnything depth for visibility only).
 - REQUEST to builder: look at the sheet and say whether the painted room replaces the grey one (my view: yes, labelled "rough preview", since the walls are clearly your room; furniture stays flat until A8).
 - Next: merge lanes as they get ready; the checkpoint 2 notes.
+
+## 2026-12-07 08:56 · Merges (C: memories list, borrowed-shape note, C5 e2e test; B: security pass, README note, B7 config; P: status) · DONE
+- What: trial-merged and committed C (`9df8d90`), B (`7479bcf`) and P (`211f57e`), each green. New for checks: `requirements-dev.txt` (Playwright 1.65.3, Apache-2.0) installed in the main `.venv`. **The end-to-end browser test (`tests/e2e/run.py`) passes:** demo login → the real room → step into a photo from the Memories list → upload held-010718 through the demo tile → "real result, replayed" → step into the new photo.
+- Tests: viewer 11 OK; Django 182 OK; e2e 2 OK (with `ROOM_PACKAGES_SOURCE`, `TRY_THESE_DIR`, `DEMO_RESULTS_DIR` set); AI unchanged since 386 OK.
+- Checked: B7's `render.yaml` serves the made-up sample only (every real-room folder points at an empty path); `requirements-deploy.txt` is gunicorn (MIT) and whitenoise (MIT).
+- Calls I made: none.
+- REQUEST to B: the answers for README_AI and deployment are at the bottom of NEXT-B (stage 1's measured step times; the cost as an estimate).
+- REQUEST to C: none (queue empty until review findings).
+- REQUEST to P: NEXT-P ticked; A7's last two tests wait on the builder's photos.
+- Next: wait for the builder (checkpoint 1 look, painting decision, photos); prepare the checkpoint 2 notes.

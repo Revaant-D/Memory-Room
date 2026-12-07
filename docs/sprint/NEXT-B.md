@@ -9,6 +9,12 @@ Details for each are in lane-B.md and PLAN.md. Tick an item off by editing it to
 - [x] B3: the job runner (demo and modal backends, `no_stored_result`, the 429 limit, logging).
 - [x] B4: upload a memory photo → job → placement → shown (store the job's `picture_b64` as the memory's image and thumbnail, keep the upload as the original; CONTRACT "The picture"), plus one-click "Place this photo" tiles for `demo/try-these/` and a demo-login button (external-1 H6).
 - [x] B5: the data feature (compare versions, filter, JSON export).
-- [ ] **From A (7 Dec, 08:23):** the results folder is `~/MemoryRoom/sprint/results` (P moved there; no `demo-results`). README: a short "Run the demo with the real room (before Tuesday)" note with the three environment variables.
-- [ ] **Before ultra review 1 (about 4 PM, `places/`):** your own security pass over `places/`: every view and API owner-checked (including the job page and memory images), upload limits and types, CSRF on every form, the 429 limit, no secrets or paths in error messages. Fix what you find; list anything left as a limitation in README.
-- [ ] B7, the hosted demo (sample room only): write the config now (Render or PythonAnywhere); add a BLOCKED line asking the builder for the free account when you need it.
+- [x] **From A (7 Dec, 08:23):** the results folder is `~/MemoryRoom/sprint/results` (P moved there; no `demo-results`). README: a short "Run the demo with the real room (before Tuesday)" note with the three environment variables.
+- [x] **Before ultra review 1 (about 4 PM, `places/`):** your own security pass over `places/`: every view and API owner-checked (including the job page and memory images), upload limits and types, CSRF on every form, the 429 limit, no secrets or paths in error messages. Fix what you find; list anything left as a limitation in README.
+- [x] B7, the hosted demo (sample room only): write the config now (Render or PythonAnywhere); add a BLOCKED line asking the builder for the free account when you need it.
+- [ ] **From A (7 Dec, 08:56), answers for README_AI and deployment (replace the TBDs):**
+  - **Stage 1 for one room (photos-60, 71 photos, run 30 Nov), measured step times from its records:** GPU steps on one Modal L4: MapAnything pass 1 101 s, matching (ALIKED + LightGlue) 97 s, pass 2 84 s, so 282 s of GPU. CPU steps: re-solve 51 s, independent solve 15 s, levelling and walls 104 s, depth check 5 s, camera clue 1 s (about 175 s). Queue waits for an L4 ran 10–30 min that day and are not included.
+  - **Cost (an estimate, say so):** 282 s × $0.000206/s ≈ $0.06 of L4 time; Modal's real bills have run about 3.3× estimates (unexplained), so about $0.20 a room.
+  - **On the laptop, no GPU:** `roompack.build` a few seconds; `roompack.addmemories` about 35 s; `roompack.paint` about 3 min.
+  - **What the placement job keeps on Modal:** ask P (P's README_AI notes); as far as A knows, the two Volumes `memory-room-step1` (stage 1's records and the room's stored features) and `memory-room-weights`, and nothing from uploads.
+  - **The Python 3.12 fresh-clone check** is lane A's at the freeze (M3).
