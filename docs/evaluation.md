@@ -1,6 +1,6 @@
 # Evaluation: placing a photo in the room (the AI job)
 
-**Status: 7 Dec 2026, 08:20 (updated 16:48).** Every planned test has run, including the builder's 3 new photos (test 11) and the builder's own photo of another room (test 12c). Every number below comes from a run of this repository's code, and the run's log is kept in `~/MemoryRoom/sprint/eval/` (named in each table).
+**Status: 7 Dec 2026, 08:20 (updated 17:24).** Every planned test has run, including the builder's 3 new photos (test 11) and the builder's own photo of another room (test 12c). Every number below comes from a run of this repository's code, and the run's log is kept in `~/MemoryRoom/sprint/eval/` (named in each table).
 
 ## 1. What is measured
 
@@ -155,7 +155,7 @@ Score: no 1–10 score, since the scale in §1 is for placing photos. In plain t
 - **The pattern:** every object larger than about 70 cm was split: the bed into 3, the desk into 3, the dresser into 2. Every object found whole is under about 50 cm.
 - **The likely cause, from the masks:** SAM gives a big thing's parts as separate masks: the desk's top, its frame, its front rail; the bed's near and far halves. Masks from different photos are joined only when they share most of their voxels both ways, so a part never joins its whole. That rule is what keeps the desk and the chair apart (`objects.py`, the merge step).
 - **The misses** are mostly small things on the floor (the ball, the bin, the lamp, the cardboard box, the figure), plus the chair, which is mostly thin metal and see-through mesh. Not checked, but likely: their masks fall under the 60-point floor for a mask (`min_mask_points`), or too few photos see them for an object (3).
-- **What would show progress:** the same 15-row table, run again on lane A's tuned version.
+- **Progress (§4 D):** lane A's tuned version (2daf062) finds 7 of the 15 whole and misses 3 (it was 5 and 6). It adds columns under things standing on furniture. The chair is still missed.
 
 **F5. A stale container answered after a deploy (process failure, fixed).** Twice, right after `modal deploy`, the first call was answered by a warm container still running the old code (`20261207-080221-accept-held.json`, the first row). Every log now starts with the job's version, and old containers are stopped after a deploy.
 
@@ -193,6 +193,21 @@ What it bought: the same photo always gets the same answer, and the worst case o
 | Tests 1–5, 11b, 11c | | the same verdicts and poses, to the digit |
 
 The change was made after seeing 11a, so 11a can't show it works in general. It can only change which reason a refusal gives, never turn a refusal into a placement.
+
+**D. Things as separate objects, lane A's tuning** (test 14 run again, against the same 15-object list; F8). Before: commit d20ced2, 15 objects (16:31). After: commit 2daf062, 20 objects (`~/MemoryRoom/sprint/things/`, 17:15).
+- It joins a large piece photographed in parts: never seen side by side, tops level, one partner each.
+- It rescues thin things with stage 1's low-confidence points.
+- The after objects were checked by projecting each one's own mesh into its two best photos, with their solved cameras (`~/MemoryRoom/sprint/eval/objects14/v2-default/test14-v2-objects-and-verdicts.jpg`, `verdict.json`).
+
+| | Before | After |
+|---|---|---|
+| Found as exactly one | 5 of 15 | **7 of 15** (the desk is now whole; the bin, the helmet figure and the cardboard box are new) |
+| Split | 4 objects into 10 pieces (the bed 3, the desk 3) | 5 objects into 10 pieces: the bed (with its bedding heap), the dresser (with its side panel), the laptop (screen and base), the book stack, the black bag, 2 each |
+| Merged with a neighbour | 0 | 1 (the laptop's screen with the bottle and cups behind it) |
+| Missed | 6 | **3**: the desk chair, the purple ball, the floor lamp |
+| False objects | 0 | 0 (3 more real but small things: a framed photo, the shoes, a bottle) |
+
+**New in the after version:** things standing on furniture are carried down to the floor as columns. The rule is that an object whose lowest point is under 0.9 m stands on the floor, and the bed, desk and dresser tops are at 0.6–0.8 m. Under the desk this shows in open view: a pole under the laptop's screen, a column under its base. Lane A has the list.
 
 ## 5. What was not tested
 
