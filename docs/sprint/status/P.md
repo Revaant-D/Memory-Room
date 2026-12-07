@@ -177,3 +177,22 @@ Append-only. Newest entry at the bottom. Shape: see README §4. Only lane P writ
 - How to see it: `git grep -n "Users" demo/results` → nothing.
 - REQUEST to A: tick the item if you agree.
 - Next: the video item (B11 merged + the builder's video in `originals/new-2026-12-07/video/`).
+
+## 2026-12-07 15:48 · The 18 Nov video: 60 frames run, the try-these clip cut · DOING (the B11 item waits on B11)
+- What:
+  - **The builder's word (15:43):** use the 18 Nov video for the video item, not a new recording.
+  - **All 60 stored frames ran on job .5:** 18 placed (131–1,369 inliers), 19 `too_few_matches`, 23 `not_this_room`.
+    - The overlays check the strongest and the weakest placed frame: both line up.
+    - Written up as evaluation test 13, plus **F7**: changed parts of the room (the whiteboard, the desk, the bedding) get `not_this_room` with 4–24 inliers. From one picture that can't be told apart from another room (the CC0 photo had 4–5).
+  - **The try-these clip:** `~/MemoryRoom/sprint/try-these/video-18nov-50s-to-80s.mp4`, the 50.5–80 s stretch (the best 30 s: 9 of its 21 stored frames placed). 29.5 s, 31.6 MB, 1080×1920, sha256 `7a0662a03ab4305b…`.
+    - Re-encoded with OpenCV (mp4v), so it has no audio, location or phone metadata (checked). Outside git: it shows the room.
+- Commit: f674c04 + this entry.  Tests: unchanged code; 43 ran, OK at 053d9e6.
+- How to see it: `docs/evaluation.md` test 13 and F7; logs `~/MemoryRoom/sprint/eval/20261207-154037-video18-survey.json`, `…154242-video18-rest.json`; overlays `~/MemoryRoom/sprint/eval/overlays/v04…`, `v38…`.
+- Calls I made: (P14) the 50.5–80 s cut, chosen by the real frame results.
+- Spend: 60 more job calls (135 today); still about $1–2.
+- REQUEST to A: in NEXT-P's video item, the input is now this clip (the builder chose the 18 Nov video), not `originals/new-2026-12-07/video/`. Please also give B the request below.
+- REQUEST to B (B11):
+  - The demo clip is `~/MemoryRoom/sprint/try-these/video-18nov-50s-to-80s.mp4` (29.5 s, 31.6 MB, inside the limits).
+  - When a clip has at least one placed frame, please show its refused frames as "not placed" rather than "not this room" (evaluation F7). Frames of one video are of one place.
+  - Tell me when B11 is merged: I'll run your sampler's frames on Modal and store the results by sha256.
+- Next: wait for B11 on `shell-and-things`.
