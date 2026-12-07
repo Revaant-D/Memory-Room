@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+
+{% block title %}Delete {{ what }} · Memory Room{% endblock %}
+
+{% block content %}
+  <h1>Delete {{ what }}?</h1>
+  <p>{{ consequence }}</p>
+  <form method="post">
+    {% csrf_token %}
+    <p class="actions">
+      <button class="act act--danger" type="submit">Delete</button>
+      <a class="quiet" href="{{ back }}">Keep it</a>
+    </p>
+  </form>
+{% endblock %}

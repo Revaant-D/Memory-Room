@@ -43,7 +43,7 @@ INSTALLED_APPS = [
     "django.contrib.staticfiles",
     # This project's own apps
     "accounts",  # the user, sign-up, login, logout
-    "rooms",  # places, scans, memories, pins
+    "places",  # places, versions, memories, placements, AI jobs
 ]
 
 MIDDLEWARE = [
@@ -105,7 +105,7 @@ AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.NumericPasswordValidator"},
 ]
 
-# These are URL names, defined in accounts/urls.py and rooms/urls.py.
+# These are URL names, defined in accounts/urls.py and places/urls.py.
 LOGIN_URL = "login"  # where a logged-out visitor to a protected page is sent
 LOGIN_REDIRECT_URL = "home"  # where a person lands after logging in
 LOGOUT_REDIRECT_URL = "home"  # and after logging out
@@ -142,7 +142,7 @@ MEDIA_URL = "/media/"
 
 # The largest room video the app accepts. A phone filming at 1080p writes
 # roughly 130 MB a minute, so 500 MB is about three minutes of video.
-# rooms/validators.py reads this number; the message a person sees uses it too.
+# places/validators.py reads this number; the message a person sees uses it too.
 MAX_VIDEO_BYTES = 500 * 1024 * 1024
 
 # The largest single photo the app accepts. Phone photos are 2 to 12 MB.
@@ -150,3 +150,12 @@ MAX_PHOTO_BYTES = 20 * 1024 * 1024
 
 # The most photos accepted in one upload.
 MAX_PHOTOS_PER_UPLOAD = 50
+
+
+# --- Room packages and the demo -------------------------------------------
+
+# The made-up sample package (committed), loaded by `manage.py load_demo`.
+DEMO_SAMPLE_PACKAGE = BASE_DIR / "demo" / "sample-package"
+
+# Where load_demo looks for the real room's packages. "~" is expanded.
+ROOM_PACKAGES_SOURCE = os.environ.get("ROOM_PACKAGES_SOURCE", str(BASE_DIR / "demo" / "packages"))

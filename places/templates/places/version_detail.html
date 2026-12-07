@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+
+{% block title %}{{ version.label }} · {{ place.name }} · Memory Room{% endblock %}
+
+{% block content %}
+  <p class="crumbs"><a href="{% url 'home' %}">Your rooms</a> / <a href="{{ place.get_absolute_url }}">{{ place.name }}</a></p>
+  <h1>{{ version.label }}</h1>
+  <p class="meta">{{ version.get_source_display }} · {{ version.get_status_display }}</p>
+  {# The 3D viewer (lane C) is embedded here in B2; until then, a placeholder. #}
+  <div id="room" class="room-placeholder" data-version="{{ version.pk }}">
+    The 3D room will appear here.
+  </div>
+{% endblock %}

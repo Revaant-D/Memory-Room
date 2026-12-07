@@ -1,31 +1,15 @@
-{% load static backdrop %}<!doctype html>
+{% load static %}<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#3e4752">
+  <meta name="theme-color" content="#f6f5f2">
   <link rel="icon" href="{% static 'favicon.svg' %}" type="image/svg+xml">
   <title>{% block title %}Memory Room{% endblock %}</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gloock&family=Onest:wght@400;500;600&display=swap">
   <link rel="stylesheet" href="{% static 'css/site.css' %}">
-  {# Tells the browser where "three" and its add-ons are; it must come before any module script. #}
-  <script type="importmap">
-    {"imports": {"three": "{% static 'viewer/vendor/three.module.min.js' %}", "three/addons/": "{% static 'viewer/vendor/' %}"}}
-  </script>
   {% block head %}{% endblock %}
 </head>
 <body class="{% block body_class %}page{% endblock %}">
-  {% block backdrop %}
-    {# The room, faint and still, behind a form: the place's own room, or the front page's when logged out. #}
-    {% backdrop_url place as backdrop %}
-    {% if backdrop %}
-      <div id="backdrop" class="backdrop" data-points="{{ backdrop }}" aria-hidden="true"></div>
-      <script type="module" src="{% static 'site/backdrop.js' %}"></script>
-    {% endif %}
-  {% endblock %}
-
   {% block top %}
     <header class="site-top">
       <a class="wordmark" href="{% url 'home' %}">Memory Room</a>
@@ -40,12 +24,6 @@
     </header>
   {% endblock %}
 
-  {% block main %}
-    <main class="column">
-      {% block content %}{% endblock %}
-    </main>
-  {% endblock %}
-
   {% if messages %}
     <ul class="toasts" role="status">
       {% for message in messages %}
@@ -53,5 +31,11 @@
       {% endfor %}
     </ul>
   {% endif %}
+
+  {% block main %}
+    <main class="column">
+      {% block content %}{% endblock %}
+    </main>
+  {% endblock %}
 </body>
 </html>
