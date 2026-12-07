@@ -1,6 +1,6 @@
 # Evaluation: placing a photo in the room (the AI job)
 
-**Status: draft of 7 Dec 2026, 08:20 (updated 11:02).** Test 12 (another room) has run on a CC0 stand-in photo; the tests on the builder's new photos and on the builder's own photo of another room are still to run (§5). Every number below comes from a run of this repository's code, and the run's log is kept in `~/MemoryRoom/sprint/eval/` (named in each table).
+**Status: 7 Dec 2026, 08:20 (updated 15:29).** Every planned test has run, including the builder's 3 new photos (test 11) and the builder's own photo of another room (test 12c). Every number below comes from a run of this repository's code, and the run's log is kept in `~/MemoryRoom/sprint/eval/` (named in each table).
 
 ## 1. What is measured
 
@@ -34,7 +34,7 @@
 
 ## 2. The tests
 
-Job version `2026-12-07.4` on an L4 GPU, unless noted.
+Job version `2026-12-07.4` on an L4 GPU, unless noted. Version .5 (15:25, §4 C) changes only the reason given for one kind of refusal. All of tests 1–12 ran again on it: the same verdicts and poses to the digit, except test 11a's reason.
 
 | # | Input | Expected | Actual | Quality | Latency (job / call) | Log |
 |---|---|---|---|---|---|---|
@@ -48,12 +48,20 @@ Job version `2026-12-07.4` on an L4 GPU, unless noted.
 | 8 | A text file named `.jpg` | `bad_image` | **`bad_image`** | **10** | — / 1.1 s | `20261207-081508-errors-bad-image.json` |
 | 9 | The try-these copies (EXIF stripped and re-saved) of 010718, 010825 and 010630 | placed, placed, refused | **placed** 0.32 cm / 0.11° (1,143 inliers); **placed** 1.79 cm / 0.27° (557); **refused** `too_few_matches` (101) | **9, 8, 9** | 4.9 s / 6.4 s; 4.2 s / 4.8 s; — / 3.0 s | `20261207-081816-demo-results.json` |
 | 10 | **Started from the website** (`AI_BACKEND=modal`, lane A): the try-these copy of 010718 uploaded through "Add a photo" | placed | **placed**: 1.23 cm, 0.15°; 1,152 inliers; agreement 0.19 cm | **9** | 5.0 s job; about 10 s from click to result | `a-first-django-modal-run.json` |
-| 11 | The builder's new photos (7 Dec) | placed | *to run* | | | |
+| 11a | **The builder's new photos** (7 Dec, 15:16; sent through WhatsApp, so 1600×1200 with no EXIF, never seen by any tuning): daylight, the closet and its whiteboard, the floor covered in papers (portrait) | placed | **refused**: 39 inliers, 4 cells; its weak pose just outside the room. Reason on job .4 `not_this_room` (wrong); on .5 `too_few_matches` | **3** (a good photo of this room refused; F6) | 13.8 s job (cold) / 20.2 s; on .5 5.8 s call | `20261207-151830-new-photos.json`, `…152642-v5-new-photos.json` |
+| 11b | Evening, the ceiling light on, the collage of photos and the whiteboard (landscape) | placed | **placed**: 288 inliers, 0.6 px, agreement 0.3 cm / 0.05°; lens 24.2 mm | **8** (estimated: no reference pose; see below) | 3.3 s / 4.5 s | same |
+| 11c | Night, only a colour projector and an LED strip lighting the room, the desk and window (landscape) | placed | **placed**: 253 inliers, 1.2 px, agreement 1.0 cm / 0.19°; lens 23.2 mm | **8** (estimated, as 11b) | 3.2 s / 4.3 s | same |
 | 12a | **Another real room, a CC0 stand-in, started from the website** (lane A, 10:55): a bedroom in Le Havre's Maison de l'Armateur, iPhone 12 Pro, 3024×4032, with EXIF ([Wikimedia Commons](https://commons.wikimedia.org/wiki/File:LeHavre_MaisonDel%27Armateur_Bedroom_1.jpg), SF-scio24, CC0 1.0) | `not_this_room` | **refused, `not_this_room`**: 5 inliers (the floor for "this room" is 30), 4 cells; its best pose is outside the room; split 712 cm, 116° | **10** | 12.9 s job (cold) / about 21 s from click to answer | `a-other-room-cc0-django-modal-run.json` |
 | 12b | The same photo's try-these copy (EXIF stripped, `7d00af12…`), stored as the demo's "this isn't your room" tile | `not_this_room` | **refused, `not_this_room`**: 4 inliers, 3 cells; split 377 cm, 90° | **10** | 14.1 s job / 22.0 s call (cold) | `20261207-110125-demo-results.json` |
-| 12c | The builder's own photo of another room | `not_this_room` | *to run* when it arrives in `originals/other-room/` | | | |
+| 12c | **The builder's own photo of another room** (15:16, WhatsApp, 1600×1200, no EXIF): a living room during a party, people in front, a projector's stars on the wall | `not_this_room` | **refused, `not_this_room`**: 5 inliers, 2 cells; lens 0.4 mm (impossible) | **10** | — / 3.4 s | `20261207-151900-other-room-builder.json` |
 
 **Cold start:** the first call after a deploy or a quiet spell took a 13.5 s job and a 19.7 s call (`20261207-080901-demo-results.json`). The very first run took a 19.5 s job and a 28.1 s call (`20261207-074558-first-run.json`). A container stays warm for 5 minutes.
+
+**Do the new photos line up? (11b, 11c)** A new photo has no reference pose, so its offset can't be measured, and the agreement check is optimistic (F3). So the room's 3D points were drawn through each solved pose onto the picture the job returned (`~/MemoryRoom/sprint/eval/overlays/`, outside git: photos of the room).
+- In 11b, the points of the collage land as small rectangles on each print, and the thermostat's points on the thermostat.
+- In 11c, under the projector, the points trace the LED strip along its curves and fill the window blinds, with the blinds' top edge in line.
+- By eye that is a few pixels at the picture's full size. One doubtful spot: the blinds' points run up to about 25 px past their right edge, which may be the window frame.
+- So 8 is an estimate, by eye, consistent with tests 1–4, whose agreement figures were similar and whose measured offsets were 1.2–1.9 cm.
 
 **12a against 12b.** Without EXIF the job starts from a different lens guess (no 26 mm hint), so its best pose on 4–5 chance matches lands elsewhere: outside the room in 12a, just inside in 12b. That doesn't matter, because the refusal comes from the inlier count in both: 4–5 against a floor of 30, where the builder's room's own photos have 211–1,238 (tests 1–4).
 
@@ -61,7 +69,7 @@ Job version `2026-12-07.4` on an L4 GPU, unless noted.
 
 **The real noise floor: the same photo, saved three ways.** 010718 as the original file, as its EXIF-stripped copy, and as the app re-saved it before sending gave 1,181, 1,143 and 1,152 inliers, and landed **1.72, 0.32 and 1.23 cm** from the reference. Re-saving a JPEG moves a few keypoints, and the lens-free solve follows. So about ±0.7 cm is the job's honest repeatability. Identical answers for identical bytes (above) are not.
 
-**Cost:** 51 logged job calls on 7 Dec (to 11:01), estimated under $1 in total (an L4 bills about $0.80 an hour, plus 5 minutes of warm time after each burst). Check Modal's Usage page for the exact figure.
+**Cost:** 75 logged job calls on 7 Dec (to 15:28), estimated under $1 in total (an L4 bills about $0.80 an hour, plus 5 minutes of warm time after each burst). Check Modal's Usage page for the exact figure.
 
 ## 3. Failures
 
@@ -74,6 +82,12 @@ Job version `2026-12-07.4` on an L4 GPU, unless noted.
 - **The near miss:** mirrored 010718 found 127 inliers, above the floor of 120, and its halves agreed within 1.6 cm. Only the check that the camera stands inside the room stopped it.
 
 **F4. The inlier floor was tuned on the photos it is tested on.** The floor of 120 sits between 010630's 109 and 010609's 211. It was chosen by looking at these 5 photos (review external-1, H1). The builder's new photos (§5) are the fair test of it.
+
+**F6. A good new photo is refused, and was given the wrong reason (genuine; the reason fixed in .5, the refusal open).** 11a is the builder's room in daylight, but only 39 of its 576 links to the room agree on one pose. On job .4 that weak pose landed just outside the room, so the photo was refused as `not_this_room`: the person would have been told their own room isn't theirs.
+- **Not the lens guess:** the job ran again with the phone's real 24 mm as its starting guess (the other two new photos solved to 23–24 mm). It found exactly the same 39 inliers and the same 31.8 mm lens with strong distortion, the signature of a wrong solve.
+- **The likely cause:** most of the picture changed since the capture: the closet's whiteboard has new writing, and the floor is covered in papers. The bare walls and the closet doors match little. This is the same failure as F1, on a busier day.
+- **The fix in .5:** a pose too weak to place (under 120 inliers) can't say where the camera stood either, so "outside the room" now counts only at 120 inliers or more. 11a is refused as `too_few_matches`, and the app offers to place it by hand. See §4 C.
+- **What the new photos say about the floor (F4):** 288, 253 and 39 inliers. None fell between 39 and 120, so the floor was neither confirmed nor stressed by a fair test.
 
 **F5. A stale container answered after a deploy (process failure, fixed).** Twice, right after `modal deploy`, the first call was answered by a warm container still running the old code (`20261207-080221-accept-held.json`, the first row). Every log now starts with the job's version, and old containers are stopped after a deploy.
 
@@ -100,11 +114,23 @@ What it bought: the same photo always gets the same answer, and the worst case o
 | 010825 | placed (2.0 cm) | placed (0.2 cm) |
 | 010630 | refused | refused |
 
-## 5. Still to run (Monday)
+**C. The reason for a weak pose outside the room** (F6; commit d1c3d8a, job .5). Before: any pose outside the room meant `not_this_room`. After: only a pose with at least 120 inliers. Every real test photo was run again on .5 (logs `20261207-1525*`–`1527*`, `v5-…`):
 
-- **The builder's new photos** (`~/MemoryRoom/step1/originals/new-2026-12-07/`): the fair test of the floor of 120 and of the checks, since nothing was tuned on them.
-- **The builder's own photo of another room** (`~/MemoryRoom/step1/originals/other-room/`): test 12c. Test 12a–b already ran on a CC0 stand-in from another real room, so this is a second row and not the only one.
-- The first run started from the website: done by lane A (test 10).
+| | Before (.4) | After (.5) |
+|---|---|---|
+| 11a, the builder's daylight photo (39 inliers, outside) | `not_this_room` (wrong) | `too_few_matches` |
+| Mirrored 010718 (127 inliers, outside) | `not_this_room` | `not_this_room` |
+| Mirrored 010558 (75 inliers, a 5.7 mm lens) | `not_this_room` | `not_this_room` (the lens) |
+| The other 3 mirrored, 12b, 12c | refused | the same refusals and reasons |
+| Tests 1–5, 11b, 11c | | the same verdicts and poses, to the digit |
+
+The change was made after seeing 11a, so 11a can't show it works in general. It can only change which reason a refusal gives, never turn a refusal into a placement.
+
+## 5. What was not tested
+
+- **Accuracy against measured truth:** no tape-measured camera positions exist (§1).
+- **Frames from a video:** a frame goes to the job as a still picture, but none from a real video was run. Video blur and compression may cost matches, as WhatsApp's did not (11b, 11c).
+- **Another room shot to look like this one** (the same furniture, the same paint): the mirrored photos (test 6) are the closest stand-in.
 
 ## 6. The room (lane A's numbers)
 
