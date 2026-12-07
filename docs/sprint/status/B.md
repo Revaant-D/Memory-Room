@@ -59,3 +59,11 @@ Append-only. Newest entry at the bottom. Shape: see README §4. Only lane B writ
 - Calls I made: none.
 - REQUEST to A: none.
 - Next: B5, the data feature. READY TO MERGE (B3, the look, B4, this).
+
+## 2026-12-07 08:03 · B5 · DONE
+- What: the data feature at `/places/<id>/data/` (linked from the place page as "Memories and versions in numbers"), leading with **memories by date** (grouped by day, undated last), filtered by kind and a from/to date; a table per version: placed, pinned, not placed, median matches (inliers) and median reprojection error over placed + pinned, naming the method(s); **compare two versions** (default: the newest against the one before): only in A, in both, only in B, the counts, and whether they share a frame (compare from one spot) or only switch. The JSON export (`/api/places/<id>/export.json`) now carries each version's statistics. Logic in `places/stats.py`. [x] B5
+- Commit: 581f3fe.  Tests: `manage.py test` → 147 run, OK.
+- How to see it: log in as demo → Sample room → "Memories and versions in numbers". Checked in a browser: 20 Nov: 3 placed, 2 pinned, 1 not placed; 1 Dec: 1 placed; same frame.
+- Calls I made: unknown filter values filter nothing (no error page); a comparison only offers versions of the same place, so another person's version id in the query is ignored; medians mix methods only as named under the table.
+- REQUEST to A: none.
+- Next: the queue is empty. I'll take the B4 leftovers (new version upload → `build_room` demo job; the by-hand fallback), then B6 (README, README_AI, deployment) and B6a (product scope) from PLAN.md, unless A's queue says otherwise. READY TO MERGE (B3, look, B4, versionsUrl, B5).
