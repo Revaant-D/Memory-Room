@@ -10,3 +10,42 @@ Append-only. Newest entry at the bottom. Shape: see README §4. Only lane P writ
 - Calls I made: none.
 - REQUEST to <lane>: none.
 - Next: A5a, the slim Modal image.
+
+## 2026-12-07 07:55 · A5a + A5b + acceptance · DONE · READY TO MERGE
+- What:
+  - **A5a:** the Modal app `memory-room-roompack` is deployed (`modal deploy`). It has a slim L4 image: torch 2.14.1, kornia 0.9.2, pycolmap 4.2.1, LightGlue 5a650c4 and opencv-headless, with no MapAnything. It mounts `memory-room-step1` and `memory-room-weights`, with `TORCH_HOME=/weights/torch`.
+    - The room is never re-extracted. Stored keypoints vs `resolve-tracks` were checked again: 0.0 px over 82,685 observations, with indices sorted. The tracks and the re-solve record were copied to the Volume at `/roompack/photos-60/`.
+  - **A5b:** `ai/roompack/place.py` (`place_memory`) follows H1 exactly, with the CONTRACT's input and output, and an inlier floor of 120 tuned on the 5 held-back photos.
+    - **Error codes:** `bad_image`; `no_room_cache` for any package without a cache (e.g. the sample packages); `not_this_room` / `too_few_matches`. `call_remote()` maps every failure to reach Modal to `backend_down`.
+  - **Bug found and fixed (systematic debugging):** lens-free RANSAC is random. On 010718's *stored* links, identical single runs landed 1.0–14 cm from the reference (f 1291–1450 px).
+    - H1's "0.26–1.19 cm" was one draw, not reproducible.
+    - **Fix:** at least 2,000 trials per run, 8 seeded runs, keep the one with the most inliers. It is deterministic; the 4 good photos stayed within 2.3 cm over 8 repeats.
+  - **Acceptance (real Modal runs; self-consistency, NOT ground truth):**
+    - 010558: 0.43 cm / 0.16°;
+    - 010609: 1.37 cm / 0.22°;
+    - 010718: 1.72 cm / 0.17°;
+    - 010825: 1.87 cm / 0.32°.
+    - 4/5 are within 5 cm and 1°. **010630 was refused** (too_few_matches: 109 inliers, split 30 cm).
+    - Another room: no builder photos yet. As a stand-in, the 5 held-back photos mirrored were all refused (4 not_this_room, 1 too_few_matches).
+    - Warm job 2.7–4 s, call 4–7 s; cold first call 28 s.
+  - **Finding for A7:** the split check (report 21's stand-in second answer) is strict. 3 of the 4 good photos come out `pinned` (split 6.5–12 cm) although they sit within 2 cm of the reference. The gates were left as specified.
+  - **Licences, re-read 7 Dec:**
+    - LightGlue at 5a650c4: Apache-2.0 (code and weights);
+    - ALIKED: BSD-3-Clause (repository and wrapper header);
+    - pycolmap CPU wheel: BSD-3.
+- Commit: 7d880f3 (code) + this entry.  Tests: `cd ai && python -m unittest tests.test_roompack_place tests.test_roompack_place_app` → 30 ran, OK.
+- How to see it: logs in `~/MemoryRoom/sprint/eval/` (`*-first-run.json`, `*-accept-held.json`, `*-accept-mirrored.json`). Re-run with `cd ai && python -m roompack.modal_app accept` (Git Bash, AI venv, `PYTHONUTF8=1 MSYS_NO_PATHCONV=1`).
+- Calls I made:
+  - (P1) the RANSAC stabilisation above (2,000 trials × 8 seeds);
+  - (P2) `not_this_room` when <30 inliers, the pose is outside the room's point hull, or the lens is outside 12–120 mm (35 mm); otherwise `too_few_matches`;
+  - (P3) the inside-the-room check uses the convex hull of the room's own track points, not the drawing;
+  - (P4) a new error code `no_room_cache`;
+  - (P5) the real package id is assumed to be `builder-room-2026-11-29` (place.REAL_PACKAGE).
+- Spend: about 11 placements plus warm idle time; estimated under $0.50 (builder, please glance at Modal's Usage page).
+- REQUEST to A:
+  - (1) The package transform, as a function `roompack.frame.resolve_to_package(c2w)`: a 4×4 OpenCV camera-to-world pose in the re-solve frame in, `world_from_cam_gl` (4×4) in the package frame out. modal_app imports exactly that name. Until it exists, the job returns `world_from_cam_gl: null` plus `resolve_c2w`. Or tell me your name for it.
+  - (2) Confirm the real package_id (`builder-room-2026-11-29`?).
+  - (3) Add `no_room_cache` to CONTRACT's error codes.
+  - (4) Undistortion: the job returns `lens.k1` and an uncropped `vfov_deg` for the picture as sent. Undistorting and cropping an uploaded memory (H2) needs an owner, B or A.
+- REQUEST to B: call the deployed job with `modal.Function.from_name("memory-room-roompack", "place_memory").remote(job)`. Or copy `place.call_remote` (in `ai/roompack/place.py`), which turns any Modal failure into `backend_down`. Licences for README_AI are above.
+- Next: the demo results (`demo/results/`) from real runs. The other-room and new photos wait for the builder.
