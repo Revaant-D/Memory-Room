@@ -1,6 +1,7 @@
 ﻿"""Exercise the real demo package in installed Chrome with an isolated test database."""
 
 import re
+from hashlib import sha256
 from io import StringIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -15,6 +16,7 @@ from playwright.sync_api import expect, sync_playwright
 
 PACKAGE_ID = "builder-room-2026-11-29"
 REPLAY_PHOTO = "held-010718.jpg"
+OTHER_ROOM_PHOTO = "other-room-cc0-lehavre.jpg"
 SCREENSHOTS = Path.home() / "MemoryRoom" / "sprint" / "e2e"
 
 
@@ -83,6 +85,12 @@ class DemoJourney(StaticLiveServerTestCase):
         self.assertTrue(response.ok, f"The room manifest returned HTTP {response.status}")
         return response.json()
 
+    def submit_try_these_photo(self, filename):
+        page = self.page
+        page.get_by_role("link", name="Add a photo", exact=True).click()
+        tile = page.locator("form").filter(has=page.get_by_alt_text(f"Sample photo {filename}", exact=True))
+        tile.get_by_role("button", name="Place this photo", exact=True).click()
+
     def step_into(self, viewer, memory_id, screenshot):
         viewer.get_by_role("button", name="Memories", exact=True).click()
         memories = viewer.get_by_role("complementary", name="Memories", exact=True)
@@ -119,10 +127,8 @@ class DemoJourney(StaticLiveServerTestCase):
 
         self.open_my_room()
         previous_ids = {item["id"] for item in self.manifest()["memories"]}
+        self.submit_try_these_photo(REPLAY_PHOTO)
         page = self.page
-        page.get_by_role("link", name="Add a photo", exact=True).click()
-        tile = page.locator("form").filter(has=page.get_by_alt_text(f"Sample photo {REPLAY_PHOTO}", exact=True))
-        tile.get_by_role("button", name="Place this photo", exact=True).click()
         expect(page.get_by_role("heading", name="Placed", exact=True)).to_be_visible(timeout=45_000)
         expect(page.get_by_text("stored real result, replayed", exact=False)).to_be_visible()
         self.screenshot("04-upload-placed.png")
@@ -133,3 +139,18 @@ class DemoJourney(StaticLiveServerTestCase):
         self.assertEqual(len(new), 1, "The upload should add one new memory to this version.")
         self.assertEqual(new[0]["placement"]["status"], "placed")
         self.step_into(viewer, new[0]["id"], "05-uploaded-photo.png")
+
+    def test_other_room_photo_is_refused(self):
+        photo = Path(settings.TRY_THESE_DIR) / OTHER_ROOM_PHOTO
+        if not photo.is_file():
+            self.skipTest(f"{OTHER_ROOM_PHOTO} is missing from TRY_THESE_DIR ({photo.parent}).")
+        digest = sha256(photo.read_bytes()).hexdigest()
+        replay = Path(settings.DEMO_RESULTS_DIR) / PACKAGE_ID / f"{digest}.json"
+        if not replay.is_file():
+            self.skipTest(f"No stored replay for {OTHER_ROOM_PHOTO} in DEMO_RESULTS_DIR (expected {replay}).")
+
+        self.open_my_room()
+        self.submit_try_these_photo(OTHER_ROOM_PHOTO)
+        expect(self.page.get_by_role("heading", name="Not placed", exact=True)).to_be_visible(timeout=45_000)
+        expect(self.page.get_by_text("This photo doesn't seem to be of this room", exact=False)).to_be_visible()
+        self.screenshot("06-other-room-refused.png")
