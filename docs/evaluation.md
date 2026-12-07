@@ -100,7 +100,7 @@ What it bought: the same photo always gets the same answer, and the worst case o
 
 - **The builder's new photos** (`~/MemoryRoom/step1/originals/new-2026-12-07/`): the fair test of the floor of 120 and of the checks, since nothing was tuned on them.
 - **A photo of another real room** (`~/MemoryRoom/step1/originals/other-room/`): the honest version of test 6.
-- ~~The first run started from the website~~: done by lane A, test 10.
+- The first run started from the website: done by lane A (test 10).
 
 ## 6. The room (lane A's numbers)
 
