@@ -83,6 +83,13 @@ Details for each are in lane-C.md and PLAN.md. Work through them in order withou
     - The page in its normal look: no dev overlays.
   - **Output:** `~/MemoryRoom/sprint/video-clips/` (**outside git:** they show the builder's room), with a `SHOTS.md` listing each file, its length and what it shows. The builder writes the script and records the voice; these are footage they may use.
   - Commit only the script and a README note.
+- [ ] **E3, close-ups build a thing: the viewer's part (from the lead, 7 Dec 17:50, the builder's "go, the desk"; after E1, before E2).** CONTRACT `build_thing` (room-package/1.1), the "viewer" lines. Test it on the sample room (its `bed` is a `stand_in` with `needs_closeup` and request `req-bed`).
+  1. A `stand_in` thing with `needs_closeup` shows a small label with its request's `reason`, and an **"Add close-ups"** link to the request's `add_url` (lane B adds it in the merged `room.json`; until then, hide the link when `add_url` is missing).
+  2. A `built` thing loads its own `file` (one glb node named by its `id`), drawn as solid grey like the shell, with the label "Built from N close-ups" (from `built_from.used`). It replaces the thing's stand-in or blob (lane A's `things.glb` node with the same `id`, if present).
+  3. `?thing=<id>`: open the room, fly to the thing, and play a short reveal (about 1 s) from the stand-in to the built shape. This is the video's shot.
+  4. Node tests for the stand-in/built logic, and an e2e check on the sample once lane B's B16 is merged.
+  5. E1 gains one shot: the reveal of the built desk, when lane Q's result lands (the lead tells you).
+  - READY TO MERGE.
 - [ ] **E2, a phone and slow-laptop check with tonight's features (about 1 h).** With D1 and the things (`ROOM_PACKAGES_SOURCE=~/MemoryRoom/sprint/things`):
   - an e2e run at a 390×844 phone viewport with touch: the patches can be tapped, a tap glides you, pinch zooms, and the date pill and buttons fit the screen;
   - the browser's memory and frame time on a 60-second scripted walk in the real room, with and without the things;

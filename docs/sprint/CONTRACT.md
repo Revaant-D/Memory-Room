@@ -1,6 +1,6 @@
 # The room package: the hand-over format (contract)
 
-**Version: room-package/1 (6 Dec 2026; revised the same night, before any code used it, see Changes).** Owned by lane A; only A changes it, and each change bumps the version and adds a line under "Changes". Lane B (the app) and lane C (the viewer) read packages; lane A's pipeline writes them. A better pipeline writes a better package in the same format, so the app and the viewer need no change.
+**Version: room-package/1.1 (7 Dec 2026: `build_thing` added; 1 was 6 Dec 2026, revised the same night, before any code used it, see Changes).** Owned by lane A; only A changes it, and each change bumps the version and adds a line under "Changes". Lane B (the app) and lane C (the viewer) read packages; lane A's pipeline writes them. A better pipeline writes a better package in the same format, so the app and the viewer need no change.
 
 ## A package is a folder
 
@@ -169,6 +169,34 @@ The picture travels as bytes (`image_b64`), because a Modal container can't read
 - **input:** `{ "job": "build_room", "version_id": "...", "photo_paths": [...], "video_paths": [...] }`
 - **output:** `{ "ok": true, "backend": "...", "package_path": "<folder>", "seconds": ..., "log": "..." }`, or a failure as above.
 
+**`build_thing`** (7 Dec, room-package/1.1: the close-up loop's first step; the builder's "go, the desk"). Built by lane Q (`ai/roompack/closeup*.py`, Modal app `memory-room-closeup`, function `build_thing`).
+- **input:**
+  ```
+  { "job": "build_thing", "package_id": "...", "thing_id": "desk",
+    "frames_b64": ["<JPEG bytes, base64>", ...], "frame_sha256s": ["<hex>", ...],
+    "source_sha256": "<sha256 of the uploaded video, or of the first uploaded photo, as uploaded>",
+    "focal_35mm": null | <number> }
+  ```
+  The app sends the frames (a close-up video is sampled by the app: about 2 sharp frames a second, at most 40; photos are sent as they are). The Modal function can't read this laptop's paths.
+- **output:**
+  ```
+  { "ok": true, "backend": "modal" | "demo",
+    "thing": { "id": "desk", "label": "desk", "kind": "mesh", "status": "built",
+               "box": { "center": [...], "size": [...], "yaw_deg": ... },
+               "file": "things/desk.glb", "needs_closeup": false,
+               "built_from": { "frames": 30, "used": 24 } },
+    "glb_b64": "<the thing's glb, already in package coordinates, base64>",
+    "fit": { "method": "placed_frames" | "stand_in_box", "frames_placed": 3, "rms_cm": 2.1 },
+    "seconds": 300.0, "log": "..." }
+  ```
+  The glb follows the glb rules above: one node named by the thing's `id`, a material with `metallicFactor` 0, normals, grey.
+- **on failure:** `{ "ok": false, "backend": "...", "error_code": "too_few_views" | "thing_not_found" | "not_this_room" | "bad_image" | "backend_down" | "no_stored_result", "message": "<plain words>" }`. The message may only ask for more capture ("Walk all the way round the desk, slowly"), never for an edit.
+- **Demo results:** `demo/results/<package_id>/things/<source_sha256>.json`, written only from real runs. While they hold the shape of the builder's room they stay outside git, in `~/MemoryRoom/sprint/results/<package_id>/things/`, read through `DEMO_RESULTS_DIR`.
+- **The app** stores the glb as a package file (owner-checked, like every package file). In the merged `room.json`, it **replaces** that thing's entry with the job's `thing`, and sets the matching `capture_requests` entry (`target: "thing:<id>"`) to `"status": "done"`. For each open request, it adds `"add_url"`: the app's page for adding close-ups.
+- **The viewer:**
+  - a `stand_in` thing with `needs_closeup` shows its request's `reason` and an "Add close-ups" link to `add_url`;
+  - a `built` thing loads its own `file` and is labelled "Built from N close-ups".
+
 ## Changes
 
 - **room-package/1** (6 Dec 2026): first version, revised the same night before any code used it:
@@ -183,3 +211,4 @@ The picture travels as bytes (`image_b64`), because a Modal container can't read
   - added the error code `no_stored_result`, the definition of `image_sha256` (the bytes as uploaded), and the Modal app and function names.
 - **7 Dec, A4 (for lane P's job):** `picture_b64` in `place_memory`'s output (the undistorted, cropped picture the placement describes); the error code `no_room_cache` (a package with no stored room features, such as the sample); the real package's id is `builder-room-2026-11-29`, and `roompack.frame.resolve_to_package(c2w, package_id)` turns a re-solve pose into a package pose.
 - **7 Dec, A1 (clarifications, no field changes):** the second sample package `demo/sample-package-2/`; stand-in boxes are drawn by the viewer from `things[].box`, not put in `shell.glb`; `placement.quality` may carry a `note`; `ai/roompack/check.py` is the reference check (`python -m roompack.check <folder>`, from `ai/`).
+- **room-package/1.1 (7 Dec, 17:50, by the lead for the builder's "go, the desk"):** the `build_thing` job (input, output, failures, demo results under `things/`), what the app does with its result (the thing's entry replaced, the request marked done, `add_url` on open requests), and what the viewer shows. No existing field changes.

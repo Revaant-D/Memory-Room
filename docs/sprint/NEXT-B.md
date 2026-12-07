@@ -59,4 +59,16 @@ Details for each are in lane-B.md and PLAN.md. Tick an item off by editing it to
   - **`docs/deployment.md`:** the SAM step, if it is part of building a room.
   - Screenshots only of the made-up sample room.
   - READY TO MERGE.
+- [ ] **B16, close-ups build a thing: the app's part (from the lead, 7 Dec 17:50, the builder's "go, the desk"; heavy, about 3 h; first after B15).** The interface is `build_thing` in CONTRACT (room-package/1.1). Lane Q (a new chat on your account, `memory-room-q`) builds the AI job; you build the app around it. Develop against the sample room, whose `bed` is a `stand_in` with `needs_closeup` and an open request `req-bed`.
+  1. **The merged `room.json`:** for each open `capture_requests` entry whose target is `thing:<id>`, add `add_url`, the page to add close-ups for it.
+  2. **That page:** "Close-ups of the <label>". It takes one video (MP4 or MOV, up to 60 s) or 5–40 photos. Its help text says only what to capture: walk slowly all the way round, start a step back, then once more lower down. Never anything to edit.
+  3. **The job `build_thing`:** sample a video at about 2 sharp frames a second, at most 40. Give the sampler a management command too, as with B11's `video_frames`, so lane Q stores results under the same hashes. Then the runner:
+     - **modal:** Modal app `memory-room-closeup`, function `build_thing`;
+     - **demo:** replay `<DEMO_RESULTS_DIR>/<package_id>/things/<source_sha256>.json`; with no stored result, `no_stored_result`.
+     - Count it as one upload for the job limit.
+  4. **On success:** store the glb as an owner-checked package file at the thing's `file` path. Keep the job's `thing` entry in the database (a small model, a migration). The merged `room.json` then **replaces** that thing's entry and marks its request `done`. The job page says "Built the desk from 24 of 30 close-ups" and links "See it in the room" (`?thing=<id>`, which lane C uses to fly to it).
+  5. **On failure:** the plain message, which may only ask for more capture.
+  6. **A try-these tile,** "Close-ups of the desk", for `closeup-desk.mp4` in `TRY_THESE_DIR` (the lead adds the file once the builder records it).
+  - Tests for each step: privacy (another user gets 404 for the glb and the page), and the merged `room.json`.
+  - Write READY TO MERGE after the sample-room path works, so lane C can test against it.
 - [ ] B7 goes live only if the builder makes the free Render account (cut at Tue 10 AM).
