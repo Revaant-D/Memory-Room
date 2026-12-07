@@ -141,3 +141,11 @@ Append-only. Newest entry at the bottom. Shape: see README §4. Only lane C writ
 - Calls I made: C7 already covers X9 in test_form_without_replay_and_private_urls, where a signed-in second user gets 404 for the owner's existing version and five related resources. Invalid memory poses remain in the Unplaced list. The browser allow-list is limited to a Chrome SwiftShader capture diagnostic.
 - REQUEST to A: Merge the cross-review fixes and tick their queue item.
 - Next: D1 step 1, floor patches and room projection.
+
+## 2026-12-07 16:45-06:00 · D1 step 1 core projection · DONE
+- What: Warm floor patches replace round markers. Walk mode projects a photo from its capture camera onto the first visible room or furniture surface. The date pill and projected photo open step-in. READY TO MERGE.
+- Commit: 72020dd. Viewer 20 passed. Two targeted Chrome journeys passed. A real room check found five traces, verified 20 approaches, and measured that 76.5% of the central wall crop changed by over 24/255 against the grey baseline.
+- How to see it: Open http://127.0.0.1:8801/static/roomviewer/dev.html?pkg=/packages/builder-room-2026-11-29/. Projection and grey screenshots are in ~/MemoryRoom/sprint/viewer/.
+- Calls I made: Clip spots use their middle frame until step 6. The projection changes photo by fading through zero on one depth target. Across 20 approaches Chrome private memory was 521494528 to 590381056 bytes and JS heap was 5643236 to 6540544 bytes. The first dev-only smoke had a missing favicon, fixed by pointing the dev page at the existing asset.
+- REQUEST to A: The core is ready for an early look. Defaults live in traceConfig.
+- Next: D1 steps 2 and 3, patch glide and upload landing.
