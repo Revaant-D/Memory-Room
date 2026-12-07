@@ -1,0 +1,195 @@
+<h2>How does a memory find you as you walk?</h2>
+<p class="subtitle">You walk from the door toward the desk, where a photo was taken. Each row is one idea, shown at three moments of that walk. The grey room looks like today's viewer. The "photo" is a drawn stand-in, not a real one. These are rough sketches, not renders.</p>
+
+<style>
+  .strip { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 10px; }
+  .frame svg { width: 100%; height: auto; display: block; border-radius: 6px; }
+  .frame .when { font-size: 0.75rem; color: var(--text-secondary); margin: 4px 2px 0; line-height: 1.35; }
+  .frame .when b { color: var(--text-primary, inherit); }
+  .pick { display: inline-block; font-size: 0.7rem; font-weight: 600; padding: 1px 7px; border-radius: 999px; background: var(--accent); color: white; margin-left: 6px; vertical-align: middle; }
+  .note { font-size: 0.8rem; color: var(--text-secondary); margin-top: 6px; }
+</style>
+
+<div class="options">
+  <div class="option" data-choice="a" onclick="toggleSelect(this)">
+    <div class="letter">A</div>
+    <div class="content">
+      <h3>The room remembers</h3>
+      <p>Nothing marks the spot. As you come close to where the photo was taken and look roughly the same way, the photo fades onto the grey walls, cast from its own camera. The closer you match it, the sharper it gets.</p>
+      <div class="strip" id="strip-a"></div>
+    </div>
+  </div>
+
+  <div class="option" data-choice="b" onclick="toggleSelect(this)">
+    <div class="letter">B</div>
+    <div class="content">
+      <h3>Photos hanging in the air</h3>
+      <p>Each memory is a small framed picture floating where it was taken, facing the way the camera faced. It's faint from far away and brightens and grows as you approach. Click it to step in.</p>
+      <div class="strip" id="strip-b"></div>
+    </div>
+  </div>
+
+  <div class="option" data-choice="c" onclick="toggleSelect(this)">
+    <div class="letter">C</div>
+    <div class="content">
+      <h3>A glimpse at the edge</h3>
+      <p>The room stays clean. When you near a memory, a small thumbnail with its date slides in at the corner of the screen, like a quiet notification, and points you to it.</p>
+      <div class="strip" id="strip-c"></div>
+    </div>
+  </div>
+
+  <div class="option" data-choice="d" onclick="toggleSelect(this)">
+    <div class="letter">D</div>
+    <div class="content">
+      <h3>A trace, then the memory <span class="pick">my pick</span></h3>
+      <p>From afar you see that something is there: a soft warm patch on the floor where someone stood, and a faint outline on the wall where they looked. Walk in and look that way, and the photo fills the outline, cast onto the walls (A's moment). On the spot, a quiet line gives the date, and a click steps you fully in.</p>
+      <div class="strip" id="strip-d"></div>
+      <p class="note">Why this one: you discover it unprompted (the trace catches your eye) without hunting for dots, and the payoff is the room itself lighting up with the past.</p>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  const W = 360, H = 225;
+  let uid = 0;
+
+  function room(extraBack = "") {
+    return `
+      <rect width="${W}" height="${H}" fill="#232a37"/>
+      <polygon points="0,0 360,0 250,55 110,55" fill="#8f9195"/>
+      <polygon points="0,0 110,55 110,160 0,225" fill="#b2b3b5"/>
+      <polygon points="360,0 250,55 250,160 360,225" fill="#a6a7aa"/>
+      <rect x="110" y="55" width="140" height="105" fill="#c9c9c7"/>
+      <polygon points="0,225 360,225 250,160 110,160" fill="#d9d6cf"/>
+      <polygon points="28,58 82,80 82,172 28,200" fill="#9fa0a3"/>
+      <polygon points="212,133 252,133 246,139 206,139" fill="#e6e4df"/>
+      <rect x="206" y="139" width="40" height="22" fill="#bdbbb6"/>
+      ${extraBack}`;
+  }
+
+  // A drawn stand-in for a photo: a warm desk corner with a window.
+  function photoArt(x, y, w, h) {
+    const id = "p" + (uid++);
+    return `
+      <defs>
+        <linearGradient id="${id}g" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#7a6552"/><stop offset="1" stop-color="#3b3129"/>
+        </linearGradient>
+        <radialGradient id="${id}l" cx="0.5" cy="0.5" r="0.5">
+          <stop offset="0" stop-color="#ffd98a" stop-opacity="0.95"/><stop offset="1" stop-color="#ffd98a" stop-opacity="0"/>
+        </radialGradient>
+      </defs>
+      <rect x="${x}" y="${y}" width="${w}" height="${h}" fill="url(#${id}g)"/>
+      <rect x="${x + w * 0.55}" y="${y + h * 0.12}" width="${w * 0.3}" height="${h * 0.42}" fill="#cfd6dc"/>
+      ${[1, 2, 3, 4, 5].map(i => `<line x1="${x + w * 0.55}" x2="${x + w * 0.85}" y1="${y + h * (0.12 + 0.07 * i)}" y2="${y + h * (0.12 + 0.07 * i)}" stroke="#9aa3ab" stroke-width="1"/>`).join("")}
+      <rect x="${x + w * 0.05}" y="${y + h * 0.66}" width="${w * 0.9}" height="${h * 0.07}" fill="#a07a55"/>
+      <circle cx="${x + w * 0.25}" cy="${y + h * 0.5}" r="${w * 0.22}" fill="url(#${id}l)"/>
+      <rect x="${x + w * 0.22}" y="${y + h * 0.5}" width="${w * 0.04}" height="${h * 0.16}" fill="#2b2520"/>
+      <rect x="${x + w * 0.4}" y="${y + h * 0.56}" width="${w * 0.08}" height="${h * 0.1}" fill="#e8e1d6"/>`;
+  }
+
+  function caption(text, sub) {
+    const w = Math.max(text.length, (sub || "").length) * 5.6 + 20;
+    return `<g>
+      <rect x="${(W - w) / 2}" y="${H - (sub ? 44 : 30)}" width="${w}" height="${sub ? 36 : 22}" rx="6" fill="#141a24" fill-opacity="0.88"/>
+      <text x="${W / 2}" y="${H - (sub ? 29 : 15)}" text-anchor="middle" font-size="11" font-family="system-ui" fill="#f2f2f2" font-weight="600">${text}</text>
+      ${sub ? `<text x="${W / 2}" y="${H - 15}" text-anchor="middle" font-size="9.5" font-family="system-ui" fill="#b8c0cc">${sub}</text>` : ""}
+    </g>`;
+  }
+
+  // The photo cast onto the walls across the back-right corner.
+  function projected(opacity, soft) {
+    const id = "m" + (uid++);
+    const art = photoArt(168, 64, 120, 92);
+    return `
+      <defs>
+        <radialGradient id="${id}r" cx="0.5" cy="0.5" r="${soft ? 0.55 : 0.75}">
+          <stop offset="${soft ? 0.2 : 0.75}" stop-color="white"/><stop offset="1" stop-color="black"/>
+        </radialGradient>
+        <mask id="${id}"><rect x="150" y="30" width="170" height="150" fill="url(#${id}r)"/></mask>
+        <clipPath id="${id}b"><rect x="110" y="55" width="140" height="105"/></clipPath>
+        <clipPath id="${id}s"><polygon points="360,0 250,55 250,160 360,225"/></clipPath>
+      </defs>
+      <g opacity="${opacity}" mask="url(#${id})">
+        <g clip-path="url(#${id}b)">${art}</g>
+        <g clip-path="url(#${id}s)">${sideWall(id)}</g>
+      </g>`;
+  }
+
+  // The part of the photo past the corner, laid on the right wall in thin slices
+  // so it widens toward the viewer the way the wall does.
+  function sideWall(id) {
+    const N = 24, pw = 38 / N, ww = 50 / N;
+    let out = "";
+    for (let i = 0; i < N; i++) {
+      const px = 250 + i * pw, wx = 250 + i * ww, c = wx + ww / 2 - 250;
+      const top = 55 - c * 0.5, bot = 160 + c * (65 / 110);
+      const y0 = top + 0.0857 * (bot - top), y1 = top + 0.9619 * (bot - top);
+      out += `<defs><clipPath id="${id}c${i}"><rect x="${px}" y="60" width="${pw * 1.8}" height="100"/></clipPath></defs>
+        <g transform="translate(${wx},${y0}) scale(${ww / pw},${(y1 - y0) / 92}) translate(${-px},-64)">
+          <g clip-path="url(#${id}c${i})">${photoArt(168, 64, 120, 92)}</g></g>`;
+    }
+    return out;
+  }
+
+  function outline(opacity) {
+    return `<g opacity="${opacity}" fill="none" stroke="#ffcf7a" stroke-width="1.4">
+      <polyline points="168,64 250,64"/><polyline points="168,156 250,156"/><line x1="168" y1="64" x2="168" y2="156"/>
+      <polyline points="250,64 300,44"/><polyline points="250,156 300,183"/><line x1="300" y1="44" x2="300" y2="183"/>
+    </g>`;
+  }
+
+  function floorGlow(cx, cy, rx, ry, opacity) {
+    const id = "f" + (uid++);
+    return `<defs><radialGradient id="${id}"><stop offset="0" stop-color="#ffc565" stop-opacity="0.9"/><stop offset="1" stop-color="#ffc565" stop-opacity="0"/></radialGradient></defs>
+      <ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="url(#${id})" opacity="${opacity}"/>`;
+  }
+
+  function card(x, y, w, h, opacity, apex) {
+    const lines = apex ? [[x, y], [x + w, y], [x + w, y + h], [x, y + h]].map(([px, py]) =>
+      `<line x1="${apex[0]}" y1="${apex[1]}" x2="${px}" y2="${py}" stroke="#ffffff" stroke-opacity="0.35" stroke-width="0.8"/>`).join("") +
+      `<circle cx="${apex[0]}" cy="${apex[1]}" r="2" fill="#fff" fill-opacity="0.6"/>` : "";
+    return `<g opacity="${opacity}">${lines}
+      <rect x="${x - 2}" y="${y - 2}" width="${w + 4}" height="${h + 4}" fill="#f4f1ea"/>
+      ${photoArt(x, y, w, h)}</g>`;
+  }
+
+  function toast(text, sub) {
+    return `<g>
+      <rect x="10" y="${H - 62}" width="170" height="52" rx="7" fill="#141a24" fill-opacity="0.92"/>
+      ${photoArt(16, H - 56, 52, 40)}
+      <text x="76" y="${H - 40}" font-size="10.5" font-family="system-ui" fill="#f2f2f2" font-weight="600">${text}</text>
+      <text x="76" y="${H - 25}" font-size="9" font-family="system-ui" fill="#b8c0cc">${sub}</text>
+    </g>`;
+  }
+
+  function svg(body) { return `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">${body}</svg>`; }
+
+  function fill(id, frames) {
+    document.getElementById(id).innerHTML = frames.map(([body, when]) =>
+      `<div class="frame">${svg(body)}<p class="when">${when}</p></div>`).join("");
+  }
+
+  fill("strip-a", [
+    [room(), "<b>By the door, 3 m away.</b> Just the grey room. Nothing tells you a memory is here."],
+    [room(projected(0.45, true)), "<b>1.5 m away, turning toward the desk.</b> The photo starts to show on the walls, soft and smeared."],
+    [room(projected(1, false)) + caption("18 Nov · 3 weeks ago", "click to step in"), "<b>On the spot.</b> The photo lines up with the room. The date appears."],
+  ]);
+  fill("strip-b", [
+    [room(card(214, 96, 22, 17, 0.55, [232, 128])), "<b>By the door.</b> A small, dim picture floats by the desk. A thin cone shows which way it looks."],
+    [room(card(190, 78, 58, 44, 0.9, [226, 150])), "<b>1.5 m away.</b> It grows and brightens as you approach."],
+    [room(card(110, 50, 150, 113, 1)) + caption("18 Nov · 3 weeks ago", "click to step in"), "<b>Right in front of it.</b> It fills your view. Click to step in."],
+  ]);
+  fill("strip-c", [
+    [room(), "<b>By the door.</b> Just the grey room."],
+    [room() + toast("18 Nov · 3 weeks ago", "A photo near the desk  →"), "<b>Getting close.</b> A thumbnail slides in at the corner and points the way."],
+    [room() + toast("18 Nov · you stood here", "click to step in"), "<b>On the spot.</b> It changes to “you stood here”. Clicking puts the photo in the room."],
+  ]);
+  fill("strip-d", [
+    [room(outline(0.35) + floorGlow(215, 195, 46, 11, 0.55)), "<b>By the door.</b> A warm patch on the floor and a faint outline on the wall: someone stood there and looked that way."],
+    [room(outline(0.6) + projected(0.5, true) + floorGlow(190, 222, 70, 14, 0.8)), "<b>Stepping onto the patch, turning.</b> The photo fills in where the outline was."],
+    [room(projected(1, false)) + caption("18 Nov · 3 weeks ago", "click to step in"), "<b>On the spot.</b> The past is on the walls, lined up. A click steps you fully in."],
+  ]);
+})();
+</script>

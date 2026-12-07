@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Memory Room: the long-term vision (rough sketches)</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 0; background: #f4f3ef; color: #1d2230; }
+  main { max-width: 1100px; margin: 0 auto; padding: 28px 24px 48px; }
+  h1 { font-size: 1.5rem; margin: 0 0 6px; }
+  .sub { color: #5b6170; margin: 0 0 22px; line-height: 1.45; }
+  .row { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; }
+  .card { background: white; border: 1px solid #dcdad3; border-radius: 12px; padding: 14px; }
+  .card h2 { font-size: 1rem; margin: 0 0 4px; }
+  .card .tag { font-size: 0.7rem; font-weight: 600; color: white; background: #3a6ff0; border-radius: 999px; padding: 1px 8px; margin-left: 6px; vertical-align: middle; }
+  .card p { font-size: 0.84rem; color: #5b6170; line-height: 1.45; margin: 8px 0 0; }
+  svg { width: 100%; height: auto; display: block; border-radius: 8px; }
+  @media (max-width: 900px) { .row { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>When the room holds hundreds of memories, what leads the way?</h1>
+  <p class="sub">Three ways to find your way through years of memories in the same room. Each builds on Tuesday's "a trace, then the memory". These are rough drawings, not renders, and the photos are drawn stand-ins.</p>
+  <div class="row">
+    <div class="card">
+      <h2>A. Place: the floor glows where life happened <span class="tag">Claude's pick</span></h2>
+      <svg viewBox="0 0 320 240" id="place"></svg>
+      <p>From above, the floor is warm where many memories were taken: the desk, the bed, the doorway. Walk in, and a warm area splits into its separate spots, with a count where photos bunch up ("×14"). Stand there and the photos come to you, as on Tuesday.</p>
+    </div>
+    <div class="card">
+      <h2>B. Time: a dial through the years</h2>
+      <svg viewBox="0 0 320 240" id="time"></svg>
+      <p>A dial along the bottom. Turn it to 2024 and only that year's traces glow. If a version of the room from then exists, the room itself changes to it, labelled. At a spot, the same view flips through the years.</p>
+    </div>
+    <div class="card">
+      <h2>C. Things: the desk remembers</h2>
+      <svg viewBox="0 0 320 240" id="things"></svg>
+      <p>Look closely at a thing, and a quiet count appears: "12 memories show this desk". Open it for its history, even photos taken from elsewhere or after the desk moved. Each one can take you to where it was taken.</p>
+    </div>
+  </div>
+</main>
+<script>
+const warm = "#ffc565";
+function glowDefs(id, color = warm) {
+  return `<radialGradient id="${id}"><stop offset="0" stop-color="${color}" stop-opacity="0.95"/><stop offset="1" stop-color="${color}" stop-opacity="0"/></radialGradient>`;
+}
+function photo(x, y, w, h) {
+  return `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#5e4e40"/>
+    <rect x="${x + w * 0.58}" y="${y + h * 0.14}" width="${w * 0.28}" height="${h * 0.4}" fill="#cfd6dc"/>
+    <circle cx="${x + w * 0.28}" cy="${y + h * 0.5}" r="${w * 0.2}" fill="#ffd98a" fill-opacity="0.55"/>
+    <rect x="${x + w * 0.06}" y="${y + h * 0.68}" width="${w * 0.88}" height="${h * 0.07}" fill="#a07a55"/>`;
+}
+
+// A: an overview of an L-shaped room with warm areas.
+document.getElementById("place").innerHTML = `
+  <defs>${glowDefs("g1")}</defs>
+  <rect width="320" height="240" fill="#232a37"/>
+  <polygon points="40,40 280,40 280,140 190,140 190,210 40,210" fill="#d9d6cf" stroke="#9a9ca0" stroke-width="6"/>
+  <rect x="200" y="48" width="70" height="28" fill="#bdbbb6"/><text x="235" y="66" font-size="9" text-anchor="middle" fill="#555" font-family="system-ui">desk</text>
+  <rect x="50" y="120" width="70" height="80" fill="#c7c4bd"/><text x="85" y="164" font-size="9" text-anchor="middle" fill="#555" font-family="system-ui">bed</text>
+  <ellipse cx="230" cy="96" rx="48" ry="30" fill="url(#g1)"/>
+  <ellipse cx="135" cy="150" rx="40" ry="34" fill="url(#g1)" opacity="0.8"/>
+  <ellipse cx="80" cy="70" rx="26" ry="18" fill="url(#g1)" opacity="0.55"/>
+  <ellipse cx="170" cy="190" rx="18" ry="12" fill="url(#g1)" opacity="0.4"/>
+  ${[[218, 92, "×14"], [243, 104, "×3"], [132, 146, "×9"], [80, 70, "×2"]].map(([x, y, t]) => `
+    <circle cx="${x}" cy="${y}" r="9" fill="#141a24" fill-opacity="0.8"/><text x="${x}" y="${y + 3}" font-size="7.5" text-anchor="middle" fill="#fff" font-family="system-ui">${t}</text>`).join("")}
+  <rect x="10" y="12" width="148" height="20" rx="5" fill="#141a24" fill-opacity="0.85"/>
+  <text x="18" y="26" font-size="9.5" fill="#f2f2f2" font-family="system-ui">My room · 412 memories, 2019–2026</text>`;
+
+// B: a walk view with a time dial.
+document.getElementById("time").innerHTML = `
+  <defs>${glowDefs("g2")}</defs>
+  <rect width="320" height="240" fill="#232a37"/>
+  <polygon points="0,0 320,0 225,52 95,52" fill="#8f9195"/>
+  <polygon points="0,0 95,52 95,150 0,200" fill="#b2b3b5"/>
+  <polygon points="320,0 225,52 225,150 320,200" fill="#a6a7aa"/>
+  <rect x="95" y="52" width="130" height="98" fill="#c9c9c7"/>
+  <polygon points="0,200 320,200 225,150 95,150" fill="#d9d6cf"/>
+  <rect x="150" y="128" width="50" height="22" fill="#b9b4aa"/>
+  <ellipse cx="175" cy="172" rx="40" ry="9" fill="url(#g2)"/>
+  <ellipse cx="80" cy="186" rx="26" ry="6" fill="url(#g2)" opacity="0.35"/>
+  <rect x="8" y="8" width="168" height="20" rx="5" fill="#141a24" fill-opacity="0.85"/>
+  <text x="16" y="22" font-size="9" fill="#f2f2f2" font-family="system-ui">The room as it was · Mar 2024 version</text>
+  <rect x="10" y="206" width="300" height="26" rx="13" fill="#141a24" fill-opacity="0.9"/>
+  <line x1="28" y1="219" x2="292" y2="219" stroke="#5b6170" stroke-width="2"/>
+  ${["2019", "2021", "2023", "2024", "2026"].map((y, i) => {
+    const x = 28 + i * 66;
+    const on = y === "2024";
+    return `<circle cx="${x}" cy="219" r="${on ? 6 : 3}" fill="${on ? warm : "#9aa3ab"}"/>
+      <text x="${x}" y="${on ? 213 : 214}" font-size="${on ? 8.5 : 7}" text-anchor="middle" fill="${on ? warm : "#9aa3ab"}" font-family="system-ui" dy="${on ? -4 : -3}">${y}</text>`;
+  }).join("")}`;
+
+// C: a thing with its history.
+document.getElementById("things").innerHTML = `
+  <rect width="320" height="240" fill="#232a37"/>
+  <polygon points="0,0 320,0 250,40 70,40" fill="#8f9195"/>
+  <rect x="70" y="40" width="180" height="120" fill="#c9c9c7"/>
+  <polygon points="0,0 70,40 70,160 0,240" fill="#b2b3b5"/>
+  <polygon points="320,0 250,40 250,160 320,240" fill="#a6a7aa"/>
+  <polygon points="0,240 320,240 250,160 70,160" fill="#d9d6cf"/>
+  <polygon points="95,120 225,120 245,138 75,138" fill="#e6e4df" stroke="#ffcf7a" stroke-width="1.5"/>
+  <rect x="75" y="138" width="170" height="36" fill="#bdbbb6" stroke="#ffcf7a" stroke-width="1.5"/>
+  <rect x="176" y="92" width="122" height="22" rx="6" fill="#141a24" fill-opacity="0.9"/>
+  <text x="237" y="107" font-size="9" text-anchor="middle" fill="#f2f2f2" font-family="system-ui">12 memories show this desk</text>
+  <g>
+    <rect x="18" y="184" width="284" height="48" rx="8" fill="#141a24" fill-opacity="0.92"/>
+    ${[0, 1, 2, 3, 4].map(i => photo(26 + i * 46, 190, 40, 30)).join("")}
+    ${["2019", "2021", "2023", "2024", "2026"].map((y, i) => `<text x="${46 + i * 46}" y="229" font-size="7" text-anchor="middle" fill="#b8c0cc" font-family="system-ui">${y}</text>`).join("")}
+    <text x="284" y="210" font-size="9" text-anchor="middle" fill="#b8c0cc" font-family="system-ui">+7</text>
+  </g>`;
+</script>
+</body>
+</html>
