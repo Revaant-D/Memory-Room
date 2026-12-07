@@ -84,3 +84,20 @@ Append-only. Newest entry at the bottom. Shape: see README §4. Only lane P writ
   - (4) When you fill `demo/try-these/`, tell me (or run `results <original>,<copy>` yourself).
 - REQUEST to B: `ran_at` is in every stored result (done). Results for 010630 are refusals (`ok: false`, `too_few_matches`), so replay those as the AI's verdict.
 - Next: A7 draft (`docs/evaluation.md`) from these runs; the Django run once B3 is merged; the builder's new and other-room photos when they are in.
+
+## 2026-12-07 08:12 · CONTRACT A4 changes adopted (transform in code, picture_b64) · DONE · READY TO MERGE
+- What:
+  - **Transform:** the job now calls lane A's `roompack.frame.resolve_to_package(c2w, package_id)` instead of a `build.json` on the Volume. That route is removed, so there is one source of truth. The Volume's `/roompack/packages/` was deleted.
+  - **`picture_b64` (CONTRACT "The picture"):** placed results carry the picture, undistorted and cropped with the solved lens by A's `roompack.memory.undistort_crop` (max side 2048, JPEG q92).
+    - `vfov_deg` and `aspect` describe that picture; `placement.picture` has its size, f_px and crop.
+    - Measured: crops of 15–30 px per side; vfov 69.5–70.8°; about 1500×2000.
+  - **Job `2026-12-07.4`, deployed.** The old warm container was stopped (`modal container stop -y`). All results below are from .4.
+  - **Demo results re-run:** the same verdicts and poses (the job is deterministic).
+    - **The git copies withhold the picture** (`picture_b64: null`, with a note in `recorded.picture`). CLAUDE.md says never commit photos of the room.
+    - The full results with pictures are outside git in `~/MemoryRoom/sprint/demo-results/builder-room-2026-11-29/`. At M3 the builder decides whether they go into `demo/results/`; it is one copy.
+- Commit: 45865fc, 94b53fb + this entry.  Tests: `cd ai && python -m unittest tests.test_roompack_place tests.test_roompack_place_app` → 38 ran, OK.
+- How to see it: `~/MemoryRoom/sprint/eval/20261207-081047-demo-results.json`; the stored results in `demo/results/builder-room-2026-11-29/`.
+- Calls I made: (P8) the picture is withheld from git until the builder's M3 review.
+- REQUEST to A: at M3, ask the builder whether the pictures may be committed. If yes, copy `~/MemoryRoom/sprint/demo-results/<package>/*.json` over `demo/results/<package>/`. Note: in demo mode without them, B shows the upload uncropped while `vfov_deg` describes the cropped picture (about 1.5° narrower).
+- REQUEST to B: replayed placed results currently have `picture_b64: null` (see above).
+- Next: A7 draft (`docs/evaluation.md`) from the real runs so far.
