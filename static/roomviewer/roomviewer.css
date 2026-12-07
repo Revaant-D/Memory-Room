@@ -118,14 +118,14 @@
 }
 .rv-marker:is(:focus-visible, :hover) .rv-marker-card { display: grid; gap: 0.25rem; }
 .rv-thumbnail { width: 100%; height: 4rem; border-radius: 0.2rem; object-fit: cover; }
-.rv-unplaced, .rv-memory-panel {
+.rv-memory-list, .rv-memory-panel {
     position: absolute;
     padding: 0.65rem;
     border: 1px solid var(--rv-border);
     border-radius: 0.6rem;
     background: var(--rv-panel);
 }
-.rv-unplaced {
+.rv-memory-list {
     z-index: 2;
     top: 3.6rem;
     right: 0.75rem;
@@ -133,10 +133,23 @@
     max-height: calc(100% - 7rem);
     overflow: auto;
 }
-.rv-unplaced-row { display: grid; grid-template-columns: 3.5rem 1fr; gap: 0.6rem; align-items: center; }
-.rv-unplaced-row + .rv-unplaced-row { margin-top: 0.6rem; }
-.rv-unplaced-row > div:only-child { grid-column: 1 / -1; }
-.rv-unplaced-row p, .rv-memory-status { margin: 0.15rem 0; color: #c3d3e3; }
+.rv-list-group + .rv-list-group:not([hidden]) { margin-top: 0.8rem; }
+.rv-list-group h2 { margin: 0 0 0.4rem; font-size: 0.9rem; }
+.room-viewer .rv-list-entry {
+    display: grid;
+    grid-template-columns: 3.5rem minmax(0, 1fr);
+    align-items: center;
+    gap: 0.5rem;
+    width: 100%;
+    padding: 0.3rem;
+    text-align: left;
+    overflow-wrap: anywhere;
+}
+.rv-list-entry + .rv-list-entry { margin-top: 0.3rem; }
+.rv-list-entry > :only-child { grid-column: 1 / -1; }
+.rv-list-entry .rv-thumbnail { height: 2.7rem; }
+.rv-list-entry small { display: block; color: #c3d3e3; }
+.rv-memory-status { margin: 0.15rem 0; color: #c3d3e3; }
 .rv-memory-dim { z-index: 3; background: #000; }
 .rv-memory-photo, .rv-memory-edges { position: absolute; pointer-events: none; }
 .rv-memory-photo { z-index: 4; display: block; max-width: none; object-fit: fill; }

@@ -26,11 +26,11 @@ function roomEdges(surfaces) {
 
 export function memoryView(root, toolbar, listen, { open, close }) {
     const markers = describe(root, "div", "rv-markers");
-    const listToggle = button(toolbar, "", "Unplaced");
+    const listToggle = button(toolbar, "", "Memories");
     listToggle.hidden = true;
     listToggle.setAttribute("aria-expanded", "false");
-    const list = describe(root, "aside", "rv-unplaced");
-    list.setAttribute("aria-label", "Unplaced memories and videos");
+    const list = describe(root, "aside", "rv-memory-list");
+    list.setAttribute("aria-label", "Memories");
     list.hidden = true;
 
     const dim = describe(root, "div", "rv-memory-dim");
@@ -64,12 +64,26 @@ export function memoryView(root, toolbar, listen, { open, close }) {
     let memory;
     let held = false;
     let loaded = false;
+    let reopenList = false;
+
+    function positionList() {
+        if (!list.hidden) list.style.top = toolbar.offsetTop + toolbar.offsetHeight + 6 + "px";
+    }
 
     function setList(visible) {
         list.hidden = !visible;
         listToggle.setAttribute("aria-expanded", String(visible));
+        positionList();
     }
     listen(listToggle, "click", () => setList(list.hidden));
+    function closeListOnEscape(event) {
+        if (event.key !== "Escape" || list.hidden) return;
+        event.preventDefault();
+        setList(false);
+        listToggle.focus();
+    }
+    listen(list, "keydown", closeListOnEscape);
+    listen(listToggle, "keydown", closeListOnEscape);
     listen(back, "click", close);
 
     function clipFrames() {
@@ -132,11 +146,22 @@ export function memoryView(root, toolbar, listen, { open, close }) {
         list.replaceChildren();
         markers.replaceChildren();
         entries = [];
-        let unplaced = 0;
+        const placed = describe(list, "section", "rv-list-group");
+        const unplaced = describe(list, "section", "rv-list-group");
+        describe(placed, "h2", "", "In the room");
+        describe(unplaced, "h2", "", "Unplaced memories and videos");
         for (const item of memories) {
             const name = item.title || (item.kind === "video" ? "Video" : "Memory photo");
             if (canStepInto(item)) {
                 const pinned = item.placement.status === "pinned";
+                const action = button(placed, "rv-list-entry", "");
+                action.dataset.memoryId = item.id;
+                action.setAttribute("aria-label", "Step into " + name + (pinned ? " (approximate placement)" : ""));
+                thumbnail(action, item);
+                const info = describe(action, "span", "");
+                describe(info, "strong", "", name);
+                if (pinned) describe(info, "small", "", "Approximate placement");
+                action.onclick = () => open(item.id);
                 const marker = button(markers, "rv-marker", "");
                 marker.dataset.memoryId = item.id;
                 marker.classList.toggle("rv-marker-pinned", pinned);
@@ -149,16 +174,16 @@ export function memoryView(root, toolbar, listen, { open, close }) {
                 const pose = item.placement.world_from_cam_gl;
                 entries.push({ marker, position: new THREE.Vector3(pose[3], pose[7], pose[11]) });
             } else {
-                unplaced++;
-                const row = describe(list, "div", "rv-unplaced-row");
+                const row = describe(unplaced, "div", "rv-list-entry");
                 thumbnail(row, item);
                 const info = describe(row, "div", "");
                 describe(info, "strong", "", name);
-                describe(info, "p", "", item.kind === "video" ? "Video · listed only" : "Could not place this memory");
+                describe(info, "small", "", item.kind === "video" ? "Video · listed only" : "Could not place this memory");
             }
         }
-        listToggle.hidden = !unplaced;
-        listToggle.textContent = "Unplaced (" + unplaced + ")";
+        placed.hidden = placed.children.length === 1;
+        unplaced.hidden = unplaced.children.length === 1;
+        listToggle.hidden = !memories.length;
     }
 
     function hide() {
@@ -167,11 +192,14 @@ export function memoryView(root, toolbar, listen, { open, close }) {
         release();
         for (const control of controls) control.hidden = true;
         markers.hidden = false;
+        setList(reopenList);
+        reopenList = false;
         if (photo.hasAttribute("src")) photo.removeAttribute("src");
     }
     hide();
 
     function begin(item) {
+        if (!memory) reopenList = !list.hidden;
         memory = item;
         loaded = false;
         opacity.value = "100";
@@ -259,6 +287,6 @@ export function memoryView(root, toolbar, listen, { open, close }) {
         }
     }
 
-    return { setPackage, begin, show, hide, sizePhoto, draw,
+    return { setPackage, begin, show, hide, sizePhoto, draw, positionList,
         hideMarkers: hidden => { markers.hidden = hidden; } };
 }
