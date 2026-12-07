@@ -1,6 +1,6 @@
 # Evaluation: placing a photo in the room (the AI job)
 
-**Status: 7 Dec 2026, 08:20 (updated 15:29).** Every planned test has run, including the builder's 3 new photos (test 11) and the builder's own photo of another room (test 12c). Every number below comes from a run of this repository's code, and the run's log is kept in `~/MemoryRoom/sprint/eval/` (named in each table).
+**Status: 7 Dec 2026, 08:20 (updated 15:47).** Every planned test has run, including the builder's 3 new photos (test 11) and the builder's own photo of another room (test 12c). Every number below comes from a run of this repository's code, and the run's log is kept in `~/MemoryRoom/sprint/eval/` (named in each table).
 
 ## 1. What is measured
 
@@ -53,6 +53,7 @@ Job version `2026-12-07.4` on an L4 GPU, unless noted. Version .5 (15:25, §4 C)
 | 11c | Night, only a colour projector and an LED strip lighting the room, the desk and window (landscape) | placed | **placed**: 253 inliers, 1.2 px, agreement 1.0 cm / 0.19°; lens 23.2 mm | **8** (estimated, as 11b) | 3.2 s / 4.3 s | same |
 | 12a | **Another real room, a CC0 stand-in, started from the website** (lane A, 10:55): a bedroom in Le Havre's Maison de l'Armateur, iPhone 12 Pro, 3024×4032, with EXIF ([Wikimedia Commons](https://commons.wikimedia.org/wiki/File:LeHavre_MaisonDel%27Armateur_Bedroom_1.jpg), SF-scio24, CC0 1.0) | `not_this_room` | **refused, `not_this_room`**: 5 inliers (the floor for "this room" is 30), 4 cells; its best pose is outside the room; split 712 cm, 116° | **10** | 12.9 s job (cold) / about 21 s from click to answer | `a-other-room-cc0-django-modal-run.json` |
 | 12b | The same photo's try-these copy (EXIF stripped, `7d00af12…`), stored as the demo's "this isn't your room" tile | `not_this_room` | **refused, `not_this_room`**: 4 inliers, 3 cells; split 377 cm, 90° | **10** | 14.1 s job / 22.0 s call (cold) | `20261207-110125-demo-results.json` |
+| 13 | **A video of this room, 11 days older than the capture:** the first draft's 18 Nov video (88.7 s, 1080×1920, 30 fps), all 60 of its stored frames, one every 1.5 s | placed where the room is unchanged | **18 placed** (131–1,369 inliers; agreement at most 3.3 cm / 0.8°), all `placed`, none `pinned`, in 4 stretches: 7–8 s, 23–31 s, 54–59 s, 74–79 s. **19 `too_few_matches`; 23 `not_this_room`** (4–24 inliers; F7) | placed frames **8** (estimated, as 11b; the weakest and strongest checked by overlay); the 23 **3** | 1.9–12.0 s job | `20261207-154037-video18-survey.json`, `…154242-video18-rest.json` |
 | 12c | **The builder's own photo of another room** (15:16, WhatsApp, 1600×1200, no EXIF): a living room during a party, people in front, a projector's stars on the wall | `not_this_room` | **refused, `not_this_room`**: 5 inliers, 2 cells; lens 0.4 mm (impossible) | **10** | — / 3.4 s | `20261207-151900-other-room-builder.json` |
 
 **Cold start:** the first call after a deploy or a quiet spell took a 13.5 s job and a 19.7 s call (`20261207-080901-demo-results.json`). The very first run took a 19.5 s job and a 28.1 s call (`20261207-074558-first-run.json`). A container stays warm for 5 minutes.
@@ -63,13 +64,15 @@ Job version `2026-12-07.4` on an L4 GPU, unless noted. Version .5 (15:25, §4 C)
 - By eye that is a few pixels at the picture's full size. One doubtful spot: the blinds' points run up to about 25 px past their right edge, which may be the window frame.
 - **The calibration:** the same drawing for test 1 (010558, measured 1.22 cm from the reference) looks just as tight: the points land on the speaker grille, the smoke detector and each print. So 8 is an estimate by eye, but against a photo whose offset was measured.
 
+**Do the video's frames line up? (13)** The overlay of the strongest frame (1,369 inliers, the photo collage) puts the points on every print, the speaker, the switch and the outlet. The weakest placed frame (135 inliers, the door) puts them on the door's panel edges, its frame, the lock and the light under the door. The lens came out at 33 mm in every frame, as it should for one video.
+
 **12a against 12b.** Without EXIF the job starts from a different lens guess (no 26 mm hint), so its best pose on 4–5 chance matches lands elsewhere: outside the room in 12a, just inside in 12b. That doesn't matter, because the refusal comes from the inlier count in both: 4–5 against a floor of 30, where the builder's room's own photos have 211–1,238 (tests 1–4).
 
 **Repeatability:** the same photo gives the same answer to the digit. Tests 1–5 ran 5 times on job versions .3 and .4 (logs `080221` or `080355`, `080423`, `080547`, `080901`, `081047`), and each photo's pose and inlier count were identical every time.
 
 **The real noise floor: the same photo, saved three ways.** 010718 as the original file, as its EXIF-stripped copy, and as the app re-saved it before sending gave 1,181, 1,143 and 1,152 inliers, and landed **1.72, 0.32 and 1.23 cm** from the reference. Re-saving a JPEG moves a few keypoints, and the lens-free solve follows. So about ±0.7 cm is the job's honest repeatability. Identical answers for identical bytes (above) are not.
 
-**Cost:** 75 logged job calls on 7 Dec (to 15:28), estimated under $1 in total (an L4 bills about $0.80 an hour, plus 5 minutes of warm time after each burst). Check Modal's Usage page for the exact figure.
+**Cost:** 135 logged job calls on 7 Dec (to 15:43), estimated under $1 in total (an L4 bills about $0.80 an hour, plus 5 minutes of warm time after each burst). Check Modal's Usage page for the exact figure.
 
 ## 3. Failures
 
@@ -88,6 +91,11 @@ Job version `2026-12-07.4` on an L4 GPU, unless noted. Version .5 (15:25, §4 C)
 - **The likely cause:** most of the picture changed since the capture: the closet's whiteboard has new writing, and the floor is covered in papers. The bare walls and the closet doors match little. This is the same failure as F1, on a busier day.
 - **The fix in .5:** a pose too weak to place (under 120 inliers) can't say where the camera stood either, so "outside the room" now counts only at 120 inliers or more. 11a is refused as `too_few_matches`, and the app offers to place it by hand. See §4 C.
 - **What the new photos say about the floor (F4):** 288, 253 and 39 inliers. None fell between 39 and 120, so the floor was neither confirmed nor stressed by a fair test.
+
+**F7. A changed part of the builder's own room is called another room (genuine, open).** In the 18 Nov video (test 13), 23 of the 60 frames were refused as `not_this_room`, with 4–24 inliers. They are all of this room. They show what changed in the 11 days before the capture: the whiteboard's writing, the books and the framed photo on the desk, the bedding, a close view of the bed. The frames that placed show what stayed: the poster, the LED strip, the collage, the door.
+- **Why the job can't do better:** the CC0 photo of another room had 4–5 inliers too (12a, 12b). From one picture, "a part of this room that has changed" and "another room" look the same.
+- **No threshold fixes it:** to call these frames `too_few_matches`, the floor of 30 would have to drop below 4, and then another room would no longer be refused.
+- **Where it can be fixed:** in a video, the app knows the frames are of one place. When any frame of a clip is placed, the others can be shown as "not placed" rather than "not this room" (asked of lane B, B11). For a single photo the message says "doesn't seem to be", and the app offers to place it by hand.
 
 **F5. A stale container answered after a deploy (process failure, fixed).** Twice, right after `modal deploy`, the first call was answered by a warm container still running the old code (`20261207-080221-accept-held.json`, the first row). Every log now starts with the job's version, and old containers are stopped after a deploy.
 
@@ -129,7 +137,7 @@ The change was made after seeing 11a, so 11a can't show it works in general. It 
 ## 5. What was not tested
 
 - **Accuracy against measured truth:** no tape-measured camera positions exist (§1).
-- **Frames from a video:** a frame goes to the job as a still picture, but none from a real video was run. Video blur and compression may cost matches, as WhatsApp's did not (11b, 11c).
+- **A video uploaded through the website** (lane B's B11): test 13 ran the 18 Nov video's stored frames from the laptop. The try-these clip (the 50.5–80 s stretch, 9 of its 21 stored frames placed) runs through B11's own frame sampler once B11 is merged.
 - **Another room shot to look like this one** (the same furniture, the same paint): the mirrored photos (test 6) are the closest stand-in.
 
 ## 6. The room (lane A's numbers)
