@@ -75,3 +75,15 @@ Append-only. Newest entry at the bottom. Shape: see README §4. Only lane B writ
 - Calls I made: deleting a memory deletes its original too.
 - REQUEST to A: none.
 - Next: B6 / B6a (README, README_AI, deployment, product scope), never-cut items; then the version upload (`build_room` demo) and the by-hand fallback. READY TO MERGE (B3, look, B4 + picture, versionsUrl, B5).
+
+## 2026-12-07 08:09 · B6 + B6a (first full drafts) · DONE
+- What: the class documents, real things only, planned things marked, unknown numbers "TBD (lane A)".
+  - `README.md` rewritten for the final app (b0a8919): a 2-minute quick start, features, Windows and macOS/Linux install, dependencies, the database and `load_demo`, `--noreload`, reaching the AI feature, demo vs Modal backends, environment variables, the API table, tests, layout, limitations, licences.
+  - `docs/product-scope.md` (0fafbfd): name, problem, users, value, 4 primary features, a comparison with Matterport, Polycam, Google Photos and Apple Memories, changes since P2-A2 (Clearance) and since the first draft.
+  - `README_AI.md` (0519e5f): the models with licences, the model-choice table (capabilities, compute, latency, cost, accuracy, privacy, scalability), why each was chosen and what wasn't, the workflow, why a thread and not Celery, preprocessing, output checks and statuses, limitations and safety. Uses lane P's measured numbers (held-back 1.37–1.87 cm / 0.17–0.32°, 010630 refused, mirrored refused; warm 2.7–4 s, cold 28 s; ~$0.01–0.05 a placement) and report 28's, and states the 3.3× bill rule.
+  - `docs/deployment.md` (083f9ab): why local + Modal for grading, Render + Modal against one GPU VM, resources, 10,000 daily users (the GPU build bottleneck, placement cost, six architecture changes), security, monitoring, key protection, error handling, AI risks.
+- Commit: see above.  Tests: `manage.py test` → 151 run, OK (docs only).
+- How to see it: the four files.
+- Calls I made: hosting prices are labelled estimates from list prices (not checked today); 10,000-user assumptions (one photo per user a day, 1% building a room) are stated as assumptions; the README says "Python 3.12 or newer (developed and tested on 3.14)" until lane A's 3.12 run confirms it.
+- REQUEST to A: please send, or put in `docs/evaluation.md`, so I can replace the TBDs: (1) stage 1's run time and Modal cost for one room (GPU minutes, CPU minutes, dollars, ideally from the real bill); (2) whether the placement job keeps anything on Modal after a call (P's answer is enough); (3) confirm the README's quick start works from a fresh clone on Python 3.12 at the freeze.
+- Next: the version upload (`build_room` demo backend) and the by-hand fallback (both B4 leftovers), then B7 only if A wants it. READY TO MERGE (everything up to here).
