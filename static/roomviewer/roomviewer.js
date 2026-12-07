@@ -1,7 +1,10 @@
 ﻿import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-import { clamp, levelLabel, packageUrls, walkStart } from "./roommath.js";
+import { clamp, fovTangent, levelLabel, packageUrls, photoLayout, poseFromRowMajor,
+    tangentFov, walkStart } from "./roommath.js";
+import { canStepInto, memoryView } from "./memory-view.js";
+import { button, describe } from "./viewer-dom.js";
 
 const walkKeys = new Map([
     ["w", [0, -1]], ["a", [-1, 0]], ["s", [0, 1]], ["d", [1, 0]],
@@ -9,14 +12,6 @@ const walkKeys = new Map([
     ["arrowdown", [0, 1]], ["arrowright", [1, 0]],
 ]);
 const cssUrl = new URL("./roomviewer.css", import.meta.url).href;
-
-function describe(parent, tag, className, text) {
-    const child = document.createElement(tag);
-    child.className = className;
-    child.textContent = text;
-    parent.append(child);
-    return child;
-}
 
 function disposeModel(model) {
     const resources = new Set();
@@ -115,8 +110,7 @@ export function mountRoomViewer(element, { roomJsonUrl, packageBaseUrl, onMemory
     const level = describe(root, "p", "rv-level", "");
     const help = describe(root, "p", "rv-help", "WASD or arrows to move · Drag to look · Scroll or pinch to zoom");
     const toolbar = describe(root, "div", "rv-toolbar", "");
-    const modeButton = describe(toolbar, "button", "", "Walk");
-    modeButton.type = "button";
+    const modeButton = button(toolbar, "", "Walk");
     level.hidden = help.hidden = toolbar.hidden = true;
 
     const scene = new THREE.Scene();
@@ -149,6 +143,10 @@ export function mountRoomViewer(element, { roomJsonUrl, packageBaseUrl, onMemory
     let frame = 0;
     let previousTime = 0;
     let disposed = false;
+    let step;
+    let savedView;
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const memories = memoryView(root, toolbar, listen, { open: openMemory, close: closeMemory });
 
     function invalidate() {
         if (!frame && !disposed) frame = requestAnimationFrame(draw);
@@ -159,7 +157,9 @@ export function mountRoomViewer(element, { roomJsonUrl, packageBaseUrl, onMemory
         const seconds = previousTime ? Math.min((time - previousTime) / 1000, 0.05) : 0;
         previousTime = time;
         if (!active) return;
-        if (mode === "walk" && keys.size) {
+        if (step) {
+            animateStep(time);
+        } else if (mode === "walk" && keys.size) {
             direction.set(0, 0, 0);
             for (const key of keys) {
                 const [x, z] = walkKeys.get(key);
@@ -177,11 +177,12 @@ export function mountRoomViewer(element, { roomJsonUrl, packageBaseUrl, onMemory
         }
         updateSurfaces();
         renderer.render(scene, camera);
+        memories.draw(camera, width, height);
     }
 
     function updateSurfaces() {
         for (const { surface, node, materials, plane } of active.surfaces) {
-            const overview = mode === "overview";
+            const overview = mode === "overview" && !step;
             node.visible = !overview || surface.kind !== "ceiling";
             const nearWall = overview && surface.kind === "wall" && plane
                 && plane.distanceToPoint(target) * plane.distanceToPoint(camera.position) < -0.0001;
@@ -195,9 +196,14 @@ export function mountRoomViewer(element, { roomJsonUrl, packageBaseUrl, onMemory
 
     function lens() {
         camera.aspect = width / height;
-        const factor = Math.max(1, 1 / camera.aspect);
-        camera.fov = mode === "walk" ? walkFov
-            : THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(47 / 2)) * factor));
+        if (step) {
+            step.layout = photoLayout(step.item.placement.vfov_deg, step.item.placement.aspect, width, height);
+            memories.sizePhoto(step.layout);
+            camera.fov = tangentFov(THREE.MathUtils.lerp(step.startTangent, step.layout.tangent, step.progress));
+        } else {
+            const factor = Math.max(1, 1 / camera.aspect);
+            camera.fov = mode === "walk" ? walkFov : tangentFov(fovTangent(47) * factor);
+        }
         camera.updateProjectionMatrix();
         invalidate();
     }
@@ -238,6 +244,77 @@ export function mountRoomViewer(element, { roomJsonUrl, packageBaseUrl, onMemory
         lens();
     }
 
+    function openMemory(id) {
+        const item = active?.room.memories.find(memory => memory.id === id);
+        if (!item || !canStepInto(item)) return false;
+        if (step?.item === item) return true;
+        let pose;
+        try {
+            pose = poseFromRowMajor(item.placement.world_from_cam_gl);
+        } catch (error) {
+            message.textContent = "This memory pose could not be opened. " + error.message;
+            message.hidden = false;
+            return false;
+        }
+        if (!step) {
+            savedView = { position: camera.position.clone(), quaternion: camera.quaternion.clone(),
+                zoom: camera.zoom, focus: document.activeElement };
+        }
+        step = {
+            item, from: camera.position.clone(), rotation: camera.quaternion.clone(),
+            position: new THREE.Vector3(...pose.position), quaternion: new THREE.Quaternion(...pose.quaternion),
+            startTangent: fovTangent(camera.fov) / camera.zoom,
+            start: performance.now(), duration: reducedMotion.matches ? 0 : 1000, progress: 0,
+        };
+        camera.zoom = 1;
+        keys.clear();
+        pointers.clear();
+        orbit.enabled = false;
+        help.hidden = toolbar.hidden = true;
+        message.hidden = true;
+        root.dataset.memory = "opening";
+        root.focus({ preventScroll: true });
+        memories.begin(item);
+        lens();
+        return true;
+    }
+
+    function animateStep(time) {
+        if (step.progress >= 1) return;
+        const t = step.duration ? clamp((time - step.start) / step.duration, 0, 1) : 1;
+        step.progress = t * t * (3 - 2 * t);
+        camera.position.lerpVectors(step.from, step.position, step.progress);
+        camera.quaternion.slerpQuaternions(step.rotation, step.quaternion, step.progress);
+        camera.fov = tangentFov(THREE.MathUtils.lerp(step.startTangent, step.layout.tangent, step.progress));
+        camera.updateProjectionMatrix();
+        if (t < 1) {
+            invalidate();
+            return;
+        }
+        root.dataset.memory = step.item.id;
+        memories.show(step.item, step.layout, root.contains(document.activeElement));
+        onMemoryOpen?.(step.item.id);
+    }
+
+    function closeMemory({ restoreFocus = true } = {}) {
+        if (!step) return;
+        step = undefined;
+        delete root.dataset.memory;
+        memories.hide();
+        camera.position.copy(savedView.position);
+        camera.quaternion.copy(savedView.quaternion);
+        camera.zoom = savedView.zoom;
+        orbit.enabled = mode === "overview";
+        toolbar.hidden = false;
+        help.hidden = mode !== "walk";
+        if (restoreFocus && root.contains(document.activeElement)) {
+            const focus = savedView.focus?.isConnected ? savedView.focus : root;
+            focus.focus({ preventScroll: true });
+        }
+        savedView = undefined;
+        lens();
+    }
+
     function toggleMode() {
         selectMode(mode === "overview" ? "walk" : "overview");
     }
@@ -250,6 +327,13 @@ export function mountRoomViewer(element, { roomJsonUrl, packageBaseUrl, onMemory
     listen(root, "keydown", event => {
         if (event.altKey || event.ctrlKey || event.metaKey) return;
         const key = event.key.toLowerCase();
+        if (step) {
+            if (key === "escape") {
+                event.preventDefault();
+                closeMemory();
+            }
+            return;
+        }
         if (key === "m" && !event.repeat) toggleMode();
         if (mode !== "walk" || !walkKeys.has(key)) return;
         event.preventDefault();
@@ -262,6 +346,7 @@ export function mountRoomViewer(element, { roomJsonUrl, packageBaseUrl, onMemory
         if (!root.contains(event.relatedTarget)) keys.clear();
     });
     listen(canvas, "pointerdown", event => {
+        if (step) return;
         root.focus({ preventScroll: true });
         if (mode !== "walk" || event.button !== 0) return;
         canvas.setPointerCapture(event.pointerId);
@@ -288,6 +373,10 @@ export function mountRoomViewer(element, { roomJsonUrl, packageBaseUrl, onMemory
     });
     listen(canvas, "lostpointercapture", event => pointers.delete(event.pointerId));
     listen(canvas, "wheel", event => {
+        if (step) {
+            event.preventDefault();
+            return;
+        }
         if (mode !== "walk") return;
         event.preventDefault();
         const units = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? height : 1;
@@ -312,12 +401,14 @@ export function mountRoomViewer(element, { roomJsonUrl, packageBaseUrl, onMemory
         try {
             const urls = packageUrls(document.baseURI, nextBase, nextRoom);
             const next = await loadPackage(urls, request.signal);
+            closeMemory({ restoreFocus: false });
             if (active) {
                 scene.remove(active.model);
                 disposeModel(active.model);
             }
             scene.add(next.model);
             active = next;
+            memories.setPackage(next.room, next.urls.packageBaseUrl);
             canvas.hidden = level.hidden = toolbar.hidden = false;
             message.hidden = true;
             level.textContent = levelLabel(next.room.shell.level, next.room.cameras);
@@ -346,5 +437,5 @@ export function mountRoomViewer(element, { roomJsonUrl, packageBaseUrl, onMemory
     }
 
     const ready = setVersion(roomJsonUrl, packageBaseUrl);
-    return { ready, openMemory: () => false, setVersion, dispose };
+    return { ready, openMemory, setVersion, dispose };
 }
