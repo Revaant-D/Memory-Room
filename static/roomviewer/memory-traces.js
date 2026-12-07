@@ -49,6 +49,7 @@ export function memoryTraces(root, renderer, listen, { open, arrive, invalidate,
     let opacity = 0;
     let previous;
     let pillId;
+    let switching = false;
 
     function setData(key, value) {
         if (value == null) delete root.dataset[key];
@@ -186,6 +187,7 @@ export function memoryTraces(root, renderer, listen, { open, arrive, invalidate,
             active = displayed = undefined;
             opacity = 0;
             previous = undefined;
+            switching = false;
             for (const layer of state.outlines) {
                 layer.memory = undefined;
                 layer.alpha = 0;
@@ -207,13 +209,16 @@ export function memoryTraces(root, renderer, listen, { open, arrive, invalidate,
             active = strongestTrace(state.spots, position, heading);
         }
         const wanted = active?.memory;
-        const rate = wanted?.item.kind === "video_frame" ? config.frameFadeMs : config.photoFadeMs;
+        if (wanted && displayed && displayed !== wanted) switching = true;
+        const interval = (wanted ?? displayed)?.item.kind === "video_frame" ? config.frameFadeMs : config.photoFadeMs;
+        const rate = switching ? interval / 2 : interval;
         const elapsed = previous == null ? 0 : time - previous;
         const amount = reducedMotion.matches ? 1 : THREE.MathUtils.clamp(elapsed / rate, 0, 1);
         if (!displayed || (displayed !== wanted && opacity <= 0)) displayed = wanted;
         const targetOpacity = displayed && displayed === wanted ? active.opacity : 0;
         opacity += THREE.MathUtils.clamp(targetOpacity - opacity, -amount, amount);
         const transitioning = opacity !== targetOpacity || displayed !== wanted;
+        if (!transitioning) switching = false;
         previous = transitioning ? time : undefined;
         if (transitioning) invalidate();
         if (displayed) {
@@ -250,6 +255,7 @@ export function memoryTraces(root, renderer, listen, { open, arrive, invalidate,
         targets.replaceChildren();
         state = active = displayed = previous = undefined;
         opacity = 0;
+        switching = false;
         showPill();
         announce.textContent = "";
         setData("memoryTraces");

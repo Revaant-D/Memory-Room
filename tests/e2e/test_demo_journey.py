@@ -7,7 +7,7 @@ from io import StringIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import SkipTest
-from urllib.parse import parse_qs, urlencode, urlsplit, urlunsplit
+from urllib.parse import parse_qs, urlsplit
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
@@ -272,13 +272,7 @@ class DemoJourney(BrowserJourney):
         new = [item for item in self.manifest()["memories"] if item["id"] not in previous_ids]
         self.assertEqual(len(new), 1, "The upload should add one new memory to this version.")
         self.assertEqual(new[0]["placement"]["status"], "placed")
-        # Exercise a fresh entry to the viewer until B13 adds the parameter to the job link.
-        url = urlsplit(page.url)
-        parameters = parse_qs(url.query)
-        if "memory" not in parameters:
-            parameters["memory"] = [new[0]["id"]]
-            page.goto(urlunsplit(url._replace(query=urlencode(parameters, doseq=True))))
-            viewer = self.ready_viewer()
+        self.assertEqual(parse_qs(urlsplit(page.url).query).get("memory"), [new[0]["id"]])
         expect(viewer).to_have_attribute("data-mode", "walk")
         expect(viewer).to_have_attribute("data-memory-arrival", "settled")
         expect(viewer).to_have_attribute("data-memory-active", new[0]["id"])
