@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block title %}{% if waiting %}Placing…{% else %}{{ job.get_status_display }}{% endif %} · Memory Room{% endblock %}
+{% block title %}{% if waiting %}Placing…{% elif job.refused %}Not placed{% else %}{{ job.get_status_display }}{% endif %} · Memory Room{% endblock %}
 
 {% block head %}
   {# While the job runs, the page asks again every 2 seconds. #}
@@ -49,6 +49,7 @@
   {% else %}
     <h1>{% if job.error_code == "no_stored_result" %}Demo mode can't run this one{% else %}Not placed{% endif %}</h1>
     <p>{{ job.message }}</p>
+    {% if provenance %}<p class="meta">{{ provenance }}</p>{% endif %}
     <p class="actions">
       <a class="act" href="{% url 'memory_add' version.pk %}">Try another photo</a>
       {% if job.memory %}<a class="quiet danger" href="{% url 'memory_delete' job.memory.pk %}">Delete this photo</a>{% endif %}

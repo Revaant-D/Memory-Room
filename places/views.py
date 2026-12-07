@@ -214,8 +214,9 @@ def try_these_image(request, name):
 
 
 def provenance(job):
-    """Who placed it and how, in the words the page shows (never hiding a replay)."""
+    """Who placed it (or refused it) and how, in the words the page shows (never hiding a replay)."""
     result = job.result or {}
+    verb = "Checked" if job.refused else "Placed"
     placement = result.get("placement") or {}
     method = (placement.get("quality") or {}).get("method") or ""
     seconds = result.get("seconds")
@@ -228,13 +229,13 @@ def provenance(job):
             when = datetime.fromisoformat(result["ran_at"])
         except (KeyError, TypeError, ValueError):
             pass
-        parts = ["Placed by the AI on Modal"]
+        parts = [f"{verb} by the AI on Modal"]
         if when:
             parts.append(f"{when.day} {when:%b %Y}")
         if took:
             parts.append(took)
         return ", ".join(parts) + " (stored real result, replayed: no Modal key on this machine)"
-    return "Placed by the AI on Modal just now" + (f", {took}" if took else "")
+    return f"{verb} by the AI on Modal just now" + (f", {took}" if took else "")
 
 
 @login_required
@@ -247,7 +248,7 @@ def job_detail(request, pk):
         "version": job.version,
         "place": job.version.place,
         "placement": placement,
-        "provenance": provenance(job) if placement else "",
+        "provenance": provenance(job) if placement or (job.refused and job.result) else "",
         "waiting": job.status in ("queued", "running"),
     })
 
@@ -261,7 +262,10 @@ def place_data(request, pk):
     kind = request.GET.get("kind", "")
     date_from = request.GET.get("from", "")
     date_to = request.GET.get("to", "")
-    memories = stats.filter_memories(place.memories.prefetch_related("placements__version"), kind, date_from, date_to)
+    memories = stats.filter_memories(
+        place.memories.prefetch_related("placements__version", "jobs__version"), kind, date_from, date_to)
+    for memory in memories:
+        memory.badges = stats.status_badges(memory)
     versions = list(place.versions.all())
     rows = [{"version": v, "stats": stats.version_stats(v)} for v in versions]
 

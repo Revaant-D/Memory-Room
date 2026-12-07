@@ -126,3 +126,21 @@ Append-only. Newest entry at the bottom. Shape: see README §4. Only lane B writ
 - REQUEST to A: (1) approve the two deploy-only dependencies (gunicorn 23.0.0, whitenoise 6.9.0, both MIT) in `requirements-deploy.txt`; (2) Render deploys from GitHub, so it needs a pushed branch (the builder's word).
 - BLOCKED on the builder: a free Render account (render.com → sign up with GitHub), then New → Blueprint → this repository, once a branch with `render.yaml` is pushed. Cut by the plan if not live by Tue 10 AM.
 - Next: queue empty; fixes from ultra review 1 when they arrive. READY TO MERGE.
+
+## 2026-12-07 10:56 · A's 08:56 answers: README_AI and deployment TBDs · DONE
+- What: merged `shell-and-things` (fast-forward to 1609a92). Every TBD in `README_AI.md` and `docs/deployment.md` is replaced with A's numbers, each labelled: stage 1 for one room (71 photos, 30 Nov): 282 s of GPU on one L4 (MapAnything 101 + 84 s, matching 97 s) and about 175 s of CPU (re-solve 51 s, independent solve 15 s, levelling and walls 104 s, depth check 5 s, camera clue 1 s), queue waits of 10–30 min not included (measured); about $0.06 of L4 time, about $0.20 a room at the 3.3× bills ratio (estimate); the laptop steps (build seconds, addmemories ~35 s, paint ~3 min); 100 builds a day ≈ 7.8 GPU-hours, ~$6–20 a day (estimate). **What the placement job keeps on Modal:** nothing of the photo. I read it from P's code: `place.run_job` writes the prepared photo to a `tempfile.TemporaryDirectory` inside the container; the job only reads its Volumes `memory-room-step1` and `memory-room-weights`. The unused *TBD* label is gone from both legends.
+- Commit: 0a5a607.  Tests: `manage.py test` → 182 run, OK.
+- How to see it: README_AI "What the AI does" (item 1) and the model table's Latency, Cost and Privacy rows; deployment's cost/latency table and "10,000 daily active users".
+- Calls I made: answered the "keeps on Modal" question from P's code ("read from the code") rather than waiting for P; the per-room cost counts L4 time only, as A gave it.
+- NEXT-B: the 08:23 README note, the security pass and B7 config were done earlier (entries 08:39, 08:56); the 08:56 answers item is done here. Queue empty.
+- REQUEST to A: none new (the deploy dependencies and the push for B7 still stand).
+- Next: queue empty; fixes from ultra review 1 when they arrive. READY TO MERGE.
+
+## 2026-12-07 11:29 · A's 10:58 polish: refusals are answers, not failures · DONE
+- What: merged `shell-and-things` (P's test 12 and the other-room demo result; no conflicts). For the AI's refusals (`not_this_room`, `too_few_matches`, `bad_image`, now `Job.REFUSALS` / `Job.refused`): (1) the job page's title is "Not placed", and "Failed" stays for `backend_down`, `no_stored_result` and real errors; (2) a refusal shows the same provenance line as a placement, "Checked by the AI on Modal, 7 Dec 2026, 14.1 s (stored real result, replayed: no Modal key on this machine)", or "… just now, 12.9 s" when live, and none when there's no stored result; (3) "In numbers" lists a refused photo as "Not placed in <version>" (from its latest job for that version; a later placement or a real failure adds nothing). A test for each (7 new).
+- Commit: 3d6d0eb.  Tests: `manage.py test` → 189 run, OK.
+- How to see it (checked live on 8000, demo mode, A's three folders): tile other-room-cc0-lehavre → `<title>Not placed`, "This photo doesn't seem to be of this room…", "Checked by the AI on Modal, 7 Dec 2026, 14.1 s (stored real result, replayed…)"; held-010630 → the same with 2.6 s; My room's "In numbers" shows both as "Not placed in 29 Nov 2026 · 71 photos".
+- Calls I made: the verb for a refusal is "Checked by the AI" (it didn't place anything); the version table's counts stay placement counts (a refusal stores no placement), so a refused upload appears in the list but not in the "Not placed" column.
+- NEXT-B: the 08:56 answers item (entry 10:56) and this 10:58 polish item are done. Queue empty.
+- REQUEST to A: none.
+- Next: fixes from ultra review 1 when they arrive. READY TO MERGE.

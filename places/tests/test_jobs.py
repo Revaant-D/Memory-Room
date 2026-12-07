@@ -347,3 +347,55 @@ class SqliteSettingsTests(TestCase):
         self.assertEqual(options["timeout"], 20)
         self.assertEqual(options["transaction_mode"], "IMMEDIATE")
         self.assertIn("journal_mode=WAL", options["init_command"])
+
+
+class RefusalPageTests(JobTestBase):
+    """A refusal is the AI's answer, not a failure: the job page says "Not placed"
+    and, like a placement, where the answer came from."""
+
+    REFUSAL = {"ok": False, "backend": "modal", "error_code": "not_this_room",
+               "message": "This photo doesn't seem to be of this room.", "seconds": 14.1,
+               "ran_at": "2026-12-07T11:02:00-06:00", "log": "/root/secret/path"}
+
+    def setUp(self):
+        super().setUp()
+        from places.tests.utils import PASSWORD
+        self.client.login(username="ana", password=PASSWORD)
+
+    def page(self, job):
+        jobs.run_job(job)
+        return self.client.get(f"/jobs/{job.pk}/")
+
+    def title(self, response):
+        page = response.content.decode()
+        return page[page.index("<title>") + 7:page.index("</title>")]
+
+    def test_each_refusal_is_titled_not_placed(self):
+        for code in ("not_this_room", "too_few_matches", "bad_image"):
+            with self.subTest(code=code):
+                self.store({**self.REFUSAL, "error_code": code})
+                response = self.page(self.job())
+                self.assertTrue(self.title(response).startswith("Not placed"), self.title(response))
+                self.assertNotIn("Failed", self.title(response))
+
+    def test_a_real_failure_keeps_failed(self):
+        self.store({"ok": False, "backend": "modal", "error_code": "backend_down"})
+        response = self.page(self.job())
+        self.assertTrue(self.title(response).startswith("Failed"), self.title(response))
+
+    def test_a_replayed_refusal_says_where_it_came_from(self):
+        self.store(self.REFUSAL)
+        response = self.page(self.job())
+        self.assertContains(response, "Checked by the AI on Modal, 7 Dec 2026, 14.1 s (stored real result, replayed")
+        self.assertNotContains(response, "/root/secret/path")
+
+    def test_a_live_refusal_says_where_it_came_from(self):
+        with override_settings(AI_BACKEND="modal"), \
+                mock.patch.object(jobs, "modal_place_memory", return_value=dict(self.REFUSAL)):
+            response = self.page(self.job())
+        self.assertContains(response, "Checked by the AI on Modal just now, 14.1 s")
+        self.assertNotContains(response, "replayed")
+
+    def test_no_stored_result_has_no_provenance_line(self):
+        response = self.page(self.job())  # nothing stored for this photo
+        self.assertNotContains(response, "Checked by the AI")

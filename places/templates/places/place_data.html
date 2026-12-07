@@ -31,8 +31,8 @@
             <div class="list__main">
               <span class="list__name">{{ memory }}</span>
               <span class="meta">{{ memory.get_kind_display }}{% if memory.taken_at and not memory.taken_on_date_only %} · {{ memory.taken_at|date:"H:i" }}{% endif %}</span>
-              {% for placement in memory.placements.all %}
-                <span class="badge badge--{{ placement.status }}">{{ placement.get_status_display }} in {{ placement.version.label }}</span>
+              {% for badge in memory.badges %}
+                <span class="badge badge--{{ badge.status }}">{{ badge.text }}</span>
               {% endfor %}
             </div>
           </li>

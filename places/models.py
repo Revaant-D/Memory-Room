@@ -214,6 +214,8 @@ class Job(models.Model):
     KINDS = [("build_room", "Build a room"), ("place_memory", "Place a memory")]
     STATUSES = [("queued", "Queued"), ("running", "Running"), ("done", "Done"), ("failed", "Failed")]
     BACKENDS = [("demo", "Demo (replays stored real results)"), ("modal", "Modal")]
+    # The AI's own answer "this photo can't be placed": not a failure for the person.
+    REFUSALS = {"not_this_room", "too_few_matches", "bad_image"}
 
     kind = models.CharField(max_length=14, choices=KINDS)
     version = models.ForeignKey(Version, on_delete=models.CASCADE, related_name="jobs")
@@ -235,6 +237,11 @@ class Job(models.Model):
 
     def __str__(self):
         return f"{self.get_kind_display()} #{self.pk} ({self.status})"
+
+    @property
+    def refused(self):
+        """The AI answered that this photo can't be placed (a verdict, not an error)."""
+        return self.status == "failed" and self.error_code in self.REFUSALS
 
 
 class Placement(models.Model):
