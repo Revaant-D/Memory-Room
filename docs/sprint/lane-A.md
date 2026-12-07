@@ -2,6 +2,8 @@
 
 Lane A is the builder's main Claude session, in the main folder `C:\Users\revaa\AI Projects\memory-room`. It works on `shell-and-things` (also the integration branch), testing before every commit, and merges lanes B and C into it. Read [README.md](README.md), [CONTRACT.md](CONTRACT.md) and [PLAN.md](PLAN.md) (tasks A0–A9, merges M1–M3). The project's rules are in `CLAUDE.md` (local only).
 
+**7 Dec: lane P** (a second chat on this account, in `memory-room-p`) now does A5a, A5b and A7: the AI job and the evaluation. The A5 facts below are for lane P as much as for A. Lane A merges P's work, and gives P the package-frame transform function from A2.
+
 ## What lane A owns
 
 - **The package:**

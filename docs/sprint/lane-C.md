@@ -82,7 +82,7 @@ You are lane C, Codex, working in the git worktree `C:\Users\revaa\AI Projects\m
 
 ## Rules (repeat of README §8)
 
-- Edit only `static/roomviewer/` and your status file `docs/sprint/status/C.md`.
+- Edit only `static/roomviewer/`, `tests/e2e/`, `requirements-dev.txt`, your status file `docs/sprint/status/C.md`, and your section of the shared board.
 - Commit on `sprint/c-viewer` only, as the configured git user, with plain commit messages: **no co-author lines and no mention of AI tools.**
 - Never push, never touch `master`, never `git add .`.
 - Never commit `AGENTS.md` or room photos.

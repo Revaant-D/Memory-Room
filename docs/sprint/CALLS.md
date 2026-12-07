@@ -69,3 +69,5 @@ Lane A keeps this list. Each line gives the date, the call, why it was made, and
     - **lane B's models:** a unique placement, `image_sha256`, `Job.created`, and relative paths;
     - **CALLS item 7 correction:** the room features exist on the Modal Volume, not only in `g1`.
 27. **7 Dec. Modal budget:** $30 left (plus $30 available); stop and ask the builder before total spend passes $15.
+28. **7 Dec, the builder: "yes, set it up."** A new lane P (a second chat on account 1, worktree `memory-room-p`, branch `sprint/p-place`) takes the AI placement job (A5a, A5b), the demo results and the evaluation (A7), so the most important AI piece starts tonight. Lane C adds an end-to-end browser test (C5) after its viewer tasks. Lane B is unchanged.
+29. **7 Dec, the builder:** one shared document, kept current by every lane: the live board, `C:\Users\revaa\MemoryRoom\sprint\BOARD.md`. It sits outside git so all four lanes edit one copy with nothing to merge. Each lane edits only its own section, and the git status files stay the permanent record.

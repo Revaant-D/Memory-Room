@@ -19,19 +19,26 @@ A **walking skeleton** of the product in the [product brief](../design/2026-12-0
 
 | Lane | Who runs it | Owns | Branch | Folder (git worktree) |
 |---|---|---|---|---|
-| **A: pipeline + integration** | Claude, account 1 (the builder's main session) | `ai/` (including `ai/roompack/` and `ai/tests/test_roompack_*`), `demo/`, `docs/sprint/` (except other lanes' status files), `docs/evaluation.md`, `.gitignore`, `static/viewer/` (the old viewer, removed at the freeze), merging, the final checks | `shell-and-things` (also the integration branch; lane A tests before every commit) | `memory-room` (the main folder) |
-| **B: the web app + docs** | Claude, account 2 | `places/` (the new Django app), `rooms/` (to remove), `config/`, `templates/`, `accounts/`, `static/site/` and `static/css/` (the old app's files; replace or remove), `requirements*.txt`, `README.md`, `README_AI.md`, `docs/deployment.md`, `docs/product-scope.md` | `sprint/b-app` | `memory-room-b` |
-| **C: the 3D viewer** | Codex | `static/roomviewer/` and its tests (three.js r187 is pre-vendored there by A) | `sprint/c-viewer` | `memory-room-c` |
+| **A: room and integration** | Claude, account 1, chat 1 | `ai/` except lane P's files (`ai/roompack/` build, check, paint; `ai/tests/test_roompack_*` except `*place*`), `demo/` except `demo/results/`, `docs/sprint/` (except other lanes' status files), `.gitignore`, `static/viewer/` (the old viewer, removed at the freeze), merging, the final checks | `shell-and-things` (the integration branch) | `memory-room` (the main folder) |
+| **P: the AI placement job** (added 7 Dec) | Claude, account 1, chat 2 | `ai/roompack/place.py`, `ai/roompack/modal_app.py`, `ai/tests/test_roompack_place*.py`, `demo/results/`, `docs/evaluation.md` | `sprint/p-place` | `memory-room-p` |
+| **B: the website and docs** | Claude, account 2 | `places/` (the new Django app), `rooms/` (to remove), `config/`, `templates/`, `accounts/`, `static/site/` and `static/css/` (the old app's files; replace or remove), `requirements.txt`, `requirements-modal.txt`, `README.md`, `README_AI.md`, `docs/deployment.md`, `docs/product-scope.md` | `sprint/b-app` | `memory-room-b` |
+| **C: the 3D viewer and end-to-end tests** | Codex | `static/roomviewer/` and its tests (three.js r187 is pre-vendored there by A), `tests/e2e/`, `requirements-dev.txt` | `sprint/c-viewer` | `memory-room-c` |
+
+**The shared board** (added 7 Dec), `C:\Users\revaa\MemoryRoom\sprint\BOARD.md`: one live document, outside git, that all four lanes and the builder read.
+- **The top part** says who is responsible for what, and the milestones. Lane A keeps it.
+- **Each lane edits only its own section** (between its marker lines): now doing, done, blocked, needs from others.
+- **It is the place to look first.** The git status files stay the permanent, append-only record.
+- **The Claude lanes add its folder** with `/add-dir C:\Users\revaa\MemoryRoom\sprint` at the start of a session, so they may edit it.
 
 **Rule of ownership:** a lane edits only the files it owns. If it needs a change elsewhere, it writes a `REQUEST to <lane>:` line in its status file (§4) and carries on with something else. This is what lets three agents work at once without merge conflicts. **If the session-start merge conflicts in a file you don't own, run `git merge --abort`, write a BLOCKED entry with a `REQUEST to A`, and carry on with work that doesn't need the merge. Don't resolve it yourself.** `.gitignore` is lane A's alone: ask, don't edit (for example, `media/` is already ignored).
 
 **Each lane's brief:** [lane-A.md](lane-A.md) (this session), [lane-B.md](lane-B.md), [lane-C.md](lane-C.md). Each is self-contained.
 
 **Every lane, at the start of every session, without being asked:**
-1. read your instruction file (CLAUDE.md or AGENTS.md), **your queue `NEXT-<lane>.md`** (the top unchecked item is your next task), your status file's last entry, and the other lanes' REQUESTs to you (`git show <branch>:docs/sprint/status/X.md | grep -A1 "REQUEST to <you>"`). Read this README, your brief and CONTRACT.md when a task needs them, not every time;
+1. read your instruction file (CLAUDE.md or AGENTS.md), **the shared board** (`C:\Users\revaa\MemoryRoom\sprint\BOARD.md`), **your queue `NEXT-<lane>.md`** (the top unchecked item is your next task), your status file's last entry, and the other lanes' REQUESTs to you (`git show <branch>:docs/sprint/status/X.md | grep -A1 "REQUEST to <you>"`). Read this README, your brief and CONTRACT.md when a task needs them, not every time;
 2. merge the integration branch into yours;
 3. **tell the builder in a few lines where you stand and whether you need anything from them**, usually nothing;
-4. work through your queue **without stopping between items**.
+4. work through your queue **without stopping between items**, updating your section of the board when you start, finish or get blocked.
 
 Stop only for things only the builder can do.
 
@@ -46,10 +53,10 @@ Stop only for things only the builder can do.
 
 | Block | Builder's part | A: pipeline | B: app | C: viewer | Ends with |
 |---|---|---|---|---|---|
-| **Sun 6 Dec night (the builder is up all night)** | Start B and C (auto mode, full access, `/loop`); start lane A in a new chat; **take the new photos** (`docs/sprint/INPUTS.md`); re-wake any lane that stops | A1 sample packages → A2 the real room, grey → A4 memories → **M0 the smoke test**, as soon as B1 and C1 exist | B1 the fresh app → B2 the API with the merged `room.json` | C1 load and move → C2 stepping in | Ideally M0 passes overnight: the sample room in the app |
-| **Mon 7 Dec morning** | Re-wake lanes; check Modal's usage page and credit | A5a the Modal image and the room's feature cache (`--detach`); install `requirements-modal.txt` into the main `.venv` | B3 the job runner; B4 upload → job | C2 finished; C3 versions | The real room in the app |
-| **Mon 7 Dec afternoon** | **Checkpoint 1 (30 min)**; **ultra review 1 about 4 PM** (`places/`) | A5b the real `place_memory` job; **M1** | B4 finished; B5 the data feature | C3 finished | Log in → walk the grey room → step into a photo |
-| **Mon 7 Dec evening** | **Checkpoint 2 (30 min)**: use the app yourself; record a rough backup video if you like | A6 the 18 Nov version (shared shape, its own frames as memories); A7 evaluation (with your new photos) | B6 README, README_AI, deployment; B6a product scope | C4 finishing | Upload a photo → the AI places it → step into it; **M2**, tag `sprint-cp2` |
+| **Sun 6 Dec night (the builder is up all night)** | Start B and C (auto mode, full access, `/loop`); start lane A in a new chat; **take the new photos** (`docs/sprint/INPUTS.md`); re-wake any lane that stops | A1 sample packages → A2 the real room, grey → A4 memories → **M0 the smoke test**, as soon as B1 and C1 exist. **Lane P, in parallel:** A5a → A5b → acceptance on the held-back photos | B1 the fresh app → B2 the API with the merged `room.json` | C1 load and move → C2 stepping in | Ideally M0 passes overnight: the sample room in the app |
+| **Mon 7 Dec morning** | Re-wake lanes; check Modal's usage page and credit | Merge P's job; A6 the 18 Nov version. **P:** demo results; the first real run from Django once B3 lands | B3 the job runner; B4 upload → job | C2 finished; C3 versions | The real room in the app |
+| **Mon 7 Dec afternoon** | **Checkpoint 1 (30 min)**; **ultra review 1 about 4 PM** (`places/`) | **M1**; checkpoint 1 notes. **P:** A7 evaluation runs (new photos) | B4 finished; B5 the data feature | C3 finished | Log in → walk the grey room → step into a photo |
+| **Mon 7 Dec evening** | **Checkpoint 2 (30 min)**: use the app yourself; record a rough backup video if you like | Merges; stretch prep. **P:** `docs/evaluation.md` finished | B6 README, README_AI, deployment; B6a product scope | C4 finishing | Upload a photo → the AI places it → step into it; **M2**, tag `sprint-cp2` |
 | **Mon 7 Dec night** | Can sleep | **Stretch, in order:** A3 painted walls → A8 furniture boxes or A8s splats | B7 the hosted demo (or cut) | Help with stretch layers | A better-looking room, if the stretch works |
 | **Tue 8 Dec morning** | Re-wake lanes; **ultra review 2 about 9 AM** (everything); **about noon, approve the safety push** (task S) | Review fixes; the fresh-clone test (also Python 3.12) | Review fixes; docs | Review fixes | Something good is already on GitHub |
 | **Tue 8 Dec afternoon** | **Checkpoint 3 (45 min)**; look at every file going into `demo/` | **Freeze at 3 PM**; M3; the submission file review; final docs | Fixes only | Fixes only | Tag `sprint-final`; everything green |
@@ -85,12 +92,14 @@ git show shell-and-things:docs/sprint/CONTRACT.md    # read the current contract
 
 ### Wake prompts (the builder pastes these, one per tool)
 
-- **Lane B (Claude, account 2), in `C:\Users\revaa\AI Projects\memory-room-b`, auto mode on:**
+- **Lane B (Claude, account 2), in `C:\Users\revaa\AI Projects\memory-room-b`, auto mode on:** first `/add-dir C:\Users\revaa\MemoryRoom\sprint`, then:
   > /loop Sprint: you are lane B. Follow CLAUDE.md's session start, then take the top unchecked item of docs/sprint/NEXT-B.md, and keep going.
 - **Lane C (Codex), in `C:\Users\revaa\AI Projects\memory-room-c`, full access:**
   > You are lane C. Follow AGENTS.md's session start, then work through every unchecked item of docs/sprint/NEXT-C.md in order, without stopping between items, until the queue is empty or you are blocked.
-- **Lane A (this account, main folder):**
+- **Lane A (account 1, chat 1, main folder):** first `/add-dir C:\Users\revaa\MemoryRoom\sprint`, then:
   > /loop Sprint: continue lane A; take the top unchecked item of docs/sprint/NEXT-A.md
+- **Lane P (account 1, chat 2, in `C:\Users\revaa\AI Projects\memory-room-p`):** first `/add-dir C:\Users\revaa\MemoryRoom\sprint`, then:
+  > /loop Sprint: you are lane P. Follow CLAUDE.md's session start, then take the top unchecked item of docs/sprint/NEXT-P.md, and keep going.
 
 ## 5. How work is checked and seen
 
@@ -106,6 +115,7 @@ No lane claims "done" without having run the command and read its output.
 |---|---|---|
 | A | From `ai/`: `~/MemoryRoom/venvs/ai/Scripts/python.exe -m unittest discover -s tests` (the package's tests are `ai/tests/test_roompack_*.py`), and `~/MemoryRoom/venvs/ai/Scripts/python.exe -m roompack.check <package folder>` | `python demo/serve.py` (written in A1) serves the repo root plus the real packages at `/packages/`; then open `http://127.0.0.1:8800/static/roomviewer/dev.html?pkg=/packages/<package_id>/` |
 | B | `"C:/Users/revaa/AI Projects/memory-room/.venv/Scripts/python.exe" manage.py test` (the main folder's `.venv`; worktrees have none; in PowerShell put `&` in front) | With that same python, one command at a time: `manage.py migrate`, `manage.py load_demo`, then `manage.py runserver 127.0.0.1:8000` in the background. Log in as the demo user. (Lane A checks integration on port **8002**, so the two never mix.) |
+| P | From `ai/`: `~/MemoryRoom/venvs/ai/Scripts/python.exe -m unittest discover -s tests -p "test_roompack_place*.py"` (Modal mocked), plus real runs logged in `~/MemoryRoom/sprint/eval/` | `modal run` on a held-back photo; later from the app |
 | C | `node --test "static/roomviewer/tests/*.test.mjs"` (a glob; a bare folder name fails; more than 0 tests must run) | `python -m http.server 8801 --bind 127.0.0.1` from the repo root (in the background), then `http://127.0.0.1:8801/static/roomviewer/dev.html?pkg=/demo/sample-package/` |
 
 **Merging (lane A only), whenever a lane writes `READY TO MERGE`, within the same block** (not only at M1–M3):
