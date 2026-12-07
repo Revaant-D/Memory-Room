@@ -117,3 +117,11 @@ Append-only. Newest entry at the bottom. Shape: see README §4. Only lane C writ
 - Calls I made: Play starts at the first placed frame and ends at the last. Pinned and unplaced frames are excluded. Still playback supports packages without video and backs up unsupported media. Existing manual frame controls still include pinned frames.
 - REQUEST to A: Merge C8 and tick its queue item. After B11 lands, check the app-served video URL with a real uploaded clip.
 - Next: C9 touch, help, and image memory.
+
+## 2026-12-07 15:47-06:00 · C9 lighter viewer · DONE
+- What: Markers and lists use thumbnails. Full images are fetched on step-in and released on exit. Added overview touch orbit, pinch and pan, touch marker opening, and a keyboard help button. READY TO MERGE.
+- Commit: de4a17f. Viewer 14 passed. Chrome suite 5 passed in 68 seconds. Chrome also verified the mobile gestures and the real 18 Nov crossfade.
+- How to see it: http://127.0.0.1:8801/static/roomviewer/dev.html?pkg=/packages/builder-room-2026-11-29/
+- Calls I made: Measured 20 distinct step-ins in the real 29 Nov room with installed headless Chrome and SwiftShader. After garbage collection, Chrome private bytes summed across its processes went from 556683264 (530.89 MiB) to 701325312 (668.84 MiB). Viewer JS heap went from 5061288 (4.83 MiB) to 6241092 (5.95 MiB). After every exit, the viewer had zero active full-size image URLs. Chrome still retained memory in this run. Used revocable object URLs for same-origin images because the overlay uses HTML images. Kept desktop pan behavior and enabled touch pan.
+- REQUEST to A: Merge C9 and tick its queue item. Route the cross-review findings once they are queued.
+- Next: Check the current integration queue for review findings. Painting awaits the builder decision.
