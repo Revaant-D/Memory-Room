@@ -165,3 +165,15 @@ Append-only. Newest entry at the bottom. Shape: see README §4. Only lane P writ
 - Spend: 24 more job calls today (75 in all); still well under $2.
 - REQUEST to A: tick A7 and the 15:30 item if you agree. Job .5 is deployed; nothing in CONTRACT changes.
 - Next: the video item, when B11 is merged and the builder's video is in `originals/new-2026-12-07/video/`.
+
+## 2026-12-07 15:36 · Withheld-picture note home-relative · DONE · READY TO MERGE
+- What:
+  - **NEXT-P "after the 9df3822 merge":** `store_result` now writes the withheld picture's folder as `~/MemoryRoom/sprint/results/<package_id>/`, with a test that no stored result contains the home path.
+    - All **8** committed placed results had the machine path in `recorded.picture`, not just the 2 named. 4 also named the old `demo-results` folder.
+    - All 8 are rewritten. Nothing else in `demo/results/` holds a machine path (checked every string).
+    - Each full result with its picture is at the new path (checked).
+  - **12c (the builder's party photo):** never stored, in `demo/results/` or `~/MemoryRoom/sprint/results/` (checked by hash, `044b5429…`). It is not in `try-these/`. The CC0 photo stays the tile.
+- Commit: 053d9e6 + this entry.  Tests: `cd ai && python -m unittest tests.test_roompack_place tests.test_roompack_place_app` → 43 ran, OK.
+- How to see it: `git grep -n "Users" demo/results` → nothing.
+- REQUEST to A: tick the item if you agree.
+- Next: the video item (B11 merged + the builder's video in `originals/new-2026-12-07/video/`).
