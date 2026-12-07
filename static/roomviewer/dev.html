@@ -1,0 +1,25 @@
+﻿<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Room viewer</title>
+    <style>html, body, #viewer { width: 100%; height: 100%; margin: 0; }</style>
+    <script type="importmap">
+{ "imports": {
+    "three": "/static/roomviewer/vendor/three/build/three.module.js",
+    "three/addons/": "/static/roomviewer/vendor/three/examples/jsm/"
+} }
+    </script>
+    <script type="module">
+        import { mountRoomViewer } from "./roomviewer.js";
+
+        const params = new URLSearchParams(location.search);
+        mountRoomViewer(document.querySelector("#viewer"), {
+            roomJsonUrl: params.get("room") || undefined,
+            packageBaseUrl: params.get("pkg") || "/demo/sample-package/",
+        });
+    </script>
+</head>
+<body><main id="viewer"></main></body>
+</html>
