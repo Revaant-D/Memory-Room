@@ -1,13 +1,40 @@
 {% extends "base.html" %}
+{% load static %}
 
 {% block title %}{{ version.label }} · {{ place.name }} · Memory Room{% endblock %}
 
-{% block content %}
-  <p class="crumbs"><a href="{% url 'home' %}">Your rooms</a> / <a href="{{ place.get_absolute_url }}">{{ place.name }}</a></p>
-  <h1>{{ version.label }}</h1>
-  <p class="meta">{{ version.get_source_display }} · {{ version.get_status_display }}</p>
-  {# The 3D viewer (lane C) is embedded here in B2; until then, a placeholder. #}
-  <div id="room" class="room-placeholder" data-version="{{ version.pk }}">
-    The 3D room will appear here.
-  </div>
+{% block head %}
+  {# Pasted word for word from static/roomviewer/importmap.json (lane C). It must come before any module script. #}
+  <script type="importmap">
+{ "imports": {
+    "three": "/static/roomviewer/vendor/three/build/three.module.js",
+    "three/addons/": "/static/roomviewer/vendor/three/examples/jsm/"
+} }
+  </script>
+  <link rel="stylesheet" href="{% static 'roomviewer/roomviewer.css' %}">
+{% endblock %}
+
+{% block main %}
+  <main class="column column--wide">
+    <p class="crumbs"><a href="{% url 'home' %}">Your rooms</a> / <a href="{{ place.get_absolute_url }}">{{ place.name }}</a></p>
+    <h1>{{ version.label }}</h1>
+    <p class="meta">{{ version.get_source_display }} · {{ version.get_status_display }}</p>
+    {% if version.package_dir %}
+      <div id="room" class="room"
+           data-room-json="{% url 'api_room_json' version.pk %}"
+           data-package-base="{% url 'api_package_base' version.pk %}">
+        <noscript>The 3D room needs JavaScript.</noscript>
+      </div>
+      <script type="module">
+        import { mountRoomViewer } from "{% static 'roomviewer/roomviewer.js' %}";
+        const element = document.getElementById("room");
+        mountRoomViewer(element, {
+          roomJsonUrl: element.dataset.roomJson,
+          packageBaseUrl: element.dataset.packageBase,
+        });
+      </script>
+    {% else %}
+      <div class="room-placeholder">This version has no room yet.</div>
+    {% endif %}
+  </main>
 {% endblock %}
