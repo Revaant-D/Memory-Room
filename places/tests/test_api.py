@@ -149,6 +149,21 @@ class ApiReadTests(TempMediaMixin, TestCase):
         self.assertEqual(data["version_id"], self.version.pk)
         self.assertNotIn("input", data)  # the picture's bytes never go back out
 
+    def test_job_result_hides_backend_internals(self):
+        memory = Memory.objects.filter(place=self.place).first()
+        job = Job.objects.create(
+            kind="place_memory", version=self.version, memory=memory, status="done",
+            result={"ok": True, "backend": "demo", "seconds": 4.2, "ran_at": "2026-12-07T08:00:00-06:00",
+                    "placement": {"status": "placed"}, "log": "/root/secret/path traceback",
+                    "recorded_backend": "modal", "resolve_c2w": [1, 2, 3]},
+        )
+        data = self.client.get(f"/api/jobs/{job.pk}").json()
+        self.assertEqual(data["result"]["seconds"], 4.2)
+        self.assertEqual(data["result"]["placement"], {"status": "placed"})
+        for hidden in ("log", "resolve_c2w"):
+            self.assertNotIn(hidden, data["result"])
+        self.assertNotIn("/root/secret", json.dumps(data))
+
     def test_job_left_running_by_a_restart_reads_as_failed(self):
         memory = Memory.objects.filter(place=self.place).first()
         job = Job.objects.create(kind="place_memory", version=self.version, memory=memory, status="running")

@@ -8,6 +8,7 @@ import os
 import sys
 from pathlib import Path
 
+from config.deploy import allowed_hosts, csrf_trusted_origins, https_settings
 from config.paths import env_path
 from config.secret import load_secret_key
 
@@ -26,11 +27,11 @@ DEBUG = os.environ.get("DJANGO_DEBUG", "1") == "1"
 
 # The host names this site answers to, comma-separated in DJANGO_ALLOWED_HOSTS.
 # While DEBUG is on, Django accepts localhost without listing it here.
-ALLOWED_HOSTS = [
-    host.strip()
-    for host in os.environ.get("DJANGO_ALLOWED_HOSTS", "").split(",")
-    if host.strip()
-]
+ALLOWED_HOSTS = allowed_hosts(os.environ)
+
+# A deployed site behind HTTPS (the hosted demo) also sets these; see config/deploy.py.
+CSRF_TRUSTED_ORIGINS = csrf_trusted_origins(os.environ)
+globals().update(https_settings(os.environ))
 
 
 # --- Apps -----------------------------------------------------------------
@@ -140,6 +141,13 @@ USE_TZ = True  # times are stored in UTC and shown in TIME_ZONE
 # Static files are the site's own CSS. They live in static/.
 STATIC_URL = "static/"
 STATICFILES_DIRS = [BASE_DIR / "static"]
+# `collectstatic` gathers them here for a deployed site (git-ignored).
+STATIC_ROOT = BASE_DIR / "staticfiles"
+
+# A deployed site (DJANGO_DEBUG=0) serves its static files with WhiteNoise,
+# from requirements-deploy.txt; a local run doesn't need it.
+if os.environ.get("DJANGO_WHITENOISE") == "1":
+    MIDDLEWARE.insert(1, "whitenoise.middleware.WhiteNoiseMiddleware")
 
 # Media files are what users upload: room videos and photos. They are saved
 # under media/ (git-ignored). Nothing serves /media/ addresses: uploads are
@@ -157,6 +165,10 @@ MAX_VIDEO_BYTES = 500 * 1024 * 1024
 
 # The largest single photo the app accepts. Phone photos are 2 to 12 MB.
 MAX_PHOTO_BYTES = 20 * 1024 * 1024
+
+# The most pixels a photo may have: 64 megapixels is above any phone camera's
+# full resolution, and far below what would exhaust memory when decoded.
+MAX_PHOTO_PIXELS = 64_000_000
 
 # The most photos accepted in one upload.
 MAX_PHOTOS_PER_UPLOAD = 50

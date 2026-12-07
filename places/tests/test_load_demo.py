@@ -128,6 +128,11 @@ class LoadDemoTests(TempMediaMixin, TestCase):
         self.assertContains(page, "18 Nov 2026")
         self.assertNotContains(page, "18 Nov 2026, 00:00")
 
+    def test_sample_only_makes_no_real_room(self):
+        call_command("load_demo", sample=[SAMPLE], packages=PACKAGES, sample_only=True, stdout=io.StringIO())
+        self.assertEqual(list(Place.objects.values_list("name", flat=True)), ["Sample room (made-up test data)"])
+        self.assertFalse((self.media_root / "packages" / "fixture-room-2026-11-29").exists())
+
     def test_refuses_a_package_with_an_unsafe_id(self):
         bad = self.media_root.parent / (self.media_root.name + "-bad")
         shutil.copytree(FIXTURES / "packages", bad)

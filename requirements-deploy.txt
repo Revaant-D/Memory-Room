@@ -1,0 +1,5 @@
+# Optional: only for a deployed site (the hosted demo on Render). Both MIT.
+# The app runs locally without them.
+#   pip install -r requirements.txt -r requirements-deploy.txt
+gunicorn==23.0.0
+whitenoise==6.9.0
