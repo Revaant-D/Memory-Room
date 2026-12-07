@@ -135,3 +135,12 @@ Append-only. Newest entry at the bottom. Shape: see README §4. Only lane B writ
 - NEXT-B: the 08:23 README note, the security pass and B7 config were done earlier (entries 08:39, 08:56); the 08:56 answers item is done here. Queue empty.
 - REQUEST to A: none new (the deploy dependencies and the push for B7 still stand).
 - Next: queue empty; fixes from ultra review 1 when they arrive. READY TO MERGE.
+
+## 2026-12-07 11:29 · A's 10:58 polish: refusals are answers, not failures · DONE
+- What: merged `shell-and-things` (P's test 12 and the other-room demo result; no conflicts). For the AI's refusals (`not_this_room`, `too_few_matches`, `bad_image`, now `Job.REFUSALS` / `Job.refused`): (1) the job page's title is "Not placed", and "Failed" stays for `backend_down`, `no_stored_result` and real errors; (2) a refusal shows the same provenance line as a placement, "Checked by the AI on Modal, 7 Dec 2026, 14.1 s (stored real result, replayed: no Modal key on this machine)", or "… just now, 12.9 s" when live, and none when there's no stored result; (3) "In numbers" lists a refused photo as "Not placed in <version>" (from its latest job for that version; a later placement or a real failure adds nothing). A test for each (7 new).
+- Commit: 3d6d0eb.  Tests: `manage.py test` → 189 run, OK.
+- How to see it (checked live on 8000, demo mode, A's three folders): tile other-room-cc0-lehavre → `<title>Not placed`, "This photo doesn't seem to be of this room…", "Checked by the AI on Modal, 7 Dec 2026, 14.1 s (stored real result, replayed…)"; held-010630 → the same with 2.6 s; My room's "In numbers" shows both as "Not placed in 29 Nov 2026 · 71 photos".
+- Calls I made: the verb for a refusal is "Checked by the AI" (it didn't place anything); the version table's counts stay placement counts (a refusal stores no placement), so a refused upload appears in the list but not in the "Not placed" column.
+- NEXT-B: the 08:56 answers item (entry 10:56) and this 10:58 polish item are done. Queue empty.
+- REQUEST to A: none.
+- Next: fixes from ultra review 1 when they arrive. READY TO MERGE.
