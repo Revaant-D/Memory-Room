@@ -129,3 +129,14 @@ Append-only. Newest entry at the bottom. Shape: see README §4. Only lane A writ
 - Calls I made: CALLS item 31 (the outline's sides for photos-60 are listed in code, read off the track picture; the step's rule).
 - REQUEST to P: `build.json` in the package has `package_from_resolve` (16 numbers, row-major): `package_pose = package_from_resolve · c2w · diag(1,−1,−1,1)` for any pose in the re-solve frame (OpenCV c2w), and `package_point = package_from_resolve · [xyz, 1]`. `roompack.build.load_records()` and `roompack.poses` are there for you to reuse.
 - Next: A4, the memories.
+
+## 2026-12-07 07:55 · M0 · DONE (the smoke test passed)
+- What: trial-merged lane C (C1+C2) and lane B (B1+B2) into `shell-and-things`, both green, both committed.
+  - Before the first migrate of the new app, the first-draft app's `db.sqlite3` and `media/` (155 MB, the November uploads) were **moved** to `~/MemoryRoom/first-draft-data/`.
+  - On port 8002 with `ROOM_PACKAGES_SOURCE=~/MemoryRoom/sprint/packages`: `migrate`, `load_demo` → "Sample room" (2 versions) and **"My room" (the real 29 Nov package)**. Logged in as demo; `/versions/3/` shows the real room as a grey 3D room, "Shape from 71 photos · painting in progress", no console errors. The sample version steps into "A placed photo" and lines up. Logged out: package files 401, pages redirect to login.
+- Commit: e00001c (merge C), e392555 (merge B).  Tests: Django 88 OK; AI 332 OK; viewer 9 OK.
+- How to see it: `manage.py runserver 127.0.0.1:8002` (with the env var above), log in as demo / memory-room-demo, open My room.
+- Calls I made: none.
+- REQUEST to B: none new (the demo-login button is in B4).
+- REQUEST to C: the stand-in bed (`things[].box`) is not drawn yet; it is in C3.
+- Next: A4, the memories.
