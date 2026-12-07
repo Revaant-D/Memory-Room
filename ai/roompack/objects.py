@@ -64,6 +64,10 @@ class ObjectParams:
     join_views: int = 2         # photos whose single mask covers two objects, to join them
     join_cover: float = 0.3     # the share of each object such a mask must cover
     join_inside: float = 0.7    # and the share of the mask that lies on objects
+    touch_gap: float = 0.5      # m: how far apart two pieces of one thing may be (an unseen middle)
+    touch_cells: int = 3        # footprint cells within that reach
+    touch_top: float = 0.1      # m: their tops within this of each other
+    touch_min_voxels: int = 100 # only large pieces are joined this way
     on_top: float = 0.07        # m: unless the smaller's bottom is within this of the larger's top (it stands on it)
     panel_thin: float = 0.18    # m: thinner than this and
     panel_tall: float = 0.8     # m: taller than this is a panel (door, board), left to the walls
@@ -204,6 +208,7 @@ def join_by_masks(masks, table, lo, p):
     for o in table.values():
         sizes[o] = sizes.get(o, 0) + 1
     seen = {}
+    seen_by = {}
     for v, X in masks:
         keys = voxel_keys(X, lo, p.vox)
         objs = [table.get(int(k)) for k in keys]
@@ -214,6 +219,8 @@ def join_by_masks(masks, table, lo, p):
         if sum(counts.values()) < p.join_inside * len(keys):
             continue
         big = sorted(o for o, c in counts.items() if c >= p.join_cover * sizes[o])
+        for o in big:
+            seen_by.setdefault(o, set()).add(v)
         for i in range(len(big)):
             for j in range(i + 1, len(big)):
                 seen.setdefault((big[i], big[j]), set()).add(v)
@@ -241,6 +248,45 @@ def join_by_masks(masks, table, lo, p):
         if len(views) >= p.join_views and find(a) != find(b) and not stands_on(a, b):
             parent[find(a)] = find(b)
             joined += 1
+    # nearby objects (within p.touch_gap) with tops at about the same height that no photo ever sees
+    # side by side (a long bed whose halves are photographed separately, with a pillow over the
+    # middle) are one piece too
+    reach = int(np.ceil(p.touch_gap / p.vox))
+
+    def grown(o):
+        r = range(-reach, reach + 1)
+        return {(x + dx, z + dz) for x, z in foot[o] for dx in r for dz in r}
+    groups = {}
+    for o in sizes:
+        groups.setdefault(find(o), []).append(o)
+    gsize = {r: sum(sizes[o] for o in m) for r, m in groups.items()}
+    objs = sorted(o for o in sizes if find(o) == o and gsize[o] >= p.touch_min_voxels)
+    allfoot = {r: set().union(*(foot[o] for o in groups[r])) for r in objs}
+    gtop = {r: max(ymax[o] for o in groups[r]) for r in objs}
+    gbot = {r: min(ymin[o] for o in groups[r]) for r in objs}
+    gseen = {r: set().union(*(seen_by.get(o, set()) for o in groups[r])) for r in objs}
+    g = {r: {(x + dx, z + dz) for x, z in allfoot[r] for dx in range(-reach, reach + 1)
+             for dz in range(-reach, reach + 1)} for r in objs}
+    pairs = []
+    for i, a in enumerate(objs):
+        for b in objs[i + 1:]:
+            if len(g[a] & allfoot[b]) < p.touch_cells or abs(gtop[a] - gtop[b]) > p.touch_top:
+                continue
+            if gseen[a] & gseen[b]:
+                continue                                  # a photo sees both, as separate masks
+            if len(allfoot[a] & allfoot[b]) > 0.3 * min(len(allfoot[a]), len(allfoot[b])):
+                continue                                  # stacked, not side by side: join_parts' job
+            # nearest first: the gap between their footprints, in cells
+            fa = np.array(sorted(allfoot[a])); fb = np.array(sorted(allfoot[b]))
+            gap = np.min(np.abs(fa[:, None, :] - fb[None, :, :]).max(-1))
+            pairs.append((gap, a, b))
+    used = set()
+    for gap, a, b in sorted(pairs):
+        if a in used or b in used:
+            continue                                      # one partner each: no chains
+        parent[find(a)] = find(b)
+        used |= {a, b}
+        joined += 1
     for k in table:
         table[k] = find(table[k])
     return joined
