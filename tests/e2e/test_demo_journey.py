@@ -1,5 +1,6 @@
 ﻿"""Exercise the real demo package in installed Chrome with an isolated test database."""
 
+import json
 import re
 from hashlib import sha256
 from io import StringIO
@@ -8,13 +9,16 @@ from tempfile import TemporaryDirectory
 from unittest import SkipTest
 
 from django.conf import settings
+from django.contrib.auth import get_user_model
 from django.contrib.staticfiles.testing import StaticLiveServerTestCase
 from django.core.management import call_command
 from django.test import override_settings
+from django.urls import reverse
 from playwright.sync_api import expect, sync_playwright
 
 
 PACKAGE_ID = "builder-room-2026-11-29"
+EARLIER_PACKAGE_ID = "builder-room-2026-11-18"
 REPLAY_PHOTO = "held-010718.jpg"
 OTHER_ROOM_PHOTO = "other-room-cc0-lehavre.jpg"
 SCREENSHOTS = Path.home() / "MemoryRoom" / "sprint" / "e2e"
@@ -34,6 +38,9 @@ class DemoJourney(StaticLiveServerTestCase):
     def setUp(self):
         super().setUp()
         call_command("load_demo", stdout=StringIO())
+        self.page_errors = []
+
+    def start_browser(self):
         playwright = self.enterContext(sync_playwright())
         browser = playwright.chromium.launch(
             channel="chrome",
@@ -44,7 +51,6 @@ class DemoJourney(StaticLiveServerTestCase):
         self.page = browser.new_page(base_url=self.live_server_url, viewport={"width": 1280, "height": 900},
                                      reduced_motion="reduce")
         self.page.set_default_timeout(10_000)
-        self.page_errors = []
         self.page.on("pageerror", lambda error: self.page_errors.append(str(error)))
 
     def tearDown(self):
@@ -63,6 +69,7 @@ class DemoJourney(StaticLiveServerTestCase):
         return viewer
 
     def open_my_room(self, *, screenshots=False):
+        self.start_browser()
         page = self.page
         page.goto("/", wait_until="domcontentloaded")
         page.get_by_role("button", name="Log in as the demo user").click()
@@ -154,3 +161,114 @@ class DemoJourney(StaticLiveServerTestCase):
         expect(self.page.get_by_role("heading", name="Not placed", exact=True)).to_be_visible(timeout=45_000)
         expect(self.page.get_by_text("This photo doesn't seem to be of this room", exact=False)).to_be_visible()
         self.screenshot("06-other-room-refused.png")
+
+    def test_form_without_replay_and_private_urls(self):
+        username, password = "separate-browser-user", "browser-test-password"
+        get_user_model().objects.create_user(username=username, password=password)
+        self.open_my_room()
+        page = self.page
+        version_url = page.url
+        place_url = page.get_by_role("link", name="My room", exact=True).get_attribute("href")
+        container = page.locator("[data-room-json]")
+        manifest_url = container.get_attribute("data-room-json")
+        shell_url = container.get_attribute("data-package-base") + "shell.glb"
+        memory = next(item for item in self.manifest()["memories"] if item["image"])
+
+        photo = Path(settings.BASE_DIR) / "demo/sample-package/memories/photo-placed.jpg"
+        digest = sha256(photo.read_bytes()).hexdigest()
+        self.assertFalse((Path(settings.DEMO_RESULTS_DIR) / PACKAGE_ID / f"{digest}.json").exists())
+        page.get_by_role("link", name="Add a photo", exact=True).click()
+        page.get_by_label("Photo", exact=True).set_input_files(photo)
+        page.get_by_role("button", name="Place it", exact=True).click()
+        expect(page.get_by_role("heading", name="Demo mode can't run this one", exact=True)).to_be_visible()
+        expect(page.get_by_text("Demo mode only replays real results", exact=False)).to_be_visible()
+        expect(page.get_by_role("link", name="See it in the room")).to_have_count(0)
+        job_url = page.url
+        job = page.request.get(reverse("api_job", args=[job_url.rstrip("/").rsplit("/", 1)[-1]])).json()
+        self.assertEqual(job["error_code"], "no_stored_result")
+
+        second_context = page.context.browser.new_context(base_url=self.live_server_url)
+        self.addCleanup(second_context.close)
+        other = second_context.new_page()
+        other.goto(reverse("login"))
+        other.get_by_label("Username").fill(username)
+        other.get_by_label("Password").fill(password)
+        other.get_by_role("button", name="Log in", exact=True).click()
+        expect(other.get_by_role("button", name="Log out")).to_be_visible()
+        for url in (place_url, version_url, manifest_url, shell_url, memory["image"], job_url):
+            with self.subTest(url=url):
+                owner = page.request.get(url, max_redirects=0)
+                self.assertEqual(owner.status, 200)
+                owner.dispose()
+                denied = other.request.get(url, max_redirects=0)
+                self.assertEqual(denied.status, 404)
+                denied.dispose()
+
+        page.get_by_role("button", name="Log out").click()
+        expect(page.get_by_role("button", name="Log in as the demo user")).to_be_visible()
+        expect(page.get_by_role("button", name="Log out")).to_have_count(0)
+        self.assertEqual(page.request.get(version_url, max_redirects=0).status, 302)
+
+    def test_version_switch_keeps_view_and_comparison_downloads(self):
+        earlier = Path(settings.ROOM_PACKAGES_SOURCE).expanduser() / EARLIER_PACKAGE_ID / "room.json"
+        if not earlier.is_file():
+            self.skipTest(f"The 18 Nov package is missing ({earlier}).")
+
+        viewer = self.open_my_room()
+        page = self.page
+        # Observe the camera used by the renderer without exposing viewer state in production.
+        page.evaluate("""async () => {
+            const { Camera } = await import("three");
+            const update = Camera.prototype.updateMatrixWorld;
+            window.renderedView = null;
+            Camera.prototype.updateMatrixWorld = function (...args) {
+                const result = update.apply(this, args);
+                if (this.isPerspectiveCamera) {
+                    window.renderedView = [...this.position, ...this.quaternion, this.fov, this.zoom];
+                }
+                return result;
+            };
+        }""")
+        viewer.get_by_label("3D room", exact=True).hover(position={"x": 25, "y": 160})
+        page.mouse.wheel(0, -240)
+        first = page.wait_for_function("window.renderedView").json_value()
+        page.mouse.wheel(0, -240)
+        baseline = page.wait_for_function(
+            "first => window.renderedView.some((value, i) => Math.abs(value - first[i]) > 0.001)"
+            " && window.renderedView",
+            arg=first,
+        ).json_value()
+
+        picker = viewer.get_by_role("combobox", name="Version to open or compare")
+        for date, previous in (("18 Nov 2026", "29 Nov 2026"), ("29 Nov 2026", "18 Nov 2026")):
+            target = picker.get_by_role("option", name=re.compile(date))
+            expect(target).to_have_count(1)
+            picker.select_option(value=target.get_attribute("value"))
+            page.evaluate("window.renderedView = null")
+            with page.expect_response(lambda response: response.url.endswith("/shell.glb")) as shell:
+                viewer.get_by_role("button", name="Switch version").click()
+            self.assertTrue(shell.value.ok)
+            expect(picker.get_by_role("option", name=re.compile(previous))).to_have_count(1)
+            view = page.evaluate("new Promise(done => requestAnimationFrame(() =>"
+                                 " requestAnimationFrame(() => done(window.renderedView))))")
+            for actual, expected in zip(view, baseline, strict=True):
+                self.assertAlmostEqual(actual, expected, places=6)
+
+        page.get_by_role("link", name="My room", exact=True).click()
+        page.get_by_role("link", name="Memories and versions in numbers").click()
+        compare = page.get_by_label("This version")
+        against = page.get_by_label("against")
+        compare.select_option(value=compare.get_by_role("option", name=re.compile("29 Nov 2026")).get_attribute("value"))
+        against.select_option(value=against.get_by_role("option", name=re.compile("18 Nov 2026")).get_attribute("value"))
+        page.get_by_role("button", name="Compare", exact=True).click()
+        summary = page.get_by_text("These two versions share one frame", exact=False)
+        for date in ("29 Nov 2026", "18 Nov 2026"):
+            expect(summary).to_contain_text(re.compile(rf"{date}[^:]*: \d+ placed, \d+ pinned, \d+ not placed"))
+        with page.expect_download() as download:
+            page.get_by_role("link", name="Download everything as JSON").click()
+        with download.value.path().open(encoding="utf-8") as exported:
+            data = json.load(exported)
+        self.assertEqual(data["place"]["name"], "My room")
+        for date in ("29 Nov 2026", "18 Nov 2026"):
+            self.assertTrue(any(date in version["label"] for version in data["versions"]))
+        self.assertTrue(data["memories"])

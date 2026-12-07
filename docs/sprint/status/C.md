@@ -101,3 +101,27 @@ Append-only. Newest entry at the bottom. Shape: see README §4. Only lane C writ
 - Calls I made: Used a separate test so a missing SHA-256-matched result skips only the other-room assertion. Used the wording in lane A's recorded refusal.
 - REQUEST to A: Merge 94e3e85. Run the refusal check again when P's matching result is in DEMO_RESULTS_DIR.
 - Next: Verify the refusal replay against the released tile after P stores the result.
+
+## 2026-12-07 15:36-06:00 · C7 wider browser coverage · DONE
+- What: Added two Chrome journeys for the six owner-only URLs, an uncached upload via the form, logout, version switching, comparison counts, and JSON download. READY TO MERGE.
+- Commit: d2baa71. Tests: both new Chrome journeys passed in 23.3 seconds; viewer 11 passed.
+- How to see it: tests/e2e/README.md; python tests/e2e/run.py -v 2.
+- Calls I made: Read the rendered camera in the browser test without adding production state. Used a separate browser context for the second user and a synthetic sample photo for the uncached upload.
+- REQUEST to A: Merge C7 and tick its queue item.
+- Next: C8 clip playback.
+
+## 2026-12-07 15:41-06:00 · C8 clip playback · DONE
+- What: Frames marked placed now play in index and timestamp order with interpolated camera pose and lens. The overlay cross-fades stills or plays a video URL on the media clock. READY TO MERGE.
+- Commit: d7006b8. Tests: Viewer 14 passed. Chrome verified real 18 Nov stills and 12 of 23 frames, plus playback, pause/resume, final pose and cleanup with a generated seekable WebM URL. The C7 full suite passed in 54.1 seconds.
+- How to see it: http://127.0.0.1:8801/static/roomviewer/dev.html?pkg=/packages/builder-room-2026-11-18/; open Memories, step into a frame and use Play clip. Screenshot in ~/MemoryRoom/sprint/viewer/nov18-clip-crossfade.png.
+- Calls I made: Play starts at the first placed frame and ends at the last. Pinned and unplaced frames are excluded. Still playback supports packages without video and backs up unsupported media. Existing manual frame controls still include pinned frames.
+- REQUEST to A: Merge C8 and tick its queue item. After B11 lands, check the app-served video URL with a real uploaded clip.
+- Next: C9 touch, help, and image memory.
+
+## 2026-12-07 15:47-06:00 · C9 lighter viewer · DONE
+- What: Markers and lists use thumbnails. Full images are fetched on step-in and released on exit. Added overview touch orbit, pinch and pan, touch marker opening, and a keyboard help button. READY TO MERGE.
+- Commit: de4a17f. Viewer 14 passed. Chrome suite 5 passed in 68 seconds. Chrome also verified the mobile gestures and the real 18 Nov crossfade.
+- How to see it: http://127.0.0.1:8801/static/roomviewer/dev.html?pkg=/packages/builder-room-2026-11-29/
+- Calls I made: Measured 20 distinct step-ins in the real 29 Nov room with installed headless Chrome and SwiftShader. After garbage collection, Chrome private bytes summed across its processes went from 556683264 (530.89 MiB) to 701325312 (668.84 MiB). Viewer JS heap went from 5061288 (4.83 MiB) to 6241092 (5.95 MiB). After every exit, the viewer had zero active full-size image URLs. Chrome still retained memory in this run. Used revocable object URLs for same-origin images because the overlay uses HTML images. Kept desktop pan behavior and enabled touch pan.
+- REQUEST to A: Merge C9 and tick its queue item. Route the cross-review findings once they are queued.
+- Next: Check the current integration queue for review findings. Painting awaits the builder decision.
