@@ -45,7 +45,7 @@ Details for each are in lane-C.md and PLAN.md. Work through them in order withou
     4. things never hide a memory patch or block the walk;
     5. the hold-to-see-today view shows them.
   - Node tests for the matching; one e2e check on the fixture.
-  - **When lane A's review copy lands** (`~/MemoryRoom/sprint/things/`; the lead tells you), check it in the dev page. READY TO MERGE.
+  - **Lane A's review copy has landed (16:46):** `~/MemoryRoom/sprint/things/` (grey, 15 objects, each its own node) and `~/MemoryRoom/sprint/things-colour/` (one colour per object). Check D2 against it in the dev page (`ROOM_PACKAGES_SOURCE` pointing there). READY TO MERGE.
 - [ ] **D3, the fresh-clone check as a script (from the lead, 16:25; saves lane A's Tuesday).** `tests/e2e/fresh_clone.py` does the following:
   1. clones the repository's current `shell-and-things` into a temporary folder (`git clone --branch shell-and-things <main folder>`);
   2. follows README's "Try it in 5 minutes" word for word (a new venv with Python 3.12 if it is installed, else 3.14);

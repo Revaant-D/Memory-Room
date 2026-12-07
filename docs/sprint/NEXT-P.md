@@ -20,3 +20,11 @@ Details are in `lane-P.md` and `reviews/external-1.md` H1. Work through them in 
   - **X5:** optionally, shorten the `no_room_cache` message so it names no other package (Django already ignores it).
   - Then `modal deploy` if `place.py` runs on Modal, and READY TO MERGE.
 - [ ] **For lane B's B11 (a video as a memory), once it is merged (lane A tells you). The clip is the builder's choice (7 Dec): the 18 Nov video's 50.5–80 s stretch, `~/MemoryRoom/sprint/try-these/video-18nov-50s-to-80s.mp4` (29.5 s, 31.6 MB, no metadata, outside git); no new recording:** run its sampled frames through `place_memory` for real and store the results (outside git, like the other results with pictures), so a try-these video tile replays real answers. Add a row to the evaluation. **Builder (7 Dec 16:08, through the lead): yes, the 18 Nov video's result pictures may go into the committed `demo/results/`.** Store them outside git first as planned; lane A copies them in at M3 with the rest.
+- [ ] **Evaluation test 14 (from the lead, 7 Dec 16:42; sent by message too): are the room's things found as separate objects?**
+  - **What to test:** lane A's first version, `ai/roompack/objects.py` and `sam_app.py` (`d20ced2`, `970d320`): SAM 2.1 masks on Modal, lifted with the stored depth, one grey solid per object; 15 objects. Its results are in `~/MemoryRoom/sprint/objects/`, the review copy in `~/MemoryRoom/sprint/things/`, and one colour per object in `~/MemoryRoom/sprint/things-colour/` (dev page on 8805). The pictures are in `~/MemoryRoom/sprint/things-proto/` (6-, 6b-, 7-).
+  - **Steps:**
+    1. From the 71 capture photos, list every real object over about 20 cm, with roughly where it stands.
+    2. Match each of the found objects to a real object, or to "nothing real".
+    3. Count the objects found once, split (into how many), merged with a neighbour, missed, and false.
+  - **Put the counts on the board as soon as you have them,** for lane A's tuning tonight.
+  - Then add test 14 to `docs/evaluation.md`, with real numbers only and a failure entry if one applies. READY TO MERGE. Don't edit lane A's files.
