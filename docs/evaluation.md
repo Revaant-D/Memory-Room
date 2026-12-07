@@ -1,6 +1,6 @@
 # Evaluation: placing a photo in the room (the AI job)
 
-**Status: 7 Dec 2026, 08:20 (updated 16:40).** Every planned test has run, including the builder's 3 new photos (test 11) and the builder's own photo of another room (test 12c). Every number below comes from a run of this repository's code, and the run's log is kept in `~/MemoryRoom/sprint/eval/` (named in each table).
+**Status: 7 Dec 2026, 08:20 (updated 16:48).** Every planned test has run, including the builder's 3 new photos (test 11) and the builder's own photo of another room (test 12c). Every number below comes from a run of this repository's code, and the run's log is kept in `~/MemoryRoom/sprint/eval/` (named in each table).
 
 ## 1. What is measured
 
@@ -75,6 +75,59 @@ Job version `2026-12-07.4` on an L4 GPU, unless noted. Version .5 (15:25, §4 C)
 
 **Cost:** 147 logged job calls on 7 Dec (to 16:39), estimated under $1 in total (an L4 bills about $0.80 an hour, plus 5 minutes of warm time after each burst). Check Modal's Usage page for the exact figure.
 
+## 2b. Test 14: are the room's things found as separate objects?
+
+**What was tested.** Lane A's first version of "things as individual objects" (commits d20ced2 and 970d320; `ai/roompack/objects.py`, `sam_app.py`):
+- SAM 2.1's automatic masks for each capture photo;
+- lifted to 3D with stage 1's stored depth, and joined across photos;
+- one grey solid per object.
+
+The run checked here is its output of 16:31: **15 objects** in `~/MemoryRoom/sprint/things/builder-room-2026-11-29/`. The box variant (`--boxes`, 16:36) has 16.
+
+**How it was checked.** Lane A's own functions were run again, unchanged, and gave the same 15 objects with the same boxes. For each object, its own SAM masks were drawn on the two photos that gave it the most. Each object was then named by looking at those photos. The figure is `~/MemoryRoom/sprint/eval/objects14/test14-objects-and-verdicts.jpg`, outside git (photos of the room); the verdicts are in `verdict.json` beside it.
+
+**The reference list.** Every object of about 25 cm or more, from looking at all 71 capture photos (29 Nov):
+
+| Real object | Where it stands | Found as |
+|---|---|---|
+| Bed (grey bedding, green blanket) | along the window end | **split in 3**: 01, 02, 05 |
+| Wedge pillow on the bed | on the bed, by the window | **one**: 04 |
+| Desk (grey frame, striped top) | beside the bed, mid-room | **split in 3**: 06 (frame and legs), 08 (front rail), 09 (top) |
+| Desk chair (grey, on wheels) | at the desk | **missed** |
+| Dresser (two stacked drawer units) | against the poster wall, by the closet | **split in 2**: 03, 14 (its right side panel) |
+| Laptop | on the desk | **one**: 11 |
+| Book stack | on the dresser | **one**: 15 |
+| Box | on the dresser | **one**: 13 |
+| Backpack | on the floor, by the outlet on the bed's wall | **one**: 07 |
+| Black bag | on the floor, at the closet door by the dresser | **split in 2**: 10, 12 |
+| Bin | on the floor, by the door | **missed** |
+| Purple ball | under the desk | **missed** |
+| Cardboard box | on the floor, by the closet-side outlet | **missed** |
+| Black lamp | on the floor, by the closet | **missed** |
+| Helmet figure | on the floor, left of the dresser | **missed** |
+
+Not counted:
+- smaller things: shoes, bottles, cups, papers, headphones;
+- what's on the shell: the poster, the LED strip, the whiteboard doors, the lights;
+- the clothes hanging inside the closet, behind the wall's plane.
+
+**Results (15 real objects, 15 found objects):**
+- **found as exactly one object: 5 of 15** (the pillow, the laptop, the book stack, the box on the dresser, the backpack);
+- **split: 4 objects into 10 pieces** (the bed and the desk into 3 each, the dresser and the black bag into 2 each);
+- **merged with a neighbour: 0**;
+- **missed: 6 of 15**, among them the desk chair;
+- **false objects (nothing real): 0 of 15**.
+
+**Sizes of the big ones, pieces joined** (the oriented box of their voxels, against a rough estimate by eye from the photos):
+
+| | Found: footprint, top above the floor | By eye | Error |
+|---|---|---|---|
+| Bed | 1.75 × 1.22 m, 0.80 m | about 2.0 × 1.0 m (a single mattress) | about 25 cm short and 20 cm wide. Its pieces lie across the bed diagonally, and the blanket hangs over the side. |
+| Desk | 1.03 × 0.72 m, 0.68 m | about 1.1 × 0.55 m, top about 0.75 m | footprint within 20 cm; top about 7 cm low (one 6 cm voxel) |
+| Dresser | 0.72 × 0.55 m, 0.80 m | about 0.75 × 0.45 m, top a little above the desk's | footprint within 10 cm |
+
+Score: no 1–10 score, since the scale in §1 is for placing photos. In plain terms: nothing invented and nothing joined to its neighbour, but most big things in pieces and small floor things missed (F8).
+
 ## 3. Failures
 
 **F1. 010630 can't be placed (genuine, unsolved).** It is a real photo of this room, but only 109 of its matches agree on any pose. The best lens-free pose is 19.3 cm and 4.8° from the reference. Single runs ranged from 3 to 29 cm (`20261207-081406-stability.json`). The job refuses it, which is the right call: showing it would put the photo visibly in the wrong place. But for the person it is a lost memory, and the app offers to place it by hand. The cause is the picture itself: a low-texture view with few distinctive points the room photos also saw.
@@ -97,6 +150,12 @@ Job version `2026-12-07.4` on an L4 GPU, unless noted. Version .5 (15:25, §4 C)
 - **Why the job can't do better:** the CC0 photo of another room had 4–5 inliers too (12a, 12b). From one picture, "a part of this room that has changed" and "another room" look the same.
 - **No threshold fixes it:** to call these frames `too_few_matches`, the floor of 30 would have to drop below 4, and then another room would no longer be refused.
 - **Where it can be fixed:** in a video, the app knows the frames are of one place. When any frame of a clip is placed, the others can be shown as "not placed" rather than "not this room" (asked of lane B, B11). For a single photo the message says "doesn't seem to be", and the app offers to place it by hand.
+
+**F8. The big things come out in pieces, and small floor things are missed (test 14; genuine, open, being tuned by lane A).**
+- **The pattern:** every object larger than about 70 cm was split: the bed into 3, the desk into 3, the dresser into 2. Every object found whole is under about 50 cm.
+- **The likely cause, from the masks:** SAM gives a big thing's parts as separate masks: the desk's top, its frame, its front rail; the bed's near and far halves. Masks from different photos are joined only when they share most of their voxels both ways, so a part never joins its whole. That rule is what keeps the desk and the chair apart (`objects.py`, the merge step).
+- **The misses** are mostly small things on the floor (the ball, the bin, the lamp, the cardboard box, the figure), plus the chair, which is mostly thin metal and see-through mesh. Not checked, but likely: their masks fall under the 60-point floor for a mask (`min_mask_points`), or too few photos see them for an object (3).
+- **What would show progress:** the same 15-row table, run again on lane A's tuned version.
 
 **F5. A stale container answered after a deploy (process failure, fixed).** Twice, right after `modal deploy`, the first call was answered by a warm container still running the old code (`20261207-080221-accept-held.json`, the first row). Every log now starts with the job's version, and old containers are stopped after a deploy.
 
