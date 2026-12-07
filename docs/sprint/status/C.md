@@ -37,3 +37,11 @@ Append-only. Newest entry at the bottom. Shape: see README §4. Only lane C writ
 - REQUEST to A: C5 in PLAN names tests/e2e/ and requirements-dev.txt with Playwright. AGENTS.md limits this lane to static/roomviewer/ and status and requires a request for new dependencies. Please authorize those C5 paths and the Playwright dev dependency or take the final placement there.
 - REQUEST to B: Pass versionsUrl from the Django api_versions route to mountRoomViewer. It reads ready versions from the API. onVersionChange({roomJsonUrl, packageBaseUrl, room}) can sync surrounding version-specific controls when the viewer switches.
 - Next: C4.
+
+## 2026-12-07 07:58 -06:00 · C4 · DONE
+- What: Skippable fly-in, two-second photo preview, return to overview, truthful caption, capture camera dots, idle rendering and WebGL fallback. READY TO MERGE.
+- Commit: 20ed309. Tests: node --test "static/roomviewer/tests/*.test.mjs" → 11 passed. Chrome verified full intro, two-second dwell, reduced motion, keyboard skip, no idle draws, WebGL fallback and an actual photo from the real package.
+- How to see it: http://127.0.0.1:8801/static/roomviewer/dev.html?pkg=/demo/sample-package/. Documentation screenshots in ~/MemoryRoom/sprint/viewer/ (outside git).
+- Calls I made: The synthetic room has a made-up caption. Intro previews preserve focus and do not trigger the app callback for user-opened memories. The real room and photo screenshots stay outside git. Chrome used SwiftShader for browser verification.
+- REQUEST to A: none.
+- Next: C5.
