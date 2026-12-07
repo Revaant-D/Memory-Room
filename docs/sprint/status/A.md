@@ -206,3 +206,15 @@ $env:ROOM_PACKAGES_SOURCE = "C:\Users\revaa\MemoryRoom\sprint\packages"
 - REQUEST to P: use the log above in `docs/evaluation.md` (a real run started from Django, with its latency).
 - REQUEST to B: none (the picture is the upload as sent until P's job returns `picture_b64`; it already lines up within a few pixels).
 - Next: merge lanes on READY TO MERGE; checkpoint 2 notes; the stretch prep.
+
+## 2026-12-07 08:23 · Merges (P: evaluation draft and try-these results; B: version upload, fallback, env folders) · DONE
+- What: trial-merged and committed P (`75b1956`) and B (`a11bc08`). In the app, in **demo mode** with `TRY_THESE_DIR=~/MemoryRoom/sprint/try-these` and `DEMO_RESULTS_DIR=~/MemoryRoom/sprint/results`, the three "Place this photo" tiles answer honestly:
+  - 010630: "Not placed: part of this photo matches the room, but not enough to place it reliably";
+  - 010718, 010825: "Placed by the AI on Modal, 7 Dec 2026, 4.9 s / 4.2 s (stored real result, replayed: no Modal key on this machine)".
+  - Stepping into 010825 (the replayed, undistorted and cropped picture) lines up with the corridor's floor and walls.
+- Tests: AI 383 OK; Django 175 OK; viewer 11 OK.
+- Found: the real room's markers overlap (the 18 Nov frames cluster), and one held-back marker couldn't be clicked at all. Sent to C.
+- Calls I made: the picture-bearing results folder is `~/MemoryRoom/sprint/results` (P's choice, which already matched CALLS item 33).
+- REQUEST to B: top of NEXT-B (README note; a security pass before ultra review 1; B7 config).
+- REQUEST to C: top of NEXT-C (C5 unblocked; overlapping markers).
+- Next: A3 painting prep (stretch), merging as lanes get ready.
