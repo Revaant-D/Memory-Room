@@ -9,9 +9,9 @@ You are lane C, Codex, working in the git worktree `C:\Users\revaa\AI Projects\m
 ## What you build
 
 **An ES-module viewer** in `static/roomviewer/`. There is no build step and no CDN.
-- **Vendor three.js r180 or newer** into `static/roomviewer/vendor/`: `three.module.min.js`, its MIT licence, and the matching addons (`OrbitControls`, `GLTFLoader`, and `PointerLockControls` if used). Fetch them from the npm package `three` at one fixed version.
+- **three.js r187 is already vendored** (by lane A, 6 Dec) in `static/roomviewer/vendor/three/`, with its MIT licence and `OrbitControls`, `PointerLockControls` and `GLTFLoader`. Its `README.md` gives the **import map** every page needs. Use it, and don't fetch another copy. Your sandbox may have no network.
   - **Why not the old viewer's copy:** `static/viewer/vendor/` holds r170, and Spark, the splat renderer we may add on Monday night, needs r180 or newer (report 26 §1).
-  - Record the version in your status file.
+  - If you need another addon, write a REQUEST to A, or copy it from the same version if you have network.
 - **Entry point:** `roomviewer.js` exports `mountRoomViewer(element, { roomJsonUrl, packageBaseUrl, onMemoryOpen })`. It returns an object with `openMemory(id)`, `setVersion(roomJsonUrl, packageBaseUrl)` and `dispose()`.
 - **The dev page,** `dev.html?pkg=<package base url>`, mounts it full screen. Lane A uses this page to look at real packages.
 
@@ -54,7 +54,7 @@ You are lane C, Codex, working in the git worktree `C:\Users\revaa\AI Projects\m
 
 ## Tests
 
-- Node's built-in runner, `node --test static/roomviewer/tests/`, for the pure parts:
+- Node's built-in runner, `node --test "static/roomviewer/tests/*.test.mjs"` (a glob; a bare folder name fails), for the pure parts:
   - the pose conversion from row-major `world_from_cam_gl` to a position and quaternion;
   - the letterbox maths;
   - frame matching for compare;

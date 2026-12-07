@@ -17,7 +17,8 @@ The AI runs on Modal (GPU and CPU functions). The app must call it from Django, 
 - Remove `rooms` from `INSTALLED_APPS`, the URLs and the code. Its history stays in git.
 - Keep `accounts` (custom `accounts.User`, sign-up, login, logout) and fix its tests if they point at old URL names.
 - Keep `templates/base.html`'s inheritance, and restyle it plainly: a calm, dark-on-light, consistent look.
-- **Python dependencies:** the project uses Django 5.2 and Pillow only (`requirements.txt`). Ask lane A, through a REQUEST line, before adding any.
+- **Python dependencies:** the project uses Django 5.2 and Pillow only (`requirements.txt`). Ask lane A, through a REQUEST line, before adding any. `modal` goes in a separate, optional `requirements-modal.txt`, never in `requirements.txt`, so the app runs from a clone without it.
+- **Leave alone:** `ai/` (lane A's; read it if you need to), `prebuilt/` (outdated kits; never apply anything from it), `static/viewer/` (the old viewer; lane A removes it at the freeze), and `FIRST_DRAFT.md` (the first-draft write-up, kept as history; the new README links to it as such).
 
 **Models** (all owned through `Place.owner`; every view checks ownership; 404 for other people's objects):
 - `Place`: owner, name, created.
@@ -48,7 +49,7 @@ The AI runs on Modal (GPU and CPU functions). The app must call it from Django, 
 - `run_job(job)` picks the backend from `settings.AI_BACKEND` (`demo` by default, `modal` when set in the environment). It validates the result against the contract, stores it, and fails gracefully on every error code.
 - Run jobs in a background thread started by the view. No Celery: keep it simple and document why.
 - **The demo backend** reads stored results from `demo/results/<memory file sha256>.json`; lane A provides real ones. A file it doesn't know gets `too_few_matches` or `not_this_room` from a simple stored rule; document which.
-- **The modal backend** calls `modal.Function.from_name("memory-room-package", "place_memory")`. Import `modal` lazily, so the app runs without it.
+- **The modal backend** calls `modal.Function.from_name("memory-room-roompack", "place_memory")`. Import `modal` lazily, so the app runs without it.
 - Every result shows its backend on the page: "Placed by the AI (replayed result)" for demo.
 
 **The data feature:**
@@ -58,6 +59,7 @@ The AI runs on Modal (GPU and CPU functions). The app must call it from Django, 
 - the JSON export.
 
 **`manage.py load_demo`:**
+- reads packages from `demo/sample-package/` and from the folder in the environment variable `ROOM_PACKAGES_SOURCE` (default `demo/packages`; lane A points it at `~/MemoryRoom/sprint/packages` until Tuesday), and copies them into `MEDIA_ROOT/packages/` (see CONTRACT.md, "Where packages come from");
 - creates the demo user (credentials printed, and documented in the README);
 - creates a place "My room";
 - creates two versions pointing at packages: the made-up `demo/sample-package/` now, and the real ones from `demo/packages/` when lane A puts them there on Tuesday;

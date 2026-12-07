@@ -15,6 +15,13 @@
 
 All paths inside `room.json` are relative to the package folder. The app serves a package at a URL such as `/media/packages/<version id>/`, and the viewer loads `room.json` from there.
 
+**Where packages come from:**
+- `demo/sample-package/`: made-up, committed, used by B and C from the start;
+- `demo/packages/<version id>/`: the real room's minimal packages, copied in by lane A only at Tuesday's submission review;
+- until then, the real packages live outside git, in `~/MemoryRoom/sprint/packages/`. The app finds them through the environment variable `ROOM_PACKAGES_SOURCE` (default `demo/packages`).
+
+`manage.py load_demo` copies whichever packages it finds into `MEDIA_ROOT/packages/` (git-ignored).
+
 ## Coordinates and poses
 
 - **glTF convention:** right-handed, **y up**, units in **metres (approximate).**
@@ -111,7 +118,7 @@ All paths inside `room.json` are relative to the package folder. The app serves 
 ## The AI job interface (lane B's runner ↔ lane A's jobs)
 
 Django runs AI work as a `Job`. The runner calls one of two backends with the same input and output:
-- **`modal`:** the real job on Modal, from lane A's `ai/package/modal_app.py`;
+- **`modal`:** the real job on Modal, from lane A's `ai/roompack/modal_app.py`;
 - **`demo`:** replays a stored result of the real job, for the demo and for tests. Its result carries `"backend": "demo"`, and the page says so.
 
 **`place_memory`:**

@@ -19,9 +19,9 @@ A **walking skeleton** of the product in the [product brief](../design/2026-12-0
 
 | Lane | Who runs it | Owns | Branch | Folder (git worktree) |
 |---|---|---|---|---|
-| **A: pipeline + integration** | Claude, account 1 (the builder's main session) | `ai/package/`, `demo/`, `docs/sprint/` (except other lanes' status files), `docs/evaluation.md`, merging, the final checks | `shell-and-things` (also the integration branch; lane A tests before every commit) | `memory-room` (the main folder) |
-| **B: the web app + docs** | Claude, account 2 | `places/` (the new Django app), `config/`, `templates/`, `accounts/`, `requirements.txt`, `README.md`, `README_AI.md`, `docs/deployment.md` | `sprint/b-app` | `memory-room-b` |
-| **C: the 3D viewer** | Codex | `static/roomviewer/` and its tests | `sprint/c-viewer` | `memory-room-c` |
+| **A: pipeline + integration** | Claude, account 1 (the builder's main session) | `ai/` (including `ai/roompack/` and `ai/tests/test_roompack_*`), `demo/`, `docs/sprint/` (except other lanes' status files), `docs/evaluation.md`, `.gitignore`, `static/viewer/` (the old viewer, removed at the freeze), merging, the final checks | `shell-and-things` (also the integration branch; lane A tests before every commit) | `memory-room` (the main folder) |
+| **B: the web app + docs** | Claude, account 2 | `places/` (the new Django app), `rooms/` (to remove), `config/`, `templates/`, `accounts/`, `static/site/` and `static/css/` (the old app's files; replace or remove), `requirements*.txt`, `README.md`, `README_AI.md`, `docs/deployment.md` | `sprint/b-app` | `memory-room-b` |
+| **C: the 3D viewer** | Codex | `static/roomviewer/` and its tests (three.js r187 is pre-vendored there by A) | `sprint/c-viewer` | `memory-room-c` |
 
 **Rule of ownership:** a lane edits only the files it owns. If it needs a change elsewhere, it writes a `REQUEST to <lane>:` line in its status file (§4) and carries on with something else. This is what lets three agents work at once without merge conflicts.
 
@@ -39,7 +39,7 @@ Stop only for things only the builder can do.
 
 | Block | Builder's part (minutes) | A: pipeline | B: app | C: viewer | Ends with |
 |---|---|---|---|---|---|
-| **Sun 6 Dec night** (now – 1 AM) | Say "go" (10); start B and C with their wake prompt (10); can sleep while they run | A0 sprint docs; A1 contract + the made-up sample package; A2 the real room's grey package | B1 the fresh app: models, login, pages, demo loader | C1 viewer loads a package: orbit, walk, zoom | Each lane's first task committed on its branch |
+| **Sun 6 Dec night** (now – 1 AM) | Done: "go" given. Start B and C with their wake prompts (10); can sleep while they run | A0 sprint docs; A1 contract + the made-up sample package; A2 the real room's grey package | B1 the fresh app: models, login, pages, demo loader | C1 viewer loads a package: orbit, walk, zoom | Each lane's first task committed on its branch |
 | **Mon 7 Dec afternoon** | **Checkpoint 1 (30):** look at each lane's "how to see it" | A3 painted walls; A4 memory placements into the package; **merge 1**: the skeleton end to end | B2 JSON API; B3 the AI job runner (demo backend) | C2 memories: markers, "step into it", hold to see today | The whole flow works once, on the real room |
 | **Mon 7 Dec evening** | **Checkpoint 2 (30):** use the app yourself | A5 the `place_memory` job on Modal; A6 the 18 Nov version + alignment | B4 upload photos/video → job → result; B5 the data feature (compare versions, filter, JSON export) | C3 versions: switch and compare; labels for stand-ins and fills | Upload a photo → the AI places it → you step into it |
 | **Mon 7 Dec night** | Run ultra review 1 when asked; can sleep | A7 evaluation runs (5+ tests, 2 failures, before → after); stretch A8s clutter splats or A8 furniture boxes | B6 README, README_AI, deployment doc (drafts); tests | C4 polish: first-minute fly-in, performance, no-WebGL message | **merge 2**; tag `sprint-cp2` |
@@ -95,9 +95,9 @@ No lane claims "done" without having run the command and read its output.
 
 | Lane | Tests | How to see it |
 |---|---|---|
-| A | `"%TEMP%\ai-venv\Scripts\python.exe" -m pytest ai/package -q` and `python -m ai.package.check <package folder>` | Open the package in C's dev page: `python -m http.server 8800` from the repo root, then `http://127.0.0.1:8800/static/roomviewer/dev.html?pkg=<url to package>` |
+| A | From `ai/`: `~/MemoryRoom/venvs/ai/Scripts/python.exe -m unittest discover -s tests` (the package's tests are `ai/tests/test_roompack_*.py`), and `~/MemoryRoom/venvs/ai/Scripts/python.exe -m roompack.check <package folder>` | `python demo/serve.py` (written in A1) serves the repo root plus the real packages at `/packages/`; then open `http://127.0.0.1:8800/static/roomviewer/dev.html?pkg=/packages/<version id>/` |
 | B | `"C:\Users\revaa\AI Projects\memory-room\.venv\Scripts\python.exe" manage.py test` (the main folder's `.venv`; worktrees have none) | `manage.py migrate && manage.py load_demo && manage.py runserver`, then log in as the demo user |
-| C | `node --test static/roomviewer/tests/` | The dev page above, with `?pkg=/demo/sample-package/` |
+| C | `node --test "static/roomviewer/tests/*.test.mjs"` (a glob; a bare folder name fails) | The dev page above, with `?pkg=/demo/sample-package/` |
 
 **Merging (lane A only), at the three merges and whenever a lane writes `READY TO MERGE`:**
 1. Check the lane's commits: `git log shell-and-things..sprint/<lane> --format="%h %an|%cn|[%(trailers)]"`. The builder's name must appear twice, with empty brackets. Fix before merging if not.
@@ -110,10 +110,10 @@ No lane claims "done" without having run the command and read its output.
 ## 5a. Ultra reviews (3 available)
 
 - **Who runs them:** lane A can't launch an ultra review; only the builder can.
-- **What gets reviewed:** for code a lane is unsure of, lane A freezes it on a branch `review/<n>-<topic>`, checks that branch out in the worktree `C:\Users\revaa\AI Projects\memory-room-review`, and writes the exact command into `status/A.md` and its next message to the builder. Usually that is `/code-review ultra`, run in that folder, or with a folder named to narrow it.
+- **What gets reviewed:** for code a lane is unsure of, lane A freezes it on a branch `review/<n>-<topic>`, checks that branch out in the worktree `C:\Users\revaa\AI Projects\memory-room-review`, and writes the exact command into `status/A.md` and its next message to the builder. Name the folders to review, for example `/code-review ultra ai/package`, run in that folder. A bare `/code-review ultra` reviews the whole branch against `master`, which is the old app, so the diff would be the entire new project.
 - **What happens to findings:** they go into `docs/sprint/reviews/<n>-<topic>.md`. The owning lane fixes them; anything not fixed becomes a written limitation.
 - **Planned use:**
-  1. Mon evening: `ai/package/` (placement, pose and frame maths).
+  1. Mon evening: `ai/roompack/` (placement, pose and frame maths).
   2. Mon night: `places/` (job runner, uploads, permissions, API).
   3. Tue about 3 PM: the whole integration branch.
 

@@ -5,7 +5,7 @@ Lane A is the builder's main Claude session, in the main folder `C:\Users\revaa\
 ## What lane A owns
 
 - **The package:**
-  - `ai/package/`: build, paint, place, check, and `modal_app.py`;
+  - `ai/roompack/`: build, paint, place, check, and `modal_app.py`;
   - `demo/`: the sample package and its generator, the demo results, and the real packages, which are copied in only on Tuesday.
 - **The sprint documents:**
   - `docs/sprint/`, except the other lanes' status files;
