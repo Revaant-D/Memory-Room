@@ -267,3 +267,11 @@ $env:ROOM_PACKAGES_SOURCE = "C:\Users\revaa\MemoryRoom\sprint\packages"
 - REQUEST to B: one more bullet in the polish item (a replayed refusal has no "stored real result, replayed" line).
 - REQUEST to P: NEXT-P item ticked; A7 waits only on the builder's new room photos.
 - Next: merge B and C when they finish their items; ultra review 1 about 4 PM.
+
+## 2026-12-07 11:36 · Merges (B: refusals are answers, the AI documents' numbers; C: the other-room browser check) · DONE
+- What: trial-merged and committed B (`eba1f09`: refusals titled "Not placed" with the same "stored real result, replayed" line as placements; refused uploads shown as not placed on "In numbers"; README_AI and deployment's TBDs filled) and C (`19d691f`: a third end-to-end test, the other-room tile refused). Authors checked on both.
+- Tests: Django 189 OK; viewer 11 OK; **e2e 3 OK** (with the three sprint folders; the other-room test ran, not skipped); AI unchanged since 387 OK.
+- Also: the app on 8002 was stopped by Claude Code at about 11:16 because the laptop was low on memory; left off (the builder starts it to look, command in "Checkpoint 1" plus `TRY_THESE_DIR` and `DEMO_RESULTS_DIR`).
+- Calls I made: none (B's "Checked by the AI" wording for a refusal is fine).
+- REQUEST to B, C, P: none; all queues are empty until ultra review 1 (about 4 PM) and the builder's photos.
+- Next: ultra review 1 at about 4 PM; the painting swap on the builder's word; the checkpoint 2 notes once A7's test 11 is in.

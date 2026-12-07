@@ -18,7 +18,7 @@ Details for each are in lane-B.md and PLAN.md. Tick an item off by editing it to
   - **On the laptop, no GPU:** `roompack.build` a few seconds; `roompack.addmemories` about 35 s; `roompack.paint` about 3 min.
   - **What the placement job keeps on Modal:** ask P (P's README_AI notes); as far as A knows, the two Volumes `memory-room-step1` (stage 1's records and the room's stored features) and `memory-room-weights`, and nothing from uploads.
   - **The Python 3.12 fresh-clone check** is lane A's at the freeze (M3).
-- [ ] **From A (7 Dec, 10:58), small polish found while checking checkpoint 2 (after the TBDs above):**
+- [x] **From A (7 Dec, 10:58), done 11:29 (merged 11:36), small polish found while checking checkpoint 2 (after the TBDs above):**
   - a refusal isn't a failure for the person: the job page's title reads "Failed" for `not_this_room` (body "Not placed …", which is right). Title it "Not placed" for refusals (`not_this_room`, `too_few_matches`, `bad_image`); keep "Failed" for `backend_down` and real errors;
   - the "In numbers" page lists a refused upload (e.g. "Sample photo held-010630-not-placeable") with no status at all; show "Not placed in <version>" like the others;
   - a replayed refusal doesn't say where it came from: the try-these tile `other-room-cc0-lehavre.jpg` (demo mode) answers "Not placed. This photo doesn't seem to be of this room…" with no "(stored real result, replayed …)" line, which placed replays have. Show the same provenance line for refusals (the result's `ran_at` and backend);
