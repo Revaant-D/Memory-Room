@@ -187,7 +187,7 @@ class DemoJourney(BrowserJourney):
                      if item["kind"] == "photo" and item["placement"]["status"] == "placed")
         page = self.page
         page.evaluate("""async () => {
-            const { Camera, Matrix4 } = await import("three");
+            const { Camera, Matrix4, Quaternion, Vector3 } = await import("three");
             const update = Camera.prototype.updateMatrixWorld;
             let view;
             Camera.prototype.updateMatrixWorld = function (...args) {
@@ -197,12 +197,17 @@ class DemoJourney(BrowserJourney):
                 }
                 return update.apply(this, args);
             };
-            window.setWalkCamera = pose => {
+            window.setWalkCamera = (pose, yaw = 0) => {
                 const matrix = new Matrix4().set(...pose);
                 view.position.setFromMatrixPosition(matrix);
                 view.quaternion.setFromRotationMatrix(matrix);
+                view.quaternion.premultiply(new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), yaw));
                 document.querySelector(".rv-canvas").dispatchEvent(new WheelEvent("wheel"));
             };
+            window.walkCameraPosition = () => view.position.toArray();
+            window.walkCameraAngle = pose => view.quaternion.angleTo(
+                new Quaternion().setFromRotationMatrix(new Matrix4().set(...pose))
+            );
         }""")
         viewer.get_by_role("button", name="Walk", exact=True).click()
         page.wait_for_function("window.walkCameraReady")
@@ -213,6 +218,16 @@ class DemoJourney(BrowserJourney):
         expect(viewer).not_to_have_attribute("data-memory-active", photo["id"])
         page.evaluate("pose => window.setWalkCamera(pose)", pose)
         expect(viewer).to_have_attribute("data-memory-active", photo["id"])
+        viewer.get_by_role("button", name="Overview", exact=True).click()
+        viewer.get_by_role("button", name="Walk", exact=True).click()
+        nearby = pose.copy()
+        nearby[3] += 0.5
+        page.evaluate("pose => window.setWalkCamera(pose, Math.PI / 9)", nearby)
+        expect(viewer).to_have_attribute("data-memory-arrival", "settled")
+        position = page.evaluate("window.walkCameraPosition()")
+        for actual, expected in zip(position, (pose[3], pose[7], pose[11]), strict=True):
+            self.assertAlmostEqual(actual, expected, delta=0.02)
+        self.assertLess(page.evaluate("pose => window.walkCameraAngle(pose)", pose), 0.0175)
         expect(viewer).to_have_attribute("data-memory-projection-opacity", "1.000")
         pill = viewer.get_by_role("region", name="Nearby memory")
         expect(pill.get_by_text(photo["title"], exact=True)).to_be_visible()

@@ -88,6 +88,14 @@ export function strongestTrace(spots, position, direction, gazeFrames) {
     return { memory: best, strength, opacity };
 }
 
+export function settleDecision(selection, position, lastSpot, idleMs) {
+    const locked = lastSpot && horizontalDistance(position, lastSpot.position) <= traceConfig.releaseDistance
+        ? lastSpot : null;
+    const memory = selection?.strength >= traceConfig.settleStrength && selection.memory.spot !== locked
+        ? selection.memory : null;
+    return { locked, memory, delay: memory ? Math.max(0, traceConfig.stillMs - idleMs) : null };
+}
+
 export function memoryDate(item, capturedAt, now = new Date()) {
     const value = item.taken_at || capturedAt || "";
     const [, year, month, day, hour, minute] = /^(\d{4})-(\d\d)-(\d\d)(?:T(\d\d):(\d\d))?/.exec(value) ?? [];

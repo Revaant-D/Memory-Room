@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { memoryDate, nearestHeading, strongestTrace, traceSpots, traceStrength } from "../trace-math.js";
+import { memoryDate, nearestHeading, settleDecision, strongestTrace, traceSpots, traceStrength } from "../trace-math.js";
 
 const forward = [0, 0, -1];
 
@@ -56,4 +56,17 @@ test("the date pill preserves the captured date, optional time and video timesta
     assert.equal(memoryDate(item("frame", 0, 0, { clip: { t: 77.1 }, status: "pinned" }), null, now).detail,
         "Video · 1:17 · roughly here");
     assert.equal(memoryDate(item("photo", 0, 0), null, now).label, "18 Nov · 3 weeks ago");
+});
+
+test("settling needs a strong memory after a pause and re-arms once leaving its spot", () => {
+    const [spot] = traceSpots([item("photo", 0, 0)], 0);
+    const memory = spot.memories[0];
+    const selection = { memory, strength: 0.6 };
+    assert.equal(settleDecision({ memory, strength: 0.34 }, [0, 1.5, 0], null, 1200).memory, null);
+    assert.equal(settleDecision(selection, [0.5, 1.5, 0], null, 600).delay, 400);
+    assert.equal(settleDecision(selection, [0.5, 1.5, 0], null, 1200).delay, 0);
+    assert.equal(settleDecision(selection, [0.5, 1.5, 0], spot, 2400).memory, null);
+    const { locked } = settleDecision(null, [1.01, 1.5, 0], spot, 0);
+    assert.equal(locked, null);
+    assert.equal(settleDecision(selection, [0.5, 1.5, 0], locked, 1200).memory, memory);
 });
