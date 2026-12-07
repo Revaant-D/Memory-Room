@@ -1,6 +1,6 @@
 """Tests for roompipe, using the stand-in model. No GPU, no real video, no real photo.
 
-Run from prebuilt/ai/pipeline with a Python that has numpy (and, for two
+Run from ai/ with the AI venv: python -m unittest discover -s tests (and, for two
 tests that are otherwise skipped, opencv and Pillow):
 
     python -m unittest discover -s tests

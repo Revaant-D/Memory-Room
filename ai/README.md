@@ -1,6 +1,6 @@
 # ai/: building the 3D room
 
-> **6 Dec 2026: the AI environment moved.** `%TEMP%\ai-venv` was found broken (Windows had emptied its numpy and pip). It was rebuilt at `C:\Users\revaa\MemoryRoom\venvs\ai` (Python 3.14, this folder's `requirements.txt` plus trimesh and scipy). Wherever this file says `$env:TEMP\ai-venv`, use that path instead.
+> **6 Dec 2026: the AI environment moved.** `%TEMP%\ai-venv` was found broken (Windows had emptied its numpy and pip). It was rebuilt at `C:\Users\revaa\MemoryRoom\venvs\ai` (Python 3.14, this folder's `requirements.txt` plus trimesh and scipy). Wherever this file says `$env:TEMP\ai-venv`, use that path instead. **Also removed on 6 Dec,** from `shell-and-things`: the Colab notebook (`build_room_colab.ipynb`), `pack_for_colab.py`, `rehearse_notebook.py` and its test. They are in git history and on `master`. The sections below that describe them are history; `roompipe` and `roomgeom` stay, because `stage1` imports them.
 
 > **The current work is a new project, "shell and things"** (from 3 Dec, branch `shell-and-things`; design `docs/design/2026-12-03-shell-and-things.md`). It keeps `ai/stage1/` as its foundation (the cameras) and uses of `roompipe` and `roomgeom` only what `stage1` imports. The notebook and the video pipeline described below are the first-draft app's, kept as history.
 

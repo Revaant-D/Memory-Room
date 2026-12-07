@@ -18,7 +18,7 @@ The AI runs on Modal (GPU and CPU functions). The app must call it from Django, 
 - Keep `accounts` (custom `accounts.User`, sign-up, login, logout) and fix its tests if they point at old URL names.
 - Keep `templates/base.html`'s inheritance, and restyle it plainly: a calm, dark-on-light, consistent look.
 - **Python dependencies:** the project uses Django 5.2 and Pillow only (`requirements.txt`). Ask lane A, through a REQUEST line, before adding any. `modal` goes in a separate, optional `requirements-modal.txt`, never in `requirements.txt`, so the app runs from a clone without it.
-- **Leave alone:** `ai/` (lane A's; read it if you need to), `prebuilt/` (outdated kits; never apply anything from it), `static/viewer/` (the old viewer; lane A removes it at the freeze), and `FIRST_DRAFT.md` (the first-draft write-up, kept as history; the new README links to it as such).
+- **Leave alone:** `ai/` (lane A's; read it if you need to), `static/viewer/` (the old viewer; lane A removes it at the freeze), and `FIRST_DRAFT.md` (the first-draft write-up, kept as history; the new README links to it as such).
 
 **Models** (all owned through `Place.owner`; every view checks ownership; 404 for other people's objects):
 - `Place`: owner, name, created.

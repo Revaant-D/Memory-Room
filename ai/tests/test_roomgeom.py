@@ -1,6 +1,6 @@
 """Tests for roomgeom, on a made-up room whose true shape is known.
 
-Run from prebuilt/ai/geometry with a Python that has numpy:
+Run from ai/ with the AI venv: python -m unittest discover -s tests
 
     python -m unittest discover -s tests
 
