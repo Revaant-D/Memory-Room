@@ -141,6 +141,15 @@ class ObjectsTest(unittest.TestCase):
         objs = build_objects(box_room(), views, ObjectParams())
         self.assertEqual(len(objs), 1)
 
+    def test_a_laptop_on_a_desk_stops_on_the_desk_not_the_floor(self):
+        rng = np.random.default_rng(12)
+        desk = ([2.0, 0.37, 2.0], [1.0, 0.74, 0.6])
+        laptop = ([2.0, 0.85, 2.0], [0.34, 0.2, 0.24])      # open, about 20 cm tall
+        objs = build_objects(box_room(), views_for([desk, laptop], 4, rng), ObjectParams())
+        self.assertEqual(len(objs), 2)
+        small = min(objs, key=lambda o: o[1].volume if o[1].is_watertight else len(o[2]))[1]
+        self.assertGreater(small.bounds[0][1], 0.6)        # its bottom is on the desk, not the floor
+
     def test_something_seen_in_one_photo_only_is_dropped(self):
         rng = np.random.default_rng(4)
         objs = build_objects(box_room(), views_for([BED], 1, rng), ObjectParams())

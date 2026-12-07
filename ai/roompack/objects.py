@@ -316,6 +316,26 @@ def object_voxels(table, lo, vox, min_voxels):
 
 # ---------------------------------------------------------------- shape
 
+def carry_down(L, n, fy, low):
+    """The cells below object n that its unseen underside fills, column by column: down to the top
+    of whatever object is under it (a laptop stops on the desk), or, when nothing is, to the floor,
+    but only for a low object that is not mostly standing on another one (no poles under a desk)."""
+    own = L == n
+    has = own.any(axis=1)                                  # (nx, nz) columns with this object
+    if not has.any():
+        return np.zeros_like(own)
+    ny = L.shape[1]
+    idx = np.arange(ny)[None, :, None]
+    bottom = np.where(own, idx, ny).min(axis=1)            # lowest own cell per column
+    other = (L != 0) & ~own & (idx < bottom[:, None, :])
+    top_other = np.where(other, idx, -1).max(axis=1)       # highest other-object cell below it
+    supported = (top_other >= 0) & has
+    stand = low and supported.sum() <= 0.3 * has.sum()
+    start = np.where(supported, top_other + 1, fy if stand else ny)
+    fill = (idx >= start[:, None, :]) & (idx < bottom[:, None, :]) & has[:, None, :]
+    return fill & (L == 0)
+
+
 def solids(objects, vox, floor_y, p):
     """objects: {key: (K, 3) voxel centres}. One closed solid per object, built in one shared grid
     of p.mesh_vox cells where each cell belongs to one object only; where two objects meet, a gap
@@ -344,10 +364,7 @@ def solids(objects, vox, floor_y, p):
     occs = {}
     for n, k in enumerate(keys, 1):
         occ = L == n
-        if objects[k][:, 1].min() - floor_y < p.to_floor:   # stands on the floor: carry it down
-            col = np.cumsum(occ[:, ::-1, :], axis=1)[:, ::-1, :] > 0
-            col[:, :fy, :] = False
-            occ |= col & ((L == 0) | (L == n))
+        occ |= carry_down(L, n, fy, objects[k][:, 1].min() - floor_y < p.to_floor)
         occs[k] = binary_fill_holes(binary_closing(occ, iterations=2)) & ((L == 0) | (L == n))
     # cut the gap: a cell next to another object's cell is left empty
     from scipy.ndimage import binary_dilation
