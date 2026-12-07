@@ -59,6 +59,11 @@ MESSAGES = {
     "no_room_cache": "This room was built without the data the AI needs to place photos in it, so photos can't be placed in this version.",
     "bad_result": "The AI gave an answer the app couldn't check, so it wasn't used.",
     "no_package": "This version has no room yet, so the photo can't be placed in it.",
+    "build_not_available": "Building a room on Modal from the website isn't available yet; rooms are built offline for now.",
+    "no_offline_room": (
+        "Demo mode can't build a room from new photos. It attaches a room built offline, "
+        "and this place has none yet."
+    ),
     "server_restarted": "The server restarted while this job was running. Please try again.",
 }
 
@@ -117,6 +122,24 @@ def create_place_memory_job(memory, version, focal_35mm=None):
     )
 
 
+def create_build_room_job(version):
+    """A queued build_room job for a version whose capture files are uploaded."""
+    files = list(version.capture_files.all())
+    version.status = "building"
+    version.save(update_fields=["status"])
+    return Job.objects.create(
+        kind="build_room",
+        version=version,
+        backend=settings.AI_BACKEND,
+        input={
+            "job": "build_room",
+            "version_id": str(version.pk),
+            "photo_paths": [f.file.name for f in files if f.kind == "photo"],
+            "video_paths": [f.file.name for f in files if f.kind == "video"],
+        },
+    )
+
+
 def backend_input(job):
     """The contract's input: the stored input plus the picture as base64."""
     payload = dict(job.input)
@@ -163,9 +186,11 @@ def run_job(job):
     log.info("job %s start kind=%s backend=%s version=%s", job.pk, job.kind, job.backend, job.version_id)
     clock = time.monotonic()
     try:
-        if job.kind != "place_memory":
+        if job.kind == "build_room":
+            run_build_room(job)
+        elif job.kind != "place_memory":
             raise NotImplementedError(job.kind)
-        if not job.input.get("package_id"):
+        elif not job.input.get("package_id"):
             _finish(job, "failed", error_code="no_package")
         else:
             result = call_backend(job)
@@ -173,11 +198,58 @@ def run_job(job):
     except Exception:  # noqa: BLE001 - the person gets a plain message; the log gets the details
         log.exception("job %s crashed", job.pk)
         _finish(job, "failed", error_code="backend_down")
+        if job.kind == "build_room":
+            job.version.status = "failed"
+            job.version.save(update_fields=["status"])
     log.info(
         "job %s end status=%s backend=%s error=%s seconds=%.2f",
         job.pk, job.status, job.backend, job.error_code or "-", time.monotonic() - clock,
     )
     return job
+
+
+def run_build_room(job):
+    """Build a version's room.
+
+    The real build (stage 1 and the room package builder) runs offline for now,
+    so the modal backend says it isn't available. The demo backend doesn't
+    build anything: it attaches the room this place already has, built offline,
+    and labels the version "replayed, built offline".
+    """
+    version = job.version
+    if job.backend == "modal":
+        _finish(job, "failed", error_code="build_not_available")
+    else:
+        source = (
+            version.place.versions.exclude(pk=version.pk)
+            .exclude(package_dir="")
+            .filter(status="ready")
+            .first()
+        )
+        if source is None:
+            _finish(job, "failed", error_code="no_stored_result", message=MESSAGES["no_offline_room"])
+        else:
+            version.package_dir = source.package_dir
+            version.frame_id = source.frame_id
+            version.status = "ready"
+            version.save(update_fields=["package_dir", "frame_id", "status"])
+            # The same room, so the memories placed in it keep their places.
+            for placement in source.placements.all():
+                Placement.objects.update_or_create(
+                    memory_id=placement.memory_id,
+                    version=version,
+                    defaults={"status": placement.status, "pose": placement.pose, "quality": placement.quality,
+                              "placed_by": placement.placed_by, "job": None},
+                )
+            job.result = {
+                "ok": True, "backend": "demo", "package_path": source.package_dir,
+                "source_version_id": source.pk, "source_label": source.label,
+                "note": "replayed, built offline", "seconds": 0, "log": "",
+            }
+            _finish(job, "done")
+    if job.status == "failed":
+        version.status = "failed"
+        version.save(update_fields=["status"])
 
 
 def call_backend(job):

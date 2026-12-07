@@ -10,13 +10,14 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.http import FileResponse, Http404, HttpResponseBadRequest
+from django.db import transaction
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_http_methods
 
 from places import jobs, stats
-from places.forms import MemoryDetailsForm, MemoryUploadForm, PlaceForm
+from places.forms import MemoryDetailsForm, MemoryUploadForm, PlaceForm, VersionUploadForm
 from places.memories import add_memory_photo
-from places.models import Job, Memory, Place, Version
+from places.models import CaptureFile, Job, Memory, Place, Version
 
 TRY_THESE_ENDINGS = (".jpg", ".jpeg", ".png", ".webp")
 
@@ -83,7 +84,41 @@ def place_delete(request, pk):
 @login_required
 def version_detail(request, pk):
     version = get_object_or_404(Version.objects.owned_by(request.user).select_related("place"), pk=pk)
-    return render(request, "places/version_detail.html", {"version": version, "place": version.place})
+    build = version.jobs.filter(kind="build_room", status="done").first()
+    replayed_from = (build.result or {}).get("source_label") if build else None
+    return render(request, "places/version_detail.html", {
+        "version": version, "place": version.place, "replayed_from": replayed_from,
+    })
+
+
+@login_required
+@require_http_methods(["GET", "POST"])
+def version_add(request, pk):
+    """Photos and/or a video of the room now → a new version and its build job."""
+    place = get_object_or_404(Place.objects.owned_by(request.user), pk=pk)
+    form = VersionUploadForm(request.POST or None, request.FILES or None)
+    if request.method == "POST" and form.is_valid():
+        try:
+            jobs.check_job_limit(request.user)
+        except jobs.JobLimitReached as limit:
+            return render(request, "places/version_form.html",
+                          {"place": place, "form": form, "limit_message": str(limit)}, status=429)
+        photos, video = form.cleaned_data["photos"], form.cleaned_data["video"]
+        with transaction.atomic():
+            version = Version.objects.create(
+                place=place,
+                label=form.cleaned_data["label"],
+                captured_at=form.cleaned_data["captured_at"],
+                source="mixed" if photos and video else ("video" if video else "photos"),
+            )
+            for photo in photos:
+                CaptureFile.objects.create(version=version, file=photo, kind="photo")
+            if video:
+                CaptureFile.objects.create(version=version, file=video, kind="video")
+            job = jobs.create_build_room_job(version)
+        jobs.start_job(job)
+        return redirect("job_detail", pk=job.pk)
+    return render(request, "places/version_form.html", {"place": place, "form": form})
 
 
 @login_required

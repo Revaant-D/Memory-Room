@@ -13,7 +13,22 @@
     <img class="photo-large" src="{% url 'memory_image' job.memory.pk %}" alt="">
   {% endif %}
 
-  {% if waiting %}
+  {% if job.kind == "build_room" %}
+    {% if waiting %}
+      <h1>Building the room…</h1>
+      <p class="status" role="status">{{ version.label }}</p>
+    {% elif job.status == "done" %}
+      <h1>Room ready</h1>
+      {% if job.result.note %}
+        <p class="notice">This room is {{ job.result.note }}: demo mode attached the room built from {{ job.result.source_label }}. It wasn't built from the photos you uploaded.</p>
+      {% endif %}
+      <p class="actions"><a class="act" href="{{ version.get_absolute_url }}">Open {{ version.label }}</a></p>
+    {% else %}
+      <h1>The room wasn't built</h1>
+      <p>{{ job.message }}</p>
+      <p class="actions"><a class="act" href="{{ place.get_absolute_url }}">Back to {{ place.name }}</a></p>
+    {% endif %}
+  {% elif waiting %}
     <h1>Finding where you took it…</h1>
     <p class="status" role="status">The AI is matching this photo against {{ version.label }}.</p>
   {% elif placement and placement.status != "unplaced" %}

@@ -27,6 +27,7 @@
     {% else %}
       <p class="meta">No versions yet.</p>
     {% endif %}
+    <p class="actions"><a class="quiet" href="{% url 'version_add' place.pk %}">Add a version (new photos or a video)</a></p>
 
     <h2>Memories</h2>
     {% if memories %}
