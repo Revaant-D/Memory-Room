@@ -8,6 +8,7 @@ import { clipSample, clipTimeline } from "./clip-math.js";
 import { roomAnnotations } from "./room-annotations.js";
 import { versionView } from "./version-view.js";
 import { button, describe } from "./viewer-dom.js";
+import { validateRoomPackage } from "./room-package.js";
 
 const walkKeys = new Map([
     ["w", [0, -1]], ["a", [-1, 0]], ["s", [0, 1]], ["d", [1, 0]],
@@ -105,8 +106,7 @@ function viewMapping(from, to) {
 async function loadPackage(urls, signal) {
     const response = await fetch(urls.roomJsonUrl, { signal });
     if (!response.ok) throw new Error("Room manifest returned HTTP " + response.status);
-    const room = await response.json();
-    if (room.contract !== "room-package/1") throw new Error("Unsupported room package");
+    const room = validateRoomPackage(await response.json(), urls.packageBaseUrl);
     const loader = new GLTFLoader();
     const paths = [room.shell.file, room.things_file].filter(Boolean);
     const results = await Promise.allSettled(paths.map(path =>
@@ -120,8 +120,13 @@ async function loadPackage(urls, signal) {
         disposeModel(model);
         throw failure?.reason ?? signal.reason;
     }
-    return { room, model, surfaces: surfaceMeshes(model.children[0], room.surfaces), urls,
-        target: new THREE.Vector3(...room.start_view.target) };
+    try {
+        return { room, model, surfaces: surfaceMeshes(model.children[0], room.surfaces), urls,
+            target: new THREE.Vector3(...room.start_view.target) };
+    } catch (error) {
+        disposeModel(model);
+        throw error;
+    }
 }
 
 export function mountRoomViewer(element, {
@@ -725,6 +730,7 @@ export function mountRoomViewer(element, {
             pkg.annotations = roomAnnotations(root, pkg);
             comparison = { pkg, scene: otherScene, mapping };
             root.dataset.comparing = "true";
+            memories.closeList();
             memories.hideMarkers(true);
             versions.setComparing(true);
             lens();

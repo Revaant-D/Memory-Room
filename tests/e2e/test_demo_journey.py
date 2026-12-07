@@ -15,6 +15,7 @@ from django.core.management import call_command
 from django.test import override_settings
 from django.urls import reverse
 from playwright.sync_api import expect, sync_playwright
+from sample_journey import CHROME_ARGS, PAGE_OPTIONS, browser_errors, open_sample, sample_journey
 
 
 PACKAGE_ID = "builder-room-2026-11-29"
@@ -24,12 +25,9 @@ OTHER_ROOM_PHOTO = "other-room-cc0-lehavre.jpg"
 SCREENSHOTS = Path.home() / "MemoryRoom" / "sprint" / "e2e"
 
 
-class DemoJourney(StaticLiveServerTestCase):
+class BrowserJourney(StaticLiveServerTestCase):
     @classmethod
     def setUpClass(cls):
-        package = Path(settings.ROOM_PACKAGES_SOURCE).expanduser() / PACKAGE_ID
-        if not (package / "room.json").is_file():
-            raise SkipTest("My room package is missing. Set ROOM_PACKAGES_SOURCE to the real packages folder.")
         media = cls.enterClassContext(TemporaryDirectory(prefix="memory-room-browser-"))
         cls.enterClassContext(override_settings(MEDIA_ROOT=media, AI_BACKEND="demo",
                                                 AI_JOBS_INLINE=True, DEMO_LOGIN=True))
@@ -45,17 +43,72 @@ class DemoJourney(StaticLiveServerTestCase):
         browser = playwright.chromium.launch(
             channel="chrome",
             headless=True,
-            args=["--enable-unsafe-swiftshader", "--use-angle=swiftshader"],
+            args=CHROME_ARGS,
         )
         self.addCleanup(browser.close)
-        self.page = browser.new_page(base_url=self.live_server_url, viewport={"width": 1280, "height": 900},
-                                     reduced_motion="reduce")
+        self.page = browser.new_page(base_url=self.live_server_url, **PAGE_OPTIONS)
         self.page.set_default_timeout(10_000)
-        self.page.on("pageerror", lambda error: self.page_errors.append(str(error)))
+        self.page_errors = browser_errors(self.page)
 
     def tearDown(self):
         self.assertFalse(self.page_errors, "\n".join(self.page_errors))
         super().tearDown()
+
+
+class SampleJourney(BrowserJourney):
+    def test_sample_room_photo_and_viewer_comparison(self):
+        self.start_browser()
+        sample_journey(self.page)
+
+    def test_viewer_handles_bad_package_and_photo_metadata(self):
+        self.start_browser()
+        page = self.page
+        changes = {}
+        shell_requests = []
+        page.on("request", lambda request: shell_requests.append(request.url)
+                if request.url.endswith("/shell.glb") else None)
+
+        def change_manifest(route):
+            response = route.fetch()
+            room = response.json()
+            if room["package_id"] == "sample-room-2026-11-20":
+                placed = [item for item in room["memories"] if item["placement"]["status"] == "placed"]
+                photo, invalid = placed[:2]
+                photo["placement"]["aspect"] *= 2
+                invalid["placement"]["world_from_cam_gl"] = None
+                changes.update(photo=photo["id"], invalid=invalid["id"])
+            else:
+                del room["things"]
+            route.fulfill(response=response, json=room)
+
+        page.route(re.compile(r"/api/versions/\d+/room\.json$"), change_manifest)
+        viewer = open_sample(page)
+        viewer.get_by_role("button", name="Memories", exact=True).click()
+        memories = viewer.get_by_role("complementary", name="Memories", exact=True)
+        expect(memories.locator(f'[data-memory-id="{changes["invalid"]}"]')).to_have_count(0)
+        memories.locator(f'[data-memory-id="{changes["photo"]}"]').click()
+        expect(viewer.get_by_text("Approximate placement · The photo proportions", exact=False)).to_be_visible()
+        expect(viewer.locator(".rv-memory-photo")).to_have_css("object-fit", "contain")
+        page.keyboard.press("Escape")
+        viewer.get_by_role("button", name="Switch version", exact=True).click()
+        expect(viewer.get_by_text("Room manifest is missing or has invalid things", exact=False)).to_be_visible()
+        expect(viewer.get_by_role("combobox").get_by_role("option", name=re.compile("1 Dec 2026"))).to_have_count(1)
+        self.assertEqual(len(shell_requests), 1)
+        page.evaluate("console.error('browser error capture regression check')")
+        expected = ("Skipping memory with invalid pose", "Memory photo proportions differ",
+                    "browser error capture regression check")
+        for message in expected:
+            self.assertTrue(any(message in error for error in self.page_errors), self.page_errors)
+        self.page_errors[:] = [error for error in self.page_errors if not any(message in error for message in expected)]
+
+
+class DemoJourney(BrowserJourney):
+    @classmethod
+    def setUpClass(cls):
+        package = Path(settings.ROOM_PACKAGES_SOURCE).expanduser() / PACKAGE_ID
+        if not (package / "room.json").is_file():
+            raise SkipTest("My room package is missing. Set ROOM_PACKAGES_SOURCE to the real packages folder.")
+        super().setUpClass()
 
     def screenshot(self, name):
         SCREENSHOTS.mkdir(parents=True, exist_ok=True)

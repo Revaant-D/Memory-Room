@@ -2,6 +2,8 @@
 import { fovTangent, projectCameraPoint } from "./roommath.js";
 import { button, describe } from "./viewer-dom.js";
 
+const approximatePhoto = "Approximate placement · The photo proportions differ from the estimated camera view.";
+
 export function canStepInto(memory) {
     return memory.kind !== "video" && Boolean(memory.image)
         && ["placed", "pinned"].includes(memory.placement?.status);
@@ -246,7 +248,7 @@ export function memoryView(root, toolbar, listen, { open, close, toggleClip }) {
         if (focus) back.focus({ preventScroll: true });
         const url = new URL(item.image, base).href;
         photo.alt = title.textContent;
-        const decoded = await setPictureSource(photo, url);
+        const decoded = await setPictureSource(photo, url, item);
         if (!decoded) {
             if (!clipActive && memory === item && sourceUrl(photo) === url) {
                 status.textContent = "This memory photo could not be loaded.";
@@ -254,6 +256,7 @@ export function memoryView(root, toolbar, listen, { open, close, toggleClip }) {
             return false;
         }
         if (!clipActive && memory === item && sourceUrl(photo) === url) {
+            if (imageSources.get(photo).approximate) status.textContent = approximatePhoto;
             loaded = true;
             updateOpacity();
             return true;
@@ -274,17 +277,17 @@ export function memoryView(root, toolbar, listen, { open, close, toggleClip }) {
         if (source.objectUrl) URL.revokeObjectURL(source.objectUrl);
     }
 
-    function setPictureSource(image, url) {
+    function setPictureSource(image, url, item) {
         const existing = imageSources.get(image);
         if (existing?.url === url) return existing.decoded;
         clearPicture(image);
         const source = { url };
         imageSources.set(image, source);
-        source.decoded = decodePicture(image, source);
+        source.decoded = decodePicture(image, source, item);
         return source.decoded;
     }
 
-    async function decodePicture(image, source) {
+    async function decodePicture(image, source, item) {
         try {
             let url = source.url;
             if (new URL(url).origin === location.origin) {
@@ -298,7 +301,11 @@ export function memoryView(root, toolbar, listen, { open, close, toggleClip }) {
             }
             image.src = url;
             await image.decode();
-            return imageSources.get(image) === source;
+            if (imageSources.get(image) !== source) return false;
+            const aspect = image.naturalWidth / image.naturalHeight;
+            source.approximate = Math.abs(aspect / item.placement.aspect - 1) > 0.01;
+            if (source.approximate) console.warn("Memory photo proportions differ:", item.id);
+            return true;
         } catch {
             return false;
         }
@@ -364,9 +371,11 @@ export function memoryView(root, toolbar, listen, { open, close, toggleClip }) {
             const lower = sourceUrl(crossfade) === aUrl || (sourceUrl(photo) === bUrl && aUrl !== bUrl)
                 ? crossfade : photo;
             const upper = lower === photo ? crossfade : photo;
-            setPictureSource(lower, aUrl);
-            if (aUrl !== bUrl) setPictureSource(upper, bUrl);
+            setPictureSource(lower, aUrl, a.item);
+            if (aUrl !== bUrl) setPictureSource(upper, bUrl, b.item);
             else clearPicture(upper);
+            status.textContent = imageSources.get(lower)?.approximate || (mix > 0 && imageSources.get(upper)?.approximate)
+                ? approximatePhoto : "Room edges are approximate.";
             positionPicture(lower, aLayout);
             positionPicture(upper, bLayout);
             lower.style.zIndex = "0";
@@ -422,5 +431,6 @@ export function memoryView(root, toolbar, listen, { open, close, toggleClip }) {
     }
 
     return { setPackage, begin, show, hide, sizePhoto, draw, positionList, video, showClip, setClipPlaying, clearVideo,
+        closeList: () => setList(false),
         hideMarkers: hidden => { markers.hidden = hidden; } };
 }
