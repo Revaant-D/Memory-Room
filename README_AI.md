@@ -19,6 +19,7 @@ Two jobs, both on [Modal](https://modal.com) (serverless GPU/CPU), both outside 
 | **ALIKED** keypoints | BSD-3-Clause | Stage 1 and placement: finding distinctive points in each photo at full resolution |
 | **LightGlue** (commit `5a650c4`) | Apache-2.0 (code and weights) | Stage 1 and placement: matching ALIKED points between photos, and between a memory photo and the room's stored points |
 | **pycolmap** (COLMAP) | BSD-3-Clause | Stage 1: the bundle adjustment that refines all cameras and points together; placement: the lens-free PnP solve |
+| **Frame sampling for video memories** (not a model: OpenCV `opencv-python-headless` 5.1.0.95, with FFmpeg inside) | Apache-2.0 (OpenCV); LGPL-2.1 (the bundled FFmpeg, used as a library, unchanged) | The web app: about one frame a second from a memory video (the sharpest frame of each second by the variance of the Laplacian; blurred seconds skipped; at most 10), each placed by `place_memory` like a photo (`places/videos.py`) |
 | **PnP placement** (RANSAC, lens left free, then checks) | our code (MIT), on pycolmap | Placement: from 2D–3D matches to the camera pose and lens, then the gates that accept, pin or refuse |
 
 ## The model-choice table
