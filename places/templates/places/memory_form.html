@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+
+{% block title %}Edit {{ memory }} · Memory Room{% endblock %}
+
+{% block content %}
+  <p class="crumbs"><a href="{{ place.get_absolute_url }}">{{ place.name }}</a></p>
+  <h1>Edit details</h1>
+  <form method="post">
+    {% csrf_token %}
+    {% include "includes/form_fields.html" %}
+    <p class="actions">
+      <button class="act" type="submit">Save</button>
+      <a class="quiet" href="{{ place.get_absolute_url }}">Cancel</a>
+    </p>
+  </form>
+{% endblock %}

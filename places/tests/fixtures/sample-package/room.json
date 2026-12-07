@@ -1,0 +1,121 @@
+{
+  "contract": "room-package/1",
+  "package_id": "fixture-sample",
+  "room": {
+    "id": "sample",
+    "name": "Sample room"
+  },
+  "version": {
+    "id": "v1",
+    "label": "Fixture sample \u00b7 2 photos",
+    "captured_at": "2026-11-01",
+    "source": "photos",
+    "built_at": "2026-12-06T22:00:00-06:00",
+    "pipeline": "test-fixture"
+  },
+  "frame": {
+    "id": "f-sample",
+    "aligned_to": null,
+    "transform_to_reference": null
+  },
+  "units": "approx_m",
+  "bounds": {
+    "min": [
+      -1,
+      0,
+      -1
+    ],
+    "max": [
+      1,
+      2.5,
+      1
+    ]
+  },
+  "floor_y": 0.0,
+  "ceiling_y": 2.5,
+  "start_view": {
+    "position": [
+      0,
+      3,
+      3
+    ],
+    "target": [
+      0,
+      1,
+      0
+    ]
+  },
+  "eye_height": 1.55,
+  "shell": {
+    "file": "shell.glb",
+    "level": "grey",
+    "note": "Test fixture, not a real room."
+  },
+  "things_file": null,
+  "surfaces": [],
+  "things": [],
+  "cameras": [],
+  "memories": [
+    {
+      "id": "m1",
+      "kind": "photo",
+      "image": "memories/m1.jpg",
+      "thumb": "thumbs/m1.jpg",
+      "taken_at": "2026-11-01T10:00:00-06:00",
+      "title": "Placed fixture photo",
+      "clip": null,
+      "placement": {
+        "status": "placed",
+        "world_from_cam_gl": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          1.5,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          1
+        ],
+        "vfov_deg": 60.0,
+        "aspect": 0.75,
+        "quality": {
+          "method": "fixture",
+          "inliers": 300,
+          "reproj_px": 1.0,
+          "agreement_cm": null,
+          "agreement_deg": null
+        },
+        "placed_by": "ai"
+      }
+    },
+    {
+      "id": "m2",
+      "kind": "photo",
+      "image": "memories/m2.jpg",
+      "thumb": "thumbs/m2.jpg",
+      "taken_at": null,
+      "title": "Unplaced fixture photo",
+      "clip": null,
+      "placement": {
+        "status": "unplaced",
+        "world_from_cam_gl": null,
+        "vfov_deg": null,
+        "aspect": null,
+        "quality": null,
+        "placed_by": "ai"
+      }
+    }
+  ],
+  "capture_requests": [],
+  "notes": [
+    "Made-up test fixture."
+  ]
+}

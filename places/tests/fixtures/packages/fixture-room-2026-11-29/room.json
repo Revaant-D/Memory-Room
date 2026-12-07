@@ -1,0 +1,104 @@
+{
+  "contract": "room-package/1",
+  "package_id": "fixture-room-2026-11-29",
+  "room": {
+    "id": "fixture-room",
+    "name": "My room"
+  },
+  "version": {
+    "id": "2026-11-29-photos",
+    "label": "29 Nov 2026 \u00b7 fixture",
+    "captured_at": "2026-11-29",
+    "source": "photos",
+    "built_at": "2026-12-06T22:00:00-06:00",
+    "pipeline": "test-fixture"
+  },
+  "frame": {
+    "id": "f-real",
+    "aligned_to": null,
+    "transform_to_reference": null
+  },
+  "units": "approx_m",
+  "bounds": {
+    "min": [
+      -1,
+      0,
+      -1
+    ],
+    "max": [
+      1,
+      2.5,
+      1
+    ]
+  },
+  "floor_y": 0.0,
+  "ceiling_y": 2.5,
+  "start_view": {
+    "position": [
+      0,
+      3,
+      3
+    ],
+    "target": [
+      0,
+      1,
+      0
+    ]
+  },
+  "eye_height": 1.55,
+  "shell": {
+    "file": "shell.glb",
+    "level": "grey",
+    "note": "Test fixture, not a real room."
+  },
+  "things_file": null,
+  "surfaces": [],
+  "things": [],
+  "cameras": [],
+  "memories": [
+    {
+      "id": "r1",
+      "kind": "photo",
+      "image": "memories/r1.jpg",
+      "thumb": "thumbs/r1.jpg",
+      "taken_at": "2026-11-30T01:00:00-06:00",
+      "title": "Fixture real-room photo",
+      "clip": null,
+      "placement": {
+        "status": "pinned",
+        "world_from_cam_gl": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          1.5,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          1
+        ],
+        "vfov_deg": 70.0,
+        "aspect": 1.33,
+        "quality": {
+          "method": "fixture",
+          "inliers": 40,
+          "reproj_px": 3.0,
+          "agreement_cm": 12,
+          "agreement_deg": 4
+        },
+        "placed_by": "ai"
+      }
+    }
+  ],
+  "capture_requests": [],
+  "notes": [
+    "Made-up test fixture."
+  ]
+}

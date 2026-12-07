@@ -155,11 +155,13 @@ The picture travels as bytes (`image_b64`), because a Modal container can't read
 - **output:**
   ```
   { "ok": true, "backend": "modal" | "demo", "placement": {...the placement object above...},
+    "picture_b64": "<the undistorted, cropped JPEG, base64>" | null,
     "seconds": 12.3, "log": "..." }
   ```
+  **The picture (7 Dec):** the job undistorts and crops the picture it placed, with the lens it solved (`roompack.memory.undistort_crop(picture, f_px, k1, max_side=2048)`), and returns it as `picture_b64`. The placement's `vfov_deg` and `aspect` describe **that** picture. The app stores `picture_b64` as the memory's image (and its thumbnail), keeping the upload as the original. When `picture_b64` is null (an unplaced result), the app shows the upload as it is.
 - **on failure:**
   ```
-  { "ok": false, "backend": "...", "error_code": "not_this_room" | "too_few_matches" | "bad_image" | "backend_down" | "no_stored_result",
+  { "ok": false, "backend": "...", "error_code": "not_this_room" | "too_few_matches" | "bad_image" | "backend_down" | "no_stored_result" | "no_room_cache",
     "message": "<plain words for the person>" }
   ```
 
@@ -179,4 +181,5 @@ The picture travels as bytes (`image_b64`), because a Modal container can't read
   - added `surfaces[].shape`, undistorted memory pictures, the definition of `placement.quality`, and the rule that demo results come only from real job runs;
   - 7 Dec: the step-in field-of-view formula (scale the tangent), the new `grey` label, `focal_35mm` in the job input;
   - added the error code `no_stored_result`, the definition of `image_sha256` (the bytes as uploaded), and the Modal app and function names.
+- **7 Dec, A4 (for lane P's job):** `picture_b64` in `place_memory`'s output (the undistorted, cropped picture the placement describes); the error code `no_room_cache` (a package with no stored room features, such as the sample); the real package's id is `builder-room-2026-11-29`, and `roompack.frame.resolve_to_package(c2w, package_id)` turns a re-solve pose into a package pose.
 - **7 Dec, A1 (clarifications, no field changes):** the second sample package `demo/sample-package-2/`; stand-in boxes are drawn by the viewer from `things[].box`, not put in `shell.glb`; `placement.quality` may carry a `note`; `ai/roompack/check.py` is the reference check (`python -m roompack.check <folder>`, from `ai/`).
