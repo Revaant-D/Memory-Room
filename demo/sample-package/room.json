@@ -1,0 +1,638 @@
+{
+  "contract": "room-package/1",
+  "package_id": "sample-room-2026-11-20",
+  "room": {
+    "id": "sample-room",
+    "name": "Sample room (made-up test data)"
+  },
+  "version": {
+    "id": "2026-11-20-photos",
+    "label": "20 Nov 2026 \u00b7 made-up",
+    "captured_at": "2026-11-20",
+    "source": "photos",
+    "built_at": "2026-12-07T08:00:00-06:00",
+    "pipeline": "sample-generator"
+  },
+  "frame": {
+    "id": "sample-frame",
+    "aligned_to": null,
+    "transform_to_reference": null
+  },
+  "units": "approx_m",
+  "bounds": {
+    "min": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "max": [
+      4.2,
+      2.4,
+      4.0
+    ]
+  },
+  "floor_y": 0.0,
+  "ceiling_y": 2.4,
+  "start_view": {
+    "position": [
+      2.1,
+      5.2,
+      7.2
+    ],
+    "target": [
+      2.1,
+      0.8,
+      2.0
+    ]
+  },
+  "eye_height": 1.55,
+  "shell": {
+    "file": "shell.glb",
+    "level": "grey",
+    "note": "Made-up L-shaped room. The step between the two arms is guessed."
+  },
+  "things_file": null,
+  "surfaces": [
+    {
+      "id": "floor",
+      "kind": "floor",
+      "polygon": [
+        [
+          0.0,
+          0.0,
+          4.0
+        ],
+        [
+          2.4,
+          0.0,
+          4.0
+        ],
+        [
+          2.4,
+          0.0,
+          2.6
+        ],
+        [
+          4.2,
+          0.0,
+          2.6
+        ],
+        [
+          4.2,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0
+        ]
+      ],
+      "mesh_name": "floor",
+      "status": "seen",
+      "shape": "measured",
+      "coverage": 0.8
+    },
+    {
+      "id": "ceiling",
+      "kind": "ceiling",
+      "polygon": [
+        [
+          0.0,
+          2.4,
+          0.0
+        ],
+        [
+          4.2,
+          2.4,
+          0.0
+        ],
+        [
+          4.2,
+          2.4,
+          2.6
+        ],
+        [
+          2.4,
+          2.4,
+          2.6
+        ],
+        [
+          2.4,
+          2.4,
+          4.0
+        ],
+        [
+          0.0,
+          2.4,
+          4.0
+        ]
+      ],
+      "mesh_name": "ceiling",
+      "status": "seen",
+      "shape": "measured",
+      "coverage": 0.5
+    },
+    {
+      "id": "wall-1",
+      "kind": "wall",
+      "polygon": [
+        [
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          4.2,
+          0.0,
+          0.0
+        ],
+        [
+          4.2,
+          2.4,
+          0.0
+        ],
+        [
+          0.0,
+          2.4,
+          0.0
+        ]
+      ],
+      "mesh_name": "wall-1",
+      "status": "seen",
+      "shape": "measured",
+      "coverage": 0.91
+    },
+    {
+      "id": "wall-2",
+      "kind": "wall",
+      "polygon": [
+        [
+          4.2,
+          0.0,
+          0.0
+        ],
+        [
+          4.2,
+          0.0,
+          2.6
+        ],
+        [
+          4.2,
+          2.4,
+          2.6
+        ],
+        [
+          4.2,
+          2.4,
+          0.0
+        ]
+      ],
+      "mesh_name": "wall-2",
+      "status": "seen",
+      "shape": "measured",
+      "coverage": 0.74
+    },
+    {
+      "id": "wall-3",
+      "kind": "wall",
+      "polygon": [
+        [
+          4.2,
+          0.0,
+          2.6
+        ],
+        [
+          2.4,
+          0.0,
+          2.6
+        ],
+        [
+          2.4,
+          2.4,
+          2.6
+        ],
+        [
+          4.2,
+          2.4,
+          2.6
+        ]
+      ],
+      "mesh_name": "wall-3",
+      "status": "guessed",
+      "shape": "inferred",
+      "coverage": 0.0
+    },
+    {
+      "id": "wall-4",
+      "kind": "wall",
+      "polygon": [
+        [
+          2.4,
+          0.0,
+          2.6
+        ],
+        [
+          2.4,
+          0.0,
+          4.0
+        ],
+        [
+          2.4,
+          2.4,
+          4.0
+        ],
+        [
+          2.4,
+          2.4,
+          2.6
+        ]
+      ],
+      "mesh_name": "wall-4",
+      "status": "partly_seen",
+      "shape": "measured",
+      "coverage": 0.38
+    },
+    {
+      "id": "wall-5",
+      "kind": "wall",
+      "polygon": [
+        [
+          2.4,
+          0.0,
+          4.0
+        ],
+        [
+          0.0,
+          0.0,
+          4.0
+        ],
+        [
+          0.0,
+          2.4,
+          4.0
+        ],
+        [
+          2.4,
+          2.4,
+          4.0
+        ]
+      ],
+      "mesh_name": "wall-5",
+      "status": "seen",
+      "shape": "measured",
+      "coverage": 0.66
+    },
+    {
+      "id": "wall-6",
+      "kind": "wall",
+      "polygon": [
+        [
+          0.0,
+          0.0,
+          4.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          2.4,
+          0.0
+        ],
+        [
+          0.0,
+          2.4,
+          4.0
+        ]
+      ],
+      "mesh_name": "wall-6",
+      "status": "seen",
+      "shape": "measured",
+      "coverage": 0.88
+    }
+  ],
+  "things": [
+    {
+      "id": "bed",
+      "label": "bed",
+      "kind": "box",
+      "status": "stand_in",
+      "box": {
+        "center": [
+          1.0,
+          0.25,
+          3.0
+        ],
+        "size": [
+          1.4,
+          0.5,
+          2.0
+        ],
+        "yaw_deg": 0.0
+      },
+      "file": null,
+      "needs_closeup": true
+    }
+  ],
+  "cameras": [
+    {
+      "id": "cap-001",
+      "role": "capture",
+      "world_from_cam_gl": [
+        -0.529999,
+        0.147528,
+        -0.835067,
+        0.6,
+        0.0,
+        0.984751,
+        0.173972,
+        1.5,
+        0.847998,
+        0.092205,
+        -0.521917,
+        0.5,
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "vfov_deg": 71.5,
+      "aspect": 0.75
+    },
+    {
+      "id": "cap-002",
+      "role": "capture",
+      "world_from_cam_gl": [
+        -0.680451,
+        -0.09508,
+        0.726599,
+        3.6,
+        0.0,
+        0.991547,
+        0.12975,
+        1.5,
+        -0.732793,
+        0.088288,
+        -0.674699,
+        0.6,
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "vfov_deg": 71.5,
+      "aspect": 0.75
+    }
+  ],
+  "memories": [
+    {
+      "id": "photo-placed",
+      "kind": "photo",
+      "image": "memories/photo-placed.jpg",
+      "thumb": "thumbs/photo-placed.jpg",
+      "taken_at": "2026-11-20T18:05:00-06:00",
+      "title": "A placed photo",
+      "clip": null,
+      "placement": {
+        "status": "placed",
+        "world_from_cam_gl": [
+          -0.721387,
+          -0.098893,
+          0.685435,
+          3.4,
+          0.0,
+          0.989752,
+          0.142799,
+          1.5,
+          -0.692532,
+          0.103013,
+          -0.713994,
+          0.5,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "vfov_deg": 71.5,
+        "aspect": 0.75,
+        "quality": {
+          "method": "made-up",
+          "inliers": 412,
+          "reproj_px": 1.1,
+          "agreement_cm": 0.8,
+          "agreement_deg": 0.3
+        },
+        "placed_by": "ai"
+      }
+    },
+    {
+      "id": "photo-pinned",
+      "kind": "photo",
+      "image": "memories/photo-pinned.jpg",
+      "thumb": "thumbs/photo-pinned.jpg",
+      "taken_at": "2026-11-20T18:09:00-06:00",
+      "title": "A pinned photo",
+      "clip": null,
+      "placement": {
+        "status": "pinned",
+        "world_from_cam_gl": [
+          -0.336336,
+          0.094543,
+          -0.936984,
+          1.0,
+          0.0,
+          0.994948,
+          0.100391,
+          1.4,
+          0.941742,
+          0.033765,
+          -0.334637,
+          0.6,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "vfov_deg": 71.5,
+        "aspect": 0.75,
+        "quality": {
+          "method": "made-up",
+          "inliers": 150,
+          "reproj_px": 2.9,
+          "agreement_cm": 12.0,
+          "agreement_deg": 4.0
+        },
+        "placed_by": "ai"
+      }
+    },
+    {
+      "id": "photo-unplaced",
+      "kind": "photo",
+      "image": "memories/photo-unplaced.jpg",
+      "thumb": "thumbs/photo-unplaced.jpg",
+      "taken_at": "2026-11-20T18:12:00-06:00",
+      "title": "A photo the AI could not place",
+      "clip": null,
+      "placement": {
+        "status": "unplaced",
+        "world_from_cam_gl": null,
+        "vfov_deg": null,
+        "aspect": null,
+        "quality": {
+          "method": "made-up",
+          "inliers": 41,
+          "reproj_px": null,
+          "agreement_cm": null,
+          "agreement_deg": null
+        },
+        "placed_by": "ai"
+      }
+    },
+    {
+      "id": "clip-frame-0",
+      "kind": "video_frame",
+      "image": "memories/clip-frame-0.jpg",
+      "thumb": "thumbs/clip-frame-0.jpg",
+      "taken_at": "2026-11-20T18:20:00-06:00",
+      "title": "Video frame 1 of 3",
+      "clip": {
+        "id": "sample-clip",
+        "index": 0,
+        "t": 0.0
+      },
+      "placement": {
+        "status": "placed",
+        "world_from_cam_gl": [
+          0.718988,
+          0.074525,
+          -0.691015,
+          0.5,
+          -0.0,
+          0.994235,
+          0.107226,
+          1.45,
+          0.695022,
+          -0.077095,
+          0.714843,
+          3.6,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "vfov_deg": 59.5,
+        "aspect": 0.5625,
+        "quality": {
+          "method": "made-up",
+          "inliers": 300,
+          "reproj_px": 1.4,
+          "agreement_cm": 1.0,
+          "agreement_deg": 0.4
+        },
+        "placed_by": "ai"
+      }
+    },
+    {
+      "id": "clip-frame-1",
+      "kind": "video_frame",
+      "image": "memories/clip-frame-1.jpg",
+      "thumb": "thumbs/clip-frame-1.jpg",
+      "taken_at": "2026-11-20T18:21:00-06:00",
+      "title": "Video frame 2 of 3",
+      "clip": {
+        "id": "sample-clip",
+        "index": 1,
+        "t": 0.5
+      },
+      "placement": {
+        "status": "placed",
+        "world_from_cam_gl": [
+          0.653233,
+          0.100277,
+          -0.750487,
+          0.85,
+          -0.0,
+          0.991191,
+          0.132439,
+          1.45,
+          0.757157,
+          -0.086513,
+          0.647479,
+          3.1,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "vfov_deg": 59.5,
+        "aspect": 0.5625,
+        "quality": {
+          "method": "made-up",
+          "inliers": 240,
+          "reproj_px": 1.4,
+          "agreement_cm": 2.0,
+          "agreement_deg": 0.4
+        },
+        "placed_by": "ai"
+      }
+    },
+    {
+      "id": "clip-frame-2",
+      "kind": "video_frame",
+      "image": "memories/clip-frame-2.jpg",
+      "thumb": "thumbs/clip-frame-2.jpg",
+      "taken_at": "2026-11-20T18:22:00-06:00",
+      "title": "Video frame 3 of 3",
+      "clip": {
+        "id": "sample-clip",
+        "index": 2,
+        "t": 1.0
+      },
+      "placement": {
+        "status": "pinned",
+        "world_from_cam_gl": [
+          0.536875,
+          0.143468,
+          -0.831373,
+          1.2,
+          -0.0,
+          0.985435,
+          0.170054,
+          1.45,
+          0.843661,
+          -0.091298,
+          0.529056,
+          2.6,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "vfov_deg": 59.5,
+        "aspect": 0.5625,
+        "quality": {
+          "method": "made-up",
+          "inliers": 180,
+          "reproj_px": 1.4,
+          "agreement_cm": 3.0,
+          "agreement_deg": 0.4
+        },
+        "placed_by": "ai"
+      }
+    }
+  ],
+  "capture_requests": [
+    {
+      "id": "req-bed",
+      "target": "thing:bed",
+      "reason": "Made-up request: a close-up of the bed from 1 m.",
+      "status": "open"
+    }
+  ],
+  "notes": [
+    "Made-up sample package: not a real room. For testing the app and the viewer."
+  ]
+}

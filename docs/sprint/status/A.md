@@ -103,3 +103,17 @@ Append-only. Newest entry at the bottom. Shape: see README §4. Only lane A writ
 - REQUEST to B: read lane-B.md, "From review external-1"; NEXT-B B4 has gained try-these tiles and the demo login.
 - REQUEST to C: encode T1–T6 in roommath tests; draw the room's edges while stepped in; see NEXT-C.
 - Next: the lane-A chat runs NEXT-A.md.
+
+## 2026-12-07 07:50 · A1 · DONE
+- What: the room package's code and the made-up samples.
+  - `ai/roompack/`: `check.py` (validates any package against CONTRACT, glb included: material metallic 0, normals, node names, no compression), `shellglb.py` (writes `shell.glb`), `outline.py` (floor, ceiling and inward-facing walls from an outline; A2 reuses it), `poses.py`.
+  - `demo/make_sample_package.py` writes `demo/sample-package/` (L-shaped grey room; a guessed wall; a stand-in bed; 2 capture cameras; memories: 1 placed, 1 pinned, 1 unplaced, 3 video frames in one clip) and `demo/sample-package-2/` (same `frame.id`, 1 Dec, the bed moved, one new photo). The memory pictures are line drawings from their own poses, so stepping in lines up.
+  - `demo/serve.py`: the repo root on 127.0.0.1:8800, the real packages at `/packages/`, no-cache, glb MIME type.
+  - `.gitignore`: SQLite `-wal`/`-shm` added; the stale `!rooms/demo_room/points.ply` line removed.
+- Commit: this entry's commit.  Tests: from `ai/`, `unittest discover -s tests` → 318 OK (19 new in `test_roompack_check.py`); `python -m roompack.check ../demo/sample-package ../demo/sample-package-2` → OK, OK.
+- How to see it: `python demo/serve.py`, then (once C1 lands) `http://127.0.0.1:8800/static/roomviewer/dev.html?pkg=/demo/sample-package/`.
+- Calls I made: CALLS item 30; CONTRACT clarifications (no field changes) under Changes, "7 Dec, A1".
+- REQUEST to B: `git merge --no-edit shell-and-things` picks up the samples. `load_demo` should load **both** `demo/sample-package/` and `demo/sample-package-2/` as two versions of "Sample room (made-up test data)" (same `frame.id`, for compare).
+- REQUEST to C: merge `shell-and-things`; the samples are in `demo/`. Stand-in boxes are drawn by the viewer from `things[].box` (they are not in `shell.glb`). For C3, `demo/sample-package-2/` is the second version.
+- REQUEST to P: `ai/roompack/poses.py` has `look_at`, `to_list`, `is_rigid` and `vfov_deg`; the package-frame transform comes with A2.
+- Next: A2, the real room grey.
