@@ -144,3 +144,20 @@ Append-only. Newest entry at the bottom. Shape: see README §4. Only lane B writ
 - NEXT-B: the 08:56 answers item (entry 10:56) and this 10:58 polish item are done. Queue empty.
 - REQUEST to A: none.
 - Next: fixes from ultra review 1 when they arrive. READY TO MERGE.
+
+## 2026-12-07 15:37 · Ultra review 1's fixes (U1–U8, U10) · DONE
+- What (each with a test in `places/tests/test_review1.py`, 18 tests; each failed first for the reason the review gave):
+  - **U1** `Place.delete_files()`: memory pictures, every `CaptureFile` (and its now-empty `captures/<version>` folder), and the place's package folders under MEDIA_ROOT, unless another place's version uses the same folder.
+  - **U2** a new `JobStart` row (owner, kind, time; migration **0004**) is written for every job created; `check_job_limit` counts those, so deleting a memory or place (which cascades its Jobs) no longer resets the limit.
+  - **U3** `load_demo` finds its own version as "this package, no build job" (a demo build replays the same folder in a version with a `build_room` job) and updates it in place: no more `MultipleObjectsReturned`; the replayed version is left alone.
+  - **U4 + U8** `fail_if_orphaned` is one conditional `UPDATE … WHERE status IN (queued, running)`, then a reload; an orphaned build also sets its version from "building" to failed.
+  - **U5** the place page builds its badges with `stats.status_badges` (shared with "In numbers"), so a refused photo shows "Not placed in <version>" and "I know where this was taken"; a real failure (`backend_down`) doesn't.
+  - **U6** `MAX_PHOTOS_PER_UPLOAD = 80`; the help text says "up to <setting> at a time" (README's limitation updated).
+  - **U7** a photo pinned by hand keeps the chosen photo's `world_from_cam_gl`, takes `aspect` from its own picture (read from the header), keeps `vfov_deg` with the same orientation, and otherwise gives its longer side the chosen photo's longer-side field of view (tan rule).
+  - **U10** `validate_photo` decodes the picture after the pixel check: a truncated photo is "This photo couldn't be read: the file may be cut short or damaged." (page, version upload, API 400), not a 500.
+  - **U9** unchanged: README's limitation (shared demo user; `DEMO_LOGIN=0` when public) stands while B7 isn't live.
+- Commit: 4f87dc8.  Tests: `manage.py test` → 207 run, OK (two old tests adjusted: the limit test ages `JobStart`, and the thread test patches `_ACTIVE` so a job id doesn't leak into later tests).
+- How to see it (checked live on 8000, demo mode, A's folders): "Add a version" says "up to 80 at a time"; a demo version "Review check 7 Dec" → "Room ready … replayed, built offline"; then `load_demo` reran cleanly (My room: 18 Nov, 29 Nov, and the replayed version kept); My room's page shows "Not placed in 29 Nov 2026 · 71 photos" + the fallback link for held-010630 and the other-room tile; a truncated 800×600 JPEG → the form error on the page and `400` from the API, no traceback in the server log.
+- Calls I made: U1 also deletes the place's room package folders (they are copies; the source stays in ROOM_PACKAGES_SOURCE; a folder shared with another place is kept); U5 offers the fallback after a refusal but not after `backend_down` (that's "try again", not "place by hand"); U2 as a separate table rather than keeping Jobs on delete (deletion still removes everything about the photo but the count).
+- REQUEST to A: none. **Migration 0004** comes with this merge.
+- Next: B10 (cross-review), then B11, B12. READY TO MERGE (checkpoint 2's last code item).
