@@ -320,3 +320,9 @@ $env:ROOM_PACKAGES_SOURCE = "C:\Users\revaa\MemoryRoom\sprint\packages"
 - Tests: AI 389 OK; Django 189 OK.
 - Calls I made: none.
 - Next: merge B's review fixes; tag `sprint-cp2`.
+
+## 2026-12-07 15:39 · Hand-over from the setup chat; the "memories as you move" design track · DONE
+- What: the setup chat (`memory-room-72`, which the builder is retiring) handed over: it had committed `00f9665` (new work for B: B10–B12; C: C7–C9; P; CALLS 37) and `43f1a3e` (painting deferred; lane A then wrote the builder's own words, `00988f7`). Committed its draft `docs/design/2026-12-07-memories-as-you-move.md` (a design conversation with the builder, **not approved**; the core moment: as you move and look around, memories come to you unprompted). A design chat continues it with the builder; NEXT-A has a line to bring the approved Tuesday spec into NEXT-C (target about 10 PM Mon).
+- Commit: this entry's commit.  Tests: no code changed.
+- Calls I made: none.
+- Next: merge B's review fixes; tag `sprint-cp2`; bring the design spec into NEXT-C once approved.
