@@ -157,3 +157,11 @@ Append-only. Newest entry at the bottom. Shape: see README §4. Only lane C writ
 - Calls I made: The final 20-approach run measured Chrome private memory 549093376 to 591810560 bytes (523.66 to 564.39 MiB) and JS heap 6141864 to 6850320 bytes. 76.5 percent of central wall pixels changed by more than 24/255. Photo changes fade through zero on one depth target. Kept the existing opening fly-in as the spec's optional last item.
 - REQUEST to A: Merge completed D1 and tick it.
 - Next: D2 individual-object matching, labels and hover outlines.
+
+## 2026-12-07 16:59-06:00 · D2 individual room objects · DONE
+- What: Matched each furniture entry to its named glTF node. Hover outlines one object and shows its name, with Object as fallback. The Furniture note appears under the level, traces and walk still work, and Hold shows the base furniture. READY TO MERGE.
+- Commit: 96e0d5f. Viewer 23 passed. Chrome passed two targeted tests for the made-up object fixture and real-room projection. Chrome also opened the current grey review copy with 11 named objects and five traces, directly hovered eight visible object centres, walked and held today's room.
+- How to see it: http://127.0.0.1:8801/static/roomviewer/dev.html?pkg=/packages/builder-room-2026-11-29/ with ROOM_PACKAGES_SOURCE=~/MemoryRoom/sprint/things. Screenshots in ~/MemoryRoom/sprint/viewer/d2-individual-object.png and d2-hold-today.png.
+- Calls I made: Only the named thing under the pointer is outlined. Furniture remains geometry in the base render and does not block walking or floor patch targeting. Disabled canvas multisampling after Chrome reported a framebuffer feedback warning during the projector transitions. The fixture checks now pass with strict console capture.
+- REQUEST to A: Merge D2 and tick it. The viewer check used the latest grey review copy available at run time.
+- Next: D3 fresh-clone runner.
