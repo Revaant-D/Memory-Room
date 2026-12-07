@@ -1,0 +1,70 @@
+# Lane C: the 3D viewer (brief)
+
+You are lane C, Codex, working in the git worktree `C:\Users\revaa\AI Projects\memory-room-c` on branch `sprint/c-viewer`. Read [README.md](README.md) first: it holds the schedule, how lanes talk (status files), what "done" means, what to do when things go wrong, and the rules. [CONTRACT.md](CONTRACT.md) is the package format you read; follow it exactly. [PLAN.md](PLAN.md) lists your tasks C1–C5.
+
+## The product, in one paragraph
+
+**Memory Room:** a person gives photos and videos of a room, and an AI builds the room in 3D. They move around it freely, look from any angle and zoom in. Their own photos and video frames sit inside it at the exact spots they were taken, and they can **step into** one: the view flies to where the photo was taken, and the photo lines up with the room around it. They can compare versions of the room over time. Nothing guessed may look as if it was seen: stand-ins and guessed surfaces are labelled. The person is never asked to edit anything.
+
+## What you build
+
+**An ES-module viewer** in `static/roomviewer/`. There is no build step and no CDN.
+- **Vendor three.js r180 or newer** into `static/roomviewer/vendor/`: `three.module.min.js`, its MIT licence, and the matching addons (`OrbitControls`, `GLTFLoader`, and `PointerLockControls` if used). Fetch them from the npm package `three` at one fixed version.
+  - **Why not the old viewer's copy:** `static/viewer/vendor/` holds r170, and Spark, the splat renderer we may add on Monday night, needs r180 or newer (report 26 §1).
+  - Record the version in your status file.
+- **Entry point:** `roomviewer.js` exports `mountRoomViewer(element, { roomJsonUrl, packageBaseUrl, onMemoryOpen })`. It returns an object with `openMemory(id)`, `setVersion(roomJsonUrl, packageBaseUrl)` and `dispose()`.
+- **The dev page,** `dev.html?pkg=<package base url>`, mounts it full screen. Lane A uses this page to look at real packages.
+
+**C1: the room**
+- Load `room.json`, then `shell.glb` (and `things.glb` if present).
+- **Two modes, switched with a button and the key M:**
+  - **Overview:** orbit around `start_view.target`, the whole room visible, with the near walls faded or cut so you see in.
+  - **Walk:** eye height `eye_height`; WASD or arrow keys and drag to look; on touch screens, drag and pinch. Keep inside `bounds`.
+- **Zoom:** wheel and pinch, in both modes.
+- A small corner label for `shell.level`: "Grey shape", "Painted (rough preview)" or "Filled (labelled)".
+
+**C2: memories**
+- **A marker at each placed memory's pose:** a small camera wedge or a dot with a thumbnail on hover. `pinned` ones get a softer marker. `unplaced` ones go in a side list instead.
+- **Click to step into it:**
+  1. animate the camera to the memory's exact pose and set the field of view to `vfov_deg`;
+  2. then show the photo as a full-screen overlay, letterboxed to the photo's `aspect`, lined up exactly with the room behind it;
+  3. "hold to see today": while held, the photo fades out and shows the room;
+  4. a slider sets the photo's opacity;
+  5. Esc returns you to where you were.
+- **Video frames of one `clip`:** next and previous buttons step through them in order.
+- Call `onMemoryOpen(id)` when one opens.
+
+**C3: versions and labels**
+- `setVersion` swaps packages and keeps the camera if both share a frame.
+- **Compare:** a split view of two packages with synced cameras, only when their `frame` ids match or `transform_to_reference` is given. Otherwise show "These versions aren't lined up yet; switching only".
+- **Stand-ins:** things with `status: "stand_in"` are drawn as dashed outline boxes with a floating label "Stand-in · needs a close-up".
+- Surfaces with `status: "guessed"` are tinted or hatched, with a legend.
+
+**C4: finishing**
+- **The first minute:** on load, start high and outside the room, then glide in to `start_view` (about 2 seconds; any input skips it).
+- **Performance:** steady on a laptop with integrated graphics. Use `renderer.setPixelRatio(Math.min(devicePixelRatio, 2))`, and render only when something changes.
+- A plain message if WebGL is missing.
+- Screenshots of each mode for the docs: through headless Chrome if it works, else describe the steps in your status.
+
+## Data to work with
+
+- **Now:** lane A's made-up sample package, `demo/sample-package/`. It arrives on your branch when you run `git merge shell-and-things`.
+- **If it isn't there yet:** make your own tiny fixture that follows CONTRACT.md, under `static/roomviewer/tests/fixtures/`, and say so in your status.
+- **Never commit pictures of the builder's room.**
+
+## Tests
+
+- Node's built-in runner, `node --test static/roomviewer/tests/`, for the pure parts:
+  - the pose conversion from row-major `world_from_cam_gl` to a position and quaternion;
+  - the letterbox maths;
+  - frame matching for compare;
+  - the label rules.
+- Keep the maths in its own module (`roommath.js`), with no three.js import, so it is testable. See `static/viewer/tests/roomgeom.test.mjs` for the existing style.
+
+## Rules (repeat of README §8)
+
+- Edit only `static/roomviewer/` and your status file `docs/sprint/status/C.md`.
+- Commit on `sprint/c-viewer` only, as the configured git user, with plain commit messages: **no co-author lines and no mention of AI tools.**
+- Never push, never touch `master`, never `git add .`.
+- Never commit `AGENTS.md` or room photos.
+- Ask lane A, through a `REQUEST to A:` line in your status file, before changing anything outside your folder or adding a dependency.

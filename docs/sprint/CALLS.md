@@ -1,0 +1,16 @@
+# Calls made without the builder (review and overrule any)
+
+Lane A keeps this list. Each line gives the date, the call, why it was made, and how hard it is to undo. The builder can overrule any of them at any time.
+
+1. **6 Dec. A walking skeleton, not the ladder:** the whole promise end to end from day one, with every part crude at first, then improved behind a fixed format. **Why:** something complete exists at every checkpoint, and three accounts can work in parallel. **Undo:** easy; it's a way of working, not code.
+2. **6 Dec. A fresh web app (`places`); the old `rooms` app is removed on this branch.** `accounts` and the settings are kept. **Why:** the old app was built around the old product (Dollhouse, dot clouds, pins placed by hand). **Undo:** the old app is intact on `master` and `first-draft`.
+3. **6 Dec. The engines are kept:** stage 1 (cameras), report 28's placement recipe and the poster's painting method. **Why:** they're the new direction's own parts, measured on your room. Rewriting them would land on the same tools.
+4. **6 Dec. Wall 6 counts as real (K7).** The walls come from the wall finder, never from your green drawing. The drawing is used only to check the finder (that is experiment 1, and it feeds the evaluation).
+5. **6 Dec. Stand-ins are labelled outlines or boxes for Tuesday; no splats (PB3 stays open).** **Why:** time. Splats need a GPU training run and a new viewer path.
+6. **6 Dec. Memories open by stepping into them** (report 28's recommendation and report 24's first choice). Frames hung in the room are not the main display.
+7. **6 Dec. Photos are placed at full resolution against stage 1's stored keypoints, with the lens left free** (report 28 §1).
+8. **6 Dec. The demo backend replays stored results of the real AI job,** labelled on the page, so the demo never waits on a GPU queue. The real Modal path stays in the code and is run at least once for the evaluation.
+9. **6 Dec. Three worktrees and lane branches; lanes commit locally as the builder; only lane A merges; nothing is pushed without the builder's word.** **Why:** this lets three agents work at once without conflicts, and keeps your rules.
+10. **6 Dec. Clutter-only splats are a Monday-night stretch (A8s),** tried only once checkpoint 2 is green, with furniture boxes as the fallback. The builder accepted this on 6 Dec ("looks alright"). Report 26's own recommendation is more cautious: photo-painted boxes or hulls, plus markers that open the real photo crop, with splats only after a capped comparison. That keeps PB3 open.
+11. **6 Dec. The new viewer vendors three.js r180 or newer** (not the old r170), so Spark (MIT) can be added without changing the viewer's core (report 26 §1).
+12. **6 Dec. Lane A works directly on `shell-and-things`,** testing before every commit, rather than on a separate pipeline branch. **Why:** one fewer folder and branch; lane A's code is self-contained in `ai/package/`.
