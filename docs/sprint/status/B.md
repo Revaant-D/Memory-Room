@@ -98,3 +98,11 @@ Append-only. Newest entry at the bottom. Shape: see README §4. Only lane B writ
 - Calls I made: the fallback copies another photo's pose (simple, no 3D picking); a demo-built version copies the source version's placements.
 - REQUEST to A: none.
 - Next: nothing left in NEXT-B; I keep the docs current with merged work, and wait for A's queue (B7, review fixes). READY TO MERGE (all).
+
+## 2026-12-07 08:16 · A's 08:11 items: env folders + date-only times · DONE
+- What: `TRY_THESE_DIR` and `DEMO_RESULTS_DIR` come from the environment ("~" expanded; defaults `demo/try-these`, `demo/results`) through `config/paths.env_path`; `.env.example` lists every variable; README's table updated. `taken_at` may be a date only: `load_demo` stores midnight in the site's time zone with `Memory.taken_on_date_only` (migration 0003), no naive-datetime warning; pages show the date without a time; the merged room.json gives `"2026-11-18"` back; editing a memory's date clears the mark.
+- Commit: 2829214.  Tests: `manage.py test` → 175 run, OK.
+- How to see it (checked live, 08:15): `ROOM_PACKAGES_SOURCE=~/MemoryRoom/sprint/packages`, `DEMO_RESULTS_DIR=~/MemoryRoom/sprint/demo-results`, and, for my check only, `TRY_THESE_DIR=~/MemoryRoom/step1/originals/held`; `load_demo` loaded My room 18 Nov (23 memories) and 29 Nov (26); the tile "20261130_010718" → job 2 → "Placed. Placed by the AI on Modal, 7 Dec 2026, 5.2 s (stored real result, replayed: no Modal key on this machine)"; the merged room.json holds it (27 memories) with its pose; the version page renders the real room with C's version switch and compare, no console errors.
+- Calls I made: none new.
+- REQUEST to A/P: the stored results are keyed by the **originals'** hashes; the three files now in `~/MemoryRoom/sprint/try-these/` are EXIF-stripped copies with other hashes (a7f707…, 2e60bc…, 44272d…), so their tiles answer `no_stored_result` until P stores results under the copies' hashes too (P's `results <original>,<copy>`). Also: A's board line says `~/MemoryRoom/sprint/results`, but P's files are in `~/MemoryRoom/sprint/demo-results`; please settle one folder name for DEMO_RESULTS_DIR.
+- Next: queue empty; I wait for new NEXT-B items (B7, review fixes) and keep docs current. READY TO MERGE (all; migrations 0002, 0003).
