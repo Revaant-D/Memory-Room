@@ -16,7 +16,7 @@
 All paths inside `room.json` are relative to the package folder. **The app serves a package only through an owner-checked view**, for example `/api/versions/<id>/package/<path>`, never as public files under `/media/`, because a package shows the inside of someone's room. The viewer is given two URLs: the `room.json` URL and the package base URL. On disk, the app keeps each package in `MEDIA_ROOT/packages/<package_id>/`, where `package_id` is the value in its `room.json`. URLs use the database's version id. **The app serves its merged `room.json` at the package path too** (`/api/versions/<id>/package/room.json`), so the viewer can always load `room.json` from the package base URL.
 
 **Where packages come from:**
-- `demo/sample-package/`: made-up, committed, used by B and C from the start;
+- `demo/sample-package/` and `demo/sample-package-2/`: made-up, committed, used by B and C from the start. They share `frame.id` `sample-frame`, so they compare as two versions of one room (20 Nov and 1 Dec). They are written by `demo/make_sample_package.py` (rerun it, never edit them by hand);
 - `demo/packages/<package_id>/`: the real room's minimal packages, copied in by lane A only at Tuesday's submission review;
 - until then, the real packages live outside git, in `~/MemoryRoom/sprint/packages/`. The app finds them through the environment variable `ROOM_PACKAGES_SOURCE` (default `demo/packages`).
 
@@ -110,7 +110,7 @@ All paths inside `room.json` are relative to the package folder. **The app serve
   - `partly_seen`;
   - `guessed`: its shape is inferred and no photo covers it. The viewer draws guessed surfaces hatched or tinted.
 - **`surfaces[].mesh_name`:** the name of the node in `shell.glb` that draws this surface, so the viewer can find it.
-- **`things[].kind`:** `outline` (a footprint only), `box`, `mesh` (with `file` set) or `splat` (reserved).
+- **`things[].kind`:** `outline` (a footprint only), `box`, `mesh` (with `file` set) or `splat` (reserved). **Stand-in boxes are not in `shell.glb`:** the viewer draws them from `things[].box` (dashed, labelled). Only a box the pipeline has measured (`status: seen`) may also appear in a glb, as a node named after the thing's `id`.
 - **`things[].status`:**
   - `stand_in`: a placeholder until a close-up exists. **It must be labelled on screen.**
   - `seen`: built from the photos;
@@ -128,7 +128,7 @@ All paths inside `room.json` are relative to the package folder. **The app serve
 
   Otherwise the viewer only switches between them. When it switches between two comparable packages, it keeps the camera (mapped through the transform).
 - **Memory pictures are undistorted** (k1 removed) by the pipeline; `vfov_deg` and `aspect` describe the undistorted picture, so the viewer uses a plain pinhole camera.
-- **`placement.quality`:** `method` (which recipe), `inliers`, `reproj_px`, and `agreement_cm` / `agreement_deg` (how far two independent estimates disagree: the lens-free answer against the known-lens one for the held-back photos; the split check for others). Fields that don't apply are `null`. Statistics compare only within the same `method`.
+- **`placement.quality`:** an object or `null`, with only these keys: `method` (which recipe), `note` (plain words, optional), `inliers`, `reproj_px`, and `agreement_cm` / `agreement_deg` (how far two independent estimates disagree: the lens-free answer against the known-lens one for the held-back photos; the split check for others). Fields that don't apply are `null`. Statistics compare only within the same `method`.
 - **`memories[].image` and `thumb`** are relative to the package, **or** absolute URLs, starting with `/` or `http`. The app's merged `room.json` (below) uses absolute URLs for memories uploaded after the build. The viewer uses an absolute URL as it is.
 - **The app's merged `room.json`:** the database is the source of truth for memories. When the app serves a version's `room.json`, it **replaces** the package's `memories` list with the memories and placements in its database, which `load_demo` first imported from the package, so nothing appears twice.
 - **Unknown fields are ignored.** Optional lists may be empty, but are never missing.
@@ -179,3 +179,4 @@ The picture travels as bytes (`image_b64`), because a Modal container can't read
   - added `surfaces[].shape`, undistorted memory pictures, the definition of `placement.quality`, and the rule that demo results come only from real job runs;
   - 7 Dec: the step-in field-of-view formula (scale the tangent), the new `grey` label, `focal_35mm` in the job input;
   - added the error code `no_stored_result`, the definition of `image_sha256` (the bytes as uploaded), and the Modal app and function names.
+- **7 Dec, A1 (clarifications, no field changes):** the second sample package `demo/sample-package-2/`; stand-in boxes are drawn by the viewer from `things[].box`, not put in `shell.glb`; `placement.quality` may carry a `note`; `ai/roompack/check.py` is the reference check (`python -m roompack.check <folder>`, from `ai/`).
