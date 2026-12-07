@@ -165,3 +165,19 @@ Append-only. Newest entry at the bottom. Shape: see README §4. Only lane C writ
 - Calls I made: Only the named thing under the pointer is outlined. Furniture remains geometry in the base render and does not block walking or floor patch targeting. Disabled canvas multisampling after Chrome reported a framebuffer feedback warning during the projector transitions. The fixture checks now pass with strict console capture.
 - REQUEST to A: Merge D2 and tick it. The viewer check used the latest grey review copy available at run time.
 - Next: D3 fresh-clone runner.
+
+## 2026-12-07 17:07-06:00 · D3 timed fresh-clone check · DONE
+- What: Added the fresh-clone runner, with timed steps, the first failure printed, and cleanup of the server and checkout. The runner is READY TO MERGE. A fully green run against integration awaits the X10 viewer merge.
+- Commit: 7f34cc2. Python 3.12.12 on shell-and-things 5291a3a. Clone 6.84 s, venv 13.02 s, install 46.41 s, migrate 2.44 s, load_demo 2.71 s, Django suite 14.00 s (238 passed), server 2.58 s, Chrome 0.52 s, login 0.78 s, Sample room 9.21 s until failure. First failed step is README step 3. Memories remains open during Compare on that revision. The runner removed its clone and released port 8803. The lane branch passed 23 Node tests and 9 Chrome tests in 81 s. With sprint files absent, 3 Chrome tests passed and the real-room class produced an explained skip.
+- How to see it: python tests/e2e/fresh_clone.py from the browser test environment. Timed run log is %TEMP%/memory-room-fresh-check-5732f6df-9614-41f5-b640-681fa413eb1e.log.
+- Calls I made: The smoke command checks README steps 1 through 3 using local integration and port 8803. It uses the already installed Python 3.12.12 launcher registration. The bundled tests cover step 3 on the lane branch.
+- REQUEST to B: After the X10 merge, rerun the fresh-clone script. Update README step 3 for floor traces and the Memories list. The round markers became floor traces in D1.
+- Next: Rerun D3 once the lead confirms the integration merge. The painting decision and further viewer review findings are pending.
+
+## 2026-12-07 17:07-06:00 · C8 app video integration · DONE
+- What: The real 18 Nov H.264 demo upload replayed 5 of 10 placement results and opened through B13. Installed Chrome played and paused the owner-served video in the room, and closing released the media URL.
+- Commit: 3de4abb. Real app video browser check passed in 20.2 s, plus 23 Node tests and the full 9-case Chrome suite.
+- How to see it: The real-video screenshot is ~/MemoryRoom/sprint/e2e/08-app-video-replay.png.
+- Calls I made: Uploaded clip captions show the known number placed. The app manifest currently omits refused sampled frames, so the original static 18 Nov package still shows 12 of 23 while the app's video details page shows the authoritative 5 of 10.
+- REQUEST to B: Include refused sampled frames as unplaced in room.json or expose an authoritative sampled-frame total, so the viewer can show the same denominator as the video details page.
+- Next: Use the total in the viewer if the API handoff is queued.
