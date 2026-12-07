@@ -210,3 +210,16 @@ Append-only. Newest entry at the bottom. Shape: see README §4. Only lane P writ
 - How to see it: logs `~/MemoryRoom/sprint/eval/20261207-162204-v6-smoke.json`, `…162232-v6-smoke-sample.json`.
 - REQUEST to A: tick the 16:06 item if you agree.
 - Next: the video item when B11 is merged (it is done on `sprint/b-app`, 43b9e7c).
+
+## 2026-12-07 16:40 · The video tile's real results stored · DONE · READY TO MERGE
+- What:
+  - **NEXT-P video item (B11 merged at d5a71f6):** the clip in `try-these/` is now `video-18nov-50s-to-80s-h264.mp4`. Someone re-encoded my mp4v cut at 16:37 and moved mine to `old-try-these/`; it is the same 885 frames, 29.5 s.
+  - **B's `manage.py video_frames`** sampled 10 frames from it, the same as an upload gets.
+  - **All 10 ran on job .6 and are stored** under their hashes: 5 placed (380–1,199 inliers, agreement ≤ 1.5 cm), 2 `too_few_matches`, 3 `not_this_room` (5 inliers each, F7; B shows them as "not placed").
+    - Checked: the app's `sample_frames` on that file gives 10 hashes, and all 10 have a stored result.
+    - The git copies carry no picture and no machine path. The full results with pictures are in `~/MemoryRoom/sprint/results/builder-room-2026-11-29/`; per the builder (16:08) lane A copies them in at M3.
+  - **Evaluation:** row 13b; §5 updated.
+- Commit: 7d46fd4, 87aa9c8 + this entry.  Tests: no code changed since 390b3ad (397 ran, OK).
+- How to see it: log `~/MemoryRoom/sprint/eval/20261207-163904-demo-results.json`; the frames in `~/MemoryRoom/sprint/video-frames/video-18nov-50s-to-80s-h264/`.
+- REQUEST to A: tick the video item and the 16:06 item (done at 390b3ad). At M3, copy the video's full results in with the rest (10 files; the hashes are in the log).
+- Next: my queue is empty.
