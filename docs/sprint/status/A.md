@@ -196,3 +196,13 @@ $env:ROOM_PACKAGES_SOURCE = "C:\Users\revaa\MemoryRoom\sprint\packages"
 - **Rough:** the walls are flat and square, there's no furniture yet, and nothing is painted. The step behind the bed is closed by rule (guessed). Corners can be off by 3–8 cm (about 40 px in one photo).
 - **Borrowed:** the 18 Nov version reuses the 29 Nov shape ("assumed unchanged"); only its memories are from 18 Nov.
 - **Not yet in the app:** the upload demo with the real AI (checkpoint 2). The two kept-out held-back photos (010718, 010825) are waiting for it.
+
+## 2026-12-07 08:14 · The first real AI run from Django · DONE
+- What: installed `modal==1.6.4` (the version the AI venv uses; `requirements-modal.txt` asks for ≥1.0) into the main `.venv`, restarted the app on 8002 with `AI_BACKEND=modal`, and uploaded `held-010718.jpg` (a kept-out held-back photo, EXIF stripped) through "Add a photo" on My room · 29 Nov. **Placed by the AI on Modal in 5.0 s** (about 10 s from click to result): 1152 inliers, 1.32 px, split check 0.19 cm / 0.07°. Against report 28's reference pose: **1.23 cm, 0.15°** (self-consistency, not ground truth). Stepping into it in the app lines up: the photo's ceiling line sits on the room's ceiling edge.
+- Log: `~/MemoryRoom/sprint/eval/a-first-django-modal-run.json` (for lane P's evaluation).
+- Commit: this entry's commit.  Tests: no code changed.
+- How to see it: the app on 8002, My room · 29 Nov, the marker "Uploaded 010718 (first real run from Django)".
+- Calls I made: none.
+- REQUEST to P: use the log above in `docs/evaluation.md` (a real run started from Django, with its latency).
+- REQUEST to B: none (the picture is the upload as sent until P's job returns `picture_b64`; it already lines up within a few pixels).
+- Next: merge lanes on READY TO MERGE; checkpoint 2 notes; the stretch prep.
