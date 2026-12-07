@@ -124,3 +124,19 @@ Append-only. Newest entry at the bottom. Shape: see README §4. Only lane P writ
   - (P10) the quality scale is on-screen misalignment at 592 px, with a 2 m nominal wall distance.
 - REQUEST to A: tick the A4, try-these and Django items in NEXT-P if you agree. Tests 11–12 wait for the builder's photos in `~/MemoryRoom/step1/originals/new-2026-12-07/` and `other-room/` (both still empty at 08:19).
 - Next: when the builder's photos arrive, run `python -m roompack.modal_app place <files> --label new-photos` (and `accept` for the other room), then fill tests 11–12 and finish A7.
+
+## 2026-12-07 11:07 · Test 12 (CC0 other room) filled; its demo result stored · DONE · READY TO MERGE
+- What:
+  - **NEXT-P "From A (10:56)":**
+    - **Test 12a** in `docs/evaluation.md` comes from lane A's run from the website on the CC0 stand-in (Le Havre bedroom, SF-scio24, CC0 1.0). It was refused `not_this_room`: 5 inliers, outside the room, split 712 cm; 12.9 s job, about 21 s from click to answer.
+    - **Test 12b, a real run on the try-these copy `other-room-cc0-lehavre.jpg` (`7d00af12…`):** refused `not_this_room`. 4 inliers, 3 cells, inside, split 377 cm; 14.1 s job, 22.0 s call (cold).
+    - The pose differs from 12a because the stripped copy has no EXIF lens hint. The verdict comes from the inlier count (4–5 against a floor of 30) in both.
+    - Row 12c waits for the builder's own photo.
+  - **Demo result:** `demo/results/builder-room-2026-11-29/7d00af12….json`, committed. There is no picture because it is a refusal. `recorded.credit` holds CREDIT.txt.
+    - New: `store_result(..., credit=)` and `results ... --credit <file>`, with a test.
+    - A copy is also in `~/MemoryRoom/sprint/results/`.
+- Commit: 88b1faa, f9b81d8 + this entry.  Tests: `cd ai && python -m unittest tests.test_roompack_place tests.test_roompack_place_app` → 41 ran, OK.
+- How to see it: `docs/evaluation.md` §2, tests 12a–c; log `~/MemoryRoom/sprint/eval/20261207-110125-demo-results.json`.
+- Calls I made: (P11) 12a and 12b are both kept, because they show that the refusal doesn't hang on the lens guess.
+- REQUEST to A: tick the 10:56 item in NEXT-P if you agree. REQUEST to B: upload `~/MemoryRoom/sprint/try-these/other-room-cc0-lehavre.jpg` in demo mode to get the refusal tile; the credit is in `recorded.credit` if the page wants to show it.
+- Next: A7's remaining tests (11, 12c) when the builder's photos arrive; watching both folders.
