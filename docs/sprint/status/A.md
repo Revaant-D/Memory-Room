@@ -103,3 +103,29 @@ Append-only. Newest entry at the bottom. Shape: see README §4. Only lane A writ
 - REQUEST to B: read lane-B.md, "From review external-1"; NEXT-B B4 has gained try-these tiles and the demo login.
 - REQUEST to C: encode T1–T6 in roommath tests; draw the room's edges while stepped in; see NEXT-C.
 - Next: the lane-A chat runs NEXT-A.md.
+
+## 2026-12-07 07:50 · A1 · DONE
+- What: the room package's code and the made-up samples.
+  - `ai/roompack/`: `check.py` (validates any package against CONTRACT, glb included: material metallic 0, normals, node names, no compression), `shellglb.py` (writes `shell.glb`), `outline.py` (floor, ceiling and inward-facing walls from an outline; A2 reuses it), `poses.py`.
+  - `demo/make_sample_package.py` writes `demo/sample-package/` (L-shaped grey room; a guessed wall; a stand-in bed; 2 capture cameras; memories: 1 placed, 1 pinned, 1 unplaced, 3 video frames in one clip) and `demo/sample-package-2/` (same `frame.id`, 1 Dec, the bed moved, one new photo). The memory pictures are line drawings from their own poses, so stepping in lines up.
+  - `demo/serve.py`: the repo root on 127.0.0.1:8800, the real packages at `/packages/`, no-cache, glb MIME type.
+  - `.gitignore`: SQLite `-wal`/`-shm` added; the stale `!rooms/demo_room/points.ply` line removed.
+- Commit: this entry's commit.  Tests: from `ai/`, `unittest discover -s tests` → 318 OK (19 new in `test_roompack_check.py`); `python -m roompack.check ../demo/sample-package ../demo/sample-package-2` → OK, OK.
+- How to see it: `python demo/serve.py`, then (once C1 lands) `http://127.0.0.1:8800/static/roomviewer/dev.html?pkg=/demo/sample-package/`.
+- Calls I made: CALLS item 30; CONTRACT clarifications (no field changes) under Changes, "7 Dec, A1".
+- REQUEST to B: `git merge --no-edit shell-and-things` picks up the samples. `load_demo` should load **both** `demo/sample-package/` and `demo/sample-package-2/` as two versions of "Sample room (made-up test data)" (same `frame.id`, for compare).
+- REQUEST to C: merge `shell-and-things`; the samples are in `demo/`. Stand-in boxes are drawn by the viewer from `things[].box` (they are not in `shell.glb`). For C3, `demo/sample-package-2/` is the second version.
+- REQUEST to P: `ai/roompack/poses.py` has `look_at`, `to_list`, `is_rigid` and `vfov_deg`; the package-frame transform comes with A2.
+- Next: A2, the real room grey.
+
+## 2026-12-07 07:51 · A2 · DONE
+- What: the real room in grey, `ai/roompack/build.py` → `~/MemoryRoom/sprint/packages/builder-room-2026-11-29/` (`room.json`, `shell.glb`, `build.json`; outside git).
+  - Re-levelled on the triangulated floor (1.17°); turned 2.27° from walls 3–6 (the tracks alone give 2.1°); ceiling 2.308.
+  - Walls snapped square and refitted to the track bands (moved 2.6–7.6 cm); wall 0 dropped; the alcove's left side added from its track peak (x = 1.10); the step behind the bed closed as an **inferred** connector (`partly_seen`) at the outer edge of the seen points. 8 walls, closed.
+  - 71 capture cameras in `world_from_cam_gl`. Every photo's tracks reproject through the package poses at a median under 2 px (the whole chain, end to end).
+  - Against the builder's drawing (a check only): corners 2–14 cm apart, median 7 cm; area 10.39 against 10.86. Written down in `~/MemoryRoom/sprint/eval/a2-outline-vs-drawing.md` for the evaluation.
+- Commit: this entry's commit.  Tests: `unittest discover -s tests` → 332 OK (14 new in `test_roompack_build.py`, the real-data ones skip on a machine without the records); `roompack.check` → OK.
+- How to see it: `python demo/serve.py`, then `…/static/roomviewer/dev.html?pkg=/packages/builder-room-2026-11-29/` once C1 lands.
+- Calls I made: CALLS item 31 (the outline's sides for photos-60 are listed in code, read off the track picture; the step's rule).
+- REQUEST to P: `build.json` in the package has `package_from_resolve` (16 numbers, row-major): `package_pose = package_from_resolve · c2w · diag(1,−1,−1,1)` for any pose in the re-solve frame (OpenCV c2w), and `package_point = package_from_resolve · [xyz, 1]`. `roompack.build.load_records()` and `roompack.poses` are there for you to reuse.
+- Next: A4, the memories.

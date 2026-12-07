@@ -1,0 +1,443 @@
+{
+  "contract": "room-package/1",
+  "package_id": "sample-room-2026-12-01",
+  "room": {
+    "id": "sample-room",
+    "name": "Sample room (made-up test data)"
+  },
+  "version": {
+    "id": "2026-12-01-photos",
+    "label": "1 Dec 2026 \u00b7 made-up",
+    "captured_at": "2026-12-01",
+    "source": "photos",
+    "built_at": "2026-12-07T08:00:00-06:00",
+    "pipeline": "sample-generator"
+  },
+  "frame": {
+    "id": "sample-frame",
+    "aligned_to": null,
+    "transform_to_reference": null
+  },
+  "units": "approx_m",
+  "bounds": {
+    "min": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "max": [
+      4.2,
+      2.4,
+      4.0
+    ]
+  },
+  "floor_y": 0.0,
+  "ceiling_y": 2.4,
+  "start_view": {
+    "position": [
+      2.1,
+      5.2,
+      7.2
+    ],
+    "target": [
+      2.1,
+      0.8,
+      2.0
+    ]
+  },
+  "eye_height": 1.55,
+  "shell": {
+    "file": "shell.glb",
+    "level": "grey",
+    "note": "Made-up L-shaped room. The step between the two arms is guessed."
+  },
+  "things_file": null,
+  "surfaces": [
+    {
+      "id": "floor",
+      "kind": "floor",
+      "polygon": [
+        [
+          0.0,
+          0.0,
+          4.0
+        ],
+        [
+          2.4,
+          0.0,
+          4.0
+        ],
+        [
+          2.4,
+          0.0,
+          2.6
+        ],
+        [
+          4.2,
+          0.0,
+          2.6
+        ],
+        [
+          4.2,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0
+        ]
+      ],
+      "mesh_name": "floor",
+      "status": "seen",
+      "shape": "measured",
+      "coverage": 0.8
+    },
+    {
+      "id": "ceiling",
+      "kind": "ceiling",
+      "polygon": [
+        [
+          0.0,
+          2.4,
+          0.0
+        ],
+        [
+          4.2,
+          2.4,
+          0.0
+        ],
+        [
+          4.2,
+          2.4,
+          2.6
+        ],
+        [
+          2.4,
+          2.4,
+          2.6
+        ],
+        [
+          2.4,
+          2.4,
+          4.0
+        ],
+        [
+          0.0,
+          2.4,
+          4.0
+        ]
+      ],
+      "mesh_name": "ceiling",
+      "status": "seen",
+      "shape": "measured",
+      "coverage": 0.5
+    },
+    {
+      "id": "wall-1",
+      "kind": "wall",
+      "polygon": [
+        [
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          4.2,
+          0.0,
+          0.0
+        ],
+        [
+          4.2,
+          2.4,
+          0.0
+        ],
+        [
+          0.0,
+          2.4,
+          0.0
+        ]
+      ],
+      "mesh_name": "wall-1",
+      "status": "seen",
+      "shape": "measured",
+      "coverage": 0.91
+    },
+    {
+      "id": "wall-2",
+      "kind": "wall",
+      "polygon": [
+        [
+          4.2,
+          0.0,
+          0.0
+        ],
+        [
+          4.2,
+          0.0,
+          2.6
+        ],
+        [
+          4.2,
+          2.4,
+          2.6
+        ],
+        [
+          4.2,
+          2.4,
+          0.0
+        ]
+      ],
+      "mesh_name": "wall-2",
+      "status": "seen",
+      "shape": "measured",
+      "coverage": 0.74
+    },
+    {
+      "id": "wall-3",
+      "kind": "wall",
+      "polygon": [
+        [
+          4.2,
+          0.0,
+          2.6
+        ],
+        [
+          2.4,
+          0.0,
+          2.6
+        ],
+        [
+          2.4,
+          2.4,
+          2.6
+        ],
+        [
+          4.2,
+          2.4,
+          2.6
+        ]
+      ],
+      "mesh_name": "wall-3",
+      "status": "guessed",
+      "shape": "inferred",
+      "coverage": 0.0
+    },
+    {
+      "id": "wall-4",
+      "kind": "wall",
+      "polygon": [
+        [
+          2.4,
+          0.0,
+          2.6
+        ],
+        [
+          2.4,
+          0.0,
+          4.0
+        ],
+        [
+          2.4,
+          2.4,
+          4.0
+        ],
+        [
+          2.4,
+          2.4,
+          2.6
+        ]
+      ],
+      "mesh_name": "wall-4",
+      "status": "partly_seen",
+      "shape": "measured",
+      "coverage": 0.38
+    },
+    {
+      "id": "wall-5",
+      "kind": "wall",
+      "polygon": [
+        [
+          2.4,
+          0.0,
+          4.0
+        ],
+        [
+          0.0,
+          0.0,
+          4.0
+        ],
+        [
+          0.0,
+          2.4,
+          4.0
+        ],
+        [
+          2.4,
+          2.4,
+          4.0
+        ]
+      ],
+      "mesh_name": "wall-5",
+      "status": "seen",
+      "shape": "measured",
+      "coverage": 0.66
+    },
+    {
+      "id": "wall-6",
+      "kind": "wall",
+      "polygon": [
+        [
+          0.0,
+          0.0,
+          4.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          2.4,
+          0.0
+        ],
+        [
+          0.0,
+          2.4,
+          4.0
+        ]
+      ],
+      "mesh_name": "wall-6",
+      "status": "seen",
+      "shape": "measured",
+      "coverage": 0.88
+    }
+  ],
+  "things": [
+    {
+      "id": "bed",
+      "label": "bed",
+      "kind": "box",
+      "status": "stand_in",
+      "box": {
+        "center": [
+          1.2,
+          0.25,
+          2.9
+        ],
+        "size": [
+          1.4,
+          0.5,
+          2.0
+        ],
+        "yaw_deg": 15.0
+      },
+      "file": null,
+      "needs_closeup": true
+    }
+  ],
+  "cameras": [
+    {
+      "id": "cap-001",
+      "role": "capture",
+      "world_from_cam_gl": [
+        -0.529999,
+        0.147528,
+        -0.835067,
+        0.6,
+        0.0,
+        0.984751,
+        0.173972,
+        1.5,
+        0.847998,
+        0.092205,
+        -0.521917,
+        0.5,
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "vfov_deg": 71.5,
+      "aspect": 0.75
+    },
+    {
+      "id": "cap-002",
+      "role": "capture",
+      "world_from_cam_gl": [
+        -0.680451,
+        -0.09508,
+        0.726599,
+        3.6,
+        0.0,
+        0.991547,
+        0.12975,
+        1.5,
+        -0.732793,
+        0.088288,
+        -0.674699,
+        0.6,
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "vfov_deg": 71.5,
+      "aspect": 0.75
+    }
+  ],
+  "memories": [
+    {
+      "id": "photo-later",
+      "kind": "photo",
+      "image": "memories/photo-later.jpg",
+      "thumb": "thumbs/photo-later.jpg",
+      "taken_at": "2026-12-01T10:00:00-06:00",
+      "title": "A photo from 1 Dec",
+      "clip": null,
+      "placement": {
+        "status": "placed",
+        "world_from_cam_gl": [
+          0.658505,
+          0.08789,
+          -0.747427,
+          0.4,
+          -0.0,
+          0.993157,
+          0.116785,
+          1.5,
+          0.752577,
+          -0.076904,
+          0.653999,
+          3.6,
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "vfov_deg": 71.5,
+        "aspect": 0.75,
+        "quality": {
+          "method": "made-up",
+          "inliers": 380,
+          "reproj_px": 1.2,
+          "agreement_cm": 0.9,
+          "agreement_deg": 0.3
+        },
+        "placed_by": "ai"
+      }
+    }
+  ],
+  "capture_requests": [
+    {
+      "id": "req-bed",
+      "target": "thing:bed",
+      "reason": "Made-up request: a close-up of the bed from 1 m.",
+      "status": "open"
+    }
+  ],
+  "notes": [
+    "Made-up sample package: not a real room. For testing the app and the viewer."
+  ]
+}
