@@ -109,3 +109,11 @@ Append-only. Newest entry at the bottom. Shape: see README §4. Only lane C writ
 - Calls I made: Read the rendered camera in the browser test without adding production state. Used a separate browser context for the second user and a synthetic sample photo for the uncached upload.
 - REQUEST to A: Merge C7 and tick its queue item.
 - Next: C8 clip playback.
+
+## 2026-12-07 15:41-06:00 · C8 clip playback · DONE
+- What: Frames marked placed now play in index and timestamp order with interpolated camera pose and lens. The overlay cross-fades stills or plays a video URL on the media clock. READY TO MERGE.
+- Commit: d7006b8. Tests: Viewer 14 passed. Chrome verified real 18 Nov stills and 12 of 23 frames, plus playback, pause/resume, final pose and cleanup with a generated seekable WebM URL. The C7 full suite passed in 54.1 seconds.
+- How to see it: http://127.0.0.1:8801/static/roomviewer/dev.html?pkg=/packages/builder-room-2026-11-18/; open Memories, step into a frame and use Play clip. Screenshot in ~/MemoryRoom/sprint/viewer/nov18-clip-crossfade.png.
+- Calls I made: Play starts at the first placed frame and ends at the last. Pinned and unplaced frames are excluded. Still playback supports packages without video and backs up unsupported media. Existing manual frame controls still include pinned frames.
+- REQUEST to A: Merge C8 and tick its queue item. After B11 lands, check the app-served video URL with a real uploaded clip.
+- Next: C9 touch, help, and image memory.
