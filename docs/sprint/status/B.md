@@ -169,3 +169,9 @@ Append-only. Newest entry at the bottom. Shape: see README §4. Only lane B writ
 - Calls I made: X1–X3, X8, X9 → C; X6, X7 → P (suggested owners, A routes).
 - REQUEST to A: route cross-B X1–X3 and X8–X9 to C, X6–X7 to P (details and suggested fixes in the file).
 - Next: B11 (a video as a memory, capped at 3 h), then B12. READY TO MERGE.
+
+## 2026-12-07 15:42 · B11 (a video as a memory) · BLOCKED (on the builder: installing the video decoder)
+- What: B11 needs a server-side video decoder. NEXT-B names `opencv-python-headless` (Apache-2.0, bundled FFmpeg LGPL), added to `requirements.txt`. Installing it into the main folder's `.venv` (where every lane's Django tests run) was refused by this session's permission check, so I stopped there: nothing installed, nothing committed for B11.
+- BLOCKED on the builder: either allow `pip install opencv-python-headless` into `C:\Users\revaa\AI Projects\memory-room\.venv` (it also pulls numpy), or install it yourself with `! "C:\Users\revaa\AI Projects\memory-room\.venv\Scripts\python.exe" -m pip install opencv-python-headless`, or cut B11 (it's the stretch; it would then be written up as a next step).
+- REQUEST to A: none beyond the above; when the decoder is in, B11 restarts with its 3 h cap.
+- Next: B12 (the grader's first five minutes).
