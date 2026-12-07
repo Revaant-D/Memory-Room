@@ -355,3 +355,14 @@ $env:ROOM_PACKAGES_SOURCE = "C:\Users\revaa\MemoryRoom\sprint\packages"
 - **Ultra review 1:** run 15:10, 9 fixes merged 15:58 (`e6c89dc`), 1 written limitation.
 **Tests at the tag:** AI 389 OK (unchanged since the 15:34 merge); Django 208 OK; viewer 14 OK; e2e 5 OK.
 **Not in this checkpoint:** the things mesh (the builder's 15:45 vision; prototyping), painting (Tuesday), the video memory B11 (in progress).
+
+## 2026-12-07 16:08 · The things mesh, first version (A8, from the builder's 15:45 words) · DONE (review copy; not live)
+- What: **the builder (15:45, said here): "it can remain colour less, but should have all of the objects of the room, from walls to furniture to the little things as well."** `ai/roompack/things.py` (`aa2c30b`) builds the room's things as grey solids from stage 1's stored per-photo depth (MapAnything's dense points, 70 photos, already on the laptop; no new GPU run). Three methods were tried, previews in `~/MemoryRoom/sprint/things-proto/`: plain fusion (TSDF) and point occupancy gave fragments and wall noise, because the photos' depths disagree by a few cm; **a height field reads best**: each 2 cm floor patch rises to the height of what stands on it (95th percentile of the points above it, from ≥ 2 photos, median filter, an opening that removes spikes under about 8 cm; points within 8 cm of a wall or 4 cm of the floor, or above 1.6 m, belong to the shell). 73k faces, 1.8 MB, about 5 s on the laptop.
+- **What it is, honestly:** a rough preview. Stepping into an 18 Nov frame and holding "today's room" shows grey blocks where the photo's desk and dresser are (`4-step-in-photo-vs-grey-things.jpg`); blobby; the desk reads solid (nothing under it is seen from above); small things are bumps; one false pillar shows near a corner (`5-step-in-collage-wall.jpg`). Labelled in the package notes: "Furniture: rough shape from above…".
+- Output: a **review copy** `~/MemoryRoom/sprint/things/builder-room-2026-11-29/` (the live packages are unchanged); `roompack.check` OK. Served now on **8804**: `http://127.0.0.1:8804/static/roomviewer/dev.html?pkg=/packages/builder-room-2026-11-29/`.
+- Tests: AI 396 OK (7 new in `test_roompack_things.py`). `ai/requirements.txt` now lists trimesh, scipy and scikit-image (BSD-3, new: marching cubes).
+- Calls I made: CALLS 38.
+- REQUEST to C: NEXT-C (after the cross-review fixes): show the "Furniture:" note, check markers and walk with the things mesh.
+- → Lead (for the builder): the things mesh is a review copy; does it go into the live package (and the 18 Nov version, borrowed like the shell)? A better method (real per-object shapes, under-desk space, small things) is after Tuesday.
+- Also: **requirements-deploy.txt approved** (lane B's request: gunicorn 23.0.0 and whitenoise 6.9.0, both MIT, deploy-only; checked 08:56).
+- Next: merge lanes on READY TO MERGE; improve the things mesh if time (fewer false pillars; the 18 Nov version).
