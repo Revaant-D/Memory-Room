@@ -188,7 +188,8 @@ export function memoryView(root, toolbar, listen, { open, close }) {
         sizePhoto(layout);
         title.textContent = item.title || "Memory photo";
         const pinned = item.placement.status === "pinned";
-        status.textContent = pinned ? "Approximate placement" : "Lined up to within a few pixels";
+        status.textContent = pinned ? "Approximate placement"
+            : "Photo pose lined up to within a few pixels. Room edges are approximate.";
         const frames = clipFrames();
         prev.hidden = next.hidden = frames.length < 2;
         prev.disabled = frames[0] === item;
