@@ -237,3 +237,33 @@ $env:ROOM_PACKAGES_SOURCE = "C:\Users\revaa\MemoryRoom\sprint\packages"
 - REQUEST to C: none (queue empty until review findings).
 - REQUEST to P: NEXT-P ticked; A7's last two tests wait on the builder's photos.
 - Next: wait for the builder (checkpoint 1 look, painting decision, photos); prepare the checkpoint 2 notes.
+
+## 2026-12-07 10:58 · Checkpoint 2 checks without the builder's photos; another room refused for real · DONE
+- What:
+  - merged B's status commit (`3ad4271`, status only);
+  - ran the app on 8002 and checked checkpoint 2's website items through the API and pages: **two versions** (18 Nov video, 29 Nov photos) listed and ready; **"In numbers"** shows per-version statistics (29 Nov: 17 placed, 9 pinned, 3 not placed, median 294 matches, 1.32 px; 18 Nov: 12 / 9 / 2) and the comparison of the two (only in each, in both); **the JSON export** downloads (`/api/places/2/export.json`: 2 versions, 30 memories, 55 KB);
+  - **another room refused, for real, from Django** (`AI_BACKEND=modal`): a CC0 photo of a real bedroom (Wikimedia Commons, Le Havre; CALLS 35) uploaded through "Add a photo" on My room · 29 Nov → **"Not placed. This photo doesn't seem to be of this room: too little of it matches the room's photos."** `not_this_room`: 5 inliers (floor about 120), pose outside the room, split 712 cm / 116°; 12.9 s on Modal (cold), about 21 s click to answer.
+- Log: `~/MemoryRoom/sprint/eval/a-other-room-cc0-django-modal-run.json`.
+- Commit: this entry's commit.  Tests: no code changed.
+- How to see it: the app on 8002, job 5 (`/jobs/5/`); the photo and its credit in `~/MemoryRoom/sprint/other-room-cc0/`.
+- Calls I made: CALLS 35 (a CC0 photo stands in for "another room" until the builder's own).
+- REQUEST to P: top of NEXT-P (fill test 12 from the log; store a demo result for the try-these copy `other-room-cc0-lehavre.jpg`).
+- REQUEST to B: bottom of NEXT-B (a refusal's page title says "Failed"; refused uploads have no status on "In numbers").
+- REQUEST to C: bottom of NEXT-C (an e2e step for the other-room tile once P stores its result).
+- Checkpoint 2 now: **green** except the builder's items (the new photos for the evaluation's held-out test 11; the rough backup video). The upload → placed → step in, the real job from Django, versions, compare, export and the evaluation's ≥5 real tests were already done.
+- Next: merge lanes on READY TO MERGE; ultra review 1 at about 4 PM; the painting swap if the builder says yes.
+
+## 2026-12-07 11:08 · A fresh-clone dry run in Python 3.12 (early, for M3) · DONE
+- What: cloned `shell-and-things` (`b2e9e14`) into a scratch folder and followed README's "Install and set up" alone, in a plain `venv` on **Python 3.12.12** (uv-managed CPython). `pip install -r requirements.txt` → Django 5.2.19, Pillow 13.0.0, asgiref, sqlparse, tzdata; `migrate` OK; `load_demo` loads the sample room (2 versions); **`manage.py test` → 182 OK**. Ran the clone's app on a spare port and walked it as a grader in headless Chrome: "Log in as the demo user" → Your rooms → Sample room → a version → the 3D room renders (the sample shape, the bed stand-in labelled "Stand-in · needs a close-up", "Guessed surface" in the legend) → Add a photo form. **No console errors.**
+- As expected before Tuesday's file review (M3): "My room" shows 0 versions, and "Add a photo" has no try-these tiles, because `demo/packages/` and `demo/try-these/` are filled only at M3. README's quick start already promises the tiles ("press Add a photo to have the AI place one of the sample photos"), so M3 must fill them or the sentence changes.
+- Commit: this entry's commit.  Tests: Django 182 OK (fresh clone, 3.12).
+- Calls I made: none.
+- Next: merge lanes on READY TO MERGE; ultra review 1 at about 4 PM.
+
+## 2026-12-07 11:15 · Merge P (test 12, the other-room demo result) · DONE
+- What: trial-merged `sprint/p-place` up to `c216b9b` (authors checked) and committed (`41792b6`). `docs/evaluation.md` test 12 now has 12a (lane A's website run) and 12b (P's run on the try-these copy: `not_this_room`, 4 inliers, 14.1 s); 12c waits for the builder's own photo. The committed `demo/results/builder-room-2026-11-29/7d00af12….json` is picture-free and carries the CC0 credit. Restarted the app on 8002 in **demo mode** (all three folders set): the "Add a photo" page shows **4 try-these tiles**; clicking the other-room tile → job 6 → "Not placed. This photo doesn't seem to be of this room: too little of it matches the room's photos."
+- Tests: AI 387 OK; Django 182 OK; viewer 11 OK.
+- Calls I made: none.
+- REQUEST to B: one more bullet in the polish item (a replayed refusal has no "stored real result, replayed" line).
+- REQUEST to P: NEXT-P item ticked; A7 waits only on the builder's new room photos.
+- Next: merge B and C when they finish their items; ultra review 1 about 4 PM.
