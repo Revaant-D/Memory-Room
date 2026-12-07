@@ -104,6 +104,17 @@ class DemoBackendTests(JobTestBase):
         self.assertEqual(job.message, "This photo doesn't look like this room.")
         self.assertFalse(Placement.objects.filter(memory=self.memory).exists())
 
+    def test_no_room_cache_shows_our_own_message(self):
+        # The job's message names the packages that have caches (other people's rooms):
+        # never shown (cross-review B, X5).
+        self.store({"ok": False, "backend": "modal", "error_code": "no_room_cache",
+                    "message": "The package 'pkg-a' has no stored room features (only builder-room-x do)."})
+        job = self.job()
+        jobs.run_job(job)
+        job.refresh_from_db()
+        self.assertEqual(job.message, jobs.MESSAGES["no_room_cache"])
+        self.assertNotIn("builder-room-x", job.message)
+
     def test_no_room_cache_is_a_clear_failure(self):
         # Lane P's job answers this for a package with no stored room features (the sample).
         self.store({"ok": False, "backend": "modal", "error_code": "no_room_cache", "message": ""})

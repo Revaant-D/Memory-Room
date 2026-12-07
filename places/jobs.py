@@ -344,7 +344,9 @@ def _store(job, result):
             if code not in ERROR_CODES:
                 raise BadResult(f"error_code {code!r}")
             job.result = result
-            message = result.get("message") if code != "no_stored_result" else None
+            # Our own words for these: no_stored_result is ours, and the job's no_room_cache
+            # message names the packages that have caches (other people's rooms).
+            message = result.get("message") if code not in ("no_stored_result", "no_room_cache") else None
             _finish(job, "failed", error_code=code, message=message if isinstance(message, str) and message else None)
             return
         check_placement(result.get("placement"))
