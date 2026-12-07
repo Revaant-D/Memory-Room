@@ -62,3 +62,28 @@ Details for each are in lane-C.md and PLAN.md. Work through them in order withou
 - [x] **C8, "play" a video memory in place (capped at 3 h; if it isn't green by then, leave it off behind a flag and write it up):** when stepped into a frame of a clip (`memory.clip`), a Play button walks through the clip's **placed** frames in `clip.index` order on `clip.t`'s timing: the camera glides between their poses (position lerp, rotation slerp, fov from each frame's step-in maths) while the picture cross-fades, so you "watch the video from where it was filmed". Frames that weren't placed are skipped, and the caption says "6 of 9 frames placed". If the clip's `video` memory has a `"video"` URL (lane B's B11 adds it), show the real video in the overlay instead of the stills, timed to the same poses. Node tests for the interpolation (end poses exact, the midpoint's rotation is a unit quaternion, skipped frames). Try it on the 18 Nov frames in the real room.
 - [x] **C9, a lighter viewer for ordinary laptops and phones (about 1.5 h; the builder's laptop ran low on memory today):** markers use the thumbnail, and the full picture loads only on step-in and is disposed (texture and material) on step-out; measure the browser's memory before and after 20 step-ins in the real room and write both numbers in your status. Touch: one finger orbits, two fingers pinch-zoom and pan, a tap on a marker steps in. A small "?" help with the keys. Keep the dev page, the Node tests and e2e green.
 - [ ] If the builder says yes to painting: check the painted package in the viewer (as above).
+
+**From the lead (7 Dec 17:24): more heavy work, all in your own files. Order: top to bottom; READY TO MERGE after each.**
+
+- [ ] **E1, footage for the builder's 3-minute video (about 2 h).**
+  - **Make:** a Playwright script, `tests/e2e/record_footage.py`, that records clean, steady 1920×1080 clips (Playwright's video recording, or screenshots at 30 fps put together with the imageio-ffmpeg binary from a scratch venv, not a new project dependency) of each moment of the real demo on 8002:
+    1. log in, and the room list;
+    2. the grey room from above, slowly orbiting;
+    3. walking from the door toward the desk, with the floor patches visible;
+    4. **a memory finding you:** walk onto a patch, the settle, and the photo fading onto the walls with the date pill (D1);
+    5. click to step in, then hold "today's room";
+    6. the 18 Nov clip played by turning at its spot, and "Play clip";
+    7. upload a try-these photo → the job → "See it in the room" gliding onto it;
+    8. the other-room photo refused;
+    9. versions: switch, then Compare;
+    10. the things in their own colours (8805), as a "next" shot.
+  - **Rules:**
+    - Smooth, scripted camera paths (no jerky drags), each 5–15 s.
+    - No mouse cursor in frame.
+    - The page in its normal look: no dev overlays.
+  - **Output:** `~/MemoryRoom/sprint/video-clips/` (**outside git:** they show the builder's room), with a `SHOTS.md` listing each file, its length and what it shows. The builder writes the script and records the voice; these are footage they may use.
+  - Commit only the script and a README note.
+- [ ] **E2, a phone and slow-laptop check with tonight's features (about 1 h).** With D1 and the things (`ROOM_PACKAGES_SOURCE=~/MemoryRoom/sprint/things`):
+  - an e2e run at a 390×844 phone viewport with touch: the patches can be tapped, a tap glides you, pinch zooms, and the date pill and buttons fit the screen;
+  - the browser's memory and frame time on a 60-second scripted walk in the real room, with and without the things;
+  - fix what breaks, and write the numbers in your status.

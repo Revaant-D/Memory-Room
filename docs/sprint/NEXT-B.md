@@ -45,4 +45,18 @@ Details for each are in lane-B.md and PLAN.md. Tick an item off by editing it to
   - Move the first-draft app's map into a short "History" section at the end (or link `master`), so the old content doesn't dominate.
   - Real facts only: read the code; don't guess.
   - READY TO MERGE.
+- [ ] **B15, the class documents catch up with tonight's features (from the lead, 7 Dec 17:24; about 2 h; real facts only, read the code and the status files).**
+  - **`README.md`:** the feature list and the demo walk-through gain:
+    - memories as you move (floor patches, the photo cast onto the walls, settle and glide; lane C's D1);
+    - a video as a memory (B11);
+    - "See it in the room" (B13);
+    - the room's things as separate grey objects, if lane A's work goes live (say "review copy" until the lead says so).
+  - **`README_AI.md`:**
+    - the objects pipeline: SAM 2.1 masks on Modal (Apache-2.0: name it with its licence), lifted with stage 1's stored depth, merged across photos, one solid per object;
+    - its real numbers from P's evaluation test 14 (`docs/evaluation.md` §2b, F8);
+    - its Modal cost from lane A's status.
+  - **`docs/product-scope.md`:** what is in Tuesday's version and what is next. The long-term vision is approved in outline (place leads, a time dial on top, things later; `docs/design/2026-12-07-memories-as-you-move.md`, "Long-term vision").
+  - **`docs/deployment.md`:** the SAM step, if it is part of building a room.
+  - Screenshots only of the made-up sample room.
+  - READY TO MERGE.
 - [ ] B7 goes live only if the builder makes the free Render account (cut at Tue 10 AM).
