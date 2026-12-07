@@ -34,7 +34,7 @@
 
 ## 2. The tests
 
-Job version `2026-12-07.4` on an L4 GPU, unless noted. Version .5 (15:25, §4 C) changes only the reason given for one kind of refusal. All of tests 1–12 ran again on it: the same verdicts and poses to the digit, except test 11a's reason.
+Job version `2026-12-07.4` on an L4 GPU, unless noted. Version .5 (15:25, §4 C) changes only the reason given for one kind of refusal. All of tests 1–12 ran again on it: the same verdicts and poses to the digit, except test 11a's reason. Version .6 (16:22) changes only messages (cross-review X5–X7): 010718 gave the same pose again, and test 7's refusal no longer names any room (`20261207-162204-v6-smoke.json`, `…162232-v6-smoke-sample.json`).
 
 | # | Input | Expected | Actual | Quality | Latency (job / call) | Log |
 |---|---|---|---|---|---|---|

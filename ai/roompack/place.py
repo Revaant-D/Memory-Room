@@ -38,7 +38,7 @@ import numpy as np
 METHOD = "aliked-lightglue-all71-lensfree-pnp"
 # Bumped with every change to the job, and written in each log: right after a deploy, a warm
 # container of the old version can still answer (seen 7 Dec), and the log must show which ran.
-JOB_VERSION = "2026-12-07.5"
+JOB_VERSION = "2026-12-07.6"
 APP_NAME = "memory-room-roompack"
 FUNCTION_NAME = "place_memory"
 
@@ -138,7 +138,7 @@ def prepare_photo(data: bytes, max_side: int = MAX_SIDE):
             details = exif.get_ifd(0x8769) if exif else {}
             focal = details.get(0xA405)
             upright = ImageOps.exif_transpose(image).convert("RGB")
-    except (UnidentifiedImageError, OSError, ValueError) as problem:
+    except (UnidentifiedImageError, OSError, ValueError, Image.DecompressionBombError) as problem:
         raise BadImage(f"{type(problem).__name__}: {problem}") from problem
     upright.thumbnail((max_side, max_side))
     out = io.BytesIO()
@@ -310,8 +310,9 @@ def run_job(job: dict, *, rooms: dict, extract, match, to_package=None, backend:
 
     package_id = job.get("package_id")
     if package_id not in rooms:
-        return failure("no_room_cache", f"The package {package_id!r} has no stored room features (only "
-                       f"{', '.join(sorted(rooms)) or 'none'} do), so photos can't be placed in it.", backend)
+        # The message names no room: in a product with many people, the others' rooms are theirs.
+        return failure("no_room_cache", backend=backend,
+                       log=f"package {package_id!r} has no stored room features on the job's Volume")
     try:
         data = base64.b64decode(job.get("image_b64") or "", validate=True)
         prepared, wh, exif_focal = prepare_photo(data)
@@ -409,4 +410,5 @@ def call_remote(job: dict, lookup=None) -> dict:
             lookup = modal.Function.from_name
         return lookup(APP_NAME, FUNCTION_NAME).remote(job)
     except Exception as problem:  # noqa: BLE001  (the runner must get an answer, never a crash)
-        return failure("backend_down", f"{MESSAGES['backend_down']} ({type(problem).__name__}: {problem})"[:400])
+        # The person sees the fixed message; the error's own text (a token error, say) goes to the log only.
+        return failure("backend_down", log=f"{type(problem).__name__}: {problem}"[:400])

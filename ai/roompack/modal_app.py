@@ -205,8 +205,9 @@ def run_files(paths, label: str, package_id: str = place.REAL_PACKAGE) -> tuple:
                   + (f"  vs ref {ref['cm']:5.2f} cm {ref['deg']:5.3f} deg" if ref else "")
                   + f"  job {out['seconds']:5.1f} s, call {call_s:5.1f} s", flush=True)
         else:
+            why = out.get("log") if out.get("error_code") == "backend_down" else None  # the job's own error text
             print(f"{path.name:28s} refused {out.get('error_code')}: {out.get('checks') or out.get('message')}"
-                  f"  call {call_s:5.1f} s", flush=True)
+                  + (f" [{why}]" if why else "") + f"  call {call_s:5.1f} s", flush=True)
     log = EVAL / f"{stamp}-{label}.json"
     log.write_text(json.dumps({"label": label, "when": stamp, "package_id": package_id, "rows": rows}, indent=1))
     print(f"logged: {log}")

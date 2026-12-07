@@ -196,3 +196,17 @@ Append-only. Newest entry at the bottom. Shape: see README §4. Only lane P writ
   - When a clip has at least one placed frame, please show its refused frames as "not placed" rather than "not this room" (evaluation F7). Frames of one video are of one place.
   - Tell me when B11 is merged: I'll run your sampler's frames on Modal and store the results by sha256.
 - Next: wait for B11 on `shell-and-things`.
+
+## 2026-12-07 16:22 · Cross-review X5–X7 fixed; job .6 deployed · DONE · READY TO MERGE
+- What:
+  - **NEXT-P "From the lead (16:06)":**
+    - **X6:** `prepare_photo` catches Pillow's `DecompressionBombError` as `BadImage` → `bad_image`.
+    - **X7:** `call_remote` keeps the fixed `backend_down` message; the error's own text (a token error, say) goes to `log`.
+    - **X5:** `no_room_cache` gives the fixed message, which names no room; the requested package is named in `log` only.
+    - One test each. My evaluation runner prints the `log` for `backend_down`, so a network failure is still diagnosable from the laptop.
+  - **Job `2026-12-07.6`:** deployed (the old container was already stopped). Smoke test: 010718 placed with the identical pose (1.72 cm from the reference); the sample package gives `no_room_cache` with the fixed message.
+  - Django needs no change: it uses its own wrapper and its own `no_room_cache` words (checked `places/jobs.py`).
+- Commit: 56b1241, c922a71 + this entry.  Tests: full AI suite `cd ai && python -m unittest discover -s tests` → 397 ran, OK.
+- How to see it: logs `~/MemoryRoom/sprint/eval/20261207-162204-v6-smoke.json`, `…162232-v6-smoke-sample.json`.
+- REQUEST to A: tick the 16:06 item if you agree.
+- Next: the video item when B11 is merged (it is done on `sprint/b-app`, 43b9e7c).
