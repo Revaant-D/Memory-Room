@@ -1,6 +1,6 @@
 ﻿import assert from "node:assert/strict";
 import test from "node:test";
-import { frameMapping, levelLabel, packageUrls, photoLayout, poseFromRowMajor, projectCameraPoint,
+import { frameMapping, introCaption, levelLabel, packageUrls, photoLayout, poseFromRowMajor, projectCameraPoint,
     walkStart } from "../roommath.js";
 
 test("package URLs resolve relative to the page and allow a separate manifest", () => {
@@ -94,4 +94,13 @@ test("frame mapping allows shared IDs or one direct alignment", () => {
     assert.equal(frameMapping(reference, { id: "unrelated" }), null);
     assert.equal(frameMapping(aligned, { ...aligned, id: "sibling" }), null);
     assert.equal(frameMapping(reference, { ...aligned, transform_to_reference: null }), null);
+});
+
+test("opening caption distinguishes the real capture from the made-up demo", () => {
+    const room = { version: { source: "photos", pipeline: "skeleton-0.2" },
+        cameras: Array.from({ length: 71 }, () => ({ role: "capture" })) };
+    assert.equal(introCaption(room, true),
+        "Built by AI from 71 phone photos. Your photos sit where they were taken: click one to step in.");
+    assert.equal(introCaption({ ...room, version: { ...room.version, pipeline: "sample-generator" } }, true),
+        "Made-up sample room. Click a marker to step into a sample photo.");
 });

@@ -2,6 +2,27 @@
 import { clamp, levelLabel } from "./roommath.js";
 import { describe } from "./viewer-dom.js";
 
+function captureCameras(cameras) {
+    const positions = [];
+    for (const camera of cameras) {
+        if (camera.role !== "capture") continue;
+        const pose = camera.world_from_cam_gl;
+        positions.push(pose[3], pose[7], pose[11]);
+    }
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+    const disk = document.createElement("canvas");
+    disk.width = disk.height = 16;
+    const ctx = disk.getContext("2d");
+    ctx.fillStyle = "#fff";
+    ctx.beginPath();
+    ctx.arc(8, 8, 7, 0, 2 * Math.PI);
+    ctx.fill();
+    const material = new THREE.PointsMaterial({ map: new THREE.CanvasTexture(disk), color: 0x80adcc,
+        transparent: true, opacity: 0.46, depthWrite: false, size: 4, sizeAttenuation: false });
+    return new THREE.Points(geometry, material);
+}
+
 export function roomAnnotations(root, { room, model }) {
     const overlay = describe(root, "div", "rv-annotations");
     const divider = describe(overlay, "div", "rv-pane-divider");
@@ -39,9 +60,12 @@ export function roomAnnotations(root, { room, model }) {
     const hits = [];
     const ray = new THREE.Raycaster();
     const shell = model.children[0];
+    const cameras = captureCameras(room.cameras);
+    model.add(cameras);
 
     function prepare(stepped) {
         for (const { outline } of standIns) outline.visible = !stepped;
+        cameras.visible = !stepped;
     }
 
     function draw(camera, pane, { compared, second, stacked, stepped } = {}) {

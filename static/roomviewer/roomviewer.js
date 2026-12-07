@@ -1,7 +1,7 @@
 ﻿import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-import { clamp, fovTangent, frameMapping, packageUrls, photoLayout, poseFromRowMajor,
+import { clamp, fovTangent, frameMapping, introCaption, packageUrls, photoLayout, poseFromRowMajor,
     tangentFov, walkStart } from "./roommath.js";
 import { canStepInto, memoryView } from "./memory-view.js";
 import { roomAnnotations } from "./room-annotations.js";
@@ -125,6 +125,7 @@ async function loadPackage(urls, signal) {
 
 export function mountRoomViewer(element, {
     roomJsonUrl, packageBaseUrl, onMemoryOpen, onVersionChange, versionsUrl, versions: versionOptions = [],
+    playIntro = true,
 } = {}) {
     if (!Array.from(document.styleSheets).some(sheet => sheet.href === cssUrl)
         && !document.querySelector('link[data-room-viewer]')) {
@@ -150,6 +151,7 @@ export function mountRoomViewer(element, {
         renderer = new THREE.WebGLRenderer({ canvas, context, antialias: true });
     } catch {
         message.textContent = "The 3D room needs WebGL 2. Try a browser or device with 3D graphics enabled.";
+        root.dataset.state = "no-webgl";
         return { ready: Promise.resolve(false), openMemory: () => false, setVersion: async () => false,
             compareVersion: async () => false, closeComparison: () => {}, dispose: () => root.remove() };
     }
@@ -157,7 +159,10 @@ export function mountRoomViewer(element, {
     const help = describe(root, "p", "rv-help", "WASD or arrows to move · Drag to look · Scroll or pinch to zoom");
     const toolbar = describe(root, "div", "rv-toolbar", "");
     const modeButton = button(toolbar, "", "Walk");
-    help.hidden = toolbar.hidden = true;
+    const introPanel = describe(root, "div", "rv-intro");
+    const caption = describe(introPanel, "p", "");
+    const skipButton = button(introPanel, "", "Skip intro");
+    help.hidden = toolbar.hidden = introPanel.hidden = true;
 
     const scene = createScene();
 
@@ -188,6 +193,7 @@ export function mountRoomViewer(element, {
     let disposed = false;
     let step;
     let savedView;
+    let intro;
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
     const memories = memoryView(root, toolbar, listen, { open: openMemory, close: closeMemory });
     const versions = versionView(toolbar, listen, { setVersion, compareVersion, closeComparison });
@@ -204,6 +210,8 @@ export function mountRoomViewer(element, {
         if (!active) return;
         if (step) {
             animateStep(time);
+        } else if (intro) {
+            animateIntro(time);
         } else if (mode === "walk" && keys.size) {
             direction.set(0, 0, 0);
             for (const key of keys) {
@@ -286,7 +294,8 @@ export function mountRoomViewer(element, {
         const rect = root.getBoundingClientRect();
         width = Math.max(rect.width, 1);
         height = Math.max(rect.height, 1);
-        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+        if (renderer.getPixelRatio() !== pixelRatio) renderer.setPixelRatio(pixelRatio);
         renderer.setSize(width, height, false);
         lens();
     }
@@ -320,7 +329,83 @@ export function mountRoomViewer(element, {
         lens();
     }
 
-    function openMemory(id) {
+    function startIntro() {
+        if (!playIntro || reducedMotion.matches) return;
+        const item = active.room.memories.find(memory => memory.kind === "photo" && canStepInto(memory)
+            && memory.placement.status === "placed");
+        const position = camera.position.clone();
+        const rotation = camera.quaternion.clone();
+        const high = position.clone().sub(active.target).multiplyScalar(1.35).add(active.target);
+        high.y += Math.max(0.6, position.distanceTo(active.target) * 0.2);
+        camera.position.copy(high);
+        camera.lookAt(active.target);
+        intro = { stage: "fly-in", item, start: performance.now(), duration: 2000,
+            from: high, fromQ: camera.quaternion.clone(), to: position, toQ: rotation };
+        orbit.enabled = false;
+        root.dataset.intro = intro.stage;
+        caption.textContent = introCaption(active.room, Boolean(item));
+        introPanel.hidden = false;
+        invalidate();
+    }
+
+    function stopIntro() {
+        if (!intro) return;
+        const current = intro;
+        intro = undefined;
+        clearTimeout(current.timer);
+        introPanel.hidden = true;
+        delete root.dataset.intro;
+        if (current.stage === "photo") {
+            closeMemory({ restoreFocus: false });
+        } else {
+            camera.position.copy(current.to);
+            camera.quaternion.copy(current.toQ);
+            orbit.enabled = mode === "overview";
+            lens();
+        }
+    }
+
+    function animateIntro(time) {
+        const t = clamp((time - intro.start) / intro.duration, 0, 1);
+        const ease = t * t * (3 - 2 * t);
+        camera.position.lerpVectors(intro.from, intro.to, ease);
+        camera.quaternion.slerpQuaternions(intro.fromQ, intro.toQ, ease);
+        if (intro.stage === "return") {
+            camera.fov = tangentFov(THREE.MathUtils.lerp(intro.fromTangent, intro.toTangent, ease));
+            camera.updateProjectionMatrix();
+        }
+        if (t < 1) {
+            invalidate();
+            return;
+        }
+        if (intro.stage !== "fly-in" || !intro.item) {
+            stopIntro();
+            return;
+        }
+        if (!openMemory(intro.item.id, { preview: true })) {
+            stopIntro();
+            return;
+        }
+        intro.stage = "photo";
+        root.dataset.intro = intro.stage;
+    }
+
+    function backFromPreview() {
+        const from = camera.position.clone();
+        const fromQ = camera.quaternion.clone();
+        const fromTangent = fovTangent(camera.fov);
+        closeMemory({ restoreFocus: false });
+        intro = { stage: "return", start: performance.now(), duration: 700, from, fromQ, fromTangent,
+            to: camera.position.clone(), toQ: camera.quaternion.clone(), toTangent: fovTangent(camera.fov) };
+        root.dataset.intro = intro.stage;
+        orbit.enabled = false;
+        camera.position.copy(from);
+        camera.quaternion.copy(fromQ);
+        invalidate();
+    }
+
+    function openMemory(id, { preview = false } = {}) {
+        if (!preview) stopIntro();
         const item = active?.room.memories.find(memory => memory.id === id);
         if (!item || !canStepInto(item)) return false;
         if (step?.item === item) return true;
@@ -338,7 +423,7 @@ export function mountRoomViewer(element, {
                 zoom: camera.zoom, focus: document.activeElement };
         }
         step = {
-            item, from: camera.position.clone(), rotation: camera.quaternion.clone(),
+            item, preview, from: camera.position.clone(), rotation: camera.quaternion.clone(),
             position: new THREE.Vector3(...pose.position), quaternion: new THREE.Quaternion(...pose.quaternion),
             startTangent: fovTangent(camera.fov) / camera.zoom,
             start: performance.now(), duration: reducedMotion.matches ? 0 : 1000, progress: 0,
@@ -350,7 +435,7 @@ export function mountRoomViewer(element, {
         help.hidden = toolbar.hidden = true;
         message.hidden = true;
         root.dataset.memory = "opening";
-        root.focus({ preventScroll: true });
+        if (!preview) root.focus({ preventScroll: true });
         memories.begin(item);
         lens();
         return true;
@@ -368,9 +453,21 @@ export function mountRoomViewer(element, {
             invalidate();
             return;
         }
-        root.dataset.memory = step.item.id;
-        memories.show(step.item, step.layout, root.contains(document.activeElement));
-        onMemoryOpen?.(step.item.id);
+        const arrived = step;
+        root.dataset.memory = arrived.item.id;
+        const photo = memories.show(arrived.item, arrived.layout,
+            !arrived.preview && root.contains(document.activeElement), arrived.preview);
+        if (!arrived.preview) {
+            onMemoryOpen?.(arrived.item.id);
+            return;
+        }
+        const opening = intro;
+        opening.timer = setTimeout(backFromPreview, 5000);
+        photo.then(loaded => {
+            if (intro !== opening) return;
+            clearTimeout(opening.timer);
+            opening.timer = setTimeout(backFromPreview, loaded ? 2000 : 0);
+        });
     }
 
     function closeMemory({ restoreFocus = true } = {}) {
@@ -393,6 +490,7 @@ export function mountRoomViewer(element, {
     }
 
     function toggleMode() {
+        stopIntro();
         selectMode(mode === "overview" ? "walk" : "overview");
     }
 
@@ -401,6 +499,11 @@ export function mountRoomViewer(element, {
     }
 
     listen(modeButton, "click", toggleMode);
+    listen(skipButton, "click", stopIntro);
+    for (const type of ["pointerdown", "wheel", "keydown"]) {
+        listen(window, type, stopIntro, { capture: true, passive: true });
+    }
+    listen(reducedMotion, "change", event => { if (event.matches) stopIntro(); });
     listen(root, "keydown", event => {
         if (event.altKey || event.ctrlKey || event.metaKey) return;
         const key = event.key.toLowerCase();
@@ -489,6 +592,7 @@ export function mountRoomViewer(element, {
 
     async function compareVersion(nextRoom, nextBase) {
         if (!active || disposed || loading) return false;
+        stopIntro();
         closeComparison();
         const request = new AbortController();
         comparisonLoading = request;
@@ -526,6 +630,7 @@ export function mountRoomViewer(element, {
 
     async function setVersion(nextRoom, nextBase) {
         if (disposed) return false;
+        stopIntro();
         closeComparison();
         loading?.abort();
         const request = new AbortController();
@@ -570,12 +675,14 @@ export function mountRoomViewer(element, {
             if (loading === request) loading = undefined;
         }
         if (previous) onVersionChange?.({ ...next.urls, room: next.room });
+        else startIntro();
         return true;
     }
 
     function dispose() {
         disposed = true;
         loading?.abort();
+        stopIntro();
         closeComparison();
         lifetime.abort();
         observer.disconnect();

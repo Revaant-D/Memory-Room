@@ -181,9 +181,10 @@ export function memoryView(root, toolbar, listen, { open, close }) {
         for (const control of controls) control.hidden = true;
     }
 
-    async function show(item, layout, focus) {
-        if (memory !== item) return;
+    async function show(item, layout, focus, preview = false) {
+        if (memory !== item) return false;
         for (const control of controls) control.hidden = false;
+        panel.hidden = preview;
         sizePhoto(layout);
         title.textContent = item.title || "Memory photo";
         const pinned = item.placement.status === "pinned";
@@ -200,12 +201,14 @@ export function memoryView(root, toolbar, listen, { open, close }) {
             await photo.decode();
         } catch {
             if (memory === item && photo.src === url) status.textContent = "This memory photo could not be loaded.";
-            return;
+            return false;
         }
         if (memory === item && photo.src === url) {
             loaded = true;
             updateOpacity();
+            return true;
         }
+        return false;
     }
 
     function sizePhoto({ left, top, width, height }) {

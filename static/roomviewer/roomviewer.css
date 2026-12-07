@@ -149,3 +149,22 @@
 .rv-memory-actions button[aria-pressed] { touch-action: none; user-select: none; }
 .rv-opacity { display: inline-flex; gap: 0.4rem; align-items: center; }
 .rv-opacity input { width: 5rem; }
+
+.rv-intro {
+    position: absolute;
+    z-index: 6;
+    left: 50%;
+    bottom: 4.6rem;
+    display: flex;
+    align-items: center;
+    gap: 0.7rem;
+    width: max-content;
+    max-width: calc(100% - 1.5rem);
+    padding: 0.5rem 0.65rem;
+    transform: translateX(-50%);
+    border: 1px solid var(--rv-border);
+    border-radius: 0.55rem;
+    background: var(--rv-panel);
+}
+.rv-intro p { margin: 0; }
+.rv-intro button { flex: none; }
