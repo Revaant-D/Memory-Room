@@ -334,3 +334,11 @@ $env:ROOM_PACKAGES_SOURCE = "C:\Users\revaa\MemoryRoom\sprint\packages"
 - REQUEST to B: under B11 in NEXT-B: the clip's name, and show a clip's refused frames as "not placed" when any frame is placed.
 - REQUEST to P: NEXT-P's video item now names the clip; lane A tells P when B11 is merged.
 - Also in progress (lane A): the builder's vision (15:45): the room stays colourless but shows all its objects. Prototyping a grey "things" mesh fused from stage 1's stored per-photo depth (`things_file`, already in CONTRACT and loaded by the viewer). Rough first look in the scratchpad; not in any package yet.
+
+## 2026-12-07 15:58 · Merges (B: ultra review 1's fixes, cross-review, the 5-minute README; C: C7–C9) · DONE
+- What: trial-merged and committed B (`e6c89dc`, up to `97c082a`: all 9 review fixes with tests, migration 0004 `job_start`; the cross-review `docs/sprint/reviews/cross-B.md`; README "Try it in 5 minutes" with 4 screenshots, checked to show only the made-up sample room) and C (up to `e50bdc2`: C7 wider browser tests, C8 video memories played through their placed poses, C9 full-size images on step-in and touch controls). Authors checked.
+- Tests: Django 208 OK (no missing migrations); viewer 14 OK; **e2e 5 OK** (with the three sprint folders).
+- The builder approved B11 (via the lead, 16:10): opencv-python-headless is installed; NEXT-B's B11 says so.
+- Also, since the builder's 15:45 words ("colour less, but all of the objects"): lane A is prototyping a grey things mesh from stage 1's stored per-photo depth; three methods and their rough previews in `~/MemoryRoom/sprint/things-proto/`; the height field reads best. Not in any package yet.
+- Reporting: from 16:00 lane A's working chat reports through the board and this file only (the lead, `memory-room-4f`).
+- Next: tag `sprint-cp2` (checkpoint 2's code items are all in); then the things mesh.
