@@ -204,7 +204,7 @@ export function memoryTraces(root, renderer, listen, { open, arrive, invalidate,
             const max = preferred.item.placement.status === "pinned" ? config.pinnedOpacity : 1;
             active = { memory: preferred, strength, opacity: Math.min(strength, max) };
         } else {
-            active = strongestTrace(state.spots, position, heading, false);
+            active = strongestTrace(state.spots, position, heading);
         }
         const wanted = active?.memory;
         const rate = wanted?.item.kind === "video_frame" ? config.frameFadeMs : config.photoFadeMs;

@@ -71,14 +71,15 @@ export function nearestHeading(spot, direction) {
         angleBetween(direction, memory.direction) < angleBetween(direction, best.direction) ? memory : best);
 }
 
-export function strongestTrace(spots, position, direction, gazeFrames) {
+export function strongestTrace(spots, position, direction) {
     let best;
     let strength = traceConfig.activeStrength;
     for (const spot of spots) {
-        const candidates = gazeFrames ? spot.memories : [spot.memories[Math.floor(spot.memories.length / 2)]];
-        for (const memory of candidates) {
+        for (const memory of spot.memories) {
             const score = traceStrength(position, direction, memory);
-            if (score > strength) {
+            const closerHeading = score === strength && best
+                && angleBetween(direction, memory.direction) < angleBetween(direction, best.direction);
+            if (score > strength || closerHeading) {
                 best = memory;
                 strength = score;
             }

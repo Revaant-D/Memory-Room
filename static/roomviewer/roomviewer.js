@@ -135,7 +135,7 @@ async function loadPackage(urls, signal) {
 
 export function mountRoomViewer(element, {
     roomJsonUrl, packageBaseUrl, onMemoryOpen, onVersionChange, versionsUrl, versions: versionOptions = [],
-    playIntro = true,
+    memoryId, playIntro = true,
 } = {}) {
     if (!Array.from(document.styleSheets).some(sheet => sheet.href === cssUrl)
         && !document.querySelector('link[data-room-viewer]')) {
@@ -933,8 +933,7 @@ export function mountRoomViewer(element, {
         if (previous) {
             onVersionChange?.({ ...next.urls, room: next.room });
         } else {
-            const id = new URLSearchParams(window.location.search).get("memory");
-            const arrival = id && traces.find(id);
+            const arrival = memoryId && traces.find(String(memoryId));
             if (arrival) guideToMemory(arrival);
             else startIntro();
         }

@@ -45,7 +45,7 @@ test("choosing a clip frame uses the direction, with a pinned opacity cap", () =
     ], 0);
     assert.equal(nearestHeading(spots[0], forward).item.id, "photo");
     assert.equal(nearestHeading(spots[0], [-1, 0, 0]).item.id, "side");
-    assert.equal(strongestTrace(spots, [0, 1.5, 0], forward, true).opacity, 0.85);
+    assert.equal(strongestTrace(spots, [0, 1.5, 0], forward).opacity, 0.85);
 });
 
 test("the date pill preserves the captured date, optional time and video timestamp", () => {
