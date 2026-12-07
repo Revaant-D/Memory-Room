@@ -1,35 +1,58 @@
 # Memory Room
 
-> **The current work is a new project, "shell and things"** (from 3 Dec 2026, on branch `shell-and-things`): photograph a room once to build its walls, floor, ceiling and big furniture, then capture your things up close over time and place them in it. The design is [`docs/design/2026-12-03-shell-and-things.md`](docs/design/2026-12-03-shell-and-things.md). Its tools are explained in the technology guide (source in `docs/design/tech-guide-src/`). The rest of this README describes the first-draft app as submitted (16–18 Nov), which is kept on `master` as history and rebuilt around the new project later.
+**Your photos, back in the room where you took them.** Give Memory Room photos (and a video) of a room. The AI builds the room in 3D and puts each of your own photos at the exact spot it was taken. You walk around the room, step into a photo, and compare versions of the room over time.
 
-> **Changes needed (28 Nov):** the test counts below are from 18 Nov. The AI tests are now 289 (`ai/stage1/` added on branch `measured-room`); say so, and point to `ai/stage1/`, when the current work (branch `shell-and-things`, which carries `ai/stage1/`) is merged.
+A Django web app for INFO 490, Project 2, by Revaant Daga (final submission, 8 Dec 2026). What the product is and how it differs from the alternatives: [`docs/product-scope.md`](docs/product-scope.md). How the AI works and why each model was chosen: [`README_AI.md`](README_AI.md). Hosting, costs at 10,000 daily users, and security: [`docs/deployment.md`](docs/deployment.md). The first draft (18 Nov), kept as history: [`FIRST_DRAFT.md`](FIRST_DRAFT.md).
 
-Film a room once on your phone. It becomes a 3D room you can turn and zoom around, and the photos you took in that room show up where they were taken.
+## The fastest way to see it (about 2 minutes)
 
-A Django web app for INFO 490, Project 2, by Revaant Daga. **This is the first draft (18 Nov 2026).** The write-up for the draft (product scope, AI plan and evidence, progress and roadmap) is [`FIRST_DRAFT.md`](FIRST_DRAFT.md).
+```powershell
+git clone https://github.com/Revaant-D/Memory-Room.git
+cd Memory-Room
+py -3.14 -m venv .venv
+.venv\Scripts\python.exe -m pip install -r requirements.txt
+.venv\Scripts\python.exe manage.py migrate
+.venv\Scripts\python.exe manage.py load_demo
+.venv\Scripts\python.exe manage.py runserver 127.0.0.1:8000 --noreload
+```
 
-## What works today
+Open http://127.0.0.1:8000/ and press **Log in as the demo user**. Then open a room, open a version to walk around it in 3D, and press **Add a photo** to have the AI place one of the sample photos.
 
-**Works, in the app:**
+macOS and Linux: the same, with `python3 -m venv .venv` and `.venv/bin/python` wherever this file says `.venv\Scripts\python.exe`.
 
-- Sign up, log in, log out.
-- Places: create, rename, delete. Each user sees only their own; another user's address gives "page not found".
-- Room videos: upload an MP4 or MOV (up to 500 MB) to a place; delete it.
-- Photos: add up to 50 at once (JPEG, PNG or WebP, up to 20 MB each). The date is read from inside each photo. Add a caption, change the date, delete. Only the owner can open a photo file.
-- The 3D room: once a scan's room is built and imported (see [AI](#ai)), the place's page is that room, as coloured dots you can turn and zoom. Photos are pink dots where they were taken; tap one and the camera flies there. A photo without a spot is shown dashed: tap it, then tap the floor where you stood, and it is saved there. Only the owner can open a room or its photos.
-- The front page can show one room, thinned and with no photos (`manage.py landing_room <scan number>`; `--remove` takes it down).
-- The admin site at `/admin/` shows every table.
+## Features
 
-**Works, outside the app:** a Google Colab notebook (`ai/build_room_colab.ipynb`) that turns a room video into a 3D room with the MapAnything model, and a command that brings the result into the app. See [AI](#ai) below.
+All of these work in the app today:
+
+- **Accounts:** sign up, log in, log out, and a one-click demo login.
+- **Rooms (places):** add, rename and delete a room (delete asks first). Each person sees only their own; another person's room, version, photo, job or file answers "page not found" (404).
+- **The 3D room:** each version of a room opens in a three.js viewer (`static/roomviewer/`). You can orbit the whole room, walk inside it at eye height, and zoom. Your photos sit at the spots where they were taken; open one to **step into it**: the camera flies to the photo's spot and the photo lines up over the room. Hold to see today's room. Versions that share a frame are compared from the same spot; others switch.
+- **Adding a memory photo, placed by the AI:** upload a photo (or press **Place this photo** on a sample). The app starts an AI job, which finds where in the room the photo was taken. The result page says what happened, in plain words: *placed* (within about 5 cm and 1°), *placed roughly / pinned* (about 15 cm and 5°), or not placed ("This photo doesn't look like this room"). It also says who placed it, and whether the result was replayed (see [Demo mode and the real AI](#demo-mode-and-the-real-ai)).
+- **Editing your memories:** change a photo's title and date, or delete it with its files.
+- **The data feature** (`/places/<id>/data/`, "Memories and versions in numbers"): memories grouped by the day they were taken, filtered by kind and dates; per version, how many photos are placed, pinned and not placed, with the median match quality; a comparison of two versions (only in one, in both); and a JSON export of everything.
+- **A JSON API** (owner-only; a logged-out request gets a JSON 401):
+
+  | Method and address | What it gives |
+  | --- | --- |
+  | `GET /api/places/` | your rooms |
+  | `GET /api/places/<id>/versions/` | a room's versions, with the URLs of their room files |
+  | `GET /api/versions/<id>/room.json` | the version's room package description, with the memories and placements from the database merged in (also at `/api/versions/<id>/package/room.json`) |
+  | `GET /api/versions/<id>/package/<path>` | a file of the room package (the 3D shell, pictures), private |
+  | `POST /api/versions/<id>/memories/` | multipart `photo` (and `title`): adds a memory and starts its AI job → `202 {"job_id": …}`; `429` over the hourly limit |
+  | `GET /api/jobs/<id>` | a job's status and result |
+  | `GET /api/places/<id>/export.json` | everything about a room, as a download |
+
+- **Security, built in:** every page and API call checks the owner; uploads are checked by their content (JPEG, PNG or WebP; HEIC is refused with a message saying how to export as JPEG; 20 MB at most); photos are turned upright and their GPS and other personal EXIF removed before they are stored (only the 35 mm focal length, which the AI uses, is kept); room files are served only through owner-checked views, never as public files; each person may start at most 20 AI jobs an hour (HTTP 429 after that); every AI job's start, end, backend, error code and duration is logged; secrets come only from environment variables.
+
+**Not built yet** (named honestly): building a new room from photos uploaded on the website (the rooms in the demo were built offline by `ai/stage1` and `ai/roompack`, then loaded); placing a photo by hand when the AI can't; video memories other than the pre-placed frames inside a room package; painting the room with the photos' colours (the room is shown grey, labelled so).
 
 ## What you need
 
-- Python 3.13 or newer (tested on 3.13 and 3.14)
-- git
+- **Python 3.12 or newer** (developed and tested on 3.14) and git.
+- Nothing else for the app: the database is SQLite (one file), and files are stored on disk in `media/`.
+- Optional, only to run the real AI on Modal: a Modal account and `pip install -r requirements-modal.txt` (see below).
 
-Nothing else: the database is SQLite (a file), and uploads are stored on disk in `media/`.
-
-## Set up
+## Install and set up
 
 **Windows (PowerShell):**
 
@@ -39,6 +62,7 @@ cd Memory-Room
 py -3.14 -m venv .venv
 .venv\Scripts\python.exe -m pip install -r requirements.txt
 .venv\Scripts\python.exe manage.py migrate
+.venv\Scripts\python.exe manage.py load_demo
 ```
 
 **macOS or Linux:**
@@ -46,37 +70,76 @@ py -3.14 -m venv .venv
 ```bash
 git clone https://github.com/Revaant-D/Memory-Room.git
 cd Memory-Room
-python3.14 -m venv .venv
+python3 -m venv .venv
 .venv/bin/python -m pip install -r requirements.txt
 .venv/bin/python manage.py migrate
+.venv/bin/python manage.py load_demo
 ```
 
-With Python 3.13, write `py -3.13` or `python3.13` in place of the 3.14 commands above. The commands call the environment's Python by its path, so nothing needs activating. On macOS and Linux, use `.venv/bin/python` wherever this file says `.venv\Scripts\python.exe`.
+(With Python 3.12 or 3.13 on Windows, write `py -3.12` or `py -3.13`.) The commands call the environment's Python by its path, so nothing needs activating.
 
-Optional, to use the admin site: `.venv\Scripts\python.exe manage.py createsuperuser`.
+**Dependencies** (`requirements.txt`, exact versions): Django 5.2, Pillow 13, and their own small dependencies (asgiref, sqlparse, tzdata). `requirements-modal.txt` adds `modal`, only for the real AI backend. The 3D viewer uses three.js (MIT), vendored in `static/roomviewer/vendor/`, so nothing is downloaded at run time except the two web fonts.
+
+**The database:** `manage.py migrate` creates `db.sqlite3` with every table. `manage.py load_demo` then:
+
+- creates the demo user **`demo`**, password **`memory-room-demo`** (it prints them);
+- copies the room packages into `media/packages/`;
+- creates **"My room"**, with one version per real room package found in `ROOM_PACKAGES_SOURCE` (default `demo/packages/`);
+- creates **"Sample room (made-up test data)"**, with two versions (20 Nov and 1 Dec) from the made-up packages in `demo/sample-package/` and `demo/sample-package-2/`;
+- imports each package's memories and placements into the database.
+
+Running it again changes nothing that is already there. Optional: `manage.py createsuperuser` for the admin site at `/admin/`.
 
 ## Run it
 
 ```powershell
-.venv\Scripts\python.exe manage.py runserver
+.venv\Scripts\python.exe manage.py runserver 127.0.0.1:8000 --noreload
 ```
 
-Then open http://127.0.0.1:8000/ and:
+Use `--noreload`: AI jobs run in a background thread, and Django's auto-reloader would stop them when it restarts. Open http://127.0.0.1:8000/.
 
-1. Sign up.
-2. Create a place (for example "First flat").
-3. On the place's page, add a room video (any short MP4 or MOV), then add several photos at once.
-4. Open a photo to give it a caption or change its date.
+## Reaching the AI feature
 
-### See the 3D room without a GPU
+1. Log in (the demo button, or your own account).
+2. Open **My room**, then a version: the 3D room loads.
+3. Press **Add a photo**. Either press **Place this photo** under one of the sample photos (from `demo/try-these/`), or upload your own.
+4. The job page shows "Finding where you took it…", then the result. **See it in the room** opens the version with the photo at its spot; open it there to step into it.
 
-A real room is built from the video by the AI in Colab (see [AI](#ai)). To see the 3D room page without that, attach the made-up demo room that ships with the app to the video you uploaded in step 3. In a new database, the first video uploaded is scan number 1:
+The same through the API: `POST /api/versions/<id>/memories/` with a `photo` file (and the CSRF token), then poll `GET /api/jobs/<job_id>`.
 
-```powershell
-.venv\Scripts\python.exe manage.py import_room 1 --demo
-```
+### Demo mode and the real AI
 
-Open the place's page again: it is now a 3D room you can turn and zoom, labelled "MADE-UP ROOM" because the stand-in model made it, not the AI. Your photos are in a row below it, dashed because they have no spot yet. Tap one, then tap the floor where it was taken: it is saved there as a pink dot, and stays after a reload.
+The AI job (`place_memory`) runs on [Modal](https://modal.com), a serverless GPU and CPU service. The app picks a backend with `AI_BACKEND`:
+
+- **`demo` (the default; no account needed):** the app replays the **stored results of real runs** of the same job, kept in `demo/results/<package_id>/<image_sha256>.json`. The page always says so: "Placed by the AI on Modal, <date>, <seconds> s (stored real result, replayed: no Modal key on this machine)". A photo with no stored result is **not** given a verdict; the page says "Demo mode only replays real results for the sample photos in demo/try-these/. Set AI_BACKEND=modal to run the model."
+- **`modal`:** the app calls the deployed function `place_memory` of the Modal app `memory-room-roompack` and stores what it returns. Set it up with:
+
+  ```powershell
+  .venv\Scripts\python.exe -m pip install -r requirements-modal.txt
+  $env:MODAL_TOKEN_ID = "<your token id>"
+  $env:MODAL_TOKEN_SECRET = "<your token secret>"
+  $env:AI_BACKEND = "modal"
+  .venv\Scripts\python.exe manage.py runserver 127.0.0.1:8000 --noreload
+  ```
+
+  (macOS/Linux: `export MODAL_TOKEN_ID=…` and so on.) The job itself is deployed from `ai/roompack/modal_app.py`; see `ai/README.md`. It places photos only in rooms built by the pipeline (it reuses the room's stored features), so a photo sent to the made-up sample room is answered with a clear "can't be placed in this version" error.
+
+Every result is checked against the hand-over format ([`docs/sprint/CONTRACT.md`](docs/sprint/CONTRACT.md)) before it is stored: a malformed answer, an unknown error, or a pose that isn't a real camera pose is refused and shown as "The AI gave an answer the app couldn't check".
+
+## Environment variables
+
+All optional. Nothing needs setting to run the demo on your own computer.
+
+| Variable | What it does | If it is not set |
+| --- | --- | --- |
+| `AI_BACKEND` | `demo` replays stored real results; `modal` runs the real job on Modal | `demo` |
+| `MODAL_TOKEN_ID`, `MODAL_TOKEN_SECRET` | Modal's credentials, read by the `modal` library (only with `AI_BACKEND=modal`) | — |
+| `AI_JOBS_PER_HOUR` | AI jobs one person may start in an hour; more get HTTP 429 | `20` |
+| `ROOM_PACKAGES_SOURCE` | the folder `load_demo` reads real room packages from (`~` allowed) | `demo/packages` |
+| `DEMO_LOGIN` | `0` removes the "Log in as the demo user" button | on (`1`) |
+| `DJANGO_SECRET_KEY` | the key Django signs logins and forms with | a random key is made on first run and saved in `.secret_key` (git-ignored) |
+| `DJANGO_DEBUG` | `1` shows detailed error pages; anything else turns them off | on (`1`); a deployed site must set `0` |
+| `DJANGO_ALLOWED_HOSTS` | the host names the site answers to, comma-separated | only this computer while debug is on |
 
 ## Run the tests
 
@@ -84,84 +147,46 @@ Open the place's page again: it is now a 3D room you can turn and zoom, labelled
 .venv\Scripts\python.exe manage.py test
 ```
 
-395 tests in all, all passing on 18 Nov 2026: 281 Django tests (this command), 109 AI tests and 5 tests of the room page's geometry (both below). The Django tests use a temporary database and a temporary upload folder, so they never touch your own data.
-
-The room page's geometry (turning the room to line up its walls, and telling floor from outside) has its own tests, run with Node 18 or newer:
-
-```powershell
-node --test "static/viewer/tests/*.test.mjs"
-```
-
-The AI code has its own tests, which need numpy and OpenCV and run outside this environment. `ai/README.md` says how.
-
-## Settings
-
-All optional. Nothing needs setting to run on your own computer.
-
-| Environment variable | What it does | If it is not set |
-| --- | --- | --- |
-| `DJANGO_SECRET_KEY` | The key Django signs logins and forms with | A random key is made on first run and saved in `.secret_key`, which git ignores |
-| `DJANGO_DEBUG` | `1` shows detailed error pages; anything else turns them off | On (`1`). A deployed site must set `0` |
-| `DJANGO_ALLOWED_HOSTS` | The host names the site answers to, separated by commas | Only this computer (`localhost`, `127.0.0.1`) while debug is on |
-
-## AI
-
-The 3D room is built by **MapAnything** (Meta and Carnegie Mellon, Apache-2.0 weights `facebook/map-anything-apache`) in a Google Colab notebook on a free GPU, outside the app, for this draft. The model choice, its input and output, and how it will connect to Django are in `FIRST_DRAFT.md` §2.
-
-From a room video to the 3D page:
-
-1. Film the room ([`docs/filming-guide.md`](docs/filming-guide.md)) and upload the video to a place in the app. It becomes a scan; its number is the "Id" column in the admin site's Scans list.
-2. Run the notebook in Colab ([`ai/README.md`](ai/README.md)). It writes a room folder and a zip to Google Drive.
-3. Download the zip (keep it outside the project folder: it shows the inside of the room), then:
-
-   ```powershell
-   .venv\Scripts\python.exe manage.py import_room <scan number> <path to the room zip or folder>
-   ```
-
-   The command checks the room and refuses anything it cannot trust, with the reason: a failed run, a damaged points file, the wrong weights, or a made-up room (from the code's stand-in model) unless `--made-up` is given, in which case every page labels it "MADE-UP ROOM". It also refuses to replace a room whose photos have been placed, unless `--drop-pins` is given (a rebuilt room has its own frame, so the old spots would be wrong).
-4. Open the place's page: it is now the room.
-
-To try the page without a GPU, use `--demo` instead of a path (see [See the 3D room without a GPU](#see-the-3d-room-without-a-gpu)). It imports `rooms/demo_room/`, a made-up room the AI code's stand-in model wrote (`python -m roompipe demo --spacing 0.03 --align-walls`).
+The Django tests (accounts, models, permissions, forms and uploads, every API endpoint, the job runner with every error code and a mocked `modal`, the 429 limit, `load_demo`, the data feature) use a temporary database and a temporary upload folder, so they never touch your data. The viewer's maths has its own tests (`node --test "static/roomviewer/tests/*.test.mjs"`, Node 18+), and the AI code its own (`ai/README.md`).
 
 ## Where things are
 
 ```
 Memory-Room/
-├─ README.md            this file
-├─ FIRST_DRAFT.md       the first-draft write-up
-├─ manage.py            Django's command-line entry point
-├─ requirements.txt     the exact library versions
-├─ config/              settings and the top of the address map
-├─ accounts/            the user, sign-up, login, logout
-├─ rooms/               places, room videos (scans), photos (memories), pins
-│  ├─ models.py         the four tables and their rules
-│  ├─ access.py         the owner checks every page goes through
-│  ├─ validators.py     the checks on uploaded videos and photos
-│  ├─ roomfolder.py     reads and checks a room built in Colab
-│  ├─ management/commands/import_room.py   attaches a built room to a scan
-│  ├─ demo_room/        a made-up room for trying the 3D page (`import_room <scan> --demo`)
-│  ├─ views.py, urls.py, forms.py, templates/rooms/
+├─ README.md, README_AI.md   this file; how the AI works
+├─ manage.py                 Django's command-line entry point
+├─ requirements.txt          the app's exact library versions
+├─ requirements-modal.txt    optional: modal, for the real AI backend
+├─ config/                   settings and the top of the address map
+├─ accounts/                 the user, sign-up, login, logout, demo login
+├─ places/                   the app: rooms, versions, memories, placements, AI jobs
+│  ├─ models.py              the tables and their rules
+│  ├─ views.py, urls.py      the pages
+│  ├─ api.py, api_urls.py    the JSON API
+│  ├─ jobs.py                the AI job runner (demo and Modal backends, the result check, the limit, logging)
+│  ├─ photos.py              EXIF read, then removed; upright; thumbnail
+│  ├─ memories.py            adding a memory photo (one path for the form, the tiles and the API)
+│  ├─ stats.py               the data feature
+│  ├─ management/commands/load_demo.py
 │  └─ tests/
-├─ templates/           pages shared by the whole site (the frame, errors)
-├─ static/css/site.css  the one stylesheet
-├─ static/viewer/       the 3D viewer (room3d.js, roomgeom.js), and three.js 0.170.0 (MIT) in vendor/
-├─ static/site/         one script per page: landing, places, room, backdrop
-├─ ai/                  the Colab notebook and the AI code it loads (not imported by Django)
-├─ prebuilt/            code built ahead of time; what the app uses has been copied out of it
-└─ docs/                design, plans, system map, product record, filming guide, research
+├─ templates/, static/css/   the shared page frame and the one stylesheet
+├─ static/roomviewer/        the 3D viewer, and three.js (MIT) in vendor/
+├─ ai/                       the AI pipeline (not imported by Django): stage1 (cameras), roompack (room packages, placement job)
+├─ demo/                     the made-up sample packages, sample photos, stored real job results
+└─ docs/                     product scope, deployment, evaluation, design, research
 ```
-
-**Documents:**
-
-- `docs/README.md`: the map of every document, what's current, and where new things go. Start here.
-- `docs/system-map.md`: what each built piece does, how a request flows through it, and why each decision was made.
-- `docs/features.md`: the product record: what is built, the AI features, what is planned, decisions, open questions.
-- `docs/design/2026-11-16-first-draft.md`: the first-draft design; §6 is the data model.
-- `docs/plans/`: build plans in progress. Finished ones move to `docs/archive/`.
-- `docs/reference/`: the class brief (condensed) and the research behind the idea and the planned redesign.
 
 Made when the app runs, never in git: `.venv/`, `db.sqlite3`, `.secret_key`, `media/`.
 
+## Limitations
+
+- **Rooms are built offline**, by `ai/stage1` and `ai/roompack`, and loaded with `load_demo`. Uploading photos as a new version on the website doesn't build a room yet.
+- **The room is grey** (its shape only). Painting it with the photos' colours is in progress; the viewer labels the level ("Shape from N photos · painting in progress").
+- **Demo mode replays stored results** for the sample photos only; any other photo needs `AI_BACKEND=modal`.
+- **Scale is approximate** (not tape-checked).
+- **Jobs run in a thread** inside the web server: a job running when the server stops is shown as failed ("The server restarted while this job was running"). Why there is no task queue: [`README_AI.md`](README_AI.md#the-workflow).
+- **One machine:** SQLite and local files suit the demo, not many users ([`docs/deployment.md`](docs/deployment.md) says what changes at scale).
+
 ## License
 
-The code in this repository is under the MIT License (`LICENSE`). The MapAnything model weights the AI uses (`facebook/map-anything-apache`) are Meta's, under the Apache 2.0 licence; they are downloaded at run time and are not in this repository.
+The code is under the MIT License (`LICENSE`). Model weights are not in this repository; they are downloaded by the AI pipeline at run time, under their own licences (all allow commercial use): MapAnything's Apache-2.0 weights (`facebook/map-anything-apache`), LightGlue (Apache-2.0) and ALIKED (BSD-3). three.js is MIT.

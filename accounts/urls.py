@@ -17,4 +17,6 @@ urlpatterns = [
     # Django's own logout view. It answers only to POST, so a link or an image
     # on another site cannot log a person out.
     path("logout/", auth_views.LogoutView.as_view(), name="logout"),
+    # One click into the demo user (from load_demo). POST only, like logout.
+    path("demo-login/", views.demo_login, name="demo_login"),
 ]

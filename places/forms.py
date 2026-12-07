@@ -3,6 +3,7 @@
 from django import forms
 
 from places.models import Memory, Place
+from places.validators import validate_photo
 
 
 class PlaceForm(forms.ModelForm):
@@ -26,3 +27,11 @@ class MemoryDetailsForm(forms.ModelForm):
         fields = ["title", "taken_at"]
         labels = {"title": "Title", "taken_at": "When it was taken"}
         help_texts = {"taken_at": "For example 2026-11-30 01:00. Leave empty if you don't know."}
+
+
+class MemoryUploadForm(forms.Form):
+    """A memory photo. The AI places it; the person never places it by hand here."""
+
+    photo = forms.FileField(label="Photo", validators=[validate_photo],
+                            help_text="A JPEG, PNG or WebP photo taken in this room.")
+    title = forms.CharField(label="Title (optional)", max_length=200, required=False)

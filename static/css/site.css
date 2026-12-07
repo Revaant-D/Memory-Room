@@ -1,139 +1,209 @@
-/* Memory Room: one calm, dark-on-light look for every page. */
+/* Memory Room: the one stylesheet. The Dollhouse look (18 Nov 2026), kept for
+   the new app on 7 Dec at the builder's request.
+
+   The site is one slate field, the colour of the builder's bedspread, with
+   the room on it. Pink is the room's own light and means "a memory": the main
+   action on a page, and the photos in the room. Gloock is for names and
+   titles; Onest for everything else. Phone first. */
 
 :root {
-  --paper: #f6f5f2;
-  --card: #ffffff;
-  --ink: #23262b;
-  --muted: #646b74;
-  --line: #dddad3;
-  --accent: #2f5d62;
-  --accent-ink: #ffffff;
-  --danger: #a33a2c;
-  --placed: #2f7a4a;
-  --pinned: #9a6a12;
-  --unplaced: #7a7f86;
-  --radius: 10px;
+  --field: #3e4752;
+  --field-lit: #4c5663;
+  --field-deep: #343c46;
+  --ink: #eef0f2;
+  --ink-soft: #a9b2bc;
+  --memory: #ff6fae;
+  --memory-ink: #2a1220;
+  --danger: #ff9b8a;
+  --line: rgba(238, 240, 242, .22);
+  --line-strong: rgba(238, 240, 242, .45);
+  --serif: Gloock, Georgia, serif;
+  --sans: Onest, system-ui, -apple-system, "Segoe UI", sans-serif;
+  color-scheme: dark;
 }
 
-* { box-sizing: border-box; }
+*, *::before, *::after { box-sizing: border-box; }
+/* "hidden" must win over any display a class gives (bug review, M2). */
+[hidden] { display: none !important; }
 
-html { -webkit-text-size-adjust: 100%; }
+/* Moving between pages fades one into the next instead of flashing (Chrome, Edge, Safari). */
+@view-transition { navigation: auto; }
 
+html { background: var(--field); }
 body {
   margin: 0;
-  background: var(--paper);
+  min-height: 100vh;
+  min-height: 100dvh;
+  background: radial-gradient(ellipse 70% 60% at 50% 55%, var(--field-lit), var(--field) 70%) fixed;
   color: var(--ink);
-  font: 1rem/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font: 400 1rem/1.55 var(--sans);
+  -webkit-font-smoothing: antialiased;
 }
 
-a { color: var(--accent); }
+a { color: inherit; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+:focus-visible { outline: 2px solid var(--memory); outline-offset: 4px; border-radius: 4px; }
+h1, h2 { font-family: var(--serif); font-weight: 400; letter-spacing: -.01em; }
+h1 { font-size: clamp(2rem, 6vw, 2.8rem); line-height: 1.02; margin: 6px 0 22px; overflow-wrap: anywhere; }
+p { margin: 0 0 16px; }
 
-h1, h2 { line-height: 1.2; font-weight: 600; }
-h1 { font-size: 1.9rem; margin: 0.4rem 0 0.8rem; }
-h2 { font-size: 1.2rem; margin: 2rem 0 0.6rem; }
+/* --- actions: one pink pill for the main thing, underlined text for the rest --- */
+.act {
+  display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 22px;
+  border-radius: 999px; background: var(--memory); color: var(--memory-ink); font-weight: 600; text-decoration: none;
+}
+.act:hover { filter: brightness(1.06); }
+.act--danger { background: var(--danger); }
+.quiet {
+  display: inline-flex; align-items: center; min-height: 44px; padding: 0 4px; color: var(--ink);
+  text-decoration: underline; text-underline-offset: 4px; text-decoration-color: var(--line-strong);
+}
+.quiet:hover { text-decoration-color: var(--ink); }
+.danger { color: var(--danger); text-decoration-color: rgba(255, 155, 138, .5); }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; margin: 26px 0 0; }
+.back { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; color: var(--ink-soft); text-decoration: none; }
+.back::before { content: ""; width: 7px; height: 7px; border-left: 1.6px solid; border-bottom: 1.6px solid; transform: rotate(45deg); }
+.back:hover { color: var(--ink); }
+.meta, .status { color: var(--ink-soft); }
 
+/* --- the frame of an ordinary page --- */
 .site-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  padding: 0.8rem 1.2rem;
-  border-bottom: 1px solid var(--line);
-  background: var(--card);
+  position: relative; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  padding: 14px clamp(16px, 6vw, 80px);
+}
+.wordmark { font-family: var(--serif); font-size: 1.15rem; text-decoration: none; min-height: 44px; display: inline-flex; align-items: center; }
+.account { display: flex; align-items: center; gap: 12px; margin: 0; }
+.account__name { color: var(--ink-soft); overflow-wrap: anywhere; }
+.column { position: relative; z-index: 1; max-width: 26rem; margin: 0 auto; padding: clamp(20px, 7vh, 80px) 16px 72px; }
+.column--wide { max-width: 44rem; }
+
+
+/* --- forms --- */
+.field { margin-bottom: 18px; }
+.field label { display: block; color: var(--ink-soft); font-size: .92rem; margin-bottom: 6px; }
+.field input:not([type=file]):not([type=checkbox]), .field textarea, .field select {
+  width: 100%; min-height: 48px; padding: 10px 14px; border-radius: 8px; border: 1px solid var(--line-strong);
+  background: rgba(0, 0, 0, .14); color: var(--ink); font: inherit; font-size: 1rem; /* 16px stops phones zooming */
+}
+.field input:focus, .field textarea:focus { border-color: var(--ink); outline: none; }
+.field input[type=file] {
+  width: 100%; padding: 26px 16px; border: 1.5px dashed var(--line-strong); border-radius: 10px;
+  color: var(--ink-soft); font: inherit; cursor: pointer;
+}
+.field input[type=file]:hover { border-color: var(--ink); }
+.field input[type=file]::file-selector-button {
+  margin-right: 14px; min-height: 40px; padding: 0 18px; border: 0; border-radius: 999px;
+  background: var(--ink); color: var(--field); font: 600 .95rem var(--sans); cursor: pointer;
+}
+.field .help { color: var(--ink-soft); font-size: .88rem; margin: 6px 0 0; }
+.field .help ul { margin: 4px 0 0; padding-left: 18px; }
+.errorlist { list-style: none; margin: 4px 0 8px; padding: 0; color: var(--danger); font-weight: 500; }
+.form-footer { margin-top: 26px; color: var(--ink-soft); }
+
+/* --- photos on ordinary pages --- */
+.photo-large { display: block; width: 100%; max-height: 46vh; object-fit: contain; margin: 0 0 22px; border-radius: 6px; background: rgba(0, 0, 0, .15); }
+.count { color: var(--ink-soft); margin: 34px 0 10px; }
+.photo-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 12px; }
+.photo-grid li { display: flex; flex-direction: column; gap: 2px; overflow-wrap: anywhere; font-size: .92rem; }
+.photo-grid img { display: block; width: 100%; aspect-ratio: 3 / 4; object-fit: cover; border-radius: 5px; background: var(--field-deep); }
+.videos { list-style: none; margin: 26px 0 0; padding: 0; color: var(--ink-soft); }
+.videos li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 0; border-top: 1px solid var(--line); }
+.place-links { display: flex; gap: 18px; margin-top: 40px; }
+.place-links a { color: var(--ink-soft); }
+.made-up { color: var(--ink); background: rgba(255, 155, 138, .16); border-radius: 8px; padding: 8px 12px; font-size: .92rem; }
+.footprint {
+  width: min(420px, 100%); aspect-ratio: 4 / 3; margin: 6px 0 30px; border: 1.5px dashed var(--line-strong); border-radius: 10px;
+  transform: perspective(700px) rotateX(48deg); transform-origin: bottom;
 }
 
-.wordmark { font-weight: 700; color: var(--ink); text-decoration: none; letter-spacing: 0.01em; }
+/* --- messages after an action: a pill at the bottom that fades away --- */
+.toasts { position: fixed; z-index: 20; left: 50%; bottom: 120px; transform: translateX(-50%); list-style: none; margin: 0; padding: 0;
+          display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none; }
+.toast { background: var(--ink); color: var(--field); padding: 10px 18px; border-radius: 999px; font-weight: 500;
+         animation: toast 4.6s ease forwards; }
+.toast--error { background: var(--danger); }
+@keyframes toast { 0% { opacity: 0; transform: translateY(8px); } 6%, 85% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+@keyframes toast-fade { 0%, 85% { opacity: 1; } 100% { opacity: 0; } }
 
-.account { display: flex; align-items: center; gap: 0.8rem; margin: 0; }
-.account__name { color: var(--muted); }
-
-.column { max-width: 52rem; margin: 0 auto; padding: 1.5rem 1.2rem 4rem; }
-.column--wide { max-width: 80rem; }
-
-.meta { color: var(--muted); font-size: 0.92rem; }
-.lede { font-size: 1.15rem; color: var(--muted); max-width: 38rem; }
-.crumbs { margin: 0; color: var(--muted); font-size: 0.92rem; }
-
-.hero { padding: 3rem 0 1rem; }
-.hero h1 { font-size: 2.4rem; max-width: 36rem; }
-
-.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.8rem; margin: 1.2rem 0; }
-.row-actions { display: inline-flex; gap: 0.9rem; font-size: 0.92rem; }
-
-.act, button.act {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  padding: 0 1.2rem;
-  border: 1px solid var(--accent);
-  border-radius: 999px;
-  background: var(--accent);
-  color: var(--accent-ink);
-  font: inherit;
-  font-weight: 600;
-  text-decoration: none;
-  cursor: pointer;
-}
-.act--quiet { background: transparent; color: var(--accent); }
-.act--danger { background: var(--danger); border-color: var(--danger); }
-
-button.quiet, .quiet {
-  background: none;
-  border: 0;
-  padding: 0;
-  color: var(--accent);
-  font: inherit;
-  text-decoration: underline;
-  cursor: pointer;
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation-duration: .01ms !important; }
+  /* Still fade the message away (opacity only, no movement), or it would stay on screen. */
+  .toast { animation: toast-fade 4.6s ease forwards !important; }
+  @view-transition { navigation: none; }
 }
 
-.cards, .memories, .tiles { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.6rem; }
 
-.card, .memory {
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-  padding: 0.8rem 1rem;
-  background: var(--card);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
+/* --- the front page (places/landing.html) --- */
+.landing .site-top { position: fixed; top: 0; left: 0; right: 0; }
+.landing__words { position: fixed; z-index: 1; left: clamp(16px, 6vw, 80px); right: 16px; bottom: clamp(28px, 9vh, 96px); max-width: 30rem; }
+.landing__words h1 { font-size: clamp(2.8rem, 8vw, 5.2rem); line-height: .95; margin: 0 0 22px; }
+.landing__words p { color: var(--ink-soft); max-width: 24rem; }
+.landing__words .actions { margin-top: 28px; }
+.landing__words { animation: words-in .8s ease .2s both; }
+@keyframes words-in { from { opacity: 0; transform: translateY(10px); } }
+@media (prefers-reduced-motion: reduce) { .landing__words { animation: none; } }
+
+/* --- your places (places/home.html): each place a plot, the dashed floor of a room --- */
+.places__title { font-size: 1.6rem; margin: 0 0 26px; }
+.plots { display: flex; flex-wrap: wrap; gap: 26px; margin: 0; padding: 0 0 0 18px; list-style: none; }
+.plot {
+  width: 190px; height: 128px; display: grid; place-items: center; text-align: center; text-decoration: none;
+  border: 1.5px dashed var(--line-strong); border-radius: 6px; transform: skewX(-18deg); color: var(--ink-soft);
 }
-.card { justify-content: space-between; }
-.card__link { font-weight: 600; text-decoration: none; }
-.memory > div { flex: 1; display: flex; flex-wrap: wrap; gap: 0.2rem 0.6rem; align-items: baseline; }
-.memory__thumb { width: 64px; height: 64px; object-fit: cover; border-radius: 6px; background: var(--line); }
+.plot > span { transform: skewX(18deg); font-size: .92rem; line-height: 1.3; padding: 0 12px; }
+.plot b { display: block; font-family: var(--serif); font-weight: 400; color: var(--ink); font-size: 1.25rem; overflow-wrap: anywhere; }
+.plot:hover { border-color: var(--ink); color: var(--ink); }
+.plot--add { border-style: dotted; }
+@media (max-width: 600px) { .plots { gap: 14px; } .plot { width: 150px; height: 100px; } }
 
-.badge { font-size: 0.8rem; padding: 0.05rem 0.5rem; border-radius: 999px; border: 1px solid currentColor; }
-.badge--placed { color: var(--placed); }
-.badge--pinned { color: var(--pinned); }
-.badge--unplaced { color: var(--unplaced); }
+/* --- a place (places/place_detail.html) --- */
+.crumbs { margin: 0; }
+.row-actions { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: -12px 0 0; }
+h2 { font-size: 1.5rem; margin: 40px 0 12px; }
+.list { list-style: none; margin: 0; padding: 0; }
+.list > li { display: flex; align-items: center; gap: 14px; padding: 10px 0; border-top: 1px solid var(--line); }
+.list > li:last-child { border-bottom: 1px solid var(--line); }
+.list__main { flex: 1; min-width: 0; display: flex; flex-direction: column; overflow-wrap: anywhere; }
+.list__name { font-family: var(--serif); font-size: 1.2rem; text-decoration: none; }
+a.list__name:hover { text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1px; }
+.list .meta { font-size: .92rem; }
+.list .row-actions { margin: 0; }
+.list img { width: 56px; height: 56px; flex: none; object-fit: cover; border-radius: 5px; background: var(--field-deep); }
 
-.field { margin: 0 0 1rem; display: grid; gap: 0.3rem; }
-.field label { font-weight: 600; }
-.field input, .field select, .field textarea {
-  font: inherit;
-  padding: 0.55rem 0.7rem;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: var(--card);
-  max-width: 28rem;
-}
-.help { color: var(--muted); font-size: 0.88rem; }
-.errorlist { margin: 0; padding: 0; list-style: none; color: var(--danger); font-size: 0.92rem; }
-.form-footer { color: var(--muted); }
+/* What the AI did with a memory. Pink means placed: a memory in its room. */
+.badge { display: inline-block; margin-top: 4px; padding: 1px 10px; border-radius: 999px; font-size: .82rem; border: 1px solid currentColor; width: fit-content; }
+.badge--placed { color: var(--memory); }
+.badge--pinned { color: #f4c76b; }
+.badge--unplaced { color: var(--ink-soft); }
 
-.toasts { list-style: none; margin: 0 auto; padding: 0.8rem 1.2rem 0; max-width: 52rem; }
-.toast { padding: 0.6rem 0.9rem; border-radius: 8px; background: #e7efe9; border: 1px solid #c9dccf; }
-.toast--error { background: #f6e4e1; border-color: #e5c3bd; }
+/* --- a version (places/version_detail.html): the 3D room from lane C's viewer --- */
+.column--room { max-width: 80rem; padding-top: 8px; }
+.room-view { position: relative; height: min(66vh, 720px); border-radius: 12px; overflow: hidden; background: var(--field-deep); }
+.room-view--empty { display: grid; place-items: center; color: var(--ink-soft); border: 1.5px dashed var(--line-strong); background: none; }
 
-.room-placeholder, .room {
-  display: grid;
-  place-items: center;
-  min-height: 60vh;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: #e9e7e1;
-  color: var(--muted);
-}
+/* A plain note that something is replayed, made up or guessed. */
+.notice { color: var(--ink); background: rgba(255, 155, 138, .16); border-radius: 8px; padding: 8px 12px; font-size: .92rem; }
 
-.notice { padding: 0.7rem 1rem; border-left: 3px solid var(--pinned); background: #fbf5e8; border-radius: 6px; }
+/* --- adding a photo (places/memory_add.html): one-click sample tiles --- */
+.tiles { list-style: none; margin: 0 0 8px; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 16px; }
+.tiles form { display: flex; flex-direction: column; gap: 10px; margin: 0; }
+.tiles img { display: block; width: 100%; aspect-ratio: 3 / 4; object-fit: cover; border-radius: 5px; background: var(--field-deep); }
+.tiles .act { min-height: 40px; padding: 0 14px; font-size: .92rem; }
+.version-actions { margin: -6px 0 16px; }
+.landing__words form { margin: 0; }
+
+/* --- the data feature (places/place_data.html) --- */
+.filters { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0 16px; }
+.filters .field { margin-bottom: 10px; min-width: 150px; }
+.filters .actions { margin: 0 0 10px; }
+.field input[type=date] { color-scheme: dark; }
+h3 { font-family: var(--serif); font-weight: 400; font-size: 1.15rem; margin: 26px 0 6px; }
+.table-wrap { overflow-x: auto; }
+.numbers { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.numbers th, .numbers td { padding: 10px 12px 10px 0; border-top: 1px solid var(--line); text-align: right; }
+.numbers th:first-child, .numbers thead th:first-child { text-align: left; }
+.numbers thead th { color: var(--ink-soft); font-weight: 500; font-size: .88rem; border-top: 0; }
+.numbers tbody th { font-weight: 500; }
+.compare { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 0 24px; }
+.compare ul { list-style: none; margin: 0; padding: 0; }
+.compare li { padding: 6px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }

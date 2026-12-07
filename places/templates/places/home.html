@@ -2,19 +2,20 @@
 
 {% block title %}Your rooms · Memory Room{% endblock %}
 
-{% block content %}
-  <h1>Your rooms</h1>
-  {% if places %}
-    <ul class="cards">
+{% block main %}
+  <main class="column column--wide">
+    <h1 class="places__title">Your rooms</h1>
+    <ul class="plots">
       {% for place in places %}
-        <li class="card">
-          <a class="card__link" href="{{ place.get_absolute_url }}">{{ place.name }}</a>
-          <span class="meta">{{ place.versions.all|length }} version{{ place.versions.all|length|pluralize }}</span>
+        <li>
+          <a class="plot" href="{{ place.get_absolute_url }}">
+            <span><b>{{ place.name }}</b>{{ place.versions.all|length }} version{{ place.versions.all|length|pluralize }}</span>
+          </a>
         </li>
       {% endfor %}
+      <li>
+        <a class="plot plot--add" href="{% url 'place_create' %}"><span><b>+</b>Add a room</span></a>
+      </li>
     </ul>
-  {% else %}
-    <p class="meta">No rooms yet.</p>
-  {% endif %}
-  <p class="actions"><a class="act" href="{% url 'place_create' %}">Add a room</a></p>
+  </main>
 {% endblock %}

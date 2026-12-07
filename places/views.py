@@ -2,20 +2,29 @@
 so another person's place, version or memory is a 404, never a 403 that
 would confirm it exists."""
 
+from datetime import datetime
+from pathlib import Path
+
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.http import FileResponse, Http404
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.http import FileResponse, Http404, HttpResponseBadRequest
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_http_methods
 
-from places.forms import MemoryDetailsForm, PlaceForm
-from places.models import Memory, Place, Version
+from places import jobs, stats
+from places.forms import MemoryDetailsForm, MemoryUploadForm, PlaceForm
+from places.memories import add_memory_photo
+from places.models import Job, Memory, Place, Version
+
+TRY_THESE_ENDINGS = (".jpg", ".jpeg", ".png", ".webp")
 
 
 def home(request):
     """The public landing page, or your places once you are logged in."""
     if not request.user.is_authenticated:
-        return render(request, "places/landing.html")
+        return render(request, "places/landing.html", {"demo_login": settings.DEMO_LOGIN})
     places = Place.objects.owned_by(request.user).prefetch_related("versions")
     return render(request, "places/home.html", {"places": places})
 
@@ -37,7 +46,7 @@ def place_create(request):
 def place_detail(request, pk):
     place = get_object_or_404(Place.objects.owned_by(request.user), pk=pk)
     versions = place.versions.all()
-    memories = place.memories.prefetch_related("placements")
+    memories = place.memories.prefetch_related("placements__version")
     return render(request, "places/place_detail.html", {"place": place, "versions": versions, "memories": memories})
 
 
@@ -110,9 +119,129 @@ def memory_delete(request, pk):
 def memory_image(request, pk):
     """A memory's picture (or ?thumb=1 its thumbnail), for its owner only."""
     memory = get_object_or_404(Memory.objects.owned_by(request.user), pk=pk)
-    field = memory.thumb if request.GET.get("thumb") and memory.thumb else memory.file
+    field = memory.thumb if request.GET.get("thumb") and memory.thumb else memory.shown_file
     if not field or not field.name or not field.storage.exists(field.name):
         raise Http404("No picture.")
     response = FileResponse(field.open("rb"))
     response["Cache-Control"] = "private, max-age=3600"
     return response
+
+
+# --- Adding a memory photo: upload or a try-these tile → job → result ---------
+
+def try_these_names():
+    """The sample photos in demo/try-these/, offered as one-click tiles."""
+    folder = Path(settings.TRY_THESE_DIR)
+    if not folder.is_dir():
+        return []
+    return sorted(p.name for p in folder.iterdir() if p.is_file() and p.suffix.lower() in TRY_THESE_ENDINGS)
+
+
+@login_required
+@require_http_methods(["GET", "POST"])
+def memory_add(request, pk):
+    version = get_object_or_404(Version.objects.owned_by(request.user).select_related("place"), pk=pk)
+    form = MemoryUploadForm()
+    if request.method == "POST":
+        if "try_this" in request.POST:
+            name = request.POST["try_this"]
+            if name not in try_these_names():
+                return HttpResponseBadRequest("That sample photo doesn't exist.")
+            uploaded = SimpleUploadedFile(name, (Path(settings.TRY_THESE_DIR) / name).read_bytes())
+            title = f"Sample photo {Path(name).stem}"
+        else:
+            form = MemoryUploadForm(request.POST, request.FILES)
+            uploaded = form.cleaned_data["photo"] if form.is_valid() else None
+            title = form.cleaned_data.get("title", "") if uploaded else ""
+        if uploaded is not None:
+            try:
+                job = add_memory_photo(request.user, version, uploaded, title)
+            except jobs.JobLimitReached as limit:
+                return render(request, "places/memory_add.html", {
+                    "version": version, "place": version.place, "form": form,
+                    "tiles": try_these_names(), "limit_message": str(limit),
+                }, status=429)
+            return redirect("job_detail", pk=job.pk)
+    return render(request, "places/memory_add.html", {
+        "version": version, "place": version.place, "form": form, "tiles": try_these_names(),
+    })
+
+
+@login_required
+def try_these_image(request, name):
+    if name not in try_these_names():
+        raise Http404("No such sample photo.")
+    response = FileResponse(open(Path(settings.TRY_THESE_DIR) / name, "rb"))
+    response["Cache-Control"] = "private, max-age=3600"
+    return response
+
+
+def provenance(job):
+    """Who placed it and how, in the words the page shows (never hiding a replay)."""
+    result = job.result or {}
+    placement = result.get("placement") or {}
+    method = (placement.get("quality") or {}).get("method") or ""
+    seconds = result.get("seconds")
+    took = f"{seconds:.1f} s" if isinstance(seconds, (int, float)) else None
+    if "research script" in method:
+        return "Placed by a research script (report 28), not by the AI job; stored result, replayed."
+    if result.get("backend") == "demo":
+        when = None
+        try:
+            when = datetime.fromisoformat(result["ran_at"])
+        except (KeyError, TypeError, ValueError):
+            pass
+        parts = ["Placed by the AI on Modal"]
+        if when:
+            parts.append(f"{when.day} {when:%b %Y}")
+        if took:
+            parts.append(took)
+        return ", ".join(parts) + " (stored real result, replayed: no Modal key on this machine)"
+    return "Placed by the AI on Modal just now" + (f", {took}" if took else "")
+
+
+@login_required
+def job_detail(request, pk):
+    job = get_object_or_404(Job.objects.owned_by(request.user).select_related("version__place", "memory"), pk=pk)
+    jobs.fail_if_orphaned(job)
+    placement = job.placements.first() if job.status == "done" else None
+    return render(request, "places/job_detail.html", {
+        "job": job,
+        "version": job.version,
+        "place": job.version.place,
+        "placement": placement,
+        "provenance": provenance(job) if placement else "",
+        "waiting": job.status in ("queued", "running"),
+    })
+
+
+# --- The data feature ------------------------------------------------------------
+
+@login_required
+def place_data(request, pk):
+    """Memories by date (filterable), per-version numbers, and two versions compared."""
+    place = get_object_or_404(Place.objects.owned_by(request.user), pk=pk)
+    kind = request.GET.get("kind", "")
+    date_from = request.GET.get("from", "")
+    date_to = request.GET.get("to", "")
+    memories = stats.filter_memories(place.memories.prefetch_related("placements__version"), kind, date_from, date_to)
+    versions = list(place.versions.all())
+    rows = [{"version": v, "stats": stats.version_stats(v)} for v in versions]
+
+    by_id = {str(v.pk): v for v in versions}
+    a = by_id.get(request.GET.get("a", ""))
+    b = by_id.get(request.GET.get("b", ""))
+    if a is None and b is None and len(versions) >= 2:
+        b, a = versions[0], versions[1]  # the newest against the one before it
+    comparison = stats.compare(a, b) if a and b and a != b else None
+
+    return render(request, "places/place_data.html", {
+        "place": place,
+        "days": stats.memories_by_date(memories),
+        "memory_count": len(memories),
+        "kinds": Memory.KINDS,
+        "kind": kind, "date_from": date_from, "date_to": date_to,
+        "rows": rows,
+        "versions": versions,
+        "comparison": comparison,
+    })

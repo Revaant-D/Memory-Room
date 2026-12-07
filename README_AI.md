@@ -1,0 +1,100 @@
+# Memory Room: the AI
+
+How the AI in Memory Room works, which models it uses and why, how its input is prepared and its output checked, and its limits. How to run the app: [`README.md`](README.md). The measured results: [`docs/evaluation.md`](docs/evaluation.md) (lane A/P's evaluation; numbers below are quoted from the logs named beside them).
+
+**Labels used here:** *measured* (run on the builder's real room and photos, with the log named); *published* (the source says so); *estimate* (arithmetic); *TBD* (not yet measured, filled in at the freeze).
+
+## What the AI does
+
+Two jobs, both on [Modal](https://modal.com) (serverless GPU/CPU), both outside the Django process:
+
+1. **Build the room** (offline for this submission): about 70 phone photos of a room → where each photo was taken (camera poses), the room's shape (walls, floor, ceiling) as a grey 3D shell, and the room's features stored for later placement. Code: `ai/stage1/` (the cameras) and `ai/roompack/` (the room package the app and viewer read; format in [`docs/sprint/CONTRACT.md`](docs/sprint/CONTRACT.md)).
+2. **Place a memory** (`place_memory`, started from the website for every photo added): one photo → where in the room it was taken (a 6-degree-of-freedom camera pose plus its field of view), or a refusal with a reason. Code: `ai/roompack/place.py` and `ai/roompack/modal_app.py` (Modal app `memory-room-roompack`).
+
+## The models
+
+| Model | Licence | Used for |
+| --- | --- | --- |
+| **MapAnything** (Meta and CMU, 2025), Apache-2.0 weights `facebook/map-anything-apache`, pinned revision | Apache-2.0 (code and these weights) | Stage 1: a fast first estimate of every photo's camera and rough depth, to seed matching and the solve |
+| **ALIKED** keypoints | BSD-3-Clause | Stage 1 and placement: finding distinctive points in each photo at full resolution |
+| **LightGlue** (commit `5a650c4`) | Apache-2.0 (code and weights) | Stage 1 and placement: matching ALIKED points between photos, and between a memory photo and the room's stored points |
+| **pycolmap** (COLMAP) | BSD-3-Clause | Stage 1: the bundle adjustment that refines all cameras and points together; placement: the lens-free PnP solve |
+| **PnP placement** (RANSAC, lens left free, then checks) | our code (MIT), on pycolmap | Placement: from 2D–3D matches to the camera pose and lens, then the gates that accept, pin or refuse |
+
+## The model-choice table
+
+| | MapAnything (Apache weights) | ALIKED | LightGlue | pycolmap | PnP placement (our recipe) |
+| --- | --- | --- | --- | --- | --- |
+| **Capabilities** | Cameras and metric depth for a set of photos in one pass, no training per room | Repeatable keypoints and descriptors at full resolution | Fast, accurate matching with a confidence per match; learns which points have no match | Global bundle adjustment; PnP with an unknown focal length | A photo's pose and lens from matches to the room's stored 3D points; refusal by default |
+| **Compute** | GPU (Modal L4) | GPU (L4) for the room; GPU (L4) in the placement job | GPU (L4) | CPU (8 cores on Modal for the room) | Inside the same L4 placement container |
+| **Latency** | Part of stage 1: TBD (lane A) | Part of each job | Part of each job | Part of stage 1: TBD (lane A) | **Warm job 2.7–4 s; the call from the laptop 4–7 s; a cold first call 28 s** (measured, lane P, 7 Dec, `~/MemoryRoom/sprint/eval/`) |
+| **Cost** | Stage 1 per room: TBD (lane A) | — | — | — | **Estimated $0.01–0.05 a placement**; about 11 placements plus warm idle time came to under $0.50 (estimate from lane P's log). **Real Modal bills have run about 3.3× our estimates**, so these are lower bounds until checked on Modal's Usage page |
+| **Accuracy** | A rough first pass: its first-draft path wandered 25 cm in height (report 28); it seeds, it doesn't decide | — | — | Stage 1's own features at full resolution, lens left free, put 4 of 5 held-back photos within 0.3–1.2 cm and 0.1–0.4° of the known-lens answer (report 28, measured) | **The deployed job, on the 5 held-back photos:** 4 within **1.37–1.87 cm and 0.17–0.32°** of the reference; the 5th (010630) refused (too_few_matches). **Impostors:** all 5 mirrored copies refused; in report 28's research run, **0 of 110** impostors accepted (45 photos of other rooms, 65 mirrored) (measured). Full table: `docs/evaluation.md` |
+| **Privacy** | Runs in our own Modal container; photos never go to a third-party AI API | same | same | same | The photo is sent as bytes to our own Modal function, with its GPS already removed. Whether the job keeps anything on Modal afterwards: TBD (lane P) |
+| **Scalability** | One GPU build per room: the bottleneck at scale (see `docs/deployment.md`) | — | — | — | Serverless: Modal adds containers as jobs arrive; each job reuses the room's stored features, so it never rebuilds the room |
+
+### Why each was chosen
+
+- **MapAnything (Apache weights):** it turns ordinary photos into cameras at roughly real scale in one pass, with no depth sensor and no training for each room, and these weights allow commercial use (the code refuses the non-commercial set). Its weakness, depth too rough for final shapes, doesn't matter for a seed.
+- **ALIKED + LightGlue:** placing a photo to centimetres needs exact point matches, not a learned guess. Report 28 measured the difference: matching at full resolution against the room's own stored keypoints gave 0.3–1.2 cm; a lighter half-resolution prototype gave 2.5–18 cm. Both licences allow commercial use.
+- **pycolmap:** the standard, BSD-licensed solver for bundle adjustment and PnP, and it solves the lens too, so photos from a phone whose lens we don't know can still be placed.
+- **Our PnP recipe with gates:** the product must never show a wrong placement as right. So the job refuses by default: fewer than 30 inliers, a camera outside the room, or an impossible lens → `not_this_room`; too few inliers (fewer than 120, tuned on the held-back photos) or a split check that disagrees → `too_few_matches`; a rough but consistent answer → `pinned` (about 15 cm and 5°), shown as rough. (Lane P, 7 Dec: the split check is strict, and 3 of the 4 good held-back photos come out *pinned* although they sit within 2 cm of the reference.)
+- **Alternatives not used:** a single feed-forward model for placement (MapAnything run on the photo with the room's frames) was tried in the first draft and didn't place either real photo, since its own check found the run unreliable; cloud photogrammetry APIs send private photos to another company; desktop photogrammetry products forbid processing other people's photos as a service; Gaussian splats were ruled out for the room (they look right only near the photos, and placing and comparing need real surfaces).
+
+## The workflow
+
+```
+photo upload (or a sample tile, or POST /api/versions/<id>/memories/)
+  → Django view: validate (type by content, size, opens as an image; HEIC refused)
+  → places/photos.py: hash the bytes as uploaded; read DateTimeOriginal and FocalLengthIn35mmFilm;
+    turn upright; re-save without GPS/personal EXIF; thumbnail
+  → Memory row + Job row (input: package_id, memory_id, image_sha256, focal_35mm, kind; the picture's bytes are not stored)
+  → hourly limit check (20 jobs an hour per person → HTTP 429)
+  → places/jobs.py in a background thread:
+       backend "modal": modal.Function.from_name("memory-room-roompack", "place_memory").remote(input + image_b64)
+       backend "demo":  demo/results/<package_id>/<image_sha256>.json  (stored results of real runs)
+  → check the result against the contract (below)
+  → Placement row (status, pose, quality, job) and, if the job sent one, the undistorted picture as the memory's image
+  → the job page (refreshes until done) → the 3D viewer reads /api/versions/<id>/room.json, where the database's
+    memories and placements are merged into the room package, and shows the photo at its pose
+```
+
+**Why a thread and not a task queue (Celery):** the graded demo is one person on one machine. A thread needs no broker, no worker process and nothing extra to install, so the app runs from a clone. The costs are written down and handled: a job running when the server stops is shown as failed ("The server restarted while this job was running"); `runserver --noreload` is used, because Django's auto-reloader kills threads; SQLite runs in WAL mode with `IMMEDIATE` transactions and a 20 s timeout, so the job thread and the pages don't lock each other out; the thread closes its database connection when it ends. At scale, a queue replaces the thread (`docs/deployment.md`).
+
+## Preprocessing
+
+- **Validation:** the file must open as JPEG, PNG or WebP (checked by its content, not its name), at most 20 MB. HEIC is refused with a message saying how to export as JPEG (the HEIC library's licence is excluded).
+- **The hash first:** `image_sha256` is the SHA-256 of the bytes exactly as uploaded, before any change, so a stored result can be found for the same file.
+- **EXIF read, then removed:** the time taken (`DateTimeOriginal`) and the 35 mm-equivalent focal length (`FocalLengthIn35mmFilm`, which helps the lens solve) are read first; then the picture is turned upright (`ImageOps.exif_transpose`: phones store photos sideways with an Orientation tag) and re-saved as a JPEG whose EXIF holds **only** the focal length. GPS, the phone's make and model, its MakerNote and the rest are dropped (tested).
+- **Sizes:** the upright upload is kept at full resolution (placement accuracy depends on it), plus a 320 px thumbnail. Pictures inside room packages are at most 2048 px on the long side.
+- **Undistortion:** the job undistorts and crops the photo with the lens it solved and returns it; the placement's field of view describes *that* picture, so the viewer can use a plain pinhole camera.
+
+## Output handling
+
+Every backend answer is checked before anything is stored (`places/jobs.py`, `check_placement`):
+
+- `ok` must be true or false; a failure must carry a known error code (`not_this_room`, `too_few_matches`, `bad_image`, `backend_down`, `no_stored_result`, `no_room_cache`);
+- a placement's status must be `placed`, `pinned` or `unplaced`; a placed or pinned pose must be 16 finite numbers forming a rigid transform (rotation determinant +1, last row 0 0 0 1), with a field of view between 1° and 179° and a positive aspect;
+- a returned picture must open as an image.
+
+Anything else is refused as `bad_result` and nothing is stored. The person sees: "The AI gave an answer the app couldn't check, so it wasn't used."
+
+**The statuses the person sees:**
+
+| Status | Meaning | Shown |
+| --- | --- | --- |
+| **placed** | within about 5 cm and 1° | at its spot in the room; "Placed" |
+| **pinned** | rough, about 15 cm and 5° | at its spot, marked rough; "Placed roughly" |
+| **unplaced** | the AI couldn't find where it was taken | in a list beside the room, never in the room |
+| a refusal | `not_this_room` and the others | "Not placed", with the reason in plain words |
+
+**Demo mode** replays stored results of real job runs, and the page says so every time ("Placed by the AI on Modal, <date>, <seconds> s (stored real result, replayed: no Modal key on this machine)"). A photo with no stored result gets `no_stored_result`, which is never presented as the AI's verdict. A stored result made by a research script instead of the job would be labelled "research script (report 28)".
+
+## Limitations and safety
+
+- **Privacy:** photos and rooms are private to their owner. Every page, API call and file is owner-checked (another person's object is a 404); room files are never public under `/media/`; GPS is removed before storage; the AI runs in our own Modal functions, not a third-party AI API; jobs run only on the owner's own data.
+- **Abuse and cost:** at most 20 AI jobs per person per hour (HTTP 429), every job logged with its backend, error code and duration; the Modal key lives only in environment variables.
+- **Invalid input** is refused with a message at every step: not an image, too large, HEIC, a photo of another room, a broken backend answer.
+- **What the AI can't do yet:** place photos in a room it didn't build (the made-up sample has no stored features: `no_room_cache`); photos from other phones and years are not yet measured (the evaluation used the same phone); people in photos are not handled specially; video memories are shown only as pre-placed frames; building a room from the website isn't wired up yet (rooms are built offline).
+- **Wrong placements:** the main AI risk is a wrong placement shown as right. The guards are refusal by default, the `pinned` status for rough answers, the strict result check, and showing who placed a photo and how.
+- **Scale is approximate** (stage 1's units, not tape-checked).

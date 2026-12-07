@@ -2,51 +2,56 @@
 
 {% block title %}{{ place.name }} · Memory Room{% endblock %}
 
-{% block content %}
-  <p class="crumbs"><a href="{% url 'home' %}">Your rooms</a></p>
-  <h1>{{ place.name }}</h1>
-  <p class="row-actions">
-    <a class="quiet" href="{% url 'place_rename' place.pk %}">Rename</a>
-    <a class="quiet" href="{% url 'place_delete' place.pk %}">Delete</a>
-  </p>
+{% block main %}
+  <main class="column column--wide">
+    <a class="back" href="{% url 'home' %}">Your rooms</a>
+    <h1>{{ place.name }}</h1>
+    <p class="row-actions">
+      <a class="quiet" href="{% url 'place_data' place.pk %}">Memories and versions in numbers</a>
+      <a class="quiet" href="{% url 'place_rename' place.pk %}">Rename</a>
+      <a class="quiet danger" href="{% url 'place_delete' place.pk %}">Delete</a>
+    </p>
 
-  <h2>Versions</h2>
-  {% if versions %}
-    <ul class="cards">
-      {% for version in versions %}
-        <li class="card">
-          <a class="card__link" href="{{ version.get_absolute_url }}">{{ version.label }}</a>
-          <span class="meta">{{ version.get_source_display }} · {{ version.get_status_display }}</span>
-        </li>
-      {% endfor %}
-    </ul>
-  {% else %}
-    <p class="meta">No versions yet.</p>
-  {% endif %}
+    <h2>Versions</h2>
+    {% if versions %}
+      <ul class="list">
+        {% for version in versions %}
+          <li>
+            <div class="list__main">
+              <a class="list__name" href="{{ version.get_absolute_url }}">{{ version.label }}</a>
+              <span class="meta">{{ version.get_source_display }} · {{ version.get_status_display }}</span>
+            </div>
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p class="meta">No versions yet.</p>
+    {% endif %}
 
-  <h2>Memories</h2>
-  {% if memories %}
-    <ul class="memories">
-      {% for memory in memories %}
-        <li class="memory">
-          {% if memory.thumb or memory.file %}
-            <img class="memory__thumb" src="{% url 'memory_image' memory.pk %}?thumb=1" alt="" loading="lazy">
-          {% endif %}
-          <div>
-            <strong>{{ memory }}</strong>
-            <span class="meta">{{ memory.get_kind_display }}{% if memory.taken_at %} · {{ memory.taken_at|date:"j M Y, H:i" }}{% endif %}</span>
-            {% for placement in memory.placements.all %}
-              <span class="badge badge--{{ placement.status }}">{{ placement.get_status_display }}</span>
-            {% endfor %}
-          </div>
-          <span class="row-actions">
-            <a class="quiet" href="{% url 'memory_edit' memory.pk %}">Edit</a>
-            <a class="quiet" href="{% url 'memory_delete' memory.pk %}">Delete</a>
-          </span>
-        </li>
-      {% endfor %}
-    </ul>
-  {% else %}
-    <p class="meta">No memories yet.</p>
-  {% endif %}
+    <h2>Memories</h2>
+    {% if memories %}
+      <ul class="list">
+        {% for memory in memories %}
+          <li>
+            {% if memory.thumb or memory.shown_file %}
+              <img src="{% url 'memory_image' memory.pk %}?thumb=1" alt="" loading="lazy">
+            {% endif %}
+            <div class="list__main">
+              <span class="list__name">{{ memory }}</span>
+              <span class="meta">{{ memory.get_kind_display }}{% if memory.taken_at %} · {{ memory.taken_at|date:"j M Y, H:i" }}{% endif %}</span>
+              {% for placement in memory.placements.all %}
+                <span class="badge badge--{{ placement.status }}">{{ placement.get_status_display }} in {{ placement.version.label }}</span>
+              {% endfor %}
+            </div>
+            <span class="row-actions">
+              <a class="quiet" href="{% url 'memory_edit' memory.pk %}">Edit</a>
+              <a class="quiet danger" href="{% url 'memory_delete' memory.pk %}">Delete</a>
+            </span>
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p class="meta">No memories yet.</p>
+    {% endif %}
+  </main>
 {% endblock %}

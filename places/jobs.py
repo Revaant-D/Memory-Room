@@ -1,0 +1,329 @@
+"""The AI job runner: Django → backend → checked result → database.
+
+    job = create_place_memory_job(memory, version, focal_35mm=...)
+    start_job(job)        # a background thread (or inline, in tests)
+
+Two backends take the same input and give the same output
+(docs/sprint/CONTRACT.md, "The AI job interface"):
+
+- ``demo`` (the default): replays a stored result of a real run of the job,
+  from ``demo/results/<package_id>/<image_sha256>.json``. A picture with no
+  stored result gets ``no_stored_result``, never an AI verdict.
+- ``modal`` (``AI_BACKEND=modal``): calls the function ``place_memory`` of the
+  Modal app ``memory-room-roompack``. ``modal`` is imported only then, so the
+  app runs without it installed.
+
+Every result is checked against the contract before anything is stored. A
+backend that crashes, or answers with something that doesn't fit, fails the
+job with a plain message; the person never sees a traceback.
+
+Why a thread and not Celery: one person runs this app on one machine for the
+demo; a thread needs no broker, no worker process and no extra install. The
+costs: a job dies with the server (shown as failed, see fail_if_orphaned), and
+``runserver``'s autoreloader kills job threads, so demo with ``--noreload``.
+"""
+
+import base64
+import binascii
+import io
+import json
+import logging
+import math
+import threading
+import time
+from datetime import timedelta
+from pathlib import Path
+
+from django.conf import settings
+from django.core.files.base import ContentFile
+from django.db import close_old_connections, connection
+from django.utils import timezone
+
+from places.models import Job, Placement
+
+log = logging.getLogger("places.jobs")
+
+MODAL_APP = "memory-room-roompack"
+ERROR_CODES = {"not_this_room", "too_few_matches", "bad_image", "backend_down", "no_stored_result", "no_room_cache"}
+PLACEMENT_STATUSES = {"placed", "pinned", "unplaced"}
+
+MESSAGES = {
+    "not_this_room": "This photo doesn't look like this room.",
+    "too_few_matches": "The AI couldn't find enough of the room in this photo to place it. A photo that shows more of the room may work.",
+    "bad_image": "This picture couldn't be read.",
+    "backend_down": "The AI service isn't reachable right now. Please try again later.",
+    "no_stored_result": (
+        "Demo mode only replays real results for the sample photos in demo/try-these/. "
+        "Set AI_BACKEND=modal to run the model."
+    ),
+    "no_room_cache": "This room was built without the data the AI needs to place photos in it, so photos can't be placed in this version.",
+    "bad_result": "The AI gave an answer the app couldn't check, so it wasn't used.",
+    "no_package": "This version has no room yet, so the photo can't be placed in it.",
+    "server_restarted": "The server restarted while this job was running. Please try again.",
+}
+
+# Jobs being run by this process. A job marked running that isn't here was
+# left behind by a server that stopped (see fail_if_orphaned).
+_ACTIVE = set()
+
+
+class JobLimitReached(Exception):
+    """Raised by check_job_limit; the view answers HTTP 429 with this message."""
+
+
+class BadResult(Exception):
+    pass
+
+
+# --- Creating and starting jobs ----------------------------------------------
+
+def check_job_limit(user):
+    """Refuse a new job once this person has started AI_JOBS_PER_HOUR in the last hour."""
+    limit = settings.AI_JOBS_PER_HOUR
+    since = timezone.now() - timedelta(hours=1)
+    if Job.objects.owned_by(user).filter(created__gte=since).count() >= limit:
+        raise JobLimitReached(
+            f"You've started {limit} AI jobs in the last hour, the most allowed. Please try again later."
+        )
+
+
+def package_id_of(version):
+    """The package_id in a version's room.json, or None if it has no package."""
+    if not version.package_dir:
+        return None
+    try:
+        with open(version.package_path / "room.json", encoding="utf-8") as handle:
+            return json.load(handle).get("package_id")
+    except (OSError, ValueError):
+        return None
+
+
+def create_place_memory_job(memory, version, focal_35mm=None):
+    """A queued place_memory job. Its stored input leaves out the picture's bytes."""
+    return Job.objects.create(
+        kind="place_memory",
+        version=version,
+        memory=memory,
+        backend=settings.AI_BACKEND,
+        input={
+            "job": "place_memory",
+            "package_id": package_id_of(version),
+            "memory_id": str(memory.pk),
+            "image_sha256": memory.image_sha256,
+            "focal_35mm": focal_35mm,
+            "kind": memory.kind if memory.kind in ("photo", "video_frame") else "photo",
+            "clip": memory.clip,
+        },
+    )
+
+
+def backend_input(job):
+    """The contract's input: the stored input plus the picture as base64."""
+    payload = dict(job.input)
+    with job.memory.shown_file.open("rb") as handle:
+        payload["image_b64"] = base64.b64encode(handle.read()).decode("ascii")
+    return payload
+
+
+def start_job(job):
+    """Run the job in a background thread, or in the request when AI_JOBS_INLINE is on."""
+    if settings.AI_JOBS_INLINE:
+        run_job(job)
+        return
+    _ACTIVE.add(job.pk)
+    threading.Thread(target=_run_in_thread, args=(job.pk,), daemon=True, name=f"job-{job.pk}").start()
+
+
+def _run_in_thread(job_pk):
+    try:
+        close_old_connections()
+        run_job(Job.objects.get(pk=job_pk))
+    finally:
+        _ACTIVE.discard(job_pk)
+        connection.close()  # a thread's SQLite connection must not outlive it
+
+
+def fail_if_orphaned(job):
+    """Show a job left queued or running by a stopped server as failed."""
+    if job.status in ("queued", "running") and job.pk not in _ACTIVE and not settings.AI_JOBS_INLINE:
+        _finish(job, "failed", error_code="server_restarted")
+    elif job.status == "running" and job.pk not in _ACTIVE:
+        _finish(job, "failed", error_code="server_restarted")
+    return job
+
+
+# --- Running a job ------------------------------------------------------------
+
+def run_job(job):
+    """Run one job to the end. Never raises: every problem becomes a failed job."""
+    job.status = "running"
+    job.started = timezone.now()
+    job.backend = settings.AI_BACKEND
+    job.save(update_fields=["status", "started", "backend"])
+    log.info("job %s start kind=%s backend=%s version=%s", job.pk, job.kind, job.backend, job.version_id)
+    clock = time.monotonic()
+    try:
+        if job.kind != "place_memory":
+            raise NotImplementedError(job.kind)
+        if not job.input.get("package_id"):
+            _finish(job, "failed", error_code="no_package")
+        else:
+            result = call_backend(job)
+            _store(job, result)
+    except Exception:  # noqa: BLE001 - the person gets a plain message; the log gets the details
+        log.exception("job %s crashed", job.pk)
+        _finish(job, "failed", error_code="backend_down")
+    log.info(
+        "job %s end status=%s backend=%s error=%s seconds=%.2f",
+        job.pk, job.status, job.backend, job.error_code or "-", time.monotonic() - clock,
+    )
+    return job
+
+
+def call_backend(job):
+    payload = backend_input(job)
+    if job.backend == "modal":
+        return modal_place_memory(payload)
+    return demo_place_memory(payload)
+
+
+def demo_place_memory(payload):
+    """Replay the stored result of a real run, or say there is none."""
+    folder = Path(settings.DEMO_RESULTS_DIR) / str(payload["package_id"])
+    path = folder / f"{payload['image_sha256']}.json"
+    sha = str(payload["image_sha256"])
+    if not sha.isalnum() or not path.is_file():
+        return {"ok": False, "backend": "demo", "error_code": "no_stored_result", "message": MESSAGES["no_stored_result"]}
+    try:
+        result = json.loads(path.read_text(encoding="utf-8"))
+    except ValueError:
+        return {"ok": None, "backend": "demo"}  # fails the check below as bad_result
+    if isinstance(result, dict):
+        result["recorded_backend"] = result.get("backend")
+        result["backend"] = "demo"
+    return result
+
+
+def modal_place_memory(payload):
+    try:
+        import modal  # imported here so the app runs without modal installed
+    except ImportError:
+        log.error("AI_BACKEND=modal but the modal package isn't installed (pip install -r requirements-modal.txt)")
+        return {"ok": False, "backend": "modal", "error_code": "backend_down", "message": MESSAGES["backend_down"]}
+    try:
+        function = modal.Function.from_name(MODAL_APP, "place_memory")
+        result = function.remote(payload)
+    except Exception:  # noqa: BLE001
+        log.exception("Modal call failed")
+        return {"ok": False, "backend": "modal", "error_code": "backend_down", "message": MESSAGES["backend_down"]}
+    if isinstance(result, dict):
+        result.setdefault("backend", "modal")
+    return result
+
+
+# --- Checking and storing the result -----------------------------------------
+
+def _number(value):
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
+
+
+def check_placement(placement):
+    """Raise BadResult unless this is a placement object as CONTRACT.md defines it."""
+    if not isinstance(placement, dict) or placement.get("status") not in PLACEMENT_STATUSES:
+        raise BadResult("placement status")
+    if placement["status"] == "unplaced":
+        return
+    matrix = placement.get("world_from_cam_gl")
+    if not isinstance(matrix, list) or len(matrix) != 16 or not all(_number(x) for x in matrix):
+        raise BadResult("world_from_cam_gl")
+    m = [matrix[0:3], matrix[4:7], matrix[8:11]]
+    det = (m[0][0] * (m[1][1] * m[2][2] - m[1][2] * m[2][1])
+           - m[0][1] * (m[1][0] * m[2][2] - m[1][2] * m[2][0])
+           + m[0][2] * (m[1][0] * m[2][1] - m[1][1] * m[2][0]))
+    if abs(det - 1) > 0.02 or matrix[12:16] != [0, 0, 0, 1]:
+        raise BadResult("not a rigid pose")
+    if not _number(placement.get("vfov_deg")) or not 1 <= placement["vfov_deg"] <= 179:
+        raise BadResult("vfov_deg")
+    if not _number(placement.get("aspect")) or placement["aspect"] <= 0:
+        raise BadResult("aspect")
+    if placement.get("quality") is not None and not isinstance(placement["quality"], dict):
+        raise BadResult("quality")
+
+
+def _store(job, result):
+    try:
+        if not isinstance(result, dict) or not isinstance(result.get("ok"), bool):
+            raise BadResult("not a result")
+        if not result["ok"]:
+            code = result.get("error_code")
+            if code not in ERROR_CODES:
+                raise BadResult(f"error_code {code!r}")
+            job.result = result
+            message = result.get("message") if code != "no_stored_result" else None
+            _finish(job, "failed", error_code=code, message=message if isinstance(message, str) and message else None)
+            return
+        check_placement(result.get("placement"))
+        picture = decode_picture(result.get("picture_b64"))
+    except BadResult as problem:
+        log.warning("job %s result refused: %s", job.pk, problem)
+        job.result = result if isinstance(result, dict) else None
+        _finish(job, "failed", error_code="bad_result")
+        return
+
+    placement = result["placement"]
+    if picture is not None and placement["status"] != "unplaced":
+        save_picture(job.memory, picture)
+    result = {k: v for k, v in result.items() if k != "picture_b64"}  # the bytes live in the file
+    pose = None
+    if placement["status"] != "unplaced":
+        pose = {k: placement[k] for k in ("world_from_cam_gl", "vfov_deg", "aspect")}
+    Placement.objects.update_or_create(
+        memory=job.memory,
+        version=job.version,
+        defaults={"status": placement["status"], "pose": pose, "quality": placement.get("quality"),
+                  "placed_by": "ai", "job": job},
+    )
+    job.result = result
+    _finish(job, "done")
+
+
+def decode_picture(text):
+    """The job's undistorted, cropped JPEG, as bytes; None if it sent none."""
+    if text is None:
+        return None
+    from PIL import Image
+
+    try:
+        data = base64.b64decode(text, validate=True)
+        with Image.open(io.BytesIO(data)) as image:
+            image.verify()
+    except (TypeError, ValueError, binascii.Error, OSError):
+        raise BadResult("picture_b64 is not a picture") from None
+    return data
+
+
+def save_picture(memory, data):
+    """Show the job's picture for this memory, with a new thumbnail; the upload stays the original."""
+    from PIL import Image
+
+    from places.photos import THUMB_SIZE
+
+    old = [f.name for f in (memory.file, memory.thumb) if f and f.name and f.name.startswith("memories/")]
+    with Image.open(io.BytesIO(data)) as image:
+        thumb = image.convert("RGB")
+        thumb.thumbnail((THUMB_SIZE, THUMB_SIZE))
+        buffer = io.BytesIO()
+        thumb.save(buffer, "JPEG", quality=85)
+    memory.file.save("placed.jpg", ContentFile(data), save=False)
+    memory.thumb.save("thumb.jpg", ContentFile(buffer.getvalue()), save=False)
+    memory.save(update_fields=["file", "thumb"])
+    for name in old:
+        memory.file.storage.delete(name)
+
+
+def _finish(job, status, error_code="", message=None):
+    job.status = status
+    job.error_code = error_code
+    job.message = message or MESSAGES.get(error_code, "")
+    job.finished = timezone.now()
+    job.save(update_fields=["status", "error_code", "message", "finished", "result"])
