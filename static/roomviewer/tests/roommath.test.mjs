@@ -100,7 +100,7 @@ test("opening caption distinguishes the real capture from the made-up demo", () 
     const room = { version: { source: "photos", pipeline: "skeleton-0.2" },
         cameras: Array.from({ length: 71 }, () => ({ role: "capture" })) };
     assert.equal(introCaption(room, true),
-        "Built by AI from 71 phone photos. Your photos sit where they were taken: click one to step in.");
+        "Built by AI from 71 phone photos. Your photos sit where they were taken. Open Memories to step in.");
     assert.equal(introCaption({ ...room, version: { ...room.version, pipeline: "sample-generator" } }, true),
-        "Made-up sample room. Click a marker to step into a sample photo.");
+        "Made-up sample room. Open Memories to step into a sample photo.");
 });

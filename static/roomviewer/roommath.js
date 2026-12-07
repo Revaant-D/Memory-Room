@@ -22,8 +22,8 @@ export function introCaption(room, hasPhoto) {
             ? "Built by AI from " + count + " phone " + (count === 1 ? "photo." : "photos.")
             : "Built by AI from a room capture.";
     if (!hasPhoto) return lead;
-    return lead + (sample ? " Click a marker to step into a sample photo."
-        : " Your photos sit where they were taken: click one to step in.");
+    return lead + (sample ? " Open Memories to step into a sample photo."
+        : " Your photos sit where they were taken. Open Memories to step in.");
 }
 
 export function clamp(value, min, max) {

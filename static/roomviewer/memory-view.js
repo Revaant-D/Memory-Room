@@ -1,6 +1,9 @@
 ﻿import * as THREE from "three";
 import { fovTangent, projectCameraPoint } from "./roommath.js";
+import { clipSummary } from "./clip-math.js";
 import { button, describe } from "./viewer-dom.js";
+
+const approximatePhoto = "Approximate placement · The photo proportions differ from the estimated camera view.";
 
 export function canStepInto(memory) {
     return memory.kind !== "video" && Boolean(memory.image)
@@ -25,7 +28,6 @@ function roomEdges(surfaces) {
 }
 
 export function memoryView(root, toolbar, listen, { open, close, toggleClip }) {
-    const markers = describe(root, "div", "rv-markers");
     const listToggle = button(toolbar, "", "Memories");
     listToggle.hidden = true;
     listToggle.setAttribute("aria-expanded", "false");
@@ -63,12 +65,10 @@ export function memoryView(root, toolbar, listen, { open, close, toggleClip }) {
     Object.assign(opacity, { type: "range", min: "0", max: "100", value: "100" });
 
     const controls = [dim, pictures, edgeCanvas, panel];
-    const world = new THREE.Vector3();
     const first = new THREE.Vector3();
     const second = new THREE.Vector3();
     const imageSources = new Map();
     let memories = [];
-    let entries = [];
     let edges = [];
     let base;
     let memory;
@@ -160,8 +160,6 @@ export function memoryView(root, toolbar, listen, { open, close, toggleClip }) {
         edges = roomEdges(room.surfaces);
         setList(false);
         list.replaceChildren();
-        markers.replaceChildren();
-        entries = [];
         const placed = describe(list, "section", "rv-list-group");
         const unplaced = describe(list, "section", "rv-list-group");
         describe(placed, "h2", "", "In the room");
@@ -178,17 +176,6 @@ export function memoryView(root, toolbar, listen, { open, close, toggleClip }) {
                 describe(info, "strong", "", name);
                 if (pinned) describe(info, "small", "", "Approximate placement");
                 action.onclick = () => open(item.id);
-                const marker = button(markers, "rv-marker", "");
-                marker.dataset.memoryId = item.id;
-                marker.classList.toggle("rv-marker-pinned", pinned);
-                marker.setAttribute("aria-label", "Step into " + name + (pinned ? " (approximate placement)" : ""));
-                const card = describe(marker, "span", "rv-marker-card");
-                thumbnail(card, item);
-                describe(card, "span", "", name);
-                if (pinned) describe(card, "small", "", "Approximate placement");
-                marker.onclick = () => open(item.id);
-                const pose = item.placement.world_from_cam_gl;
-                entries.push({ marker, position: new THREE.Vector3(pose[3], pose[7], pose[11]) });
             } else {
                 const row = describe(unplaced, "div", "rv-list-entry");
                 thumbnail(row, item);
@@ -207,7 +194,6 @@ export function memoryView(root, toolbar, listen, { open, close, toggleClip }) {
         loaded = false;
         release();
         for (const control of controls) control.hidden = true;
-        markers.hidden = false;
         setList(reopenList);
         reopenList = false;
         resetPictures();
@@ -221,7 +207,6 @@ export function memoryView(root, toolbar, listen, { open, close, toggleClip }) {
         opacity.value = "100";
         release();
         setList(false);
-        markers.hidden = true;
         for (const control of controls) control.hidden = true;
         resetPictures();
     }
@@ -240,13 +225,15 @@ export function memoryView(root, toolbar, listen, { open, close, toggleClip }) {
         prev.disabled = frames[0] === item;
         next.disabled = frames.at(-1) === item;
         clipStatus.hidden = !timeline?.total;
-        clipStatus.textContent = timeline ? `${timeline.frames.length} of ${timeline.total} frames placed` : "";
+        const hasVideo = timeline && memories.some(candidate => candidate.kind === "video" && candidate.video
+            && String(candidate.id) === String(item.clip?.id));
+        clipStatus.textContent = timeline ? clipSummary(timeline, hasVideo) : "";
         play.hidden = !timeline || timeline.frames.length < 2;
         setClipPlaying(false);
         if (focus) back.focus({ preventScroll: true });
         const url = new URL(item.image, base).href;
         photo.alt = title.textContent;
-        const decoded = await setPictureSource(photo, url);
+        const decoded = await setPictureSource(photo, url, item);
         if (!decoded) {
             if (!clipActive && memory === item && sourceUrl(photo) === url) {
                 status.textContent = "This memory photo could not be loaded.";
@@ -254,6 +241,7 @@ export function memoryView(root, toolbar, listen, { open, close, toggleClip }) {
             return false;
         }
         if (!clipActive && memory === item && sourceUrl(photo) === url) {
+            if (imageSources.get(photo).approximate) status.textContent = approximatePhoto;
             loaded = true;
             updateOpacity();
             return true;
@@ -274,17 +262,17 @@ export function memoryView(root, toolbar, listen, { open, close, toggleClip }) {
         if (source.objectUrl) URL.revokeObjectURL(source.objectUrl);
     }
 
-    function setPictureSource(image, url) {
+    function setPictureSource(image, url, item) {
         const existing = imageSources.get(image);
         if (existing?.url === url) return existing.decoded;
         clearPicture(image);
         const source = { url };
         imageSources.set(image, source);
-        source.decoded = decodePicture(image, source);
+        source.decoded = decodePicture(image, source, item);
         return source.decoded;
     }
 
-    async function decodePicture(image, source) {
+    async function decodePicture(image, source, item) {
         try {
             let url = source.url;
             if (new URL(url).origin === location.origin) {
@@ -298,7 +286,11 @@ export function memoryView(root, toolbar, listen, { open, close, toggleClip }) {
             }
             image.src = url;
             await image.decode();
-            return imageSources.get(image) === source;
+            if (imageSources.get(image) !== source) return false;
+            const aspect = image.naturalWidth / image.naturalHeight;
+            source.approximate = Math.abs(aspect / item.placement.aspect - 1) > 0.01;
+            if (source.approximate) console.warn("Memory photo proportions differ:", item.id);
+            return true;
         } catch {
             return false;
         }
@@ -364,9 +356,11 @@ export function memoryView(root, toolbar, listen, { open, close, toggleClip }) {
             const lower = sourceUrl(crossfade) === aUrl || (sourceUrl(photo) === bUrl && aUrl !== bUrl)
                 ? crossfade : photo;
             const upper = lower === photo ? crossfade : photo;
-            setPictureSource(lower, aUrl);
-            if (aUrl !== bUrl) setPictureSource(upper, bUrl);
+            setPictureSource(lower, aUrl, a.item);
+            if (aUrl !== bUrl) setPictureSource(upper, bUrl, b.item);
             else clearPicture(upper);
+            status.textContent = imageSources.get(lower)?.approximate || (mix > 0 && imageSources.get(upper)?.approximate)
+                ? approximatePhoto : "Room edges are approximate.";
             positionPicture(lower, aLayout);
             positionPicture(upper, bLayout);
             lower.style.zIndex = "0";
@@ -409,18 +403,9 @@ export function memoryView(root, toolbar, listen, { open, close, toggleClip }) {
     }
 
     function draw(camera, width, height) {
-        if (memory) {
-            drawEdges(camera, width, height);
-            return;
-        }
-        for (const { marker, position } of entries) {
-            world.copy(position).project(camera);
-            marker.hidden = world.z < -1 || world.z > 1 || Math.abs(world.x) > 0.98 || Math.abs(world.y) > 0.98;
-            marker.style.left = (world.x + 1) * width / 2 + "px";
-            marker.style.top = (1 - world.y) * height / 2 + "px";
-        }
+        if (memory) drawEdges(camera, width, height);
     }
 
     return { setPackage, begin, show, hide, sizePhoto, draw, positionList, video, showClip, setClipPlaying, clearVideo,
-        hideMarkers: hidden => { markers.hidden = hidden; } };
+        closeList: () => setList(false) };
 }

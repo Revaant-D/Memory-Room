@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { clipSample, clipTimeline } from "../clip-math.js";
+import { clipSample, clipSummary, clipTimeline } from "../clip-math.js";
 import { photoLayout } from "../roommath.js";
 
 const firstPose = [1, 0, 0, 0, 0, 1, 0, 2, 0, 0, 1, 4, 0, 0, 0, 1];
@@ -22,6 +22,8 @@ test("clip timeline orders placed frames and counts skipped frames", () => {
     const timeline = clipTimeline(frames, "clip");
     assert.equal(timeline.total, 4);
     assert.deepEqual(timeline.frames.map(({ item }) => item), [first, last]);
+    assert.equal(clipSummary(timeline, false), "2 of 4 frames placed");
+    assert.equal(clipSummary(timeline, true), "2 placed frames");
 });
 
 test("first and last clip samples use their exact positions, orientations and photo lenses", () => {

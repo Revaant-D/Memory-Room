@@ -7,6 +7,7 @@ from io import StringIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import SkipTest
+from urllib.parse import parse_qs, urlsplit
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
@@ -15,6 +16,7 @@ from django.core.management import call_command
 from django.test import override_settings
 from django.urls import reverse
 from playwright.sync_api import expect, sync_playwright
+from sample_journey import CHROME_ARGS, PAGE_OPTIONS, browser_errors, open_sample, sample_journey
 
 
 PACKAGE_ID = "builder-room-2026-11-29"
@@ -24,12 +26,9 @@ OTHER_ROOM_PHOTO = "other-room-cc0-lehavre.jpg"
 SCREENSHOTS = Path.home() / "MemoryRoom" / "sprint" / "e2e"
 
 
-class DemoJourney(StaticLiveServerTestCase):
+class BrowserJourney(StaticLiveServerTestCase):
     @classmethod
     def setUpClass(cls):
-        package = Path(settings.ROOM_PACKAGES_SOURCE).expanduser() / PACKAGE_ID
-        if not (package / "room.json").is_file():
-            raise SkipTest("My room package is missing. Set ROOM_PACKAGES_SOURCE to the real packages folder.")
         media = cls.enterClassContext(TemporaryDirectory(prefix="memory-room-browser-"))
         cls.enterClassContext(override_settings(MEDIA_ROOT=media, AI_BACKEND="demo",
                                                 AI_JOBS_INLINE=True, DEMO_LOGIN=True))
@@ -45,17 +44,128 @@ class DemoJourney(StaticLiveServerTestCase):
         browser = playwright.chromium.launch(
             channel="chrome",
             headless=True,
-            args=["--enable-unsafe-swiftshader", "--use-angle=swiftshader"],
+            args=CHROME_ARGS,
         )
         self.addCleanup(browser.close)
-        self.page = browser.new_page(base_url=self.live_server_url, viewport={"width": 1280, "height": 900},
-                                     reduced_motion="reduce")
+        self.page = browser.new_page(base_url=self.live_server_url, **PAGE_OPTIONS)
         self.page.set_default_timeout(10_000)
-        self.page.on("pageerror", lambda error: self.page_errors.append(str(error)))
+        self.page_errors = browser_errors(self.page)
 
     def tearDown(self):
         self.assertFalse(self.page_errors, "\n".join(self.page_errors))
         super().tearDown()
+
+
+class SampleJourney(BrowserJourney):
+    def test_sample_room_photo_and_viewer_comparison(self):
+        self.start_browser()
+        sample_journey(self.page)
+
+    def test_viewer_handles_bad_package_and_photo_metadata(self):
+        self.start_browser()
+        page = self.page
+        changes = {}
+        shell_requests = []
+        page.on("request", lambda request: shell_requests.append(request.url)
+                if request.url.endswith("/shell.glb") else None)
+
+        def change_manifest(route):
+            response = route.fetch()
+            room = response.json()
+            if room["package_id"] == "sample-room-2026-11-20":
+                placed = [item for item in room["memories"] if item["placement"]["status"] == "placed"]
+                photo, invalid = placed[:2]
+                photo["placement"]["aspect"] *= 2
+                invalid["placement"]["world_from_cam_gl"] = None
+                changes.update(photo=photo["id"], invalid=invalid["id"])
+            else:
+                del room["things"]
+            route.fulfill(response=response, json=room)
+
+        page.route(re.compile(r"/api/versions/\d+/room\.json$"), change_manifest)
+        viewer = open_sample(page)
+        viewer.get_by_role("button", name="Memories", exact=True).click()
+        memories = viewer.get_by_role("complementary", name="Memories", exact=True)
+        expect(memories.locator(f'[data-memory-id="{changes["invalid"]}"]')).to_have_count(0)
+        memories.locator(f'[data-memory-id="{changes["photo"]}"]').click()
+        expect(viewer.get_by_text("Approximate placement · The photo proportions", exact=False)).to_be_visible()
+        expect(viewer.locator(".rv-memory-photo")).to_have_css("object-fit", "contain")
+        page.keyboard.press("Escape")
+        viewer.get_by_role("button", name="Switch version", exact=True).click()
+        expect(viewer.get_by_text("Room manifest is missing or has invalid things", exact=False)).to_be_visible()
+        expect(viewer.get_by_role("combobox").get_by_role("option", name=re.compile("1 Dec 2026"))).to_have_count(1)
+        self.assertEqual(len(shell_requests), 1)
+        page.evaluate("console.error('browser error capture regression check')")
+        expected = ("Skipping memory with invalid pose", "Memory photo proportions differ",
+                    "browser error capture regression check")
+        for message in expected:
+            self.assertTrue(any(message in error for error in self.page_errors), self.page_errors)
+        self.page_errors[:] = [error for error in self.page_errors if not any(message in error for message in expected)]
+
+
+class ThingFixtureJourney(BrowserJourney):
+    def test_individual_things_can_be_hovered_and_walked_through(self):
+        self.start_browser()
+        page = self.page
+        page.goto("/static/roomviewer/dev.html?pkg=/static/roomviewer/tests/fixtures/object-room/")
+        viewer = page.get_by_role("region", name="3D room viewer")
+        expect(viewer).to_have_attribute("data-state", "ready")
+        expect(viewer).to_have_attribute("data-things", "3")
+        expect(viewer.get_by_text("Furniture: three made-up individual objects.")).to_be_visible()
+        expect(viewer).to_have_attribute("data-memory-traces", "1")
+        page.evaluate("""async () => {
+            const { Camera, Vector3 } = await import("three");
+            const update = Camera.prototype.updateMatrixWorld;
+            let view;
+            const canvas = document.querySelector(".rv-canvas");
+            Camera.prototype.updateMatrixWorld = function (...args) {
+                if (this.isPerspectiveCamera && !view) {
+                    view = this;
+                    window.fixtureCamera = view;
+                }
+                return update.apply(this, args);
+            };
+            window.projectThing = coordinates => {
+                const p = new Vector3(...coordinates).project(view);
+                const rect = canvas.getBoundingClientRect();
+                return [rect.left + (p.x + 1) * rect.width / 2, rect.top + (1 - p.y) * rect.height / 2];
+            };
+            canvas.dispatchEvent(new WheelEvent("wheel", {deltaY: 1}));
+        }""")
+        page.wait_for_function("window.fixtureCamera")
+        tag = viewer.locator(".rv-thing-tag")
+        for position, name in (([1.35, 0.35, 2.52], "Fixture desk"), ([2.76, 0.4, 2.6], "Fixture wedge"),
+                               ([3.05, 0.19, 1.35], "Object")):
+            page.mouse.move(*page.evaluate("position => window.projectThing(position)", position))
+            expect(tag).to_be_visible()
+            expect(tag).to_have_text(name)
+
+        viewer.get_by_role("button", name="Walk", exact=True).click()
+        page.evaluate("window.fixtureCamera.position.set(2.65, 1.55, 1.5)")
+        page.keyboard.down("w")
+        page.wait_for_function("window.fixtureCamera.position.z > 3")
+        page.keyboard.up("w")
+        expect(viewer).to_have_attribute("data-memory-traces", "1")
+        viewer.get_by_role("button", name="Memories", exact=True).click()
+        viewer.get_by_role("complementary", name="Memories").get_by_role("button", name=re.compile("^Step into")).click()
+        photo = viewer.locator(".rv-memory-photo")
+        expect(photo).to_have_css("opacity", "1")
+        hold = viewer.get_by_role("button", name=re.compile("^Hold"))
+        hold.focus()
+        page.keyboard.down("Space")
+        expect(photo).to_have_css("opacity", "0")
+        expect(viewer).to_have_attribute("data-things", "3")
+        page.keyboard.up("Space")
+        expect(photo).to_have_css("opacity", "1")
+
+
+class DemoJourney(BrowserJourney):
+    @classmethod
+    def setUpClass(cls):
+        package = Path(settings.ROOM_PACKAGES_SOURCE).expanduser() / PACKAGE_ID
+        if not (package / "room.json").is_file():
+            raise SkipTest("My room package is missing. Set ROOM_PACKAGES_SOURCE to the real packages folder.")
+        super().setUpClass()
 
     def screenshot(self, name):
         SCREENSHOTS.mkdir(parents=True, exist_ok=True)
@@ -125,6 +235,79 @@ class DemoJourney(StaticLiveServerTestCase):
         self.assertTrue(placed, "My room has no placed photo to step into.")
         self.step_into(viewer, placed[0]["id"], "03-placed-photo.png")
 
+    def test_real_room_memory_traces_and_projection(self):
+        viewer = self.open_my_room()
+        room = self.manifest()
+        expect(viewer).to_have_attribute("data-memory-traces", "5")
+        photo = next(item for item in room["memories"]
+                     if item["kind"] == "photo" and item["placement"]["status"] == "placed")
+        page = self.page
+        page.evaluate("""async () => {
+            const { Camera, Matrix4, Quaternion, Vector3 } = await import("three");
+            const update = Camera.prototype.updateMatrixWorld;
+            let view;
+            Camera.prototype.updateMatrixWorld = function (...args) {
+                if (this.isPerspectiveCamera && !view) {
+                    view = this;
+                    window.walkCameraReady = true;
+                }
+                return update.apply(this, args);
+            };
+            window.setWalkCamera = (pose, yaw = 0) => {
+                const matrix = new Matrix4().set(...pose);
+                view.position.setFromMatrixPosition(matrix);
+                view.quaternion.setFromRotationMatrix(matrix);
+                view.quaternion.premultiply(new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), yaw));
+                document.querySelector(".rv-canvas").dispatchEvent(new WheelEvent("wheel"));
+            };
+            window.walkCameraPosition = () => view.position.toArray();
+            window.walkCameraAngle = pose => view.quaternion.angleTo(
+                new Quaternion().setFromRotationMatrix(new Matrix4().set(...pose))
+            );
+        }""")
+        viewer.get_by_role("button", name="Walk", exact=True).click()
+        page.wait_for_function("window.walkCameraReady")
+        pose = photo["placement"]["world_from_cam_gl"]
+        distant = pose.copy()
+        distant[3] += pose[2] * 1.5
+        distant[11] += pose[10] * 1.5
+        page.evaluate("pose => window.setWalkCamera(pose)", distant)
+        expect(viewer).to_have_attribute("data-memory-outlines", re.compile("[12]"))
+        expect(viewer).not_to_have_attribute("data-memory-active", photo["id"])
+        page.evaluate("pose => window.setWalkCamera(pose)", pose)
+        expect(viewer).to_have_attribute("data-memory-active", photo["id"])
+        viewer.get_by_role("button", name="Overview", exact=True).click()
+        viewer.get_by_role("button", name="Walk", exact=True).click()
+        nearby = pose.copy()
+        nearby[3] += 0.5
+        page.evaluate("pose => window.setWalkCamera(pose, Math.PI / 9)", nearby)
+        expect(viewer).to_have_attribute("data-memory-arrival", "settled")
+        position = page.evaluate("window.walkCameraPosition()")
+        for actual, expected in zip(position, (pose[3], pose[7], pose[11]), strict=True):
+            self.assertAlmostEqual(actual, expected, delta=0.02)
+        self.assertLess(page.evaluate("pose => window.walkCameraAngle(pose)", pose), 0.0175)
+        expect(viewer).to_have_attribute("data-memory-projection-opacity", "1.000")
+        pill = viewer.get_by_role("region", name="Nearby memory")
+        expect(pill.get_by_text(photo["title"], exact=True)).to_be_visible()
+        self.screenshot("07-wall-projection.png")
+        pill.get_by_role("button", name="Step in").click()
+        expect(viewer).to_have_attribute("data-memory", photo["id"])
+        expect(viewer.locator(".rv-memory-photo")).to_have_css("opacity", "1")
+        page.keyboard.press("Escape")
+        pinned = next(item for item in room["memories"]
+                      if item["kind"] == "video_frame" and item["placement"]["status"] == "pinned")
+        viewer.get_by_role("button", name="Overview", exact=True).click()
+        viewer.get_by_role("button", name="Walk", exact=True).click()
+        page.evaluate("pose => window.setWalkCamera(pose)", pinned["placement"]["world_from_cam_gl"])
+        expect(viewer).to_have_attribute("data-memory-active", pinned["id"])
+        expect(viewer).to_have_attribute("data-memory-projection-opacity", "0.850")
+        expect(pill.get_by_text("roughly here", exact=False)).to_be_visible()
+        viewer.get_by_role("button", name="Overview", exact=True).click()
+        viewer.locator(f'[data-memory-trace="{photo["id"]}"]').click()
+        expect(viewer).to_have_attribute("data-mode", "walk")
+        expect(viewer).to_have_attribute("data-memory-arrival", "settled")
+        expect(viewer).to_have_attribute("data-memory-active", photo["id"])
+
     def test_upload_replays_a_real_result_and_opens_the_new_photo(self):
         try_these = Path(settings.TRY_THESE_DIR)
         results = Path(settings.DEMO_RESULTS_DIR) / PACKAGE_ID
@@ -145,6 +328,10 @@ class DemoJourney(StaticLiveServerTestCase):
         new = [item for item in self.manifest()["memories"] if item["id"] not in previous_ids]
         self.assertEqual(len(new), 1, "The upload should add one new memory to this version.")
         self.assertEqual(new[0]["placement"]["status"], "placed")
+        self.assertEqual(parse_qs(urlsplit(page.url).query).get("memory"), [new[0]["id"]])
+        expect(viewer).to_have_attribute("data-mode", "walk")
+        expect(viewer).to_have_attribute("data-memory-arrival", "settled")
+        expect(viewer).to_have_attribute("data-memory-active", new[0]["id"])
         self.step_into(viewer, new[0]["id"], "05-uploaded-photo.png")
 
     def test_other_room_photo_is_refused(self):

@@ -12,6 +12,8 @@ python tests/e2e/run.py -v 2
 
 The runner starts Django with a temporary database and media folder, runs `load_demo`, and exercises the site in demo mode. Screenshots go to `~/MemoryRoom/sprint/e2e/` and may show the real room.
 
-The suite checks sign-in and logout, the 29 Nov room and its photos, placement and refusal replays, a form upload without a replay, and the 404 responses for a separate signed-in user. With both room packages present it also checks the viewer's camera across version switches, the comparison counts, and the downloaded JSON.
+The bundled Sample room checks always run. They cover demo sign-in, stepping into a sample photo, comparison, and invalid package or picture metadata. The My room checks require the 29 Nov package. The version switch and download check also needs the 18 Nov package, and the two replay tests require their respective photo tiles and stored results.
 
 The environment variables point to private sprint fixtures. When the fixtures ship with the app, Django defaults to `demo/packages/`, `demo/try-these/`, and `demo/results/`. The test report states which checks were skipped when fixture folders are missing. The other-room check needs `other-room-cc0-lehavre.jpg` in `TRY_THESE_DIR` and its SHA-256-matched result in `DEMO_RESULTS_DIR/builder-room-2026-11-29/`.
+
+Run `python tests/e2e/fresh_clone.py` from the browser test environment to time the README setup against a temporary local clone of `shell-and-things`. It installs the app into a new virtual environment, runs the Django tests, and checks the Sample room in Chrome on port 8803. It prints the first failed step and removes the clone when finished.

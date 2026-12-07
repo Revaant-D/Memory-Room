@@ -125,3 +125,59 @@ Append-only. Newest entry at the bottom. Shape: see README §4. Only lane C writ
 - Calls I made: Measured 20 distinct step-ins in the real 29 Nov room with installed headless Chrome and SwiftShader. After garbage collection, Chrome private bytes summed across its processes went from 556683264 (530.89 MiB) to 701325312 (668.84 MiB). Viewer JS heap went from 5061288 (4.83 MiB) to 6241092 (5.95 MiB). After every exit, the viewer had zero active full-size image URLs. Chrome still retained memory in this run. Used revocable object URLs for same-origin images because the overlay uses HTML images. Kept desktop pan behavior and enabled touch pan.
 - REQUEST to A: Merge C9 and tick its queue item. Route the cross-review findings once they are queued.
 - Next: Check the current integration queue for review findings. Painting awaits the builder decision.
+
+## 2026-12-07 16:03-06:00 · Integrated viewer maintenance · BLOCKED
+- What: C7-C9 are merged at db758ce and the combined integration remains green. The viewer cross-review items have yet to be routed into NEXT-C.
+- Commit: c28dd8e. Viewer 14 passed, Django 208 passed and Chrome 5 passed in 64 seconds on the real sprint fixtures.
+- How to see it: http://127.0.0.1:8801/static/roomviewer/dev.html?pkg=/demo/sample-package/. Browser commands are in tests/e2e/README.md.
+- Calls I made: Kept the grey room for the current checks. The app-upload clip check still needs B11 and its replay fixtures.
+- REQUEST to A: C7-C9 are already merged. The lead can tick them and route the cross-review items.
+- Next: Work the next review item when it is queued.
+
+## 2026-12-07 16:38-06:00 · Viewer cross-review X1-X3, X8-X10 · DONE
+- What: The bundled Sample room journey runs without real fixtures. The viewer contains mislabeled photo proportions, validates packages before loading their meshes, and closes Memories when comparison opens. Chrome now checks console warnings and errors. READY TO MERGE.
+- Commit: 2ae44f4. Viewer 16 passed. Chrome 7 passed with sprint fixtures in 80.3 seconds, including injected bad metadata and console diagnostics.
+- How to see it: python tests/e2e/run.py -v 2. See tests/e2e/README.md for optional fixtures.
+- Calls I made: C7 already covers X9 in test_form_without_replay_and_private_urls, where a signed-in second user gets 404 for the owner's existing version and five related resources. Invalid memory poses remain in the Unplaced list. The browser allow-list is limited to a Chrome SwiftShader capture diagnostic.
+- REQUEST to A: Merge the cross-review fixes and tick their queue item.
+- Next: D1 step 1, floor patches and room projection.
+
+## 2026-12-07 16:45-06:00 · D1 step 1 core projection · DONE
+- What: Warm floor patches replace round markers. Walk mode projects a photo from its capture camera onto the first visible room or furniture surface. The date pill and projected photo open step-in. READY TO MERGE.
+- Commit: 72020dd. Viewer 20 passed. Two targeted Chrome journeys passed. A real room check found five traces, verified 20 approaches, and measured that 76.5% of the central wall crop changed by over 24/255 against the grey baseline.
+- How to see it: Open http://127.0.0.1:8801/static/roomviewer/dev.html?pkg=/packages/builder-room-2026-11-29/. Projection and grey screenshots are in ~/MemoryRoom/sprint/viewer/.
+- Calls I made: Clip spots use their middle frame until step 6. The projection changes photo by fading through zero on one depth target. Across 20 approaches Chrome private memory was 521494528 to 590381056 bytes and JS heap was 5643236 to 6540544 bytes. The first dev-only smoke had a missing favicon, fixed by pointing the dev page at the existing asset.
+- REQUEST to A: The core is ready for an early look. Defaults live in traceConfig.
+- Next: D1 steps 2 and 3, patch glide and upload landing.
+
+## 2026-12-07 16:54-06:00 · D1 memories as you move · DONE
+- What: Completed the six queued steps: floor traces, wall and things projection, date pill and step-in, click glide, the B13 upload URL, pause-to-settle, wall outlines and gaze-selected clip frames. READY TO MERGE.
+- Commit: 72020dd, df58610, dba1b9c, e792cdf, a0dc845 and de8073c, plus the final integration assertion. Viewer 21 passed. Chrome 8 passed in 85.6 seconds with real fixtures. The browser covered the actual B13 job link, pose within 2 cm and 1 degree after settling, outlines and a pinned clip frame.
+- How to see it: http://127.0.0.1:8801/static/roomviewer/dev.html?pkg=/packages/builder-room-2026-11-29/. Screenshots d1-wall-projection.png and d1-grey-baseline.png are in ~/MemoryRoom/sprint/viewer/.
+- Calls I made: The final 20-approach run measured Chrome private memory 549093376 to 591810560 bytes (523.66 to 564.39 MiB) and JS heap 6141864 to 6850320 bytes. 76.5 percent of central wall pixels changed by more than 24/255. Photo changes fade through zero on one depth target. Kept the existing opening fly-in as the spec's optional last item.
+- REQUEST to A: Merge completed D1 and tick it.
+- Next: D2 individual-object matching, labels and hover outlines.
+
+## 2026-12-07 16:59-06:00 · D2 individual room objects · DONE
+- What: Matched each furniture entry to its named glTF node. Hover outlines one object and shows its name, with Object as fallback. The Furniture note appears under the level, traces and walk still work, and Hold shows the base furniture. READY TO MERGE.
+- Commit: 96e0d5f. Viewer 23 passed. Chrome passed two targeted tests for the made-up object fixture and real-room projection. Chrome also opened the current grey review copy with 11 named objects and five traces, directly hovered eight visible object centres, walked and held today's room.
+- How to see it: http://127.0.0.1:8801/static/roomviewer/dev.html?pkg=/packages/builder-room-2026-11-29/ with ROOM_PACKAGES_SOURCE=~/MemoryRoom/sprint/things. Screenshots in ~/MemoryRoom/sprint/viewer/d2-individual-object.png and d2-hold-today.png.
+- Calls I made: Only the named thing under the pointer is outlined. Furniture remains geometry in the base render and does not block walking or floor patch targeting. Disabled canvas multisampling after Chrome reported a framebuffer feedback warning during the projector transitions. The fixture checks now pass with strict console capture.
+- REQUEST to A: Merge D2 and tick it. The viewer check used the latest grey review copy available at run time.
+- Next: D3 fresh-clone runner.
+
+## 2026-12-07 17:07-06:00 · D3 timed fresh-clone check · DONE
+- What: Added the fresh-clone runner, with timed steps, the first failure printed, and cleanup of the server and checkout. The runner is READY TO MERGE. A fully green run against integration awaits the X10 viewer merge.
+- Commit: 7f34cc2. Python 3.12.12 on shell-and-things 5291a3a. Clone 6.84 s, venv 13.02 s, install 46.41 s, migrate 2.44 s, load_demo 2.71 s, Django suite 14.00 s (238 passed), server 2.58 s, Chrome 0.52 s, login 0.78 s, Sample room 9.21 s until failure. First failed step is README step 3. Memories remains open during Compare on that revision. The runner removed its clone and released port 8803. The lane branch passed 23 Node tests and 9 Chrome tests in 81 s. With sprint files absent, 3 Chrome tests passed and the real-room class produced an explained skip.
+- How to see it: python tests/e2e/fresh_clone.py from the browser test environment. Timed run log is %TEMP%/memory-room-fresh-check-5732f6df-9614-41f5-b640-681fa413eb1e.log.
+- Calls I made: The smoke command checks README steps 1 through 3 using local integration and port 8803. It uses the already installed Python 3.12.12 launcher registration. The bundled tests cover step 3 on the lane branch.
+- REQUEST to B: After the X10 merge, rerun the fresh-clone script. Update README step 3 for floor traces and the Memories list. The round markers became floor traces in D1.
+- Next: Rerun D3 once the lead confirms the integration merge. The painting decision and further viewer review findings are pending.
+
+## 2026-12-07 17:07-06:00 · C8 app video integration · DONE
+- What: The real 18 Nov H.264 demo upload replayed 5 of 10 placement results and opened through B13. Installed Chrome played and paused the owner-served video in the room, and closing released the media URL.
+- Commit: 3de4abb. Real app video browser check passed in 20.2 s, plus 23 Node tests and the full 9-case Chrome suite.
+- How to see it: The real-video screenshot is ~/MemoryRoom/sprint/e2e/08-app-video-replay.png.
+- Calls I made: Uploaded clip captions show the known number placed. The app manifest currently omits refused sampled frames, so the original static 18 Nov package still shows 12 of 23 while the app's video details page shows the authoritative 5 of 10.
+- REQUEST to B: Include refused sampled frames as unplaced in room.json or expose an authoritative sampled-frame total, so the viewer can show the same denominator as the video details page.
+- Next: Use the total in the viewer if the API handoff is queued.
