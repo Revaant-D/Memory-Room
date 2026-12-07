@@ -342,3 +342,16 @@ $env:ROOM_PACKAGES_SOURCE = "C:\Users\revaa\MemoryRoom\sprint\packages"
 - Also, since the builder's 15:45 words ("colour less, but all of the objects"): lane A is prototyping a grey things mesh from stage 1's stored per-photo depth; three methods and their rough previews in `~/MemoryRoom/sprint/things-proto/`; the height field reads best. Not in any package yet.
 - Reporting: from 16:00 lane A's working chat reports through the board and this file only (the lead, `memory-room-4f`).
 - Next: tag `sprint-cp2` (checkpoint 2's code items are all in); then the things mesh.
+
+## Checkpoint 2 (ready Mon 7 Dec, 15:58; the plan said about 10 PM)
+**What to open:** the app on 8002 (lane A leaves it running; demo mode, the three sprint folders), http://127.0.0.1:8002/, **demo / memory-room-demo**.
+**Each line of the goal, and where it was checked by running it:**
+- **Upload → the AI places it → step in:** 08:14, `held-010718.jpg` uploaded through the form with `AI_BACKEND=modal`, placed on Modal in 5.0 s, steps in and lines up (`a-first-django-modal-run.json`); in demo mode the try-these tiles replay real results (e2e `test_upload_replays_a_real_result_and_opens_the_new_photo`).
+- **A photo of another room is refused with a plain message:** 10:55, a CC0 bedroom photo through the form on Modal → "This photo doesn't seem to be of this room…" (`a-other-room-cc0-django-modal-run.json`); the builder's own other room (12c) refused too; e2e `test_other_room_photo_is_refused`.
+- **Two versions switch; compare shows statistics; JSON export:** 10:55 by API and page; e2e `test_version_switch_keeps_view_and_comparison_downloads`.
+- **`place_memory` has run on Modal for real, from Django:** 08:14 and 10:55.
+- **`docs/evaluation.md` has 5 or more tests from real runs:** 13 tests (11 on the builder's new photos, 12 another room, 13 the 18 Nov video), with failures F1–F7.
+- **Rough backup video:** the builder's, optional; not recorded as far as lane A knows.
+- **Ultra review 1:** run 15:10, 9 fixes merged 15:58 (`e6c89dc`), 1 written limitation.
+**Tests at the tag:** AI 389 OK (unchanged since the 15:34 merge); Django 208 OK; viewer 14 OK; e2e 5 OK.
+**Not in this checkpoint:** the things mesh (the builder's 15:45 vision; prototyping), painting (Tuesday), the video memory B11 (in progress).
