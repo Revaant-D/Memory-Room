@@ -285,3 +285,16 @@ class PlacePageTests(VideoTestBase):
         self.upload(self.video_bytes(seconds=2))
         video = Memory.objects.get(kind="video")
         self.assertContains(self.client.get(f"/places/{self.place.pk}/"), f'href="/memories/{video.pk}/clip/"')
+
+
+class VideoArrivalTests(VideoTestBase):
+    def test_see_it_in_the_room_lands_on_the_first_placed_frame(self):
+        data = self.video_bytes(seconds=2)
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "v.mp4"
+            path.write_bytes(data)
+            frames = videos.sample_frames(path)
+        self.store(frames[1].sha256, GOOD)
+        page = self.client.get(self.upload(data)["Location"])
+        placed = Memory.objects.get(image_sha256=frames[1].sha256)
+        self.assertContains(page, f"?memory={placed.pk}")
