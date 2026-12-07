@@ -140,3 +140,40 @@ Append-only. Newest entry at the bottom. Shape: see README §4. Only lane P writ
 - Calls I made: (P11) 12a and 12b are both kept, because they show that the refusal doesn't hang on the lens guess.
 - REQUEST to A: tick the 10:56 item in NEXT-P if you agree. REQUEST to B: upload `~/MemoryRoom/sprint/try-these/other-room-cc0-lehavre.jpg` in demo mode to get the refusal tile; the credit is in `recorded.credit` if the page wants to show it.
 - Next: A7's remaining tests (11, 12c) when the builder's photos arrive; watching both folders.
+
+## 2026-12-07 15:31 · A7 done: the builder's photos (tests 11, 12c), F6, job .5 · DONE · READY TO MERGE
+- What:
+  - **The builder's photos (NEXT-P 15:30 and A7):** run as they came: WhatsApp copies, 1600×1200, no EXIF.
+    - 11b (evening) placed: 288 inliers, agreement 0.3 cm.
+    - 11c (night, colour projector) placed: 253 inliers, agreement 1.0 cm.
+    - 11a (daylight, closet, papers on the floor) refused: 39 inliers.
+    - 12c (the builder's other room, a party) refused, `not_this_room`: 5 inliers.
+  - **F6 and job `2026-12-07.5`:** on .4, 11a's weak pose landed just outside the room, so the builder's own room was refused as `not_this_room`.
+    - A rerun with a 24 mm lens hint gave the same 39 inliers, so the cause isn't the lens guess. Most of that view has changed since the capture.
+    - Fix (d1c3d8a): "outside the room" counts only for a pose with ≥ 120 inliers. 11a is now `too_few_matches`.
+    - Deployed, and the old container stopped. All 15 real test photos were rerun on .5: identical verdicts and poses except 11a's reason (§4 C).
+  - **Visual check:** the new `python -m roompack.modal_app overlay` draws the room's points through a placed pose.
+    - 11b and 11c line up by eye (the collage, the thermostat, the LED strip, the blinds), as tightly as held-back 010558, whose offset was measured at 1.22 cm.
+    - The images are in `~/MemoryRoom/sprint/eval/overlays/` (outside git).
+  - **Demo results** for the 3 new photos: committed without pictures; the full results are in `~/MemoryRoom/sprint/results/`. The builder's party photo is not stored (people; the CC0 tile already covers it).
+  - **`docs/evaluation.md`:** tests 11a–c, 12c, F6, §4 C; §5 is now "What was not tested".
+- Commit: d1c3d8a, a94cda5, 413d57e, f48e6d2 + this entry.  Tests: `cd ai && python -m unittest tests.test_roompack_place tests.test_roompack_place_app` → 43 ran, OK; the full AI suite → 388 ran, OK (before the overlay test).
+- How to see it: `docs/evaluation.md` §2–4; logs `~/MemoryRoom/sprint/eval/20261207-1518*`, `-1525*`–`-1528*`.
+- Calls I made:
+  - (P12) the verdict-order fix went in after seeing 11a. The evaluation says so; it can only change a refusal's reason.
+  - (P13) the party photo isn't stored as a demo result.
+- Spend: 24 more job calls today (75 in all); still well under $2.
+- REQUEST to A: tick A7 and the 15:30 item if you agree. Job .5 is deployed; nothing in CONTRACT changes.
+- Next: the video item, when B11 is merged and the builder's video is in `originals/new-2026-12-07/video/`.
+
+## 2026-12-07 15:36 · Withheld-picture note home-relative · DONE · READY TO MERGE
+- What:
+  - **NEXT-P "after the 9df3822 merge":** `store_result` now writes the withheld picture's folder as `~/MemoryRoom/sprint/results/<package_id>/`, with a test that no stored result contains the home path.
+    - All **8** committed placed results had the machine path in `recorded.picture`, not just the 2 named. 4 also named the old `demo-results` folder.
+    - All 8 are rewritten. Nothing else in `demo/results/` holds a machine path (checked every string).
+    - Each full result with its picture is at the new path (checked).
+  - **12c (the builder's party photo):** never stored, in `demo/results/` or `~/MemoryRoom/sprint/results/` (checked by hash, `044b5429…`). It is not in `try-these/`. The CC0 photo stays the tile.
+- Commit: 053d9e6 + this entry.  Tests: `cd ai && python -m unittest tests.test_roompack_place tests.test_roompack_place_app` → 43 ran, OK.
+- How to see it: `git grep -n "Users" demo/results` → nothing.
+- REQUEST to A: tick the item if you agree.
+- Next: the video item (B11 merged + the builder's video in `originals/new-2026-12-07/video/`).

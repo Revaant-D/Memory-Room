@@ -38,7 +38,7 @@ import numpy as np
 METHOD = "aliked-lightglue-all71-lensfree-pnp"
 # Bumped with every change to the job, and written in each log: right after a deploy, a warm
 # container of the old version can still answer (seen 7 Dec), and the log must show which ran.
-JOB_VERSION = "2026-12-07.4"
+JOB_VERSION = "2026-12-07.5"
 APP_NAME = "memory-room-roompack"
 FUNCTION_NAME = "place_memory"
 
@@ -274,7 +274,10 @@ def split_check(votes, query_kp, wh, f_px, k1):
 def verdict(c: dict):
     """The checks -> ("placed" | "pinned", None) or ("refused", error code)."""
     lens_ok = c["f35"] is not None and LENS_35MM[0] <= c["f35"] <= LENS_35MM[1]
-    if c["inliers"] < SAME_ROOM_INLIERS or not c["inside"] or not lens_ok:
+    # "Outside the room" counts only for a pose strong enough to place: a weak pose may land anywhere,
+    # so its reason is the matches (the builder's daylight closet photo, 7 Dec: 39 inliers, just outside).
+    outside = not c["inside"] and c["inliers"] >= INLIER_FLOOR
+    if c["inliers"] < SAME_ROOM_INLIERS or outside or not lens_ok:
         return "refused", "not_this_room"
     if c["inliers"] < INLIER_FLOOR or c["cells"] < SPREAD_CELLS or c["split_cm"] is None:
         return "refused", "too_few_matches"

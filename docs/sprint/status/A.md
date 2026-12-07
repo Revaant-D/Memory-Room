@@ -305,3 +305,24 @@ $env:ROOM_PACKAGES_SOURCE = "C:\Users\revaa\MemoryRoom\sprint\packages"
 - Commit: this entry's commit.  Tests: no code changed.
 - Calls I made: none.
 - Next: merge B's review fixes; checkpoint 2 notes; tag `sprint-cp2`.
+
+## 2026-12-07 15:34 · Merge P (A7 done with the builder's photos; job .5) · DONE
+- What: the builder's photos arrived at 15:16 (3 of the room and 1 of another room, through WhatsApp: 1600×1200, no EXIF). Lane P ran them and finished A7. Trial-merged `sprint/p-place` up to `f4ce6cc` (authors checked) and committed (`9df3822`). **Held-out results:** 11b (evening) and 11c (night, projector light only) **placed** (288 and 253 inliers; they line up as tightly as 010558); 11a (daylight, closet) refused, `too_few_matches` (39 inliers); 12c (the builder's other room) refused, `not_this_room`. **Job .5:** a weak pose outside the room now counts as `too_few_matches`, not `not_this_room` (11a, the builder's own room, had been called another room on .4); P reran all 15 real test photos and nothing else changed. CONTRACT unchanged.
+- Checked: the 3 new committed demo results carry no picture; two carry a machine path in their `"picture"` note (already common in public docs, but meaningless to a grader), so the fix is queued to P.
+- Tests: AI 389 OK; Django 189 OK.
+- Calls I made: none.
+- Privacy note for M3: the builder's other-room photo (12c) shows people; it stays out of `demo/` (the CC0 stand-in is the tile). The new room photos join the M3 contact sheet.
+- REQUEST to P: NEXT-P ticked (A7, the 15:30 item); a small item for the path note.
+- Next: merge B's review fixes; checkpoint 2 notes; tag `sprint-cp2`.
+
+## 2026-12-07 15:38 · Merge P (home-relative path in the demo results) · DONE
+- What: trial-merged `sprint/p-place` up to `461e377` (authors checked) and committed. All 8 committed placed results now name `~/MemoryRoom/sprint/results/builder-room-2026-11-29/`; `git grep Users demo/results` finds nothing; P added a test that no stored result contains the home path. P confirmed the builder's party photo (12c) is stored nowhere.
+- Tests: AI 389 OK; Django 189 OK.
+- Calls I made: none.
+- Next: merge B's review fixes; tag `sprint-cp2`.
+
+## 2026-12-07 15:39 · Hand-over from the setup chat; the "memories as you move" design track · DONE
+- What: the setup chat (`memory-room-72`, which the builder is retiring) handed over: it had committed `00f9665` (new work for B: B10–B12; C: C7–C9; P; CALLS 37) and `43f1a3e` (painting deferred; lane A then wrote the builder's own words, `00988f7`). Committed its draft `docs/design/2026-12-07-memories-as-you-move.md` (a design conversation with the builder, **not approved**; the core moment: as you move and look around, memories come to you unprompted). A design chat continues it with the builder; NEXT-A has a line to bring the approved Tuesday spec into NEXT-C (target about 10 PM Mon).
+- Commit: this entry's commit.  Tests: no code changed.
+- Calls I made: none.
+- Next: merge B's review fixes; tag `sprint-cp2`; bring the design spec into NEXT-C once approved.
