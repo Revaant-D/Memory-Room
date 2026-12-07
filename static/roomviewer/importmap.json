@@ -1,0 +1,4 @@
+﻿{ "imports": {
+    "three": "/static/roomviewer/vendor/three/build/three.module.js",
+    "three/addons/": "/static/roomviewer/vendor/three/examples/jsm/"
+} }

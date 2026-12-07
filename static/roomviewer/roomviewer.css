@@ -1,0 +1,119 @@
+﻿.room-viewer {
+    --rv-text: #f5f7fb;
+    --rv-panel: #161e29ed;
+    --rv-border: #adbdd34d;
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    box-sizing: border-box;
+    width: 100%;
+    height: 100%;
+    min-height: 15rem;
+    color: var(--rv-text);
+    background: #222b37;
+    font: 0.875rem/1.45 system-ui, sans-serif;
+}
+.room-viewer *, .room-viewer *::before, .room-viewer *::after { box-sizing: border-box; }
+.rv-canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; touch-action: none; }
+.rv-toolbar, .rv-level { position: absolute; z-index: 2; margin: 0; }
+.rv-toolbar { top: 0.75rem; right: 0.75rem; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.5rem; }
+.rv-level, .rv-message, .rv-help {
+    padding: 0.45rem 0.65rem;
+    border: 1px solid var(--rv-border);
+    border-radius: 0.45rem;
+    background: var(--rv-panel);
+}
+.rv-level { bottom: 0.75rem; left: 0.75rem; max-width: calc(100% - 1.5rem); }
+.rv-help { position: absolute; bottom: 3.25rem; left: 0.75rem; margin: 0; }
+.rv-message { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); margin: 0; }
+.room-viewer button {
+    padding: 0.45rem 0.7rem;
+    color: inherit;
+    font: inherit;
+    border: 1px solid var(--rv-border);
+    border-radius: 0.45rem;
+    background: var(--rv-panel);
+    cursor: pointer;
+}
+.room-viewer button:hover { background: #304461; }
+.room-viewer :focus-visible { outline: 2px solid #a2ddfb; outline-offset: 2px; }
+.room-viewer [hidden] { display: none !important; }
+
+.rv-markers, .rv-memory-dim, .rv-memory-edges {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+}
+.rv-markers { z-index: 1; }
+.room-viewer .rv-marker {
+    position: absolute;
+    display: grid;
+    place-items: center;
+    width: 1.6rem;
+    height: 1.6rem;
+    padding: 0;
+    transform: translate(-50%, -50%);
+    border: 1px solid #b1edfc;
+    border-radius: 50%;
+    color: #e8faff;
+    background: #17374ccc;
+    box-shadow: 0 0 0 3px #1430464d;
+    pointer-events: auto;
+}
+.rv-marker::before {
+    content: "";
+    width: 0.55rem;
+    height: 0.42rem;
+    border: 1px solid currentColor;
+    border-radius: 0.08rem;
+    background: radial-gradient(circle, currentColor 1px, transparent 2px);
+}
+.room-viewer .rv-marker-pinned { border-style: dashed; background: #4a596dcc; }
+.room-viewer .rv-marker:is(:hover, :focus-visible) { z-index: 1; background: #326685; }
+.rv-marker-card {
+    position: absolute;
+    bottom: calc(100% + 0.4rem);
+    left: 50%;
+    width: 8rem;
+    padding: 0.35rem;
+    transform: translateX(-50%);
+    border: 1px solid var(--rv-border);
+    border-radius: 0.4rem;
+    background: var(--rv-panel);
+    text-align: left;
+    display: none;
+}
+.rv-marker:is(:focus-visible, :hover) .rv-marker-card { display: grid; gap: 0.25rem; }
+.rv-thumbnail { width: 100%; height: 4rem; border-radius: 0.2rem; object-fit: cover; }
+.rv-unplaced, .rv-memory-panel {
+    position: absolute;
+    padding: 0.65rem;
+    border: 1px solid var(--rv-border);
+    border-radius: 0.6rem;
+    background: var(--rv-panel);
+}
+.rv-unplaced {
+    z-index: 2;
+    top: 3.6rem;
+    right: 0.75rem;
+    width: min(17.5rem, calc(100% - 1.5rem));
+    max-height: calc(100% - 7rem);
+    overflow: auto;
+}
+.rv-unplaced-row { display: grid; grid-template-columns: 3.5rem 1fr; gap: 0.6rem; align-items: center; }
+.rv-unplaced-row + .rv-unplaced-row { margin-top: 0.6rem; }
+.rv-unplaced-row > div:only-child { grid-column: 1 / -1; }
+.rv-unplaced-row p, .rv-memory-status { margin: 0.15rem 0; color: #c3d3e3; }
+.rv-memory-dim { z-index: 3; background: #000; }
+.rv-memory-photo, .rv-memory-edges { position: absolute; pointer-events: none; }
+.rv-memory-photo { z-index: 4; display: block; max-width: none; object-fit: fill; }
+.rv-memory-edges { z-index: 5; width: 100%; height: 100%; }
+.rv-memory-dim, .rv-memory-photo, .rv-memory-edges { opacity: 0; transition: opacity 160ms ease; }
+.rv-memory-panel { z-index: 6; bottom: 0.75rem; right: 0.75rem; max-width: calc(100% - 1.5rem); }
+.rv-memory-title { font-size: 1rem; }
+.rv-memory-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.45rem; margin-top: 0.45rem; }
+.rv-memory-actions button:disabled { opacity: 0.45; cursor: default; }
+.rv-memory-actions button[aria-pressed="true"] { background: #304461; }
+.rv-memory-actions button[aria-pressed] { touch-action: none; user-select: none; }
+.rv-opacity { display: inline-flex; gap: 0.4rem; align-items: center; }
+.rv-opacity input { width: 5rem; }
