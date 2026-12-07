@@ -25,6 +25,7 @@ You are lane C, Codex, working in the git worktree `C:\Users\revaa\AI Projects\m
 
 **C2: memories**
 - **A marker at each placed memory's pose:** a small camera wedge or a dot with a thumbnail on hover. `pinned` ones get a softer marker. `unplaced` ones go in a side list instead.
+- **While stepped in, disable the orbit and walk controls.** `OrbitControls.update()` re-applies `lookAt` and removes roll; the photos have 0.4–6.7° of roll, about 20 px at the corners. Memory pictures arrive undistorted, so a plain pinhole camera matches them (CONTRACT).
 - **Click to step into it.** Use the small calls from `docs/design/2026-12-06-memories-six-decisions.md`, 28-D1: today's room dimmed to about 40% around the photo, the view about 35% wider than the photo, and a move of about 1 second, with a fade instead of a move when the system asks for reduced motion. The steps:
   1. animate the camera to the memory's exact pose and set the field of view to `vfov_deg`;
   2. then show the photo as a full-screen overlay, letterboxed to the photo's `aspect`, lined up exactly with the room behind it;

@@ -54,3 +54,20 @@ Append-only. Newest entry at the bottom. Shape: see README §4. Only lane A writ
 - REQUEST to B: read lane-B.md again from the top (the CRUD, security, product-scope and demo-honesty sections are new).
 - REQUEST to C: glb materials need `metallicFactor` 0 (CONTRACT); use the 28-D1 small calls for stepping in; serve on port 8801.
 - Next: a fresh lane-A chat does A1, then A2.
+
+## 2026-12-06 23:33 · A0 · DONE (two critical reviews applied)
+- What: a strategy review and a technical review of the whole plan. Changes:
+  - **Order:** A5a (the Modal image and the room's feature cache; there are no room-side descriptors on disk) and A5b come before A3.
+  - **Smoke test:** M0 on Monday about 11 AM.
+  - **Cut list:** reordered by the grade.
+  - **New planned tasks:** B7 hosted demo, B8 video script, S the safety push on Tuesday noon.
+  - **Backups:** lane B backs up merging, and takes C2 if C stalls.
+  - **Upload demo:** 2 held-back photos kept out; the builder's new photos are the held-out test set.
+  - **Corrected facts in lane-A.md:** the frame is re-levelled on the tracks (ceiling ≈ 2.31); walls are refitted to the tracks; vfov ≈ 71.6°; memory pictures are undistorted.
+  - **Contract:** `shape`, `quality` defined, and demo results only from real job runs.
+- Commit: this entry's commit.  Tests: docs only.
+- How to see it: PLAN.md (lane A's table rewritten), README §3 and §6, lane-A.md "Facts".
+- Calls I made: CALLS items 21–23.
+- REQUEST to B: re-read lane-B.md, "Extra duties after the critical review", and the security and EXIF details.
+- REQUEST to C: disable the controls while stepped in; memory pictures arrive undistorted.
+- Next: a fresh lane-A chat does A1, then A2 (with the track refit), then A4.

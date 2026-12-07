@@ -103,6 +103,7 @@ All paths inside `room.json` are relative to the package folder. **The app serve
 - **`surfaces[].kind`:** `wall`, `floor`, `ceiling` or `opening`. In the overview the viewer hides the ceiling and fades the walls nearest the camera.
 - **`start_view`** is the overview camera and may lie outside `bounds`. **Walk mode** starts at `start_view.target`'s x and z, at `eye_height`, kept inside `bounds`.
 - **`things[].box.yaw_deg`:** rotation about +y, counter-clockwise seen from above (+y looking down).
+- **`surfaces[].shape`:** `measured` (fitted to triangulated points) or `inferred` (closed by rule, e.g. the step connector). This is separate from `status`, which says what photos cover.
 - **`surfaces[].status`:**
   - `seen`: photos cover it;
   - `partly_seen`;
@@ -125,6 +126,8 @@ All paths inside `room.json` are relative to the package folder. **The app serve
   - one has `aligned_to` equal to the other's `frame.id`, plus `transform_to_reference`. That is `reference_from_this`: 16 numbers, row-major, a similarity (rotation, translation and one scale) that maps this package's coordinates into the reference's.
 
   Otherwise the viewer only switches between them. When it switches between two comparable packages, it keeps the camera (mapped through the transform).
+- **Memory pictures are undistorted** (k1 removed) by the pipeline; `vfov_deg` and `aspect` describe the undistorted picture, so the viewer uses a plain pinhole camera.
+- **`placement.quality`:** `method` (which recipe), `inliers`, `reproj_px`, and `agreement_cm` / `agreement_deg` (how far two independent estimates disagree: the lens-free answer against the known-lens one for the held-back photos; the split check for others). Fields that don't apply are `null`. Statistics compare only within the same `method`.
 - **`memories[].image` and `thumb`** are relative to the package, **or** absolute URLs, starting with `/` or `http`. The app's merged `room.json` (below) uses absolute URLs for memories uploaded after the build. The viewer uses an absolute URL as it is.
 - **The app's merged `room.json`:** the database is the source of truth for memories. When the app serves a version's `room.json`, it **replaces** the package's `memories` list with the memories and placements in its database, which `load_demo` first imported from the package, so nothing appears twice.
 - **Unknown fields are ignored.** Optional lists may be empty, but are never missing.
@@ -137,7 +140,7 @@ Django runs AI work as a `Job`. The runner calls one of two backends with the sa
 
 The picture travels as bytes (`image_b64`), because a Modal container can't read a path on this laptop.
 
-**`image_sha256` is the SHA-256 of the file's bytes exactly as uploaded, before any processing** (EXIF handling, resizing). `image_b64` carries the processed bytes. Lane A stores each demo result under the hash of the original in `~/MemoryRoom/step1/originals/held/` **and** under the hash of its EXIF-stripped copy in `demo/try-these/`, so both replay.
+**`image_sha256` is the SHA-256 of the file's bytes exactly as uploaded, before any processing** (EXIF handling, resizing). `image_b64` carries the processed bytes. **Demo results are written only from real runs of the `place_memory` job.** If that job isn't ready, a result taken from report 28's research scripts is labelled `"method": "research script (report 28)"` and shown as such, never as "replayed AI job". Lane A stores each demo result under the hash of the original in `~/MemoryRoom/step1/originals/held/` **and** under the hash of its EXIF-stripped copy in `demo/try-these/`, so both replay.
 
 **The real backend:** Modal app `memory-room-roompack`, function `place_memory` (and `build_room` later). Before the first real run from Django (Monday evening), lane A installs `requirements-modal.txt` into the main `.venv`.
 
@@ -172,4 +175,5 @@ The picture travels as bytes (`image_b64`), because a Modal container can't read
   - pictures travel as `image_b64`, and demo results are keyed by package and sha256;
   - added `things_file`, the surface kinds, path resolution, plain glb, the walk start, the yaw sign, the null fields when unplaced, the direction of `transform_to_reference`, and the level labels;
   - required a material with `metallicFactor` 0, and normals, on every mesh;
+  - added `surfaces[].shape`, undistorted memory pictures, the definition of `placement.quality`, and the rule that demo results come only from real job runs;
   - added the error code `no_stored_result`, the definition of `image_sha256` (the bytes as uploaded), and the Modal app and function names.

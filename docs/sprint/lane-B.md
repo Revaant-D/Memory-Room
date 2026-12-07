@@ -47,7 +47,7 @@ Editing these details isn't the "editing" the product rule forbids, which is abo
 **Security, implemented and not only described:**
 - a per-user limit on AI jobs (for example 20 an hour → HTTP 429, with a plain message);
 - a `LOGGING` config that records each job's start, end, backend, error code and latency;
-- uploads get their EXIF orientation applied, then GPS and other personal EXIF removed, keeping the focal-length fields the AI can use;
+- uploads get their EXIF orientation applied, then GPS and other personal EXIF removed, keeping the focal-length fields the AI can use. The originals are stored 4000×3000 with EXIF Orientation 6: transpose first (`ImageOps.exif_transpose`), keep `FocalLengthIn35mmFilm` (in the Exif sub-IFD, `exif.get_ifd(0x8769)`), and drop MakerNote;
 - secrets only from environment variables.
 
 **Pages** (class- or function-based, templates inheriting `base.html`):
@@ -59,7 +59,12 @@ Editing these details isn't the "editing" the product rule forbids, which is abo
 - **Compare versions:** the data feature, below.
 - **Fallback:** the person places an unplaced memory by hand. Keep it simple; it's the fallback, never the normal route.
 
-**Package files are private.** Serve them through an owner-checked view (for example `GET /api/versions/<id>/package/<path>`, with path traversal refused), never as public files under `/media/`. Memory pictures go through the same kind of view.
+**Package files are private.** Serve them through an owner-checked view (for example `GET /api/versions/<id>/package/<path>`), never as public files under `/media/`:
+- refuse path traversal with `django.utils._os.safe_join`;
+- send `Cache-Control: private`;
+- use `FileResponse` (fine for glb and jpg; it has no Range support, which only matters for video later).
+
+Memory pictures go through the same kind of view.
 
 **The JSON API** (owner-only). A logged-out request gets a JSON 401, not a redirect to login, so write a small decorator for it. Another user's object gets a JSON 404. CSRF stays on for the multipart POST:
 - `GET /api/places/`
@@ -72,7 +77,7 @@ Editing these details isn't the "editing" the product rule forbids, which is abo
 **The AI job runner** (`places/jobs.py`):
 - `run_job(job)` picks the backend from `settings.AI_BACKEND` (`demo` by default, `modal` when set in the environment). It validates the result against the contract, stores it, and fails gracefully on every error code.
 - Run jobs in a background thread started by the view. No Celery: keep it simple and document why.
-  - **SQLite traps:** close the database connection at the end of the thread.
+  - **SQLite traps:** close the database connection at the end of the thread. In `DATABASES["default"]["OPTIONS"]`, set `timeout` 20, `transaction_mode` "IMMEDIATE", and an `init_command` that turns on WAL.
   - Add a setting `AI_JOBS_INLINE`, true in tests, that runs the job in the request instead, because a thread inside a `TestCase` can't see uncommitted rows.
   - Set the SQLite timeout to avoid "database is locked".
   - A job left "running" after a server restart is shown as failed, with a plain message.
@@ -150,6 +155,14 @@ Each document must state real things only; mark anything planned as planned.
   - why the graded deployment is local plus Modal: the GPU work *is* deployed (Modal, serverless), while the web app runs locally because packages show the inside of a private room, and the demo must run from a clone with no accounts. The run commands are in the README;
   - monitoring (the Modal dashboard, the error logs), key protection (`MODAL_TOKEN_*` only in the environment), error handling, privacy, and AI risks (a wrong placement shown as placed, guarded by the gates and the "pinned" status).
   - Optional, as a B7 stretch: a Render deployment with the demo backend.
+
+## Extra duties after the critical review (6 Dec)
+
+- **B7, the hosted demo (Tuesday morning, planned):** deploy demo mode with only the made-up sample package to Render or PythonAnywhere. The builder creates the free account; ask for it in your status file on Monday night. Link it in the README.
+- **B8, the video script** (`docs/sprint/video-script.md`): the four timed parts (0:00–0:30 the problem and users; 0:30–1:45 the main workflow; 1:45–2:30 the AI working inside Django, with one real Modal placement; 2:30–3:00 limits and next steps). Draft it from A's status and checkpoint notes by Tuesday noon; lane A checks it.
+- **README run instructions for any grader:** Windows **and** macOS/Linux commands, and a minimum Python version. Lane A also runs the fresh-clone test in a Python 3.12 venv.
+- **Backup integrator:** if lane A has written nothing in its status file for more than 2 hours during a block, you may run README §5's merge procedure yourself, exactly as written, and say so in your status.
+- **Backup for C:** if lane C hasn't finished C2 by Monday noon, lane A may reassign C2 to you, on C1's code.
 
 ## Things to ask lane A about (REQUEST lines), never guess
 

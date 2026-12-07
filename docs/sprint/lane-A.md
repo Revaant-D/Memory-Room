@@ -50,35 +50,49 @@ Lane A is the builder's main Claude session, in the main folder `C:\Users\revaa\
 - **The levelled frame:** `roomgeom.level.poses_to_room` / `points_to_room` with the fixed record. z is up, the floor is at z = 0, and the walls live here.
 - **The poster frame (don't use it):** the levelled frame turned 1.17° about z (`outline.json`'s Rz, fitted from the builder's green drawing), with the floor at 0.13. The poster's `memories.json` is in this frame, y-up.
 
-**The recommended package transform:** one function for A2 and A4, so nothing depends on the drawing:
+**The package transform (corrected 6 Dec by the technical review; verify with tests):**
+
+The record's levelling `R` was fitted to MapAnything's pass-1 floor, and it leaves the re-solve's own geometry **tilted about 1.17°**: the triangulated floor fits z = 0.0078x + 0.0188y + 0.130 (3,620 points, MAD 4 mm). Re-level on the tracks with the repo's own `floor_layer`, `floor_plane` and `tilt_turn`, then:
 
 ```
-package_pose = Shift(y -= floor_offset) · M3 · L_record · c2w · diag(1, −1, −1, 1)
+package_pose = M3 · Yaw(θ_walls) · [tilt_turn(n_t) | −h_t] · L_record · c2w · diag(1, −1, −1, 1)
 ```
 
-- `M3` maps (x, y, z) to (x, z, −y), turning z-up into y-up.
-- `diag(1, −1, −1, 1)` turns an OpenCV camera into an OpenGL one.
-- `vfov = 2·atan(h / 2f)`, with h and f in the same pixels (the held-back photos: f_px at 3000×4000; the video frames: f_px at 1080×1920).
-- If an axis-aligned room is wanted, compute the rotation from the wall finder's normals, never from the drawing.
+- `L_record` is `roomgeom.level.poses_to_room` / `points_to_room` with the fixed record.
+- `[tilt_turn | −h_t]` is the re-level on the triangulated floor, so that floor sits at 0.
+- `Yaw(θ_walls)` turns the room so its walls run along the axes. θ is about −2°, from the wall finder's normals: walls 3–6 agree within 0.8°. **It is never taken from the drawing.**
+- `M3` maps (x, y, z) to (x, z, −y): z-up to y-up, a proper rotation (det +1).
+- `diag(1, −1, −1, 1)` turns an OpenCV camera into an OpenGL one, on the right-hand side.
+- Walls, poses and `held_reference` all share the re-solve/levelled frame (checked in `level_walls_step` and `ref_held2.py`).
+- **The field of view:** `vfov = 2·atan(h / 2f)`, with h and f in the same pixels.
+  - The held-back photos' `f_px` (about 1422) is at **1536×2048, the prepared size**, giving vfov ≈ 71.6°. Using 3000×4000 would give a wrong 110°. Package them from `~/MemoryRoom/step1/prepared/held/`.
+  - The video frames: f 1680 at 1080×1920 gives 59.5°.
+- **Undistort** the memory pictures (k1 = 0.0324 moves a corner about 34 px at 1536×2048), so the viewer can use a plain pinhole camera (CONTRACT).
 
-**Floor and ceiling,** from the triangulated points in the levelled frame:
-- the 1st percentile of z is 0.08 and the 5th is 0.10;
-- the 99th is 2.16 and the 99.9th is 2.46;
-- the ceiling is barely sampled, because the capture skipped ceilings.
+**Floor and ceiling,** after the re-level: the floor is at 0; ceiling points cluster at **2.28–2.33**, so use a ceiling of **about 2.31 m** (the camera median is 1.33 m). The earlier figures (a 0.08 floor offset and a 2.45 ceiling) were artefacts of the tilt.
 
-Choose a floor offset (about 0.08–0.10) and a ceiling (about 2.45). Write both into `room.json`'s notes, and apply the offset to every pose and point.
+**Trap:** `idx{i}` in `resolve-tracks.npz` is a **per-image keypoint index** (at most 4095), not a point id. Deduplicate points by xyz (22,216 unique), never by `idx`.
 
-**The wall finder's walls (fixed record):**
-- **Wall 0 is not real** (a diagonal normal, about 1 m long). Drop it.
-- Wall 1's normal is tilted about 11°: (0.982, −0.189).
-- **Wall 4 runs to x = 2.30, across the alcove's opening** (which spans x ≈ 1.06–2.22). Clip it.
-- **Wall 6 is real** (K7): the alcove's right side, x ≈ 2.23.
-- **Not found:** the step near y ≈ −0.2 to −0.3, and the alcove's left side at x ≈ 1.06. Leave them as gaps, or mark them `guessed`. This is the experiment-1 comparison with the builder's B6 drawing (`~/MemoryRoom/step1/pictures/b6-photos-60-walls-green.png`; the poster's `b_outline.py` has the drawing's coordinates); write it down for the evaluation.
+**The wall finder's walls (fixed record), and how to fix them without the drawing:**
+
+The wall finder fitted MapAnything's pass-2 depth (`find_walls(room2)`), not triangulated points. The track bands sit off each wall line by: wall 1 −6.3 cm, wall 2 −8.1, wall 3 +3.9, wall 4 −3.1, wall 5 −4.9, wall 6 +2.2. **Refit for A2:**
+1. **Snap** every normal to the main axis (θ ≈ −2°). This also fixes wall 1's 11° tilt and wall 6's 2.4° lean.
+2. **Refit each offset** to the mode of the triangulated points within ±20 cm.
+3. **Refit each extent** from where the track support ends.
+4. **Close the outline from the tracks:**
+   - wall 4's tracks stop sharply at **x ≈ 1.10**, so clip it there;
+   - the alcove's left side is a track peak at **x ≈ 1.00–1.05** (y −2.6 to −1.5), so add it as a measured wall;
+   - the step near y ≈ −0.2 to −0.26 is weak (hidden behind the bed), so close it with a connector marked `shape: inferred`.
+   - Join perpendicular ends at their intersection, and parallel ends with an inferred connector.
+5. **Drop wall 0.** It is diagonal, about 1 m long, sits on the step's region, and its tracks are 13 cm off.
+6. **Wall 6 is real** (K7).
+
+Afterwards, compare the outline with the builder's B6 drawing (`~/MemoryRoom/step1/pictures/b6-photos-60-walls-green.png`; the drawing's coordinates are in the poster's `b_outline.py`) and write the result down for the evaluation. The drawing is a check only, never an input.
 
 **Memories (A4):**
 - **Use `~/MemoryRoom/research_notes/P5 memories/work/held_reference.json` for the 5 held-back photos.** It holds stage 1's full-resolution features (`g1/in/heldback_features.npz`), tied to the re-solve's tracks, then PnP. Each entry has `c2w` (the room's known lens), `inliers` and `median_px`, plus `free` (the lens-free answer: `vs_ref_cm` and `vs_ref_deg`, 0.3–1.2 cm and 0.1–0.4° for 4 of the 5).
   - **The lens, precisely:** the package uses the stored `c2w`, solved with the room's known lens (28-D4's option C, legitimate for these same-phone photos). `free.vs_ref_cm` and `free.vs_ref_deg` give how far the lens-free answer (option A) lands from it; `free` has no `c2w` of its own. A5's job runs lens free (option A, CALLS item 7) for any new photo.
-  - Package them as 4 `placed` and **010630 as `unplaced`**: it fails every method (93 inliers; the free and fixed answers are 17 cm apart).
+  - **Put only 2 of the 4 placeable photos into the package** as `placed`, plus **010630 as `unplaced`**: it fails every method (93 inliers; the free and fixed answers are 17 cm apart). The other 2 placeable photos stay out, for the upload demo in checkpoint 2 and the video, so "the AI placed it" is really shown.
   - Record `placed_by: "ai"` and say in the quality notes that the pose uses the known lens, with the lens-free agreement given.
 - `work/held.json` is the **lighter CPU pass** (half resolution, re-extracted features): 1 placed, 3 pinned, 1 unplaced, 2.5–18 cm off. Don't use it for the package. It is a good **"before"** for the evaluation's before → after (CPU pass → full resolution).
 - `nov18_video.json`: 60 frames, 12 placed, 9 pinned, 39 unplaced (with a reason). Each has `f_px`, k1 and `wh` = 1080×1920.
@@ -86,11 +100,28 @@ Choose a floor offset (about 0.08–0.10) and a ceiling (about 2.45). Write both
 - All their `c2w` are in the re-solve frame, OpenCV convention. The audit checked that `to_poster(c2w)` reproduces the stored `pos_poster` exactly.
 - The pictures are the originals: `~/MemoryRoom/step1/originals/held/` for the held-back photos (the capture photos are in `originals/capture/`), and `P5 memories/frames18/` for the video frames.
 
-**A5 (`place_memory`):**
-- Report 28's `place.py` needs torch and LightGlue, which are **not** in `~/MemoryRoom/venvs/ai`. Run it on Modal (put them in the image) or add them to a separate venv.
-- The accurate recipe used stage 1's full-resolution room features (`~/MemoryRoom/step1/g1/in/heldback_features.npz`, `database.db`, `pairs.json`). `room_feats.pt` (1024 px) is the less accurate CPU prototype.
-- Its "inside the room" gate read the poster's drawing-derived `outline.json`. Use the package's own outline instead.
+**A5 (`place_memory`), split into A5a and A5b:**
+- **There are no room-side descriptors for new photos.** `g1/in/database.db` has 71 keypoint rows and **0 descriptors**. `heldback_features.npz` covers only the 5 held-back photos. `room_feats.pt` (1024 px, 2048 keypoints) is the less accurate recipe.
+- **A5a:** extract ALIKED once on Modal (4096 keypoints, long side 2048) from the 71 **prepared** room photos, tie the features to the tracks with a KD-tree on `uv{i}` (as report 28's `place.py` does), and store them on a Modal Volume (about 75–150 MB).
+  - Bake torch (CPU wheels from `download.pytorch.org/whl/cpu`), LightGlue at report 28's pinned commit, ALIKED, and their weights into the image.
+  - Estimates: the image build about 5 min; the extraction 3–6 min on CPU; 25–60 s per placement on CPU.
+- **A5b:** the job itself: lens free, report 21's gates, and the "inside the room" gate on the package's own outline (not the poster's drawing-derived `outline.json`).
+  - **Acceptance:** 4 of 5 held-back photos within 5 cm and 1° of `held_reference`. Report 28's 0.3–1.2 cm came from stage 1's own matches with the lens known, a different recipe.
+- **Licences:** note ALIKED's and LightGlue's code and weight licences in README_AI (ask B with a REQUEST); re-read them before the image is built.
 
-**A6 (the 18 Nov version):** report 28's similarity fit of the 21 placed frames to the first-draft camera path leaves a **35 cm median error** (37.5 cm leave-one-out). An "aligned" 18 Nov version will be rough. Plan for the unaligned fallback, and say so in the notes.
+**A3 (painting):**
+- The poster's `c_build.view_samples` blocks texels using MapAnything depth (`aligned_room.npz`, 185 MB). Its `load()` applies the drawing's Rz and a floor at 0.13. Its `surfaces()` needs an axis-aligned, clockwise outline (hence `Yaw(θ_walls)`). And `f_polish` adds hand-entered furniture boxes as occluders.
+- Without occlusion, furniture ghosts onto the walls. Either use MapAnything depth **for visibility only** (a call: log it in CALLS), moved through the new chain without Rz, or build coarse occlusion from each photo's roughly 1,160 observed tracks.
+- Exclude the unfit photo `20261129_182140`.
+- Save textures as **JPEG** (trimesh writes PIL arrays as PNG, about 5× bigger), at most 2048 px. The glb should stay about 3–4 MB.
+- Cost: about 9.5 M texels × 71 photos ≈ 3–5 min on CPU, about 1.5–2 GB RAM.
+
+**A6 (the 18 Nov version):** an aligned version from the first-draft MapAnything cloud is a poor comparison (the similarity fit has scale 1.23 and a 35 cm median error; unaligned, it is a grey box rotated 15°). Instead:
+- keep `frame.id` "photos-60" and reuse A2's shape, labelled "shape from 29 Nov, assumed unchanged";
+- paint it from the 21 accepted 18 Nov frames (1080×1920; their poses are consistent to the centimetre in the photos-60 frame).
+
+Compare then lines up and shows real change, for example the LED strip red in November and green now. Fallback: switching only.
+
+**The size of what goes into git (M3):** memory pictures at most 1280 px; keep only a few of the 39 unplaced video frames. The repository grows by about 10–15 MB.
 
 **Status entries:** use the real `date` output for timestamps.

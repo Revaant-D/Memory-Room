@@ -27,3 +27,21 @@ Lane A keeps this list. Each line gives the date, the call, why it was made, and
     - security that actually runs: a per-user job limit (429), job logging, and GPS and EXIF removed from uploads;
     - the video script file, at the freeze.
 20. **6 Dec. Lane merges use `--no-ff`; a reverted lane recovers by reverting the revert,** never by re-merging (README §5). Both were tested in a scratch clone. `core.autocrlf` is pinned to `true` in the repo's local config.
+21. **6 Dec, after two critical reviews:**
+    - **Order:** the real AI job comes first. A5a (the Modal image and the room's feature cache, Monday morning) and A5b come before painting (A3).
+    - **Smoke test:** M0 on Monday about 11 AM.
+    - **Cut list:** reordered by the grade, with deployment, product scope, the video script and one real Modal run never cut.
+    - **Hosted demo:** a planned task (B7), with only the made-up sample package.
+    - **Lane B:** drafts the video script (B8) and is the backup integrator.
+    - **Safety push:** about Tuesday noon, on the builder's word.
+22. **6 Dec. Honest evaluation and demo:**
+    - 2 of the 4 placeable held-back photos are kept out of the package for the upload demo;
+    - the builder's new photos from Monday are the held-out test set;
+    - demo results come only from real job runs, and anything else is labelled "research script (report 28)".
+23. **6 Dec. Technical corrections (the technical review):**
+    - re-level the room on the triangulated floor (a 1.17° tilt), giving a ceiling of about 2.31 m;
+    - refit the walls to the triangulated points, and close the outline from the tracks, never from the drawing;
+    - the held-back photos' vfov is about 71.6° (f at 1536×2048);
+    - memory pictures are undistorted;
+    - the viewer disables its controls while stepped in;
+    - the 18 Nov version reuses the 29 Nov shape, painted from its own frames.
