@@ -237,3 +237,18 @@ $env:ROOM_PACKAGES_SOURCE = "C:\Users\revaa\MemoryRoom\sprint\packages"
 - REQUEST to C: none (queue empty until review findings).
 - REQUEST to P: NEXT-P ticked; A7's last two tests wait on the builder's photos.
 - Next: wait for the builder (checkpoint 1 look, painting decision, photos); prepare the checkpoint 2 notes.
+
+## 2026-12-07 10:58 · Checkpoint 2 checks without the builder's photos; another room refused for real · DONE
+- What:
+  - merged B's status commit (`3ad4271`, status only);
+  - ran the app on 8002 and checked checkpoint 2's website items through the API and pages: **two versions** (18 Nov video, 29 Nov photos) listed and ready; **"In numbers"** shows per-version statistics (29 Nov: 17 placed, 9 pinned, 3 not placed, median 294 matches, 1.32 px; 18 Nov: 12 / 9 / 2) and the comparison of the two (only in each, in both); **the JSON export** downloads (`/api/places/2/export.json`: 2 versions, 30 memories, 55 KB);
+  - **another room refused, for real, from Django** (`AI_BACKEND=modal`): a CC0 photo of a real bedroom (Wikimedia Commons, Le Havre; CALLS 35) uploaded through "Add a photo" on My room · 29 Nov → **"Not placed. This photo doesn't seem to be of this room: too little of it matches the room's photos."** `not_this_room`: 5 inliers (floor about 120), pose outside the room, split 712 cm / 116°; 12.9 s on Modal (cold), about 21 s click to answer.
+- Log: `~/MemoryRoom/sprint/eval/a-other-room-cc0-django-modal-run.json`.
+- Commit: this entry's commit.  Tests: no code changed.
+- How to see it: the app on 8002, job 5 (`/jobs/5/`); the photo and its credit in `~/MemoryRoom/sprint/other-room-cc0/`.
+- Calls I made: CALLS 35 (a CC0 photo stands in for "another room" until the builder's own).
+- REQUEST to P: top of NEXT-P (fill test 12 from the log; store a demo result for the try-these copy `other-room-cc0-lehavre.jpg`).
+- REQUEST to B: bottom of NEXT-B (a refusal's page title says "Failed"; refused uploads have no status on "In numbers").
+- REQUEST to C: bottom of NEXT-C (an e2e step for the other-room tile once P stores its result).
+- Checkpoint 2 now: **green** except the builder's items (the new photos for the evaluation's held-out test 11; the rough backup video). The upload → placed → step in, the real job from Django, versions, compare, export and the evaluation's ≥5 real tests were already done.
+- Next: merge lanes on READY TO MERGE; ultra review 1 at about 4 PM; the painting swap if the builder says yes.
