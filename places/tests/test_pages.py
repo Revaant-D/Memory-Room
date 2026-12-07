@@ -136,6 +136,13 @@ class MemoryCrudTests(TempMediaMixin, TestCase):
         self.assertEqual(self.memory.title, "Desk at night")
         self.assertEqual(self.memory.taken_at.year, 2026)
 
+    def test_editing_the_date_clears_date_only(self):
+        self.memory.taken_on_date_only = True
+        self.memory.save()
+        self.client.post(f"/memories/{self.memory.pk}/edit/", {"title": "Desk", "taken_at": "2026-11-18 21:30"})
+        self.memory.refresh_from_db()
+        self.assertFalse(self.memory.taken_on_date_only)
+
     def test_delete_removes_row_and_files(self):
         self.memory.file.save("a.jpg", ContentFile(b"jpeg-bytes"))
         self.memory.thumb.save("a-thumb.jpg", ContentFile(b"thumb-bytes"))

@@ -87,3 +87,32 @@ class LoadSecretKeyTests(SimpleTestCase):
         missing = self.base_dir / "no-such-folder"
         with self.assertRaisesMessage(ImproperlyConfigured, "DJANGO_SECRET_KEY"):
             load_secret_key(missing)
+
+
+class EnvPathTests(SimpleTestCase):
+    """config.paths.env_path: a folder from the environment, ~ expanded, or a default."""
+
+    def test_default_when_unset(self):
+        from config.paths import env_path
+
+        with mock.patch.dict(os.environ, {}, clear=False):
+            os.environ.pop("SOME_TEST_DIR", None)
+            self.assertEqual(env_path("SOME_TEST_DIR", Path("/base/demo/x")), Path("/base/demo/x"))
+
+    def test_env_wins_and_home_is_expanded(self):
+        from config.paths import env_path
+
+        with mock.patch.dict(os.environ, {"SOME_TEST_DIR": "~/MemoryRoom/sprint/x"}):
+            self.assertEqual(env_path("SOME_TEST_DIR", Path("/d")), Path(os.path.expanduser("~/MemoryRoom/sprint/x")))
+
+    def test_blank_env_is_ignored(self):
+        from config.paths import env_path
+
+        with mock.patch.dict(os.environ, {"SOME_TEST_DIR": "  "}):
+            self.assertEqual(env_path("SOME_TEST_DIR", Path("/d")), Path("/d"))
+
+    def test_settings_use_it(self):
+        from django.conf import settings
+
+        for name in ("TRY_THESE_DIR", "DEMO_RESULTS_DIR"):
+            self.assertIsInstance(getattr(settings, name), Path, name)

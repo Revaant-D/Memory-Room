@@ -206,3 +206,24 @@ $env:ROOM_PACKAGES_SOURCE = "C:\Users\revaa\MemoryRoom\sprint\packages"
 - REQUEST to P: use the log above in `docs/evaluation.md` (a real run started from Django, with its latency).
 - REQUEST to B: none (the picture is the upload as sent until P's job returns `picture_b64`; it already lines up within a few pixels).
 - Next: merge lanes on READY TO MERGE; checkpoint 2 notes; the stretch prep.
+
+## 2026-12-07 08:23 · Merges (P: evaluation draft and try-these results; B: version upload, fallback, env folders) · DONE
+- What: trial-merged and committed P (`75b1956`) and B (`a11bc08`). In the app, in **demo mode** with `TRY_THESE_DIR=~/MemoryRoom/sprint/try-these` and `DEMO_RESULTS_DIR=~/MemoryRoom/sprint/results`, the three "Place this photo" tiles answer honestly:
+  - 010630: "Not placed: part of this photo matches the room, but not enough to place it reliably";
+  - 010718, 010825: "Placed by the AI on Modal, 7 Dec 2026, 4.9 s / 4.2 s (stored real result, replayed: no Modal key on this machine)".
+  - Stepping into 010825 (the replayed, undistorted and cropped picture) lines up with the corridor's floor and walls.
+- Tests: AI 383 OK; Django 175 OK; viewer 11 OK.
+- Found: the real room's markers overlap (the 18 Nov frames cluster), and one held-back marker couldn't be clicked at all. Sent to C.
+- Calls I made: the picture-bearing results folder is `~/MemoryRoom/sprint/results` (P's choice, which already matched CALLS item 33).
+- REQUEST to B: top of NEXT-B (README note; a security pass before ultra review 1; B7 config).
+- REQUEST to C: top of NEXT-C (C5 unblocked; overlapping markers).
+- Next: A3 painting prep (stretch), merging as lanes get ready.
+
+## 2026-12-07 08:33 · A3 painting (stretch, done early as prep) · DONE, waiting for the builder's look
+- What: `ai/roompack/paint.py` paints the package's own surfaces with the capture photos' pixels: the 30 Nov poster's method moved onto the package's surfaces and frame (never the drawing's). 70 photos (the unfit one excluded), 3.6 M texels, about 3 minutes on the laptop. Coverage 90.6–100 % per surface. glb 0.5 MB (JPEG textures). Labelled `painted` → "Painted (rough preview)". Written to `~/MemoryRoom/sprint/painted/builder-room-2026-11-29/` for review; **the live packages stay grey.**
+- Looked at it from 4 fixed viewpoints (2 held-back photos, 2 18 Nov frames), photo shown and photo hidden: the walls read as the real room (the photo collage, the vent, the door, the closet with clothes, the whiteboard); the painted wall continues seamlessly past the photo's edge. **Faults:** things that stand off the walls (the desk, the shelves, the bin) are painted flat onto walls and floor; smears at some wall edges; patchy exposure on the ceiling. Sheet: `~/MemoryRoom/sprint/eval/a3-painted-vs-photos.jpg` (outside git).
+- Commit: this entry's commit.  Tests: AI 386 OK (3 new in `test_roompack_paint.py`); `roompack.check` OK on the painted package.
+- How to see it: `ROOM_PACKAGES_SOURCE=~/MemoryRoom/sprint/painted python demo/serve.py --port 8803`, then `http://127.0.0.1:8803/static/roomviewer/dev.html?pkg=/packages/builder-room-2026-11-29/`.
+- Calls I made: CALLS item 34 (MapAnything depth for visibility only).
+- REQUEST to builder: look at the sheet and say whether the painted room replaces the grey one (my view: yes, labelled "rough preview", since the walls are clearly your room; furniture stays flat until A8).
+- Next: merge lanes as they get ready; the checkpoint 2 notes.

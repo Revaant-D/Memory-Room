@@ -28,6 +28,8 @@ All of these work in the app today:
 - **Rooms (places):** add, rename and delete a room (delete asks first). Each person sees only their own; another person's room, version, photo, job or file answers "page not found" (404).
 - **The 3D room:** each version of a room opens in a three.js viewer (`static/roomviewer/`). You can orbit the whole room, walk inside it at eye height, and zoom. Your photos sit at the spots where they were taken; open one to **step into it**: the camera flies to the photo's spot and the photo lines up over the room. Hold to see today's room. Versions that share a frame are compared from the same spot; others switch.
 - **Adding a memory photo, placed by the AI:** upload a photo (or press **Place this photo** on a sample). The app starts an AI job, which finds where in the room the photo was taken. The result page says what happened, in plain words: *placed* (within about 5 cm and 1°), *placed roughly / pinned* (about 15 cm and 5°), or not placed ("This photo doesn't look like this room"). It also says who placed it, and whether the result was replayed (see [Demo mode and the real AI](#demo-mode-and-the-real-ai)).
+- **Adding a version:** upload new photos or a video of the room; a `build_room` job starts. In demo mode it doesn't build anything: it attaches the room this place already has, built offline, and the version is labelled **"replayed, built offline"** on every page. With `AI_BACKEND=modal` it says building from the website isn't available yet.
+- **A fallback, never the normal route:** beside a photo the AI couldn't place, "I know where this was taken" lets the person say it was taken from the same spot as a placed photo. It is stored as *pinned* (rough) and marked "by hand".
 - **Editing your memories:** change a photo's title and date, or delete it with its files.
 - **The data feature** (`/places/<id>/data/`, "Memories and versions in numbers"): memories grouped by the day they were taken, filtered by kind and dates; per version, how many photos are placed, pinned and not placed, with the median match quality; a comparison of two versions (only in one, in both); and a JSON export of everything.
 - **A JSON API** (owner-only; a logged-out request gets a JSON 401):
@@ -44,7 +46,7 @@ All of these work in the app today:
 
 - **Security, built in:** every page and API call checks the owner; uploads are checked by their content (JPEG, PNG or WebP; HEIC is refused with a message saying how to export as JPEG; 20 MB at most); photos are turned upright and their GPS and other personal EXIF removed before they are stored (only the 35 mm focal length, which the AI uses, is kept); room files are served only through owner-checked views, never as public files; each person may start at most 20 AI jobs an hour (HTTP 429 after that); every AI job's start, end, backend, error code and duration is logged; secrets come only from environment variables.
 
-**Not built yet** (named honestly): building a new room from photos uploaded on the website (the rooms in the demo were built offline by `ai/stage1` and `ai/roompack`, then loaded); placing a photo by hand when the AI can't; video memories other than the pre-placed frames inside a room package; painting the room with the photos' colours (the room is shown grey, labelled so).
+**Not built yet** (named honestly): building a new room from photos uploaded on the website (the rooms in the demo were built offline by `ai/stage1` and `ai/roompack`, then loaded; an uploaded version gets the offline room, labelled); placing a photo by hand anywhere in the 3D room (only the "same spot as" fallback exists); video memories other than the pre-placed frames inside a room package; painting the room with the photos' colours (the room is shown grey, labelled so).
 
 ## What you need
 
@@ -128,7 +130,7 @@ Every result is checked against the hand-over format ([`docs/sprint/CONTRACT.md`
 
 ## Environment variables
 
-All optional. Nothing needs setting to run the demo on your own computer.
+All optional. Nothing needs setting to run the demo on your own computer. `.env.example` lists them all; the app reads the real environment, not that file.
 
 | Variable | What it does | If it is not set |
 | --- | --- | --- |
@@ -136,6 +138,8 @@ All optional. Nothing needs setting to run the demo on your own computer.
 | `MODAL_TOKEN_ID`, `MODAL_TOKEN_SECRET` | Modal's credentials, read by the `modal` library (only with `AI_BACKEND=modal`) | — |
 | `AI_JOBS_PER_HOUR` | AI jobs one person may start in an hour; more get HTTP 429 | `20` |
 | `ROOM_PACKAGES_SOURCE` | the folder `load_demo` reads real room packages from (`~` allowed) | `demo/packages` |
+| `TRY_THESE_DIR` | the folder of sample photos shown as "Place this photo" tiles (`~` allowed) | `demo/try-these` |
+| `DEMO_RESULTS_DIR` | the folder of stored real results the demo backend replays (`~` allowed) | `demo/results` |
 | `DEMO_LOGIN` | `0` removes the "Log in as the demo user" button | on (`1`) |
 | `DJANGO_SECRET_KEY` | the key Django signs logins and forms with | a random key is made on first run and saved in `.secret_key` (git-ignored) |
 | `DJANGO_DEBUG` | `1` shows detailed error pages; anything else turns them off | on (`1`); a deployed site must set `0` |
@@ -180,7 +184,7 @@ Made when the app runs, never in git: `.venv/`, `db.sqlite3`, `.secret_key`, `me
 
 ## Limitations
 
-- **Rooms are built offline**, by `ai/stage1` and `ai/roompack`, and loaded with `load_demo`. Uploading photos as a new version on the website doesn't build a room yet.
+- **Rooms are built offline**, by `ai/stage1` and `ai/roompack`, and loaded with `load_demo`. Uploading photos as a new version on the website doesn't build a room yet: demo mode attaches the room built offline and labels the version "replayed, built offline".
 - **The room is grey** (its shape only). Painting it with the photos' colours is in progress; the viewer labels the level ("Shape from N photos · painting in progress").
 - **Demo mode replays stored results** for the sample photos only; any other photo needs `AI_BACKEND=modal`.
 - **Scale is approximate** (not tape-checked).

@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+
+{% block title %}Where was it taken? · Memory Room{% endblock %}
+
+{% block main %}
+  <main class="column column--wide">
+    <a class="back" href="{{ place.get_absolute_url }}">{{ place.name }}</a>
+    <h1>Where was “{{ memory }}” taken?</h1>
+    <p class="meta">The AI couldn't place this photo in {{ version.label }}. If you took it from the same spot as one of these, choose it, and it will be pinned there roughly, marked as placed by you. You don't have to: it stays in the list beside the room either way.</p>
+    {% if choices %}
+      <ul class="tiles">
+        {% for placement in choices %}
+          <li>
+            <form method="post">
+              {% csrf_token %}
+              {% if placement.memory.shown_file %}<img src="{% url 'memory_image' placement.memory.pk %}?thumb=1" alt="">{% endif %}
+              <span>{{ placement.memory }}</span>
+              <button class="act" type="submit" name="same_as" value="{{ placement.memory.pk }}">Taken from the same spot</button>
+            </form>
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p class="meta">No photo is placed in this version yet, so there's no spot to choose.</p>
+    {% endif %}
+  </main>
+{% endblock %}

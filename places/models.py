@@ -175,6 +175,9 @@ class Memory(models.Model):
     kind = models.CharField(max_length=12, choices=KINDS, default="photo")
     clip = models.JSONField(null=True, blank=True)
     taken_at = models.DateTimeField(null=True, blank=True)
+    # True when only the day is known (e.g. "2026-11-18" in a package): taken_at
+    # is then midnight in the site's time zone, and only the date is shown.
+    taken_on_date_only = models.BooleanField(default=False)
     title = models.CharField(max_length=200, blank=True)
     created = models.DateTimeField(auto_now_add=True)
 

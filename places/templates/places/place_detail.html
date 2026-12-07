@@ -27,6 +27,7 @@
     {% else %}
       <p class="meta">No versions yet.</p>
     {% endif %}
+    <p class="actions"><a class="quiet" href="{% url 'version_add' place.pk %}">Add a version (new photos or a video)</a></p>
 
     <h2>Memories</h2>
     {% if memories %}
@@ -38,9 +39,12 @@
             {% endif %}
             <div class="list__main">
               <span class="list__name">{{ memory }}</span>
-              <span class="meta">{{ memory.get_kind_display }}{% if memory.taken_at %} · {{ memory.taken_at|date:"j M Y, H:i" }}{% endif %}</span>
+              <span class="meta">{{ memory.get_kind_display }}{% if memory.taken_at %} · {% if memory.taken_on_date_only %}{{ memory.taken_at|date:"j M Y" }}{% else %}{{ memory.taken_at|date:"j M Y, H:i" }}{% endif %}{% endif %}</span>
               {% for placement in memory.placements.all %}
-                <span class="badge badge--{{ placement.status }}">{{ placement.get_status_display }} in {{ placement.version.label }}</span>
+                <span class="badge badge--{{ placement.status }}">{{ placement.get_status_display }}{% if placement.placed_by == "person" %} by hand{% endif %} in {{ placement.version.label }}</span>
+                {% if placement.status == "unplaced" %}
+                  <a class="quiet fallback" href="{% url 'memory_place_by_hand' memory.pk placement.version_id %}">I know where this was taken</a>
+                {% endif %}
               {% endfor %}
             </div>
             <span class="row-actions">
