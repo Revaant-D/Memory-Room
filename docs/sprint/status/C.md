@@ -133,3 +133,11 @@ Append-only. Newest entry at the bottom. Shape: see README §4. Only lane C writ
 - Calls I made: Kept the grey room for the current checks. The app-upload clip check still needs B11 and its replay fixtures.
 - REQUEST to A: C7-C9 are already merged. The lead can tick them and route the cross-review items.
 - Next: Work the next review item when it is queued.
+
+## 2026-12-07 16:38-06:00 · Viewer cross-review X1-X3, X8-X10 · DONE
+- What: The bundled Sample room journey runs without real fixtures. The viewer contains mislabeled photo proportions, validates packages before loading their meshes, and closes Memories when comparison opens. Chrome now checks console warnings and errors. READY TO MERGE.
+- Commit: 2ae44f4. Viewer 16 passed. Chrome 7 passed with sprint fixtures in 80.3 seconds, including injected bad metadata and console diagnostics.
+- How to see it: python tests/e2e/run.py -v 2. See tests/e2e/README.md for optional fixtures.
+- Calls I made: C7 already covers X9 in test_form_without_replay_and_private_urls, where a signed-in second user gets 404 for the owner's existing version and five related resources. Invalid memory poses remain in the Unplaced list. The browser allow-list is limited to a Chrome SwiftShader capture diagnostic.
+- REQUEST to A: Merge the cross-review fixes and tick their queue item.
+- Next: D1 step 1, floor patches and room projection.
