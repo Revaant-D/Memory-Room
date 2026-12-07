@@ -1,6 +1,7 @@
 ﻿import assert from "node:assert/strict";
 import test from "node:test";
-import { levelLabel, packageUrls, photoLayout, poseFromRowMajor, projectCameraPoint, walkStart } from "../roommath.js";
+import { frameMapping, introCaption, levelLabel, packageUrls, photoLayout, poseFromRowMajor, projectCameraPoint,
+    walkStart } from "../roommath.js";
 
 test("package URLs resolve relative to the page and allow a separate manifest", () => {
     const page = "http://127.0.0.1/static/roomviewer/dev.html";
@@ -76,4 +77,30 @@ test("T6 photo and room project a world point to the same screen pixel", () => {
     const scene = projectCameraPoint(point, 1280, 800, 400 / layout.tangent);
     near(overlay, [701.739, 358.841]);
     near(scene, overlay);
+});
+
+test("frame mapping allows shared IDs or one direct alignment", () => {
+    const reference = { id: "reference" };
+    const aligned = {
+        id: "aligned",
+        aligned_to: "reference",
+        transform_to_reference: [0, 0, 2, 3, 0, 2, 0, 4, -2, 0, 0, 5, 0, 0, 0, 1],
+    };
+    assert.deepEqual(frameMapping(reference, { id: "reference" }),
+        [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
+    assert.deepEqual(frameMapping(aligned, reference), aligned.transform_to_reference);
+    near(frameMapping(reference, aligned),
+        [0, 0, -0.5, 2.5, 0, 0.5, 0, -2, 0.5, 0, 0, -1.5, 0, 0, 0, 1], 1e-10);
+    assert.equal(frameMapping(reference, { id: "unrelated" }), null);
+    assert.equal(frameMapping(aligned, { ...aligned, id: "sibling" }), null);
+    assert.equal(frameMapping(reference, { ...aligned, transform_to_reference: null }), null);
+});
+
+test("opening caption distinguishes the real capture from the made-up demo", () => {
+    const room = { version: { source: "photos", pipeline: "skeleton-0.2" },
+        cameras: Array.from({ length: 71 }, () => ({ role: "capture" })) };
+    assert.equal(introCaption(room, true),
+        "Built by AI from 71 phone photos. Your photos sit where they were taken: click one to step in.");
+    assert.equal(introCaption({ ...room, version: { ...room.version, pipeline: "sample-generator" } }, true),
+        "Made-up sample room. Click a marker to step into a sample photo.");
 });

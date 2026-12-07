@@ -15,9 +15,25 @@
         import { mountRoomViewer } from "./roomviewer.js";
 
         const params = new URLSearchParams(location.search);
+        const packageBaseUrl = params.get("pkg") || "/demo/sample-package/";
+        const sampleVersions = [
+            { label: "20 Nov 2026 · made-up", packageBaseUrl: "/demo/sample-package/" },
+            { label: "1 Dec 2026 · made-up", packageBaseUrl: "/demo/sample-package-2/" },
+        ];
+        const sample = !params.has("room") && sampleVersions.some(version =>
+            version.packageBaseUrl.replace(/\/$/, "") === packageBaseUrl.replace(/\/$/, ""));
+        const versions = sample ? sampleVersions : [];
+        if (params.has("compare")) {
+            versions.push({
+                label: params.get("compareLabel") || "Other version",
+                packageBaseUrl: params.get("compare"),
+                roomJsonUrl: params.get("compareRoom") || undefined,
+            });
+        }
         mountRoomViewer(document.querySelector("#viewer"), {
             roomJsonUrl: params.get("room") || undefined,
-            packageBaseUrl: params.get("pkg") || "/demo/sample-package/",
+            packageBaseUrl,
+            versions,
         });
     </script>
 </head>
