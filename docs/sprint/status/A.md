@@ -259,3 +259,11 @@ $env:ROOM_PACKAGES_SOURCE = "C:\Users\revaa\MemoryRoom\sprint\packages"
 - Commit: this entry's commit.  Tests: Django 182 OK (fresh clone, 3.12).
 - Calls I made: none.
 - Next: merge lanes on READY TO MERGE; ultra review 1 at about 4 PM.
+
+## 2026-12-07 11:15 · Merge P (test 12, the other-room demo result) · DONE
+- What: trial-merged `sprint/p-place` up to `c216b9b` (authors checked) and committed (`41792b6`). `docs/evaluation.md` test 12 now has 12a (lane A's website run) and 12b (P's run on the try-these copy: `not_this_room`, 4 inliers, 14.1 s); 12c waits for the builder's own photo. The committed `demo/results/builder-room-2026-11-29/7d00af12….json` is picture-free and carries the CC0 credit. Restarted the app on 8002 in **demo mode** (all three folders set): the "Add a photo" page shows **4 try-these tiles**; clicking the other-room tile → job 6 → "Not placed. This photo doesn't seem to be of this room: too little of it matches the room's photos."
+- Tests: AI 387 OK; Django 182 OK; viewer 11 OK.
+- Calls I made: none.
+- REQUEST to B: one more bullet in the polish item (a replayed refusal has no "stored real result, replayed" line).
+- REQUEST to P: NEXT-P item ticked; A7 waits only on the builder's new room photos.
+- Next: merge B and C when they finish their items; ultra review 1 about 4 PM.
