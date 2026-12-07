@@ -20,3 +20,11 @@ Append-only. Newest entry at the bottom. Shape: see README §4. Only lane C writ
 - REQUEST to A: none.
 - REQUEST to B: Use static/roomviewer/importmap.json verbatim before loading roomviewer.js.
 - Next: C2.
+
+## 2026-12-07 07:50 -06:00 · C2 · DONE
+- What: Placed and approximate markers, photo step-in with room edges and a locked pose, hold to see the room, opacity, Esc, clip navigation, and the unplaced list.
+- Commit: 1171aff. Tests: node --test "static/roomviewer/tests/*.test.mjs" → 9 passed including T1–T6. Chrome verified the photo loaded, resize, keyboard hold, Esc, unplaced list and clip navigation. Inspected the step-in screenshot.
+- How to see it: http://127.0.0.1:8801/static/roomviewer/dev.html?pkg=/demo/sample-package/ → select a photo marker.
+- Calls I made: Projected DOM markers expose thumbnail cards. Bottom and vertical wall edges render on a canvas above the photo. Reduced motion uses an immediate pose change and a photo fade.
+- REQUEST to A: none.
+- Next: C3.
