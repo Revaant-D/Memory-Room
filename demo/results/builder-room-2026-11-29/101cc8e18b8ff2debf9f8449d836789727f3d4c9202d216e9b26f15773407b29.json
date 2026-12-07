@@ -1,0 +1,78 @@
+{
+ "ok": true,
+ "backend": "modal",
+ "placement": {
+  "status": "placed",
+  "world_from_cam_gl": [
+   0.9999866,
+   -0.0008725,
+   -0.0051119,
+   1.1798662,
+   8.77e-05,
+   0.9884495,
+   -0.1515503,
+   1.4708218,
+   0.0051851,
+   0.1515478,
+   0.9884363,
+   0.4304101,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "vfov_deg": 70.8653,
+  "aspect": 0.75,
+  "quality": {
+   "method": "aliked-lightglue-all71-lensfree-pnp",
+   "inliers": 1181,
+   "reproj_px": 1.329,
+   "agreement_cm": 0.36,
+   "agreement_deg": 0.131
+  },
+  "placed_by": "ai",
+  "lens": {
+   "f_px": 1439.17,
+   "k1": 0.02584,
+   "width": 1536,
+   "height": 2048,
+   "focal_35mm": 24.3,
+   "note": "vfov_deg is for the picture as sent, before undistortion"
+  },
+  "checks": {
+   "inliers": 1181,
+   "cells": 11,
+   "f35": 24.33,
+   "inside": true,
+   "split_cm": 0.3642802357657968,
+   "split_deg": 0.1310405498441744
+  },
+  "frame": "photos-60",
+  "resolve_c2w": [
+   -0.9983536,
+   -0.0416379,
+   -0.039452,
+   -1.1462537,
+   -0.0361459,
+   0.990732,
+   -0.1309335,
+   -0.130821,
+   0.0445381,
+   -0.1292919,
+   -0.9906059,
+   0.5032558,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ]
+ },
+ "seconds": 5.88,
+ "log": "   0.4 s  job 2026-12-07.3; photo 1536x2048; room builder-room-2026-11-29: 71 photos\n   0.6 s  4096 keypoints\n   2.6 s  matched against 71 room photos: 10997 matches\n   2.7 s  1680 keypoints tied to the room's 3D points\n   5.9 s  pose: 1181 inliers, 1.33 px, f 1439.2 px (24.3 mm), k1 0.0258; 11 cells; inside True; split 0.4 cm, 0.13 deg\n   5.9 s  verdict: placed",
+ "recorded": {
+  "from": "a real run of place_memory on Modal",
+  "file": "20261130_010718.jpg",
+  "at": "2026-12-07T08:05:01-06:00",
+  "run_log": "20261207-080423-demo-results.json"
+ }
+}
