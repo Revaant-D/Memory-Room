@@ -43,6 +43,7 @@
 .rv-annotations { position: absolute; z-index: 1; overflow: hidden; pointer-events: none; }
 .rv-pane-info { position: absolute; bottom: 0.75rem; left: 0.75rem; max-width: calc(100% - 1.5rem); }
 .rv-level { margin: 0; }
+.rv-shell-note { max-width: 25rem; margin: 0.2rem 0 0; color: #c3d3e3; }
 .rv-pane-version { display: block; margin-bottom: 0.2rem; }
 .rv-guessed-legend { margin: 0.2rem 0 0; }
 .rv-guessed-legend::before {
