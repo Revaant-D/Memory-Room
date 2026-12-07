@@ -100,6 +100,16 @@ class ObjectsTest(unittest.TestCase):
         if len(xs) == 2:
             self.assertGreater(xs[1][0] - xs[0][1], -0.02)
 
+    def test_boxes_match_the_furniture(self):
+        rng = np.random.default_rng(8)
+        objs = build_objects(box_room(), views_for([BED, DESK], 4, rng), ObjectParams(boxes=True))
+        self.assertEqual(len(objs), 2)
+        bed = min(objs, key=lambda o: o[1].bounds[0][0])[1]
+        (x0, y0, z0), (x1, y1, z1) = bed.bounds
+        self.assertAlmostEqual(y0, 0.0, delta=0.01)
+        self.assertAlmostEqual(y1, 0.5, delta=0.08)
+        self.assertAlmostEqual(z1 - z0, 1.9, delta=0.15)
+
     def test_something_seen_in_one_photo_only_is_dropped(self):
         rng = np.random.default_rng(4)
         objs = build_objects(box_room(), views_for([BED], 1, rng), ObjectParams())

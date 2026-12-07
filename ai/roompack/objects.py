@@ -59,6 +59,7 @@ class ObjectParams:
     size_ratio: float = 0.5     # and the smaller must be at least this share of the larger
     to_floor: float = 0.9       # m: an object whose lowest seen point is below this stands on the floor
     gap: float = 0.03           # m: the gap left between neighbouring objects
+    boxes: bool = False         # draw each object as its oriented box instead of its voxel shape
     panel_thin: float = 0.18    # m: thinner than this and
     panel_tall: float = 0.8     # m: taller than this is a panel (door, board), left to the walls
     min_support: int = 2        # masks that must cover a voxel for it to count
@@ -280,7 +281,7 @@ def build_objects(room, views, p):
         keep[k] = vox[k]
     meshes = solids(keep, p.vox, floor_y, p)
     for k in keep:
-        m = meshes.get(k)
+        m = box_mesh(vox[k], floor_y, p) if p.boxes else meshes.get(k)
         if m is None or len(m.faces) == 0:
             continue
         oid = f"object-{len(out) + 1:02d}"
@@ -288,6 +289,20 @@ def build_objects(room, views, p):
         out.append((oid, m, vox[k]))
     log(f"{len(out)} objects; {panels} thin panels (doors, boards) left to the walls")
     return out
+
+
+def box_mesh(centres, floor_y, p):
+    """The object's oriented box (carried to the floor when it stands on it), less half the gap."""
+    c, s, yaw = oriented_box(centres)
+    y0, y1 = c[1] - s[1] / 2 - p.vox / 2, c[1] + s[1] / 2 + p.vox / 2
+    if y0 - floor_y < p.to_floor:
+        y0 = floor_y
+    sx, sz = max(s[0] + p.vox - p.gap, 0.04), max(s[2] + p.vox - p.gap, 0.04)
+    m = trimesh.creation.box(extents=[sx, max(y1 - y0, 0.04), sz])
+    a = np.radians(yaw)
+    R = np.array([[np.cos(a), 0, np.sin(a)], [0, 1, 0], [-np.sin(a), 0, np.cos(a)]])
+    m.vertices = m.vertices @ R.T + [c[0], (y0 + y1) / 2, c[2]]
+    return m
 
 
 def is_panel(size, centres, floor_y, p):
@@ -354,11 +369,12 @@ def main(argv=None):
     ap.add_argument("--package", type=Path, default=PACKAGE)
     ap.add_argument("--masks", type=Path, default=MASKS)
     ap.add_argument("--out", type=Path, default=OUT)
+    ap.add_argument("--boxes", action="store_true", help="each object as its oriented box")
     a = ap.parse_args(argv)
     room = json.loads((a.package / "room.json").read_text(encoding="utf-8"))
     views = stored_views(room["package_id"], a.masks)
     log(f"{len(views)} photos, {sum(v['labels'].shape[1] for v in views)} masks")
-    objects = build_objects(room, views, ObjectParams())
+    objects = build_objects(room, views, ObjectParams(boxes=a.boxes))
     n = write_objects(a.package, a.out / a.package.name, objects)
     for oid, m, c in objects:
         b = oriented_box(c)
