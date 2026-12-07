@@ -67,3 +67,11 @@ Append-only. Newest entry at the bottom. Shape: see README §4. Only lane B writ
 - Calls I made: unknown filter values filter nothing (no error page); a comparison only offers versions of the same place, so another person's version id in the query is ignored; medians mix methods only as named under the table.
 - REQUEST to A: none.
 - Next: the queue is empty. I'll take the B4 leftovers (new version upload → `build_room` demo job; the by-hand fallback), then B6 (README, README_AI, deployment) and B6a (product scope) from PLAN.md, unless A's queue says otherwise. READY TO MERGE (B3, look, B4, versionsUrl, B5).
+
+## 2026-12-07 08:05 · B4 addition: the job's picture (CONTRACT "The picture") · DONE
+- What: NEXT-B's B4 now asks to store the job's `picture_b64`. `Memory.original` (new field, migration 0002) keeps the upload (upright, EXIF cleaned) and is what the job is sent; when a placed or pinned result carries `picture_b64`, it is checked to be a picture, stored as the memory's image with a new thumbnail, and left out of `Job.result`. No picture (or an unplaced result) → the upload is shown. A `picture_b64` that isn't a picture → `bad_result`, nothing stored. The image view, the merged room.json and the lists use `Memory.shown_file`.
+- Commit: a33fae2.  Tests: `manage.py test` → 151 run, OK.
+- How to see it: `places/tests/test_jobs.py` `PictureTests`; live once P's stored results carry `picture_b64`.
+- Calls I made: deleting a memory deletes its original too.
+- REQUEST to A: none.
+- Next: B6 / B6a (README, README_AI, deployment, product scope), never-cut items; then the version upload (`build_room` demo) and the by-hand fallback. READY TO MERGE (B3, look, B4 + picture, versionsUrl, B5).
