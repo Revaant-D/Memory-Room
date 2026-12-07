@@ -1,6 +1,6 @@
 # Evaluation: placing a photo in the room (the AI job)
 
-**Status: draft of 7 Dec 2026, 08:20 (updated 08:22).** The tests on the builder's new photos and on a photo of another room are still to run (§5). Every number below comes from a run of this repository's code, and the run's log is kept in `~/MemoryRoom/sprint/eval/` (named in each table).
+**Status: draft of 7 Dec 2026, 08:20 (updated 11:05).** Test 12 (another room) has run on a CC0 stand-in photo; the tests on the builder's new photos and on the builder's own photo of another room are still to run (§5). Every number below comes from a run of this repository's code, and the run's log is kept in `~/MemoryRoom/sprint/eval/` (named in each table).
 
 ## 1. What is measured
 
@@ -49,15 +49,19 @@ Job version `2026-12-07.4` on an L4 GPU, unless noted.
 | 9 | The try-these copies (EXIF stripped and re-saved) of 010718, 010825 and 010630 | placed, placed, refused | **placed** 0.32 cm / 0.11° (1,143 inliers); **placed** 1.79 cm / 0.27° (557); **refused** `too_few_matches` (101) | **9, 8, 9** | 4.9 s / 6.4 s; 4.2 s / 4.8 s; — / 3.0 s | `20261207-081816-demo-results.json` |
 | 10 | **Started from the website** (`AI_BACKEND=modal`, lane A): the try-these copy of 010718 uploaded through "Add a photo" | placed | **placed**: 1.23 cm, 0.15°; 1,152 inliers; agreement 0.19 cm | **9** | 5.0 s job; about 10 s from click to result | `a-first-django-modal-run.json` |
 | 11 | The builder's new photos (7 Dec) | placed | *to run* | | | |
-| 12 | A photo of another real room | `not_this_room` | *to run* | | | |
+| 12a | **Another real room, a CC0 stand-in, started from the website** (lane A, 10:55): a bedroom in Le Havre's Maison de l'Armateur, iPhone 12 Pro, 3024×4032, with EXIF ([Wikimedia Commons](https://commons.wikimedia.org/wiki/File:LeHavre_MaisonDel%27Armateur_Bedroom_1.jpg), SF-scio24, CC0 1.0) | `not_this_room` | **refused, `not_this_room`**: 5 inliers (the floor for "this room" is 30), 4 cells; its best pose is outside the room; split 712 cm, 116° | **10** | 12.9 s job (cold) / about 21 s from click to answer | `a-other-room-cc0-django-modal-run.json` |
+| 12b | The same photo's try-these copy (EXIF stripped, `7d00af12…`), stored as the demo's "this isn't your room" tile | `not_this_room` | **refused, `not_this_room`**: 4 inliers, 3 cells; split 377 cm, 90° | **10** | 14.1 s job / 22.0 s call (cold) | `20261207-110125-demo-results.json` |
+| 12c | The builder's own photo of another room | `not_this_room` | *to run* when it arrives in `originals/other-room/` | | | |
 
 **Cold start:** the first call after a deploy or a quiet spell took a 13.5 s job and a 19.7 s call (`20261207-080901-demo-results.json`). The very first run took a 19.5 s job and a 28.1 s call (`20261207-074558-first-run.json`). A container stays warm for 5 minutes.
+
+**12a against 12b.** Without EXIF the job starts from a different lens guess (no 26 mm hint), so its best pose on 4–5 chance matches lands elsewhere: outside the room in 12a, just inside in 12b. That doesn't matter, because the refusal comes from the inlier count in both: 4–5 against a floor of 30, where the builder's room's own photos have 211–1,238 (tests 1–4).
 
 **Repeatability:** the same photo gives the same answer to the digit. Tests 1–5 ran 5 times on job versions .3 and .4 (logs `080221` or `080355`, `080423`, `080547`, `080901`, `081047`), and each photo's pose and inlier count were identical every time.
 
 **The real noise floor: the same photo, saved three ways.** 010718 as the original file, as its EXIF-stripped copy, and as the app re-saved it before sending gave 1,181, 1,143 and 1,152 inliers, and landed **1.72, 0.32 and 1.23 cm** from the reference. Re-saving a JPEG moves a few keypoints, and the lens-free solve follows. So about ±0.7 cm is the job's honest repeatability. Identical answers for identical bytes (above) are not.
 
-**Cost:** 49 logged job calls on 7 Dec, estimated under $1 in total (an L4 bills about $0.80 an hour, plus 5 minutes of warm time after each burst). Check Modal's Usage page for the exact figure.
+**Cost:** 51 logged job calls on 7 Dec (to 11:01), estimated under $1 in total (an L4 bills about $0.80 an hour, plus 5 minutes of warm time after each burst). Check Modal's Usage page for the exact figure.
 
 ## 3. Failures
 
@@ -99,7 +103,7 @@ What it bought: the same photo always gets the same answer, and the worst case o
 ## 5. Still to run (Monday)
 
 - **The builder's new photos** (`~/MemoryRoom/step1/originals/new-2026-12-07/`): the fair test of the floor of 120 and of the checks, since nothing was tuned on them.
-- **A photo of another real room** (`~/MemoryRoom/step1/originals/other-room/`): the honest version of test 6.
+- **The builder's own photo of another room** (`~/MemoryRoom/step1/originals/other-room/`): test 12c. Test 12a–b already ran on a CC0 stand-in from another real room, so this is a second row and not the only one.
 - The first run started from the website: done by lane A (test 10).
 
 ## 6. The room (lane A's numbers)
