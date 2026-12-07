@@ -119,7 +119,7 @@ def memory_delete(request, pk):
 def memory_image(request, pk):
     """A memory's picture (or ?thumb=1 its thumbnail), for its owner only."""
     memory = get_object_or_404(Memory.objects.owned_by(request.user), pk=pk)
-    field = memory.thumb if request.GET.get("thumb") and memory.thumb else memory.file
+    field = memory.thumb if request.GET.get("thumb") and memory.thumb else memory.shown_file
     if not field or not field.name or not field.storage.exists(field.name):
         raise Http404("No picture.")
     response = FileResponse(field.open("rb"))

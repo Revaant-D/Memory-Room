@@ -25,7 +25,7 @@ def add_memory_photo(user, version, uploaded, title=""):
     with transaction.atomic():
         memory = Memory(place=version.place, kind="photo", image_sha256=prepared.sha256,
                         taken_at=prepared.taken_at, title=(title or "").strip() or default_title(prepared))
-        memory.file.save("photo.jpg", ContentFile(prepared.image_bytes), save=False)
+        memory.original.save("photo.jpg", ContentFile(prepared.image_bytes), save=False)
         memory.thumb.save("thumb.jpg", ContentFile(prepared.thumb_bytes), save=False)
         memory.save()
         job = jobs.create_place_memory_job(memory, version, focal_35mm=prepared.focal_35mm)

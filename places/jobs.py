@@ -24,6 +24,8 @@ costs: a job dies with the server (shown as failed, see fail_if_orphaned), and
 """
 
 import base64
+import binascii
+import io
 import json
 import logging
 import math
@@ -33,6 +35,7 @@ from datetime import timedelta
 from pathlib import Path
 
 from django.conf import settings
+from django.core.files.base import ContentFile
 from django.db import close_old_connections, connection
 from django.utils import timezone
 
@@ -117,7 +120,7 @@ def create_place_memory_job(memory, version, focal_35mm=None):
 def backend_input(job):
     """The contract's input: the stored input plus the picture as base64."""
     payload = dict(job.input)
-    with job.memory.file.open("rb") as handle:
+    with job.memory.shown_file.open("rb") as handle:
         payload["image_b64"] = base64.b64encode(handle.read()).decode("ascii")
     return payload
 
@@ -260,6 +263,7 @@ def _store(job, result):
             _finish(job, "failed", error_code=code, message=message if isinstance(message, str) and message else None)
             return
         check_placement(result.get("placement"))
+        picture = decode_picture(result.get("picture_b64"))
     except BadResult as problem:
         log.warning("job %s result refused: %s", job.pk, problem)
         job.result = result if isinstance(result, dict) else None
@@ -267,6 +271,9 @@ def _store(job, result):
         return
 
     placement = result["placement"]
+    if picture is not None and placement["status"] != "unplaced":
+        save_picture(job.memory, picture)
+    result = {k: v for k, v in result.items() if k != "picture_b64"}  # the bytes live in the file
     pose = None
     if placement["status"] != "unplaced":
         pose = {k: placement[k] for k in ("world_from_cam_gl", "vfov_deg", "aspect")}
@@ -278,6 +285,40 @@ def _store(job, result):
     )
     job.result = result
     _finish(job, "done")
+
+
+def decode_picture(text):
+    """The job's undistorted, cropped JPEG, as bytes; None if it sent none."""
+    if text is None:
+        return None
+    from PIL import Image
+
+    try:
+        data = base64.b64decode(text, validate=True)
+        with Image.open(io.BytesIO(data)) as image:
+            image.verify()
+    except (TypeError, ValueError, binascii.Error, OSError):
+        raise BadResult("picture_b64 is not a picture") from None
+    return data
+
+
+def save_picture(memory, data):
+    """Show the job's picture for this memory, with a new thumbnail; the upload stays the original."""
+    from PIL import Image
+
+    from places.photos import THUMB_SIZE
+
+    old = [f.name for f in (memory.file, memory.thumb) if f and f.name and f.name.startswith("memories/")]
+    with Image.open(io.BytesIO(data)) as image:
+        thumb = image.convert("RGB")
+        thumb.thumbnail((THUMB_SIZE, THUMB_SIZE))
+        buffer = io.BytesIO()
+        thumb.save(buffer, "JPEG", quality=85)
+    memory.file.save("placed.jpg", ContentFile(data), save=False)
+    memory.thumb.save("thumb.jpg", ContentFile(buffer.getvalue()), save=False)
+    memory.save(update_fields=["file", "thumb"])
+    for name in old:
+        memory.file.storage.delete(name)
 
 
 def _finish(job, status, error_code="", message=None):

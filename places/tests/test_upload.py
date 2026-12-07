@@ -116,10 +116,10 @@ class UploadPageTests(UploadTestBase):
         self.assertContains(page, "12.3 s")
         self.assertContains(page, f"/versions/{self.version.pk}/")
 
-    def test_stored_file_has_no_gps(self):
+    def test_stored_original_has_no_gps(self):
         self.upload(jpeg_with_exif())
         memory = Memory.objects.get()
-        with memory.file.open("rb") as handle:
+        with memory.original.open("rb") as handle:
             exif = Image.open(handle).getexif()
             self.assertEqual(dict(exif.get_ifd(0x8825)), {})
 

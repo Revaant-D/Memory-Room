@@ -74,6 +74,10 @@ def memory_upload_to(instance, filename):
     return _upload_name(f"memories/{instance.place_id}", filename)
 
 
+def original_upload_to(instance, filename):
+    return _upload_name(f"memories/{instance.place_id}/originals", filename)
+
+
 def thumb_upload_to(instance, filename):
     return _upload_name(f"memories/{instance.place_id}/thumbs", filename)
 
@@ -154,9 +158,15 @@ class Memory(models.Model):
     KINDS = [("photo", "Photo"), ("video_frame", "Video frame"), ("video", "Video")]
 
     place = models.ForeignKey(Place, on_delete=models.CASCADE, related_name="memories")
-    # An upload is stored under memories/; a memory imported from a package
-    # points at the picture inside the package's copy in MEDIA_ROOT/packages/.
+    # The picture shown (in the room and in lists). For an upload placed by the
+    # AI it is the undistorted, cropped picture the job returned (CONTRACT "The
+    # picture"), which the placement's vfov_deg and aspect describe. A memory
+    # imported from a package points at the picture inside the package's copy
+    # in MEDIA_ROOT/packages/.
     file = models.FileField(upload_to=memory_upload_to, blank=True, max_length=255)
+    # The upload itself (upright, EXIF cleaned). Sent to the AI; shown while
+    # there is no picture from the job.
+    original = models.FileField(upload_to=original_upload_to, blank=True, max_length=255)
     thumb = models.FileField(upload_to=thumb_upload_to, blank=True, max_length=255)
     # SHA-256 of the bytes exactly as uploaded, before any processing (CONTRACT).
     image_sha256 = models.CharField(max_length=64, blank=True)
@@ -183,9 +193,14 @@ class Memory(models.Model):
     def __str__(self):
         return self.title or f"Memory {self.pk}"
 
+    @property
+    def shown_file(self):
+        """The picture to show: the job's picture if there is one, else the upload."""
+        return self.file if self.file else self.original
+
     def delete_files(self):
-        """Remove this memory's picture and thumbnail from disk."""
-        for field in (self.file, self.thumb):
+        """Remove this memory's pictures and thumbnail from disk."""
+        for field in (self.file, self.original, self.thumb):
             if field and field.name:
                 field.storage.delete(field.name)
 

@@ -99,7 +99,7 @@ def placement_dict(placement):
 
 
 def memory_dict(memory, placement=None):
-    image = reverse("memory_image", args=[memory.pk]) if memory.file else None
+    image = reverse("memory_image", args=[memory.pk]) if memory.shown_file else None
     data = {
         "id": str(memory.pk),
         "kind": memory.kind,

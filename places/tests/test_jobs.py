@@ -166,6 +166,60 @@ class DemoBackendTests(JobTestBase):
         self.assertIn("error=-", text)
 
 
+class PictureTests(JobTestBase):
+    """CONTRACT "The picture": the job returns the undistorted, cropped picture it placed."""
+
+    def setUp(self):
+        super().setUp()
+        # An uploaded memory keeps its upload as the original; the job reads that.
+        self.memory.original.save("orig.jpg", ContentFile(PICTURE))
+        self.memory.file = ""
+        self.memory.save()
+
+    def picture(self, size=(30, 20)):
+        import io
+
+        from PIL import Image
+
+        buffer = io.BytesIO()
+        Image.new("RGB", size, (10, 200, 10)).save(buffer, "JPEG")
+        return buffer.getvalue()
+
+    def test_job_sends_the_original(self):
+        payload = jobs.backend_input(self.job())
+        self.assertEqual(base64.b64decode(payload["image_b64"]), PICTURE)
+
+    def test_returned_picture_becomes_the_memory_image_and_thumb(self):
+        undistorted = self.picture()
+        self.store({**GOOD, "picture_b64": base64.b64encode(undistorted).decode()})
+        job = self.job()
+        jobs.run_job(job)
+        job.refresh_from_db()
+        self.assertEqual(job.status, "done")
+        self.assertNotIn("picture_b64", job.result)  # the bytes live in the file, not the database
+        self.memory.refresh_from_db()
+        with self.memory.file.open("rb") as handle:
+            self.assertEqual(handle.read(), undistorted)
+        with self.memory.original.open("rb") as handle:
+            self.assertEqual(handle.read(), PICTURE)
+        self.assertTrue(self.memory.thumb.name)
+
+    def test_no_picture_keeps_showing_the_upload(self):
+        self.store({**GOOD, "picture_b64": None})
+        jobs.run_job(self.job())
+        self.memory.refresh_from_db()
+        self.assertFalse(self.memory.file)
+        self.assertEqual(self.memory.shown_file.name, self.memory.original.name)
+
+    def test_a_picture_that_is_not_an_image_is_refused(self):
+        self.store({**GOOD, "picture_b64": base64.b64encode(b"not a jpeg").decode()})
+        job = self.job()
+        jobs.run_job(job)
+        job.refresh_from_db()
+        self.assertEqual(job.error_code, "bad_result")
+        self.assertFalse(Placement.objects.filter(memory=self.memory).exists())
+
+
 class BackendDownTests(JobTestBase):
     def test_a_crashing_backend_fails_gracefully(self):
         with mock.patch.object(jobs, "demo_place_memory", side_effect=RuntimeError("boom")):

@@ -33,7 +33,7 @@
       <ul class="list">
         {% for memory in memories %}
           <li>
-            {% if memory.thumb or memory.file %}
+            {% if memory.thumb or memory.shown_file %}
               <img src="{% url 'memory_image' memory.pk %}?thumb=1" alt="" loading="lazy">
             {% endif %}
             <div class="list__main">

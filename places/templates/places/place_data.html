@@ -27,7 +27,7 @@
       <ul class="list">
         {% for memory in day.memories %}
           <li>
-            {% if memory.thumb or memory.file %}<img src="{% url 'memory_image' memory.pk %}?thumb=1" alt="" loading="lazy">{% endif %}
+            {% if memory.thumb or memory.shown_file %}<img src="{% url 'memory_image' memory.pk %}?thumb=1" alt="" loading="lazy">{% endif %}
             <div class="list__main">
               <span class="list__name">{{ memory }}</span>
               <span class="meta">{{ memory.get_kind_display }}{% if memory.taken_at %} · {{ memory.taken_at|date:"H:i" }}{% endif %}</span>
