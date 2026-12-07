@@ -340,7 +340,7 @@ def build(records=RECORDS, out=OUT, sides=PHOTOS60_SIDES, package_id="builder-ro
     fit = np.linalg.lstsq(np.c_[floor_pts[:, :2], np.ones(len(floor_pts))], floor_pts[:, 2], rcond=None)[0]
     diag = {
         "package_id": package_id,
-        "package_from_resolve": to_list(package_from_resolve),
+        "package_from_resolve": [float(v) for v in package_from_resolve.reshape(16)],
         "note": ("package_pose = package_from_resolve . c2w . diag(1,-1,-1,1); "
                  "points: package = package_from_resolve . [xyz, 1]"),
         "record_floor_tilt_deg": r["record"]["floor_tilt_deg"],
