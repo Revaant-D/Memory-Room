@@ -297,6 +297,7 @@ export function mountRoomViewer(element, {
         const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
         if (renderer.getPixelRatio() !== pixelRatio) renderer.setPixelRatio(pixelRatio);
         renderer.setSize(width, height, false);
+        memories.positionList();
         lens();
     }
 
@@ -474,12 +475,12 @@ export function mountRoomViewer(element, {
         if (!step) return;
         step = undefined;
         delete root.dataset.memory;
-        memories.hide();
         camera.position.copy(savedView.position);
         camera.quaternion.copy(savedView.quaternion);
         camera.zoom = savedView.zoom;
         orbit.enabled = mode === "overview";
         toolbar.hidden = false;
+        memories.hide();
         help.hidden = mode !== "walk";
         if (restoreFocus && root.contains(document.activeElement)) {
             const focus = savedView.focus?.isConnected ? savedView.focus : root;

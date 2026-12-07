@@ -61,3 +61,27 @@ Append-only. Newest entry at the bottom. Shape: see README §4. Only lane C writ
 - Calls I made: Kept the pose alignment wording and labelled the reconstructed edges in the same panel.
 - REQUEST to A: C5 ownership and the matching real placed replay fixture are still pending as recorded above.
 - Next: C5 remains blocked.
+
+## 2026-12-07 08:31 -06:00 · Borrowed shape note · DONE
+- What: The note about the 18 Nov version borrowing the 29 Nov shape appears directly under its level label, including in comparison.
+- Commit: bf07ed3. Tests: Viewer 11 passed. Chrome verified the note in the real 18 Nov package and its absence from the 29 Nov package.
+- How to see it: http://127.0.0.1:8801/static/roomviewer/dev.html?pkg=/packages/builder-room-2026-11-18/
+- Calls I made: Display the package note verbatim when it marks the shape as assumed unchanged.
+- REQUEST to A: none.
+- Next: Overlapping markers, then C5.
+
+## 2026-12-07 08:32 -06:00 · Overlapping markers · DONE
+- What: The Memories toolbar list makes every placed photo and frame clickable independently of its projected marker. Unplaced memories and videos have their own section.
+- Commit: 088c361. Tests: Viewer 11 passed. Chrome verified all 23 step-in memories in the real 29 Nov package were in the list, clicked a row, and restored the list and focus on Escape.
+- How to see it: http://127.0.0.1:8801/static/roomviewer/dev.html?pkg=/packages/builder-room-2026-11-29/ → Memories.
+- Calls I made: Kept the spatial markers and used one scrollable panel for accessible open actions and unplaced memories.
+- REQUEST to A: none.
+- Next: C5 browser test.
+
+## 2026-12-07 08:38 -06:00 · C5 · DONE
+- What: The Chrome browser test logs in, opens the real room, steps into an existing photo from Memories, submits held-010718 through the demo tile, verifies the real result replay notice, and steps into the newly placed photo. READY TO MERGE.
+- Commit: 1323c57. Tests: python tests/e2e/run.py -v 2 → 2 passed with private sprint fixtures; 1 passed and 1 explained skip when the try-these directory was absent. Django 175 passed. Viewer 11 passed.
+- How to see it: tests/e2e/README.md for the command and fixture settings. Screenshots in ~/MemoryRoom/sprint/e2e/.
+- Calls I made: The browser runner uses a temporary file-backed SQLite database, temporary media and installed Chrome. The test runs the demo job inline and uses the recorded real result. It leaves the app database and media alone.
+- REQUEST to A: C5 and the viewer follow-ups are ready to merge. Update NEXT-C; browser command and environment are in tests/e2e/README.md.
+- Next: Queue complete through C5.

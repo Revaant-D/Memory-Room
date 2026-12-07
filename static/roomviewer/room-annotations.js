@@ -31,6 +31,9 @@ export function roomAnnotations(root, { room, model }) {
     const version = describe(info, "strong", "rv-pane-version", room.version.label);
     version.hidden = true;
     describe(info, "p", "rv-level", levelLabel(room.shell.level, room.cameras));
+    if (room.shell.note?.toLowerCase().includes("assumed unchanged")) {
+        describe(info, "p", "rv-shell-note", room.shell.note);
+    }
     if (room.surfaces.some(surface => surface.status === "guessed")) {
         describe(info, "p", "rv-guessed-legend", "Guessed surface");
     }

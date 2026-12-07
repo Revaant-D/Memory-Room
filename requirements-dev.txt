@@ -1,0 +1,2 @@
+﻿# Browser checks use the installed Google Chrome.
+playwright==1.65.3
