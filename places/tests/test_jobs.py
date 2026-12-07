@@ -104,6 +104,15 @@ class DemoBackendTests(JobTestBase):
         self.assertEqual(job.message, "This photo doesn't look like this room.")
         self.assertFalse(Placement.objects.filter(memory=self.memory).exists())
 
+    def test_no_room_cache_is_a_clear_failure(self):
+        # Lane P's job answers this for a package with no stored room features (the sample).
+        self.store({"ok": False, "backend": "modal", "error_code": "no_room_cache", "message": ""})
+        job = self.job()
+        jobs.run_job(job)
+        job.refresh_from_db()
+        self.assertEqual(job.error_code, "no_room_cache")
+        self.assertIn("can't be placed", job.message)
+
     def test_unknown_picture_gets_no_stored_result_never_a_verdict(self):
         job = self.job()
         jobs.run_job(job)

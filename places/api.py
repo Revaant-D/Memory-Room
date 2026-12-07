@@ -6,6 +6,7 @@ redirect to the login page), and another person's object a JSON 404.
     GET  /api/versions/<id>/room.json           the merged room.json
     GET  /api/versions/<id>/package/room.json   the same, at the package path
     GET  /api/versions/<id>/package/<path>      a package file (private)
+    POST /api/versions/<id>/memories/          multipart "photo" (+ "title") → {"job_id": ...}
     GET  /api/jobs/<id>
     GET  /api/places/<id>/export.json
 
@@ -23,9 +24,11 @@ from django.core.exceptions import SuspiciousFileOperation
 from django.http import FileResponse, Http404, JsonResponse
 from django.urls import reverse
 from django.utils._os import safe_join
-from django.views.decorators.http import require_GET
+from django.views.decorators.http import require_GET, require_POST
 
-from places.jobs import fail_if_orphaned
+from places.forms import MemoryUploadForm
+from places.jobs import JobLimitReached, fail_if_orphaned
+from places.memories import add_memory_photo
 from places.models import Job, Place, Placement, Version
 
 PACKAGE_TYPES = {".glb": "model/gltf-binary", ".json": "application/json", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".mp4": "video/mp4"}
@@ -215,3 +218,18 @@ def place_export(request, pk):
     response = JsonResponse(data, json_dumps_params={"indent": 2})
     response["Content-Disposition"] = f'attachment; filename="memory-room-place-{place.pk}.json"'
     return private(response)
+
+
+@require_POST
+@api_view
+def memory_create(request, pk):
+    """Add a memory photo and start the job that places it. CSRF stays on."""
+    version = owned(Version.objects, request.user, pk)
+    form = MemoryUploadForm(request.POST, request.FILES)
+    if not form.is_valid():
+        return JsonResponse({"error": "invalid", "errors": form.errors.get_json_data()}, status=400)
+    try:
+        job = add_memory_photo(request.user, version, form.cleaned_data["photo"], form.cleaned_data["title"])
+    except JobLimitReached as limit:
+        return JsonResponse({"error": "too_many_jobs", "message": str(limit)}, status=429)
+    return JsonResponse({"job_id": job.pk, "status_url": reverse("api_job", args=[job.pk])}, status=202)

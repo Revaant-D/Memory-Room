@@ -41,7 +41,7 @@ from places.models import Job, Placement
 log = logging.getLogger("places.jobs")
 
 MODAL_APP = "memory-room-roompack"
-ERROR_CODES = {"not_this_room", "too_few_matches", "bad_image", "backend_down", "no_stored_result"}
+ERROR_CODES = {"not_this_room", "too_few_matches", "bad_image", "backend_down", "no_stored_result", "no_room_cache"}
 PLACEMENT_STATUSES = {"placed", "pinned", "unplaced"}
 
 MESSAGES = {
@@ -53,6 +53,7 @@ MESSAGES = {
         "Demo mode only replays real results for the sample photos in demo/try-these/. "
         "Set AI_BACKEND=modal to run the model."
     ),
+    "no_room_cache": "This room was built without the data the AI needs to place photos in it, so photos can't be placed in this version.",
     "bad_result": "The AI gave an answer the app couldn't check, so it wasn't used.",
     "no_package": "This version has no room yet, so the photo can't be placed in it.",
     "server_restarted": "The server restarted while this job was running. Please try again.",

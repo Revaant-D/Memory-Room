@@ -183,3 +183,11 @@ a.list__name:hover { text-decoration: underline; text-underline-offset: 4px; tex
 
 /* A plain note that something is replayed, made up or guessed. */
 .notice { color: var(--ink); background: rgba(255, 155, 138, .16); border-radius: 8px; padding: 8px 12px; font-size: .92rem; }
+
+/* --- adding a photo (places/memory_add.html): one-click sample tiles --- */
+.tiles { list-style: none; margin: 0 0 8px; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 16px; }
+.tiles form { display: flex; flex-direction: column; gap: 10px; margin: 0; }
+.tiles img { display: block; width: 100%; aspect-ratio: 3 / 4; object-fit: cover; border-radius: 5px; background: var(--field-deep); }
+.tiles .act { min-height: 40px; padding: 0 14px; font-size: .92rem; }
+.version-actions { margin: -6px 0 16px; }
+.landing__words form { margin: 0; }

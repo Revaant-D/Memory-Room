@@ -20,6 +20,9 @@
     <h1>{{ version.label }}</h1>
     <p class="meta">{{ version.get_source_display }} · {{ version.get_status_display }}</p>
     {% if version.package_dir %}
+      <p class="actions version-actions"><a class="act" href="{% url 'memory_add' version.pk %}">Add a photo</a></p>
+    {% endif %}
+    {% if version.package_dir %}
       <div id="room" class="room-view"
            data-room-json="{% url 'api_room_json' version.pk %}"
            data-package-base="{% url 'api_package_base' version.pk %}">

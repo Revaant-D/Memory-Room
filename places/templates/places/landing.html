@@ -10,9 +10,15 @@
   <main class="landing__words">
     <h1>Keep the room.</h1>
     <p>Give it photos or a video of a room. The AI builds the room in 3D and puts your photos back where you took them, so you can walk around and step into one.</p>
-    <p class="actions">
-      <a class="act" href="{% url 'signup' %}">Sign up</a>
+    <div class="actions">
+      {% if demo_login %}
+        <form method="post" action="{% url 'demo_login' %}">
+          {% csrf_token %}
+          <button class="act" type="submit">Log in as the demo user</button>
+        </form>
+      {% endif %}
+      <a class="{% if demo_login %}quiet{% else %}act{% endif %}" href="{% url 'signup' %}">Sign up</a>
       <a class="quiet" href="{% url 'login' %}">Log in</a>
-    </p>
+    </div>
   </main>
 {% endblock %}

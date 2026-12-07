@@ -201,3 +201,10 @@ LOGGING = {
     "handlers": {"console": {"class": "logging.StreamHandler", "formatter": "plain"}},
     "loggers": {"places.jobs": {"handlers": ["console"], "level": "INFO", "propagate": False}},
 }
+
+# The sample photos offered as one-click "Place this photo" tiles.
+TRY_THESE_DIR = BASE_DIR / "demo" / "try-these"
+
+# The "Log in as the demo user" button (the user comes from load_demo).
+# A deployment that isn't a demo sets DEMO_LOGIN=0.
+DEMO_LOGIN = os.environ.get("DEMO_LOGIN", "1") == "1"
