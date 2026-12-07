@@ -28,3 +28,12 @@ Append-only. Newest entry at the bottom. Shape: see README §4. Only lane C writ
 - Calls I made: Projected DOM markers expose thumbnail cards. Bottom and vertical wall edges render on a canvas above the photo. Reduced motion uses an immediate pose change and a photo fade.
 - REQUEST to A: none.
 - Next: C3.
+
+## 2026-12-07 07:54 -06:00 · C3 · DONE
+- What: Version switching preserves aligned viewpoints. Split comparison follows the frame rule. Guessed surfaces carry a legend, and stand-in boxes are dashed and labelled.
+- Commit: 9698c10. Tests: node --test "static/roomviewer/tests/*.test.mjs" → 10 passed. Chrome verified both labels, aligned and unrelated versions, stacked compare on mobile, and preserved walk mode on an aligned switch.
+- How to see it: http://127.0.0.1:8801/static/roomviewer/dev.html?pkg=/demo/sample-package/ → Compare or Switch version.
+- Calls I made: Comparison shares one WebGL renderer, with stacked panes on narrow screens. The picker accepts an explicit catalog or the owner-checked versions API.
+- REQUEST to A: C5 in PLAN names tests/e2e/ and requirements-dev.txt with Playwright. AGENTS.md limits this lane to static/roomviewer/ and status and requires a request for new dependencies. Please authorize those C5 paths and the Playwright dev dependency or take the final placement there.
+- REQUEST to B: Pass versionsUrl from the Django api_versions route to mountRoomViewer. It reads ready versions from the API. onVersionChange({roomJsonUrl, packageBaseUrl, room}) can sync surrounding version-specific controls when the viewer switches.
+- Next: C4.
