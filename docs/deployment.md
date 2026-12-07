@@ -2,7 +2,7 @@
 
 How Memory Room is deployed for grading, two ways it could be hosted for real users, what it needs at 10,000 daily active users, and how it's kept secure and watched. How to run it: [`../README.md`](../README.md). The AI: [`../README_AI.md`](../README_AI.md).
 
-**Labels:** *measured* (from our own runs or bills); *estimate* (arithmetic on list prices; check the provider's current prices before relying on it); *TBD* (filled in by lane A from `docs/evaluation.md` at the freeze).
+**Labels:** *measured* (from our own runs or bills); *estimate* (arithmetic on list prices; check the provider's current prices before relying on it).
 
 ## The graded deployment: the web app locally, the AI on Modal
 
@@ -17,8 +17,8 @@ How Memory Room is deployed for grading, two ways it could be hosted for real us
 | | **A. Managed web host (e.g. Render) + Modal for the AI** | **B. One GPU virtual machine for everything** |
 | --- | --- | --- |
 | **Hardware** | A small web service (1 CPU, 0.5–2 GB) + managed Postgres + object storage for packages and photos; GPUs only while a job runs (Modal L4) | One VM with an L4 GPU (e.g. 4 vCPU, 16 GB RAM), running Django, Postgres, the files and the AI jobs |
-| **Monthly cost (small scale)** | Estimate: about $7–25 for the web service, about $7–20 for Postgres, a few dollars for storage; AI pay-per-use: placements at about $0.01–0.05 each (lane P's estimate; real Modal bills have run about **3.3×** our estimates), room builds TBD (lane A) | Estimate: an L4 VM on demand is about $0.7–0.9 an hour, so about **$500–650 a month** if always on, whether or not anyone uses it |
-| **Latency** | Pages: fast. A placement: **2.7–4 s warm, 28 s cold** (measured, lane P); a room build: TBD | Pages: fast. No cold start for jobs, but jobs queue behind each other on the one GPU |
+| **Monthly cost (small scale)** | Estimate: about $7–25 for the web service, about $7–20 for Postgres, a few dollars for storage; AI pay-per-use: placements at about $0.01–0.05 each (lane P's estimate; real Modal bills have run about **3.3×** our estimates), room builds about $0.06 of L4 time each, about $0.20 at that 3.3× (estimate) | Estimate: an L4 VM on demand is about $0.7–0.9 an hour, so about **$500–650 a month** if always on, whether or not anyone uses it |
+| **Latency** | Pages: fast. A placement: **2.7–4 s warm, 28 s cold** (measured, lane P); a room build: about 8 minutes of work (282 s on the L4, about 175 s of CPU; measured on one room), plus any wait for an L4 (10–30 min on 30 Nov) | Pages: fast. No cold start for jobs, but jobs queue behind each other on the one GPU |
 | **Maintenance** | Low: the host patches the OS and runs the database; Modal runs the GPU images | High: OS and driver updates, CUDA versions, backups, TLS, monitoring, all by us |
 | **Scaling** | The web tier and Modal scale separately and automatically; GPU spend follows use | Up to one GPU; beyond that, more VMs and a job queue, by hand |
 | **Privacy** | Photos are stored in the host's storage and sent to our own Modal functions; both providers are processors under their terms, and need to be named in a privacy notice | Everything stays on one machine we control |
@@ -38,7 +38,7 @@ How Memory Room is deployed for grading, two ways it could be hosted for real us
 
 **Assumptions** (estimates, to be replaced by real usage): each active user opens a room (a few MB: the shell and thumbnails) and adds one photo a day on average; 1% of them (100 a day) build a new room or version.
 
-- **The bottleneck is the GPU room build.** One build runs stage 1 (MapAnything, matching, bundle adjustment) on an L4 and 8 CPUs for TBD minutes (lane A). At 100 builds a day that is TBD GPU-hours a day. Builds are batch work, so they can queue for minutes without harm; the person is told the room is building.
+- **The bottleneck is the GPU room build.** One build runs stage 1 (MapAnything, matching, bundle adjustment) on an L4 and 8 CPUs for about 8 minutes: 282 s of GPU and about 175 s of CPU, measured on one room of 71 photos (30 Nov, stage 1's records). At 100 builds a day that is about **7.8 GPU-hours a day** (100 × 282 s), about $6 a day at list price, about $20 at the 3.3× our bills have run (estimate). Builds are batch work, so they can queue for minutes without harm; the person is told the room is building.
 - **Placements:** 10,000 a day × $0.01–0.05 ≈ **$100–500 a day** at our estimate, and possibly 3.3× that if bills keep running over estimates (estimate). This is the cost to cut first: batch several photos per container call, keep one container warm only at busy hours, and skip photos that are obviously another room (date and GPS before stripping, a cheap image check) before the GPU sees them.
 - **Web and storage:** modest. 10,000 users opening a few MB each is tens of GB a day of transfer, best served from a CDN with signed URLs; the web tier needs a few small instances behind a load balancer.
 
