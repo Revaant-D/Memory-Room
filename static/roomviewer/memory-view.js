@@ -255,5 +255,6 @@ export function memoryView(root, toolbar, listen, { open, close }) {
         }
     }
 
-    return { setPackage, begin, show, hide, sizePhoto, draw };
+    return { setPackage, begin, show, hide, sizePhoto, draw,
+        hideMarkers: hidden => { markers.hidden = hidden; } };
 }

@@ -63,3 +63,31 @@ export function poseFromRowMajor(matrix) {
     const norm = Math.hypot(...q) * (q[3] < 0 ? -1 : 1);
     return { position: [x, y, z], quaternion: q.map(value => value / norm) };
 }
+
+const identity = Object.freeze([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
+
+function alignmentTo(source, reference) {
+    const matrix = source.transform_to_reference;
+    if (source.aligned_to !== reference.id || matrix?.length !== 16 || !matrix.every(Number.isFinite)) {
+        return null;
+    }
+    return matrix;
+}
+
+export function frameMapping(from, to) {
+    if (!from?.id || !to?.id) return null;
+    if (from.id === to.id) return identity;
+    const forward = alignmentTo(from, to);
+    if (forward) return forward;
+    const reverse = alignmentTo(to, from);
+    if (!reverse) return null;
+    // A similarity's linear inverse is the transpose divided by squared scale.
+    const [a, b, c, x, d, e, f, y, g, h, i, z] = reverse;
+    const scaleSquared = a * a + d * d + g * g;
+    if (!scaleSquared) return null;
+    return [
+        a, d, g, -(a * x + d * y + g * z),
+        b, e, h, -(b * x + e * y + h * z),
+        c, f, i, -(c * x + f * y + i * z),
+    ].map(value => value / scaleSquared).concat([0, 0, 0, 1]);
+}
