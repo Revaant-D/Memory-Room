@@ -305,3 +305,12 @@ $env:ROOM_PACKAGES_SOURCE = "C:\Users\revaa\MemoryRoom\sprint\packages"
 - Commit: this entry's commit.  Tests: no code changed.
 - Calls I made: none.
 - Next: merge B's review fixes; checkpoint 2 notes; tag `sprint-cp2`.
+
+## 2026-12-07 15:34 · Merge P (A7 done with the builder's photos; job .5) · DONE
+- What: the builder's photos arrived at 15:16 (3 of the room and 1 of another room, through WhatsApp: 1600×1200, no EXIF). Lane P ran them and finished A7. Trial-merged `sprint/p-place` up to `f4ce6cc` (authors checked) and committed (`9df3822`). **Held-out results:** 11b (evening) and 11c (night, projector light only) **placed** (288 and 253 inliers; they line up as tightly as 010558); 11a (daylight, closet) refused, `too_few_matches` (39 inliers); 12c (the builder's other room) refused, `not_this_room`. **Job .5:** a weak pose outside the room now counts as `too_few_matches`, not `not_this_room` (11a, the builder's own room, had been called another room on .4); P reran all 15 real test photos and nothing else changed. CONTRACT unchanged.
+- Checked: the 3 new committed demo results carry no picture; two carry a machine path in their `"picture"` note (already common in public docs, but meaningless to a grader), so the fix is queued to P.
+- Tests: AI 389 OK; Django 189 OK.
+- Calls I made: none.
+- Privacy note for M3: the builder's other-room photo (12c) shows people; it stays out of `demo/` (the CC0 stand-in is the tile). The new room photos join the M3 contact sheet.
+- REQUEST to P: NEXT-P ticked (A7, the 15:30 item); a small item for the path note.
+- Next: merge B's review fixes; checkpoint 2 notes; tag `sprint-cp2`.
