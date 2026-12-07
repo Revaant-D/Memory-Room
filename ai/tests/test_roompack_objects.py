@@ -123,6 +123,24 @@ class ObjectsTest(unittest.TestCase):
         sizes = sorted(len(v) for v in out.values())
         self.assertEqual(sizes[0], len(np.unique(laptop, axis=0)))
 
+    def test_two_halves_that_photos_see_as_one_become_one_object(self):
+        rng = np.random.default_rng(10)
+        half_a = ([1.5, 0.3, 2.0], [0.9, 0.6, 1.0])
+        half_b = ([1.5, 0.3, 3.05], [0.9, 0.6, 1.0])
+        # photos 0-3 see each half as its own mask; photos 4 and 5 see the whole bed as one mask
+        views = views_for([half_a, half_b], 4, rng) + views_for([half_a, half_b], 2, rng, joined_view=0)             + views_for([half_a, half_b], 2, rng, joined_view=0)
+        objs = build_objects(box_room(), views, ObjectParams())
+        self.assertEqual(len(objs), 1)
+
+    def test_a_long_bed_photographed_in_halves_becomes_one_object(self):
+        rng = np.random.default_rng(11)
+        half_a = ([1.5, 0.3, 1.5], [0.9, 0.6, 1.0])
+        half_b = ([1.5, 0.3, 2.55], [0.9, 0.6, 1.0])
+        # photos 0-3 see only half a, photos 4-7 only half b
+        views = views_for([half_a], 4, rng) + views_for([half_b], 4, rng)
+        objs = build_objects(box_room(), views, ObjectParams())
+        self.assertEqual(len(objs), 1)
+
     def test_something_seen_in_one_photo_only_is_dropped(self):
         rng = np.random.default_rng(4)
         objs = build_objects(box_room(), views_for([BED], 1, rng), ObjectParams())
