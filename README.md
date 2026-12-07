@@ -130,7 +130,7 @@ Every result is checked against the hand-over format ([`docs/sprint/CONTRACT.md`
 
 ## Environment variables
 
-All optional. Nothing needs setting to run the demo on your own computer.
+All optional. Nothing needs setting to run the demo on your own computer. `.env.example` lists them all; the app reads the real environment, not that file.
 
 | Variable | What it does | If it is not set |
 | --- | --- | --- |
@@ -138,6 +138,8 @@ All optional. Nothing needs setting to run the demo on your own computer.
 | `MODAL_TOKEN_ID`, `MODAL_TOKEN_SECRET` | Modal's credentials, read by the `modal` library (only with `AI_BACKEND=modal`) | — |
 | `AI_JOBS_PER_HOUR` | AI jobs one person may start in an hour; more get HTTP 429 | `20` |
 | `ROOM_PACKAGES_SOURCE` | the folder `load_demo` reads real room packages from (`~` allowed) | `demo/packages` |
+| `TRY_THESE_DIR` | the folder of sample photos shown as "Place this photo" tiles (`~` allowed) | `demo/try-these` |
+| `DEMO_RESULTS_DIR` | the folder of stored real results the demo backend replays (`~` allowed) | `demo/results` |
 | `DEMO_LOGIN` | `0` removes the "Log in as the demo user" button | on (`1`) |
 | `DJANGO_SECRET_KEY` | the key Django signs logins and forms with | a random key is made on first run and saved in `.secret_key` (git-ignored) |
 | `DJANGO_DEBUG` | `1` shows detailed error pages; anything else turns them off | on (`1`); a deployed site must set `0` |

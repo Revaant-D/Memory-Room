@@ -26,7 +26,8 @@ from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
-from django.utils.dateparse import parse_datetime
+from django.utils import timezone
+from django.utils.dateparse import parse_date, parse_datetime
 
 from places.models import Memory, Place, Placement, Version
 
@@ -60,6 +61,32 @@ def package_relative(package_dir, path):
     if any(part in ("", ".", "..") for part in parts):
         raise CommandError(f"Unsafe picture path {path!r} in {package_dir}.")
     return f"{package_dir}/{'/'.join(parts)}"
+
+
+def parse_taken_at(text):
+    """(aware datetime, date_only) from an ISO 8601 date or date-time; (None, False) if unreadable.
+
+    A date alone ("2026-11-18") becomes midnight in the site's time zone, marked
+    date-only, so no time of day is invented on screen.
+    """
+    if not text:
+        return None, False
+    if len(text) == 10:
+        day = parse_date(text)
+        if day:
+            from datetime import datetime, time
+
+            return timezone.make_aware(datetime.combine(day, time())), True
+        return None, False
+    try:
+        moment = parse_datetime(text)
+    except ValueError:
+        return None, False
+    if moment is None:
+        return None, False
+    if timezone.is_naive(moment):
+        moment = timezone.make_aware(moment)
+    return moment, False
 
 
 def parse_day(text):
@@ -148,6 +175,7 @@ class Command(BaseCommand):
         if not SAFE_ID.match(memory_id):
             raise CommandError(f"Unsafe memory id {memory_id!r} in {package_dir}.")
         kind = item.get("kind") if item.get("kind") in ("photo", "video_frame", "video") else "photo"
+        taken_at, date_only = parse_taken_at(item.get("taken_at"))
         memory, _ = Memory.objects.update_or_create(
             place=place,
             source_id=memory_id,
@@ -156,7 +184,8 @@ class Command(BaseCommand):
                 "file": package_relative(package_dir, item.get("image")),
                 "thumb": package_relative(package_dir, item.get("thumb")),
                 "clip": item.get("clip"),
-                "taken_at": parse_datetime(item["taken_at"]) if item.get("taken_at") else None,
+                "taken_at": taken_at,
+                "taken_on_date_only": date_only,
                 "title": (item.get("title") or "")[:200],
             },
         )

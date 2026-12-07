@@ -127,6 +127,8 @@ def memory_edit(request, pk):
     memory = get_object_or_404(Memory.objects.owned_by(request.user).select_related("place"), pk=pk)
     form = MemoryDetailsForm(request.POST or None, instance=memory)
     if request.method == "POST" and form.is_valid():
+        if "taken_at" in form.changed_data:
+            form.instance.taken_on_date_only = False  # the person gave a time
         form.save()
         messages.success(request, "Saved.")
         return redirect(memory.place)

@@ -39,7 +39,7 @@
             {% endif %}
             <div class="list__main">
               <span class="list__name">{{ memory }}</span>
-              <span class="meta">{{ memory.get_kind_display }}{% if memory.taken_at %} · {{ memory.taken_at|date:"j M Y, H:i" }}{% endif %}</span>
+              <span class="meta">{{ memory.get_kind_display }}{% if memory.taken_at %} · {% if memory.taken_on_date_only %}{{ memory.taken_at|date:"j M Y" }}{% else %}{{ memory.taken_at|date:"j M Y, H:i" }}{% endif %}{% endif %}</span>
               {% for placement in memory.placements.all %}
                 <span class="badge badge--{{ placement.status }}">{{ placement.get_status_display }}{% if placement.placed_by == "person" %} by hand{% endif %} in {{ placement.version.label }}</span>
                 {% if placement.status == "unplaced" %}
