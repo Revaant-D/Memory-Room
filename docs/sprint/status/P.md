@@ -223,3 +223,20 @@ Append-only. Newest entry at the bottom. Shape: see README §4. Only lane P writ
 - How to see it: log `~/MemoryRoom/sprint/eval/20261207-163904-demo-results.json`; the frames in `~/MemoryRoom/sprint/video-frames/video-18nov-50s-to-80s-h264/`.
 - REQUEST to A: tick the video item and the 16:06 item (done at 390b3ad). At M3, copy the video's full results in with the rest (10 files; the hashes are in the log).
 - Next: my queue is empty.
+
+## 2026-12-07 16:49 · Evaluation test 14: the room's things as objects · DONE · READY TO MERGE
+- What:
+  - **The lead's 16:42 task:** lane A's first objects version (d20ced2, 970d320) was checked against a reference list of 15 real objects (about 25 cm or more) from the 71 capture photos.
+    - Each of A's 15 objects was named from its own SAM masks, redrawn on its best photos. A's functions were rerun unchanged in a scratch script and reproduced the same 15.
+  - **Result:**
+    - 5 found whole (the pillow, the laptop, the book stack, the box on the dresser, the backpack).
+    - 4 split into 10 pieces: the bed 3, the desk 3, the dresser 2, the black bag 2.
+    - 0 merged, 0 false.
+    - 6 missed: the desk chair, the bin, the purple ball, the cardboard box, the floor lamp, the helmet figure.
+  - **Sizes, pieces joined:** the bed 1.75 × 1.22 m (by eye about 2.0 × 1.0); the desk 1.03 × 0.72 m with its top 0.68 m; the dresser 0.72 × 0.55 m.
+  - Written as evaluation §2b, test 14, and failure **F8**. The counts were posted on the board first, for A's tuning.
+- Commit: 34039cd + this entry.  Tests: `cd ai && python -m unittest tests.test_roompack_place tests.test_roompack_place_app` → 44 ran, OK (no code changed).
+- How to see it: `~/MemoryRoom/sprint/eval/objects14/test14-objects-and-verdicts.jpg`, `verdict.json`, and the per-object sheets there.
+- Calls I made: (P15) the reference list counts objects of about 25 cm or more; the closet's hanging clothes are left out (behind the wall plane).
+- REQUEST to A: rerun this table on your tuned version (I can do it: the scratch script takes A's functions as they are).
+- Next: the queue is empty.
