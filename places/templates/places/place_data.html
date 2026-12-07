@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+
+{% block title %}In numbers · {{ place.name }} · Memory Room{% endblock %}
+
+{% block main %}
+  <main class="column column--wide">
+    <a class="back" href="{{ place.get_absolute_url }}">{{ place.name }}</a>
+    <h1>{{ place.name }} in numbers</h1>
+    <p class="row-actions"><a class="quiet" href="{% url 'api_export' place.pk %}">Download everything as JSON</a></p>
+
+    <h2>Memories by date</h2>
+    <form class="filters" method="get">
+      <div class="field">
+        <label for="kind">Kind</label>
+        <select id="kind" name="kind">
+          <option value="">All kinds</option>
+          {% for value, label in kinds %}<option value="{{ value }}"{% if value == kind %} selected{% endif %}>{{ label }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="field"><label for="from">From</label><input id="from" type="date" name="from" value="{{ date_from }}"></div>
+      <div class="field"><label for="to">To</label><input id="to" type="date" name="to" value="{{ date_to }}"></div>
+      <p class="actions"><button class="act" type="submit">Show</button>{% if kind or date_from or date_to %}<a class="quiet" href="{% url 'place_data' place.pk %}">Clear</a>{% endif %}</p>
+    </form>
+    <p class="meta">{{ memory_count }} memor{{ memory_count|pluralize:"y,ies" }}.</p>
+    {% for day in days %}
+      <h3 class="day">{% if day.date %}{{ day.date|date:"j M Y" }}{% else %}No date{% endif %} <span class="meta">· {{ day.memories|length }}</span></h3>
+      <ul class="list">
+        {% for memory in day.memories %}
+          <li>
+            {% if memory.thumb or memory.file %}<img src="{% url 'memory_image' memory.pk %}?thumb=1" alt="" loading="lazy">{% endif %}
+            <div class="list__main">
+              <span class="list__name">{{ memory }}</span>
+              <span class="meta">{{ memory.get_kind_display }}{% if memory.taken_at %} · {{ memory.taken_at|date:"H:i" }}{% endif %}</span>
+              {% for placement in memory.placements.all %}
+                <span class="badge badge--{{ placement.status }}">{{ placement.get_status_display }} in {{ placement.version.label }}</span>
+              {% endfor %}
+            </div>
+          </li>
+        {% endfor %}
+      </ul>
+    {% empty %}
+      <p class="meta">No memories match.</p>
+    {% endfor %}
+
+    <h2>Versions</h2>
+    {% if rows %}
+      <div class="table-wrap">
+        <table class="numbers">
+          <thead><tr><th scope="col">Version</th><th scope="col">Placed</th><th scope="col">Pinned</th><th scope="col">Not placed</th><th scope="col">Median matches</th><th scope="col">Median error (px)</th></tr></thead>
+          <tbody>
+            {% for row in rows %}
+              <tr>
+                <th scope="row"><a href="{{ row.version.get_absolute_url }}">{{ row.version.label }}</a></th>
+                <td>{{ row.stats.placed }}</td><td>{{ row.stats.pinned }}</td><td>{{ row.stats.unplaced }}</td>
+                <td>{{ row.stats.median_inliers|default_if_none:"–" }}</td><td>{{ row.stats.median_reproj_px|default_if_none:"–" }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <p class="meta">Matches: points the AI matched between the photo and the room. Error: how far, in pixels, the room's points land from where the photo shows them. Medians are over placed and pinned photos{% if rows.0.stats.methods %}; method: {{ rows.0.stats.methods|join:", " }}{% endif %}.</p>
+    {% else %}
+      <p class="meta">No versions yet.</p>
+    {% endif %}
+
+    {% if versions|length >= 2 %}
+      <h2>Compare two versions</h2>
+      <form class="filters" method="get">
+        {% if kind %}<input type="hidden" name="kind" value="{{ kind }}">{% endif %}
+        <div class="field"><label for="a">This version</label>
+          <select id="a" name="a">{% for v in versions %}<option value="{{ v.pk }}"{% if comparison and v == comparison.a %} selected{% endif %}>{{ v.label }}</option>{% endfor %}</select></div>
+        <div class="field"><label for="b">against</label>
+          <select id="b" name="b">{% for v in versions %}<option value="{{ v.pk }}"{% if comparison and v == comparison.b %} selected{% endif %}>{{ v.label }}</option>{% endfor %}</select></div>
+        <p class="actions"><button class="act" type="submit">Compare</button></p>
+      </form>
+      {% if comparison %}
+        <p class="meta">
+          {% if comparison.same_frame %}These two versions share one frame, so the viewer can compare them from the same spot.{% else %}These two versions aren't lined up in one frame, so the viewer only switches between them.{% endif %}
+          {{ comparison.a.label }}: {{ comparison.counts.a.placed }} placed, {{ comparison.counts.a.pinned }} pinned, {{ comparison.counts.a.unplaced }} not placed.
+          {{ comparison.b.label }}: {{ comparison.counts.b.placed }} placed, {{ comparison.counts.b.pinned }} pinned, {{ comparison.counts.b.unplaced }} not placed.
+        </p>
+        <div class="compare">
+          <section><h3>Only in {{ comparison.a.label }}</h3><ul>{% for m in comparison.only_a %}<li>{{ m }}</li>{% empty %}<li class="meta">None</li>{% endfor %}</ul></section>
+          <section><h3>In both</h3><ul>{% for m in comparison.both %}<li>{{ m }}</li>{% empty %}<li class="meta">None</li>{% endfor %}</ul></section>
+          <section><h3>Only in {{ comparison.b.label }}</h3><ul>{% for m in comparison.only_b %}<li>{{ m }}</li>{% empty %}<li class="meta">None</li>{% endfor %}</ul></section>
+        </div>
+      {% endif %}
+    {% endif %}
+  </main>
+{% endblock %}

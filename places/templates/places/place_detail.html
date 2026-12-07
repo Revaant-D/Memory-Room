@@ -7,6 +7,7 @@
     <a class="back" href="{% url 'home' %}">Your rooms</a>
     <h1>{{ place.name }}</h1>
     <p class="row-actions">
+      <a class="quiet" href="{% url 'place_data' place.pk %}">Memories and versions in numbers</a>
       <a class="quiet" href="{% url 'place_rename' place.pk %}">Rename</a>
       <a class="quiet danger" href="{% url 'place_delete' place.pk %}">Delete</a>
     </p>

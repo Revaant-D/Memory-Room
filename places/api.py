@@ -30,6 +30,7 @@ from places.forms import MemoryUploadForm
 from places.jobs import JobLimitReached, fail_if_orphaned
 from places.memories import add_memory_photo
 from places.models import Job, Place, Placement, Version
+from places.stats import version_stats
 
 PACKAGE_TYPES = {".glb": "model/gltf-binary", ".json": "application/json", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".mp4": "video/mp4"}
 
@@ -209,7 +210,7 @@ def place_export(request, pk):
     data = {
         "exported_by": "Memory Room",
         "place": {"id": place.pk, "name": place.name, "created": iso(place.created)},
-        "versions": [version_dict(v) for v in place.versions.all()],
+        "versions": [{**version_dict(v), "stats": version_stats(v)} for v in place.versions.all()],
         "memories": [
             {**memory_dict(m), "placements": [{"version_id": p.version_id, **placement_dict(p)} for p in m.placements.all()]}
             for m in memories

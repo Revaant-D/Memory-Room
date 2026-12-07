@@ -191,3 +191,19 @@ a.list__name:hover { text-decoration: underline; text-underline-offset: 4px; tex
 .tiles .act { min-height: 40px; padding: 0 14px; font-size: .92rem; }
 .version-actions { margin: -6px 0 16px; }
 .landing__words form { margin: 0; }
+
+/* --- the data feature (places/place_data.html) --- */
+.filters { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0 16px; }
+.filters .field { margin-bottom: 10px; min-width: 150px; }
+.filters .actions { margin: 0 0 10px; }
+.field input[type=date] { color-scheme: dark; }
+h3 { font-family: var(--serif); font-weight: 400; font-size: 1.15rem; margin: 26px 0 6px; }
+.table-wrap { overflow-x: auto; }
+.numbers { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.numbers th, .numbers td { padding: 10px 12px 10px 0; border-top: 1px solid var(--line); text-align: right; }
+.numbers th:first-child, .numbers thead th:first-child { text-align: left; }
+.numbers thead th { color: var(--ink-soft); font-weight: 500; font-size: .88rem; border-top: 0; }
+.numbers tbody th { font-weight: 500; }
+.compare { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 0 24px; }
+.compare ul { list-style: none; margin: 0; padding: 0; }
+.compare li { padding: 6px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }

@@ -13,7 +13,7 @@ from django.http import FileResponse, Http404, HttpResponseBadRequest
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_http_methods
 
-from places import jobs
+from places import jobs, stats
 from places.forms import MemoryDetailsForm, MemoryUploadForm, PlaceForm
 from places.memories import add_memory_photo
 from places.models import Job, Memory, Place, Version
@@ -212,4 +212,36 @@ def job_detail(request, pk):
         "placement": placement,
         "provenance": provenance(job) if placement else "",
         "waiting": job.status in ("queued", "running"),
+    })
+
+
+# --- The data feature ------------------------------------------------------------
+
+@login_required
+def place_data(request, pk):
+    """Memories by date (filterable), per-version numbers, and two versions compared."""
+    place = get_object_or_404(Place.objects.owned_by(request.user), pk=pk)
+    kind = request.GET.get("kind", "")
+    date_from = request.GET.get("from", "")
+    date_to = request.GET.get("to", "")
+    memories = stats.filter_memories(place.memories.prefetch_related("placements__version"), kind, date_from, date_to)
+    versions = list(place.versions.all())
+    rows = [{"version": v, "stats": stats.version_stats(v)} for v in versions]
+
+    by_id = {str(v.pk): v for v in versions}
+    a = by_id.get(request.GET.get("a", ""))
+    b = by_id.get(request.GET.get("b", ""))
+    if a is None and b is None and len(versions) >= 2:
+        b, a = versions[0], versions[1]  # the newest against the one before it
+    comparison = stats.compare(a, b) if a and b and a != b else None
+
+    return render(request, "places/place_data.html", {
+        "place": place,
+        "days": stats.memories_by_date(memories),
+        "memory_count": len(memories),
+        "kinds": Memory.KINDS,
+        "kind": kind, "date_from": date_from, "date_to": date_to,
+        "rows": rows,
+        "versions": versions,
+        "comparison": comparison,
     })

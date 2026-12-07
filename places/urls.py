@@ -9,6 +9,7 @@ urlpatterns = [
     path("places/new/", views.place_create, name="place_create"),
     path("places/<int:pk>/", views.place_detail, name="place_detail"),
     path("places/<int:pk>/rename/", views.place_rename, name="place_rename"),
+    path("places/<int:pk>/data/", views.place_data, name="place_data"),
     path("places/<int:pk>/delete/", views.place_delete, name="place_delete"),
     path("versions/<int:pk>/", views.version_detail, name="version_detail"),
     path("versions/<int:pk>/memories/add/", views.memory_add, name="memory_add"),
