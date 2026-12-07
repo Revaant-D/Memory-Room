@@ -15,7 +15,7 @@ from django.test import TestCase, override_settings
 from django.utils import timezone
 
 from places import jobs
-from places.models import Job, Memory, Placement
+from places.models import Job, JobStart, Memory, Placement
 from places.tests.utils import TempMediaMixin, make_user, make_world
 
 PICTURE = b"\xff\xd8\xff-processed-jpeg-bytes"
@@ -294,8 +294,8 @@ class LimitTests(JobTestBase):
 
     @override_settings(AI_JOBS_PER_HOUR=1)
     def test_old_jobs_and_other_people_do_not_count(self):
-        old = self.job()
-        Job.objects.filter(pk=old.pk).update(created=timezone.now() - timedelta(hours=2))
+        self.job()
+        JobStart.objects.update(created=timezone.now() - timedelta(hours=2))  # the limit counts JobStart
         other = make_user("bo")
         jobs.check_job_limit(other)
         jobs.check_job_limit(self.user)
@@ -333,8 +333,10 @@ class StartJobTests(JobTestBase):
     @override_settings(AI_JOBS_INLINE=False)
     def test_thread_mode_starts_a_thread(self):
         job = self.job()
-        with mock.patch("places.jobs.threading.Thread") as thread:
+        active = set()  # a fresh set, so this job's id isn't left in the real one for later tests
+        with mock.patch("places.jobs.threading.Thread") as thread, mock.patch.object(jobs, "_ACTIVE", active):
             jobs.start_job(job)
+        self.assertEqual(active, {job.pk})
         thread.assert_called_once()
         thread.return_value.start.assert_called_once()
 

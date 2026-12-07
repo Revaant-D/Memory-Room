@@ -2,6 +2,7 @@
 so another person's place, version or memory is a 404, never a 403 that
 would confirm it exists."""
 
+import math
 from datetime import datetime
 from pathlib import Path
 
@@ -13,6 +14,7 @@ from django.http import FileResponse, Http404, HttpResponseBadRequest
 from django.db import transaction
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_http_methods
+from PIL import Image
 
 from places import jobs, stats
 from places.forms import MemoryDetailsForm, MemoryUploadForm, PlaceForm, VersionUploadForm
@@ -47,7 +49,9 @@ def place_create(request):
 def place_detail(request, pk):
     place = get_object_or_404(Place.objects.owned_by(request.user), pk=pk)
     versions = place.versions.all()
-    memories = place.memories.prefetch_related("placements__version")
+    memories = list(place.memories.prefetch_related("placements__version", "jobs__version"))
+    for memory in memories:
+        memory.badges = stats.status_badges(memory)
     return render(request, "places/place_detail.html", {"place": place, "versions": versions, "memories": memories})
 
 
@@ -68,8 +72,7 @@ def place_rename(request, pk):
 def place_delete(request, pk):
     place = get_object_or_404(Place.objects.owned_by(request.user), pk=pk)
     if request.method == "POST":
-        for memory in place.memories.all():
-            memory.delete_files()
+        place.delete_files()
         name = place.name
         place.delete()
         messages.success(request, f"Deleted {name}.")
@@ -290,6 +293,43 @@ def place_data(request, pk):
 
 # --- The fallback: placing a memory by hand --------------------------------------
 
+def picture_aspect(memory):
+    """Width / height of the memory's picture as shown, or None if it can't be read."""
+    field = memory.shown_file
+    if not field or not field.name:
+        return None
+    try:
+        with field.open("rb") as handle, Image.open(handle) as image:  # reads only the header
+            width, height = image.size
+    except Exception:  # noqa: BLE001 - a missing or unreadable picture: keep the chosen shape
+        return None
+    return width / height if width and height else None
+
+
+def pose_for_own_picture(pose, aspect):
+    """The chosen photo's pose for a picture of another shape.
+
+    The spot and direction (world_from_cam_gl) stay; the aspect is the new
+    picture's own, so it isn't stretched. With the same orientation the
+    vertical field of view stays; otherwise the new picture's longer side gets
+    the chosen picture's longer-side field of view (the tangent rule, as in
+    CONTRACT: tan(h/2) = aspect * tan(v/2)).
+    """
+    pose = dict(pose or {})
+    old_aspect, vfov = pose.get("aspect"), pose.get("vfov_deg")
+    if not aspect or not old_aspect or not vfov:
+        return pose
+    pose["aspect"] = aspect
+    if (aspect >= 1) != (old_aspect >= 1):
+        half = math.radians(vfov) / 2
+        long_half = math.atan(math.tan(half) * old_aspect) if old_aspect >= 1 else half
+        if aspect >= 1:  # the new longer side is the width
+            pose["vfov_deg"] = math.degrees(2 * math.atan(math.tan(long_half) / aspect))
+        else:  # the new longer side is the height
+            pose["vfov_deg"] = math.degrees(2 * long_half)
+    return pose
+
+
 @login_required
 @require_http_methods(["GET", "POST"])
 def memory_place_by_hand(request, pk, version_pk):
@@ -315,7 +355,7 @@ def memory_place_by_hand(request, pk, version_pk):
             version=version,
             defaults={
                 "status": "pinned",
-                "pose": chosen.pose,
+                "pose": pose_for_own_picture(chosen.pose, picture_aspect(memory)),
                 "placed_by": "person",
                 "job": None,
                 "quality": {"method": f"by hand: same spot as memory {chosen.memory_id}", "note": None,

@@ -95,4 +95,14 @@ def validate_photo(file):
             f"This photo has too many pixels ({pixels / 1e6:.0f} megapixels). "
             f"The limit is {settings.MAX_PHOTO_PIXELS / 1e6:.0f}."
         )
+    # The header can be fine and the rest cut off (an interrupted copy or upload):
+    # decode it now, within the pixel limit above, so that is a message, not an error page.
+    try:
+        file.seek(0)
+        with Image.open(file) as image:
+            image.load()
+    except Exception:  # noqa: BLE001 - truncated or corrupt data, whatever Pillow raises
+        raise ValidationError("This photo couldn't be read: the file may be cut short or damaged.")
+    finally:
+        file.seek(0)
     return kind
