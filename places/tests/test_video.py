@@ -298,3 +298,24 @@ class VideoArrivalTests(VideoTestBase):
         page = self.client.get(self.upload(data)["Location"])
         placed = Memory.objects.get(image_sha256=frames[1].sha256)
         self.assertContains(page, f"?memory={placed.pk}")
+
+
+class RoomFramesTotalTests(VideoTestBase):
+    def test_refused_and_unreplayed_frames_are_listed_as_unplaced(self):
+        data = self.video_bytes(seconds=3)
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "v.mp4"
+            path.write_bytes(data)
+            frames = videos.sample_frames(path)
+        self.store(frames[0].sha256, GOOD)
+        self.store(frames[1].sha256, {"ok": False, "backend": "modal", "error_code": "not_this_room", "message": "No."})
+        self.upload(data)  # frame 2 has no stored result
+        video = Memory.objects.get(kind="video")
+        room = self.client.get(f"/api/versions/{self.version.pk}/room.json").json()
+        clip = [m for m in room["memories"] if m["kind"] == "video_frame" and m["clip"]["id"] == str(video.pk)]
+        self.assertEqual(len(clip), 3)  # the same total as the video's page
+        self.assertEqual(sorted(m["placement"]["status"] for m in clip), ["placed", "unplaced", "unplaced"])
+        for m in clip:
+            if m["placement"]["status"] == "unplaced":
+                self.assertIsNone(m["placement"]["world_from_cam_gl"])
+        self.assertEqual(len({m["id"] for m in room["memories"]}), len(room["memories"]))  # nothing twice

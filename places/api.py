@@ -147,15 +147,24 @@ def merged_room(version):
     )
     room["memories"] = [memory_dict(p.memory, p) for p in placements]
     # The videos whose frames were sent to this version, listed (not placed) with their
-    # "video" URL, so the viewer can play a clip's frames (CONTRACT, memories[].kind).
-    clip_ids = {str((clip or {}).get("id")) for clip in Job.objects.filter(
-        version=version, kind="place_memory", memory__kind="video_frame").values_list("memory__clip", flat=True)}
+    # "video" URL, so the viewer can play a clip's frames (CONTRACT, memories[].kind); and
+    # the clip's frames that have no placement here (refused, or no stored demo result) as
+    # unplaced, so the viewer counts the same frames as the video's page.
+    frame_jobs = Job.objects.filter(version=version, kind="place_memory", memory__kind="video_frame")
+    clip_ids = {str((clip or {}).get("id")) for clip in frame_jobs.values_list("memory__clip", flat=True)}
     videos = Memory.objects.filter(place=version.place, kind="video", pk__in=[int(i) for i in clip_ids if i.isdigit()])
-    room["memories"] += [{**memory_dict(v), "placement": {"status": "unplaced", "world_from_cam_gl": None,
-                                                          "vfov_deg": None, "aspect": None, "quality": None,
-                                                          "placed_by": "ai"}}
-                         for v in videos.order_by("created", "pk")]
+    listed = {p.memory_id for p in placements}
+    unplaced_frames = (Memory.objects.filter(pk__in=frame_jobs.values("memory_id"))
+                       .exclude(pk__in=listed).order_by("created", "pk"))
+    room["memories"] += [{**memory_dict(m), "placement": unplaced_placement()}
+                         for m in list(unplaced_frames) + list(videos.order_by("created", "pk"))]
     return room
+
+
+def unplaced_placement():
+    """CONTRACT's placement for a memory the AI could not place: the status, and null pose."""
+    return {"status": "unplaced", "world_from_cam_gl": None, "vfov_deg": None, "aspect": None,
+            "quality": None, "placed_by": "ai"}
 
 
 @require_GET
