@@ -1,6 +1,6 @@
 # Evaluation: placing a photo in the room (the AI job)
 
-**Status: draft of 7 Dec 2026, 08:20.** The tests on the builder's new photos and on a photo of another room are still to run (§5). Every number below comes from a run of this repository's code, and the run's log is kept in `~/MemoryRoom/sprint/eval/` (named in each table).
+**Status: draft of 7 Dec 2026, 08:20 (updated 08:22).** The tests on the builder's new photos and on a photo of another room are still to run (§5). Every number below comes from a run of this repository's code, and the run's log is kept in `~/MemoryRoom/sprint/eval/` (named in each table).
 
 ## 1. What is measured
 
@@ -46,12 +46,16 @@ Job version `2026-12-07.4` on an L4 GPU, unless noted.
 | 6 | The 5 held-back photos mirrored (a stand-in for another room: the same things, laid out the other way) | `not_this_room` | **all 5 refused**: 4 `not_this_room`, 1 `too_few_matches` | **10** for the 4 `not_this_room`, **9** for the other | — / 4.1–7.5 s | `20261207-080311-accept-mirrored.json` (job .3: the same checks) |
 | 7 | A photo sent to the sample package (made-up data with no photos behind it) | `no_room_cache` | **`no_room_cache`**, with a plain message | **10** | — / 3.6 s | `20261207-081447-errors-sample-package.json` |
 | 8 | A text file named `.jpg` | `bad_image` | **`bad_image`** | **10** | — / 1.1 s | `20261207-081508-errors-bad-image.json` |
-| 9 | The builder's new photos (7 Dec) | placed | *to run* | | | |
-| 10 | A photo of another real room | `not_this_room` | *to run* | | | |
+| 9 | The try-these copies (EXIF stripped and re-saved) of 010718, 010825 and 010630 | placed, placed, refused | **placed** 0.32 cm / 0.11° (1,143 inliers); **placed** 1.79 cm / 0.27° (557); **refused** `too_few_matches` (101) | **9, 8, 9** | 4.9 s / 6.4 s; 4.2 s / 4.8 s; — / 3.0 s | `20261207-081816-demo-results.json` |
+| 10 | **Started from the website** (`AI_BACKEND=modal`, lane A): the try-these copy of 010718 uploaded through "Add a photo" | placed | **placed**: 1.23 cm, 0.15°; 1,152 inliers; agreement 0.19 cm | **9** | 5.0 s job; about 10 s from click to result | `a-first-django-modal-run.json` |
+| 11 | The builder's new photos (7 Dec) | placed | *to run* | | | |
+| 12 | A photo of another real room | `not_this_room` | *to run* | | | |
 
 **Cold start:** the first call after a deploy or a quiet spell took a 13.5 s job and a 19.7 s call (`20261207-080901-demo-results.json`). The very first run took a 19.5 s job and a 28.1 s call (`20261207-074558-first-run.json`). A container stays warm for 5 minutes.
 
 **Repeatability:** the same photo gives the same answer to the digit. Tests 1–5 ran 5 times on job versions .3 and .4 (logs `080221` or `080355`, `080423`, `080547`, `080901`, `081047`), and each photo's pose and inlier count were identical every time.
+
+**The real noise floor: the same photo, saved three ways.** 010718 as the original file, as its EXIF-stripped copy, and as the app re-saved it before sending gave 1,181, 1,143 and 1,152 inliers, and landed **1.72, 0.32 and 1.23 cm** from the reference. Re-saving a JPEG moves a few keypoints, and the lens-free solve follows. So about ±0.7 cm is the job's honest repeatability. Identical answers for identical bytes (above) are not.
 
 **Cost:** 49 logged job calls on 7 Dec, estimated under $1 in total (an L4 bills about $0.80 an hour, plus 5 minutes of warm time after each burst). Check Modal's Usage page for the exact figure.
 
@@ -96,7 +100,7 @@ What it bought: the same photo always gets the same answer, and the worst case o
 
 - **The builder's new photos** (`~/MemoryRoom/step1/originals/new-2026-12-07/`): the fair test of the floor of 120 and of the checks, since nothing was tuned on them.
 - **A photo of another real room** (`~/MemoryRoom/step1/originals/other-room/`): the honest version of test 6.
-- **The first run started from the website** (`AI_BACKEND=modal`), with its latency.
+- ~~The first run started from the website~~: done by lane A, test 10.
 
 ## 6. The room (lane A's numbers)
 
