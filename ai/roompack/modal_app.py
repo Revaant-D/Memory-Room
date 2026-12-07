@@ -143,7 +143,8 @@ REPO = Path(__file__).resolve().parents[2]
 STORABLE_REFUSALS = {"not_this_room", "too_few_matches", "bad_image"}
 
 
-def store_result(results_dir: Path, package_id: str, out: dict, files, run_log: str | None = None) -> list:
+def store_result(results_dir: Path, package_id: str, out: dict, files, run_log: str | None = None,
+                 ran_at: str | None = None) -> list:
     """Write one real job output to results_dir/<package_id>/<sha256>.json, once under each file's
     hash (the original, and its EXIF-stripped copy in demo/try-these/), so either upload replays it
     (CONTRACT, "The AI job interface"). Only real Modal verdicts are stored, never a demo replay,
@@ -161,7 +162,7 @@ def store_result(results_dir: Path, package_id: str, out: dict, files, run_log: 
     for f in files:
         f = Path(f)
         sha = hashlib.sha256(f.read_bytes()).hexdigest()
-        stored = {**out, "recorded": {"from": "a real run of place_memory on Modal", "file": f.name,
+        stored = {**out, "ran_at": ran_at, "recorded": {"from": "a real run of place_memory on Modal", "file": f.name,
                                       "at": datetime.now().astimezone().isoformat(timespec="seconds"),
                                       "run_log": run_log}}
         target = where / f"{sha}.json"
@@ -177,10 +178,11 @@ def run_files(paths, label: str, package_id: str = place.REAL_PACKAGE) -> tuple:
     for path in paths:
         path = Path(path)
         job = job_for(path, package_id)
+        ran_at = datetime.now().astimezone().isoformat(timespec="seconds")
         t0 = time.time()
         out = place.call_remote(job)
         call_s = round(time.time() - t0, 2)
-        row = {"file": str(path), "name": path.name, "image_sha256": job["image_sha256"], "call_seconds": call_s,
+        row = {"file": str(path), "name": path.name, "ran_at": ran_at, "image_sha256": job["image_sha256"], "call_seconds": call_s,
                "result": out, "vs_reference": against_reference(path.name, out)}
         rows.append(row)
         if out.get("ok"):
@@ -236,7 +238,8 @@ def _main(argv):
         rows, log = run_files([g[0] for g in groups], "demo-results", package_id)
         for g, row in zip(groups, rows):
             try:
-                for f in store_result(REPO / "demo" / "results", package_id, row["result"], g, run_log=log.name):
+                for f in store_result(REPO / "demo" / "results", package_id, row["result"], g, run_log=log.name,
+                                      ran_at=row["ran_at"]):
                     print(f"stored {f.relative_to(REPO)}  ({row['name']})")
             except ValueError as problem:
                 print(f"NOT stored for {row['name']}: {problem}")

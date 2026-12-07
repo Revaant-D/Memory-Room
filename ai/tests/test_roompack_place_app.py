@@ -77,7 +77,8 @@ class DemoResults(unittest.TestCase):
             original, copy = tmp / "a.jpg", tmp / "a-stripped.jpg"
             original.write_bytes(b"original bytes")
             copy.write_bytes(b"stripped bytes")
-            written = modal_app.store_result(tmp / "results", "pkg-1", out, [original, copy], run_log="eval/x.json")
+            written = modal_app.store_result(tmp / "results", "pkg-1", out, [original, copy], run_log="eval/x.json",
+                                             ran_at="2026-12-07T08:04:23-06:00")
             self.assertEqual(len(written), 2)
             for f, src in zip(written, (original, copy)):
                 self.assertEqual(f, tmp / "results" / "pkg-1" / f"{hashlib.sha256(src.read_bytes()).hexdigest()}.json")
@@ -86,6 +87,7 @@ class DemoResults(unittest.TestCase):
                 self.assertEqual(stored["recorded"]["from"], "a real run of place_memory on Modal")
                 self.assertEqual(stored["recorded"]["file"], src.name)
                 self.assertEqual(stored["recorded"]["run_log"], "eval/x.json")
+                self.assertEqual(stored["ran_at"], "2026-12-07T08:04:23-06:00")  # lane B's request
 
     def test_a_refusal_is_a_real_verdict_too(self):
         out = {"ok": False, "backend": "modal", "error_code": "not_this_room", "message": "m", "seconds": 4.0}
