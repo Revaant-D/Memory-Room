@@ -8,7 +8,7 @@
 - **Builder: both horizons, Tuesday first, then the long-term vision.**
 - **Builder, the moment that matters most:** "the user is able to move and look around and as they do they are also **unprompted** also able to see different memories that happened."
   - So memories come to you as you explore; you don't hunt for markers and click them. This is the core of the design.
-- **Builder:** painting waits until Tuesday, and happens only if there's time. The room stays grey for this design.
+- **Builder (15:28, to lane A):** "keep it grey right now and we can use painted later decided tomorrow after seeing how the entire thing is built today." So design for the grey room; it must also work if the room is painted on Tuesday.
 
 ## Deadlines
 
@@ -97,4 +97,209 @@ For "memories appear unprompted as you move":
 5. Get the builder's approval, then hand it to lane A by **about 10 PM** (a line on the board's DESIGN section). Lane A puts it at the right place in `NEXT-C.md`.
 6. Then the long-term vision: the same method, written into this file's second half (or a sibling file) for after Tuesday.
 
+## Where the conversation stands (7 Dec, 15:55; hand-over between accounts)
+
+The design chat started on the builder's main account at 15:40. At 15:55 the builder moved it to their **second account** to save this account's tokens. Pick up from here, and **don't redo steps 1–2's playback**: it was already sent.
+
+**Done so far:**
+- Read: this file, the product brief, both screenshots, README §3, report 24 (§1, §4, §5, recommendation), report 28 (findings 4 and 6), the six-decisions walk-through (28-D1 to D3), and `static/roomviewer/memory-view.js` (markers, the list, step-in; `canStepInto` accepts placed and pinned).
+- The playback was sent and the builder didn't correct it. It said:
+  - nothing happens today until you act;
+  - **Tuesday's room holds very few memories**: 2 placed held-back photos, the 18 Nov video's frames bunched along one path, and whatever the demo uploads. So each unprompted moment has to land, and the 18 Nov frames probably act as **one** memory (a clip), not many dots;
+  - report 28: painting a photo onto the walls holds within about 0.5 m of its spot and smears beyond it, and things no longer in the room become stickers. On a grey room, a photo lighting up the walls would still be striking.
+- **The question waiting for the builder's answer** (open, to get them describing before any options): "Picture yourself walking from the door toward the desk, where one of these photos was taken. What do you imagine seeing, and at what moment does the memory show up?"
+
+**Next:** take the builder's answer → offer the visual companion in a message of its own → approaches (step 3) → onward.
+
+### Update (7 Dec, 16:03; the design chat continued on account 1)
+- **Builder (≈15:45), on the waiting question:** "I don't have a good picture in mind for this. I want you to come up with good suggestions."
+- **Mockups shown** (rough drawings, not renders; drawn stand-in photo): `docs/design/mockups-2026-12-07/01-how-a-memory-finds-you.html`. They show 4 ideas, each at 3 moments of the walk from the door to the desk: A, the room remembers (the photo cast onto the walls); B, photos hanging in the air; C, a glimpse at the edge (a notification); D, a trace, then the memory.
+- **Builder (≈15:55): "go with D."**
+- **Played back to the builder** (no answer yet), with the real room's numbers. It is written as the Tuesday spec below.
+- **Answered (16:07): Builder: (b) + (c)** (a soft settle when you stop on a patch, plus click a patch to glide there). Said to the design chat directly, and also relayed through the lead.
+- **Builder (16:18), to the design chat:**
+  - Every question and piece of information goes to the lead. The lead presents it, the builder confirms with the lead, then pastes the answer here.
+  - So this chat writes its questions in the board's DESIGN section, each as a short, self-contained item with its choices and a recommendation.
+  - Its replies in its own chat are one line.
+- **Builder (16:00):** the lead (`memory-room-4f`) is the only chat that reports to the builder. This chat now reports on the board's DESIGN section. It still talks the design itself through with the builder.
+
+## Tuesday spec: "a trace, then the memory" (7 Dec 16:11; **APPROVED by the builder 16:38**)
+
+**Status:** idea D is the builder's choice. Everything marked *(call)* is Claude's default, open to the builder. The arrival behaviour (§5) is the builder's: (b) + (c). A fresh reviewer read it as lane C would (16:09–16:11). Its 3 gaps are settled below as calls marked *(call, review)*: the post-upload landing (§5), what the date line says (§4), and spot versus frame (§4). **Builder (16:38), relayed by the lead: "Approved, go ahead with the Tuesday spec."** Lane A puts it into `NEXT-C.md`.
+
+### 1. The moment
+You walk through the grey room. On the floor, soft warm patches show where someone stood with a camera. When you face the way they looked, a faint outline appears on the wall. Walk onto the patch and turn that way, and the photo fades onto the walls, cast from its own camera, sharpest when you stand exactly on the spot. A small line gives the date. Nothing asks you to click; clicking steps you fully in (today's step-in, unchanged).
+
+### 2. What's in the room on Tuesday (from the live packages, 7 Dec)
+- The room is about 4.2 × 3.8 m (x −0.76…3.42, z −1.13…2.66), with an eye height of 1.5 m. Memories were taken at 1.25–1.47 m.
+- **29 Nov version:** 2 placed photos, `held-010558` at (0.19, −0.08), facing yaw 159°, and `held-010609` at (1.00, 0.25), facing yaw 75° and looking 22° up. `held-010630` is unplaced (list only). The 18 Nov clip has 22 placed or pinned frames, which form **3 standing spots**: about (1.7, 0.9), 11 frames panning through about 175°; about (−0.1, −0.3), 5 frames; about (0.95, −0.7), 5 frames.
+- **18 Nov version:** the same clip's frames only.
+- Plus whatever the demo uploads (one more photo). **So about 6 traces at most.**
+
+### 3. Traces (always on, in walk mode and in overview)
+- **Floor patch:** a flat disc of radius 0.35 m at the memory's floor position (`floor_y` + 5 mm), with a radial warm gradient (`#ffc565`, centre alpha 0.55 → 0 at the rim), drawn additively and with no depth write. *(call)*
+- **One patch per standing spot.** A photo gets its own patch. A clip's placed and pinned frames are grouped by position (within 0.4 m of the group's centre) into spots, with one patch per spot at the group's centroid. *(call)*
+- **Approximate placements:** a spot whose memories are all `pinned` gets a dashed ring at the rim and alpha × 0.6. *(call)*
+- **Unplaced and refused memories** have no trace; they stay in the Memories list.
+- **The patches replace today's round markers** (`rv-marker`) in both modes. The **Memories list stays** (keyboard, unplaced memories, tests). **Clicking a list item still steps in, as today**, so the existing end-to-end journey (`tests/e2e/test_demo_journey.py`, `step_into()`) keeps working unchanged. *(call, review)*
+
+### 4. The outline, then the photo on the walls (walk mode only)
+**Projection:**
+- A memory's picture is projected onto the room's meshes (the shell, plus `things.glb` if present) from its own pose (`world_from_cam_gl`, `vfov_deg`, `aspect`).
+- It is drawn in a second pass with a projector shader, blended over the grey (or painted) surface.
+- **The first surface each photo pixel hits is the only one painted.** This uses a depth check from the photo's camera, a 512 × 512 depth render of the room's meshes (like a shadow map). Only faces turned toward the photo's camera are painted.
+- The picture's edges are feathered (a soft border, 8% of the picture's width), so the smearing away from the spot (report 28: it holds within about 0.5 m) reads as soft, not broken.
+
+**Spot or frame** *(call, review)*:
+- **Strength is scored per memory:** each photo, and each video frame, from its own pose.
+- **Per spot:** the patch, being "on a spot", and the settle's no-repeat rule.
+- `data-memory-active` is the id of the memory being shown (a frame's id at a video spot).
+- This way the photo on the walls is always cast from the pose you are scored against, so it doesn't smear before you settle.
+
+**Scores** (recomputed whenever the camera moves; nothing animates while you stand still):
+- `d` is the horizontal distance from you to the memory's own position.
+- `Δ` is the angle between your view direction and the memory's view direction, in 3D. So `held-010609` asks you to look up a little.
+- **Photo strength** `s = smoothstep(1.0 m, 0.3 m, d) × smoothstep(35°, 15°, Δ)`.
+  - The photo's opacity is `s`, capped at 0.85 for pinned memories.
+  - **Only one memory is on the walls at a time:** the one with the highest `s` above 0.05. A switch cross-fades over 300 ms.
+- **The outline** is the photo's frame, drawn as a thin warm line (`#ffcf7a`) with the same projector and depth check, with no picture inside.
+  - It shows for **at most 2 memories** within 3 m whose look target is within 40° of your view direction. The look target is where the photo's centre ray hits the room.
+  - Opacity is 0.5, fading in over 300 ms. It fades out as the photo's strength rises above 0.5.
+  - Pinned memories get a dashed outline. *(call)*
+- **Overview:** patches only, with no outlines or projections. *(call)*
+
+**The video's spots:** at a clip spot, the frame shown is the one with the highest `s`. Standing on the spot, that is the frame with the smallest `Δ`. Turning your head at the pan spot therefore walks through the video. Frames cross-fade over 150 ms.
+
+**The date line:**
+- **When it shows:** when `s > 0.8`, as a pill at the bottom centre, with a "Step in" button. It is announced once, politely, to screen readers ("A memory from 18 Nov is here").
+- **What it says** *(call, review: the date leads, so time is part of the moment)*:
+  - **Line 1:** the date and how long ago, counted from today: "18 Nov · 3 weeks ago" or "30 Nov, 1:05 am · 1 week ago". The time of day appears only when `taken_at` has one.
+  - **Line 2, small:**
+    - for a photo, its `title` if it has one (the held-back photos carry "Photo from 01:05, about 7 h after the capture");
+    - for a video frame, "Video · 1:17" from `clip.t`, instead of its title ("18 Nov video, 77.1 s");
+    - a pinned memory adds "· roughly here".
+
+### 5. Arriving on the spot: **Builder (16:07, through the lead): (b) + (c).**
+- **(b) Settle:**
+  - **When:** in walk mode, if you have been still (no key, drag or wheel) for 1.0 s and a memory has `s ≥ 0.35` (about 0.8 m away and within about 28°).
+  - **What happens:** the camera eases over 0.8 s (ease-in-out) to the memory's exact position, height included, and orientation. The field of view is unchanged, because the projection is anchored to the world. The photo then shows at full strength with the date line.
+  - **Release:** any key, drag or wheel releases you. Height returns to 1.5 m over 0.3 s on the first move.
+  - **No repeat:** nothing on the same spot settles again until you have been more than 1.0 m from that spot's patch.
+  - **Reduced motion:** jump instead of easing.
+- **(c) Click to go there:** clicking a patch (in either mode) glides you there over 1.2 s, switching to walk mode if needed. You arrive at the memory's pose (for a clip spot, its frame nearest your current heading) and settle as in (b).
+- **Click to step in:** clicking the date pill, or the projected photo while `s > 0.8`, opens today's step-in (`openMemory(id)`) on the memory shown. "Hold: today's room" and the rest are unchanged.
+- **After an upload (the demo's AI moment)** *(call, review)*:
+  - On the job page, "See it in the room" links to the version with `?memory=<id>` (lane B: a one-line template change).
+  - With that in the URL, the viewer opens in walk mode, glides onto the new memory and settles. Your new photo appears on the walls where it was taken.
+  - **Fallback:** an unplaced memory, or an unknown id, opens the page as today.
+- **The fly-in** at the start *(call; only if time)*: it ends settled on the first placed memory with the photo on the walls, instead of in the step-in overlay.
+
+### 6. Performance
+- Patches and outlines need no textures.
+- **Picture textures:**
+  - One full picture is loaded for the memory on the walls, and only once `d < 1.5 m`. Until it loads, its thumbnail stands in.
+  - Near a clip spot, only that spot's frames are loaded.
+  - At most 4 full textures are kept, and the least recently used is disposed.
+- One 512² depth target per projected memory (at most 3 at once: 1 photo plus 2 outlines).
+- Rendering stays on demand: frames are requested only while moving, settling or cross-fading.
+
+### 7. No package changes
+Everything comes from the existing fields: poses, `vfov_deg`, `aspect`, `kind`, `clip`, `placement.status`, `taken_at`, `version.captured_at`, `floor_y` and `eye_height`. **No new fields.**
+
+### 8. How it is checked
+- **Viewer unit tests:**
+  - the strength function (inside and outside the thresholds);
+  - grouping the 18 Nov frames into 3 spots;
+  - the date-line texts (title, date, video frame, pinned);
+  - the settle trigger and its no-repeat rule;
+  - choosing a clip spot's frame by `Δ`.
+- **End-to-end tests** (Chrome, on the 29 Nov fixture or the real package; the viewer exposes test hooks on the root element):
+  - `data-memory-traces` = the number of spots (5 for 29 Nov);
+  - setting the camera to `held-010558`'s pose gives `data-memory-active="held-010558"`, a projection opacity of at least 0.95, and the pill showing its title;
+  - 1.5 m away: nothing is active;
+  - still for 1.2 s at 0.5 m and 20°: the camera ends within 2 cm and 1° of the pose;
+  - clicking a patch in overview: walk mode, on the spot;
+  - a pinned frame shown at a video spot says "roughly here" (the real package has no pinned-only spot; the dashed patch is checked by a unit test);
+  - the upload journey: after the job, "See it in the room" lands settled on the new photo (`data-memory-active` = its id);
+  - the existing list-click step-in tests still pass unchanged;
+  - unplaced memories have no trace;
+  - the pill opens today's step-in;
+  - a screenshot check that the projected wall region is no longer grey.
+- **The builder looks at it** on 8002 (walk from the door to the desk).
+
+### 9. If time runs short, cut from the bottom
+1. Patches + the photo on the walls + the date pill + click to step in (**the core; must ship**).
+2. Click a patch to go there (the glide).
+3. After an upload, landing on the new photo (`?memory=<id>`; it uses the glide).
+4. The settle.
+5. The outlines.
+6. Video frames chosen by gaze (fallback: a clip spot projects its middle frame).
+7. The fly-in change.
+
+### 10. Long-term vision
+It is in its own section below: "Long-term vision (DRAFT)".
+
+## Long-term vision (DRAFT, 7 Dec 16:40; Claude's proposals, not decisions)
+
+**For:** after Tuesday, and the video's "where this is going". **Method:** the builder asked for suggestions rather than describing a picture (15:45), so these are proposals. Each says why. The one question that shapes the rest goes to the builder through the lead (the board's DESIGN section). Mockups (rough drawings): `docs/design/mockups-2026-12-07/02-long-term-vision.html`, a standalone page that opens in any browser.
+
+**The principle carried from Tuesday:** a memory is a place you can stand. It leaves a trace where it was taken, and it comes back onto the room when you stand there. Everything below is that principle at scale: years, hundreds of memories, videos, things, uncertainty, phones.
+
+### V1. Hundreds of memories: the floor glows where life happened *(proposal; the lead question, below)*
+- **What you see:** from the overview, the floor is warm where many memories were taken (the desk, the bed, the doorway), with a count where they bunch up ("×14"). Walk in, and a warm area splits into its separate spots, with at most 3 outlines at once (report 24 §5).
+- **Why:** it keeps Tuesday's "unprompted" moment at any scale. Where the room is warmest is itself a memory: where you lived.
+- **Bunching:** near-duplicates and bursts merge into one spot with a count. Standing on a crowded spot, turning picks the photo by gaze (as Tuesday's video spots do), and scrolling moves through the photos taken from that spot, by date.
+
+### V2. Time: a dial through the years *(proposal)*
+- **What you see:** a dial along the bottom. Turn it to a year and only that year's traces glow. If a version of the room exists from near then, the room itself changes to it, labelled ("The room as it was · Mar 2024 version").
+- **Why:** photos and versions are both "the place at a time" (brief §5). One control covers both, and "the same view through the years" falls out of it: at a spot, flip the dial and the photo on the walls changes year.
+- **Honesty:** a 2019 photo shown in the 2026 room is labelled as that comparison (report 24 §6). Without a 2019 version, there is no 2019 shell.
+
+### V3. Things remember *(proposal; later, because it needs object identity)*
+- **What you see:** zoom in on a thing, and a quiet count appears: "12 memories show this desk". Open it for the desk's history, including photos taken from elsewhere or after it moved. Each can take you to where it was taken.
+- **Why:** people remember things as well as places. It is also the honest home for close-ups that can't be placed by camera (report 24 §2).
+
+### V4. Video: footprints of the person filming *(proposal)*
+- **What you see:** the clip's path is a line of faint footprints. Stand anywhere on it, and the frame matching your gaze is on the walls (Tuesday's rule, along a path). "Walk with it" plays the video with sound while the camera follows the path. It is opt-in, stops at any input, and has a stay-still choice (report 24 §4).
+- **Gaps:** the path breaks where tracking breaks. Nothing is drawn across a gap.
+
+### V5. How sure we are, shown as size *(proposal)*
+- **Placed:** a tight patch, and the photo on the walls.
+- **Pinned (roughly here):** a wider, softer patch. The photo shows as the framed original at the spot, not cast onto the walls, because a wrong cast doubles edges (report 10 §A).
+- **Region only:** a glow on a whole corner or wall ("somewhere here").
+- **Location unknown:** not in the room. It sits on a shelf by date, never forced in, and never sent back to the person to place (PB2).
+
+### V6. People in photos *(proposal)*
+- People are never cast onto walls, because faces smear. A photo with people shows them on the photo itself, at the spot (the aligned original). The cast onto the walls skips them, using a mask (report 24 §3).
+- Tuesday casts everything, which is acceptable for the demo's photos, since none has people.
+
+### V7. Moving and zooming, on a laptop and a phone *(proposal: the builder's original question)*
+- **Opening:** the whole room from above (the dollhouse), warm areas showing. One tap on a warm area glides you in. That is "the whole room, then step inside" with no menu (brief §3).
+- **Moving:** tap a spot to go (the glide), and drag to look. Keys still work on a laptop. The settle makes landing on a memory easy everywhere.
+- **Zooming:** in walk mode, zoom moves you closer rather than narrowing the lens, so the room never distorts. Where a thing has close-up detail, zooming into it switches to that close-up, labelled.
+- **Phone:** one finger looks, a tap goes, two fingers zoom. Only one full picture is loaded at a time.
+
+### V8. The room invites you *(proposal)*
+- On opening, the room picks one memory to invite you to: its patch pulses once, with a line such as "A year ago today, by the desk". People come back to memories when prompted, not on their own (report 21 §3).
+- At most one invitation per visit. Nothing pops up while you are walking.
+
+### V9. A painted room *(proposal)*
+- The cast photo blends over the paint. Where the photo disagrees with today's room (moved furniture, a new poster), the cast fades out there and the framed original takes over, so stale furniture doesn't become a sticker on today's walls (report 28).
+
+### The question for the builder (on the board)
+**When there are hundreds of memories, what leads the way?**
+- **A. Place:** the floor glows where life happened; you wander. *Claude's pick:* it is the product's own angle (your room), and Tuesday is its first step.
+- **B. Time:** a dial through the years, with the room changing with it.
+- **C. Things:** objects hold their histories.
+
+They aren't exclusive. Claude proposes A leading, B as the dial on top, and C later (it needs object identity, which the pipeline doesn't have yet). The answer decides what the first post-Tuesday build is, and what the video says next.
+
+**Prior-art leads already in report 24** (so the recon step needn't start from zero):
+- Dear Photograph and the Dresden 4D browser: the aligned original;
+- Photo Tourism: neighbouring views;
+- *Everybody's Gone to the Rapture*: traces found while walking;
+- report 24 §5: show one representative per visible region, try 3 at once.
+
 **Git:** the main folder is lane A's working copy, and lane A merges there. **The design chat doesn't commit.** It edits only this file (and any mockups under `docs/design/mockups-2026-12-07/`, never photos of the room). Lane A commits it.
+
+**Reporting (the builder, 7 Dec 16:00):** talk the design itself through with the builder (that is this chat's job), but report progress and outcomes only in the board's DESIGN section (`C:/Users/revaa/MemoryRoom/sprint/BOARD.md`). The lead (`memory-room-4f`, account 1) is the only chat that reports status to the builder.

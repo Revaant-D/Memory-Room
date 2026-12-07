@@ -1,0 +1,386 @@
+"""The room's things as individual objects: SAM 2.1 masks lifted to 3D and merged across photos.
+
+    <ai venv python> -m roompack.objects [--package ~/MemoryRoom/sprint/packages/builder-room-2026-11-29]
+                                         [--masks ~/MemoryRoom/sprint/objects/masks]
+                                         [--out ~/MemoryRoom/sprint/things]
+
+The builder (7 Dec 16:17), on the joined height field: "the entire thing looks like a connected blob
+… everything should be individual." So (CALLS 39):
+
+1. **Masks:** SAM 2.1's automatic masks for each capture photo (`roompack.sam_app`, on Modal).
+2. **Lift:** each photo's own stored dense points (stage 1, MapAnything) fall in its masks: each
+   point is projected into its photo with the re-solve's lens, then looked up in the mask grid.
+   Points near a wall, the floor or the ceiling belong to the shell and are dropped; a mask whose
+   points are mostly shell (a poster, a switch) is dropped.
+3. **Merge across photos (the MaskClustering idea, re-implemented from the paper, no code from its
+   repository):** masks become sets of voxels; two masks from different photos are joined when
+   they share most of their voxels **both ways** (so a desk and the chair in front of it, or a
+   part and its whole, are not chained together); the connected groups are the objects.
+4. **One voxel, one object:** each voxel goes to the object whose masks cover it most often, so
+   objects don't overlap; objects with too little support are dropped.
+5. **Shape:** each object's voxels become a closed grey solid (a closed, smoothed voxel surface,
+   carried down to the floor when it stands on it). Each is its own node in `things.glb`, named by
+   its id, with its own `things[]` entry (`kind: mesh`, `status: seen`, a measured `box`).
+
+Labelled in the package notes: "Furniture: rough shapes, one per object". It is a review copy.
+"""
+import argparse
+import json
+import shutil
+import time
+from dataclasses import dataclass
+from pathlib import Path
+
+import numpy as np
+import trimesh
+from scipy import sparse
+from scipy.ndimage import binary_closing, binary_fill_holes, gaussian_filter
+from scipy.sparse.csgraph import connected_components
+from skimage.measure import marching_cubes
+from trimesh.visual.material import PBRMaterial
+
+HOME = Path.home() / "MemoryRoom"
+PACKAGE = HOME / "sprint" / "packages" / "builder-room-2026-11-29"
+MASKS = HOME / "sprint" / "objects" / "masks"
+OUT = HOME / "sprint" / "things"
+NOTE = ("Furniture: rough shapes, one per object, from the capture photos' depth and masks. "
+        "Unseen sides are closed by rule; small things may be missing or joined to what they sit on.")
+
+
+@dataclass
+class ObjectParams:
+    wall_gap: float = 0.06      # m: points closer to a wall plane belong to the wall
+    floor_gap: float = 0.03     # m: points lower than this belong to the floor
+    max_height: float = 2.0     # m: higher points belong to the ceiling or high shelves
+    min_mask_points: int = 60   # a mask needs this many non-shell points
+    max_shell_share: float = 0.7  # a mask with more shell points than this is on the shell
+    vox: float = 0.06           # m: voxels for merging (photos' depths disagree by a few cm)
+    join: float = 0.35          # both-way share of voxels to join two masks
+    size_ratio: float = 0.5     # and the smaller must be at least this share of the larger
+    to_floor: float = 0.9       # m: an object whose lowest seen point is below this stands on the floor
+    gap: float = 0.03           # m: the gap left between neighbouring objects
+    boxes: bool = False         # draw each object as its oriented box instead of its voxel shape
+    panel_thin: float = 0.18    # m: thinner than this and
+    panel_tall: float = 0.8     # m: taller than this is a panel (door, board), left to the walls
+    min_support: int = 2        # masks that must cover a voxel for it to count
+    min_views: int = 3          # photos an object must be seen in
+    min_voxels: int = 12        # an object's voxels at least
+    mesh_vox: float = 0.02      # m: voxels for the solid
+
+
+def log(msg):
+    print(time.strftime("%H:%M:%S"), msg, flush=True)
+
+
+# ---------------------------------------------------------------- shell
+
+def shell_mask(X, room, p):
+    """True for points that belong to the shell (walls, floor, ceiling) or lie outside it."""
+    y = X[:, 1] - float(room.get("floor_y", 0.0))
+    out = (y < p.floor_gap) | (y > min(p.max_height, float(room["ceiling_y"]) - p.floor_gap))
+    for s in room["surfaces"]:
+        if s["kind"] != "wall":
+            continue
+        P = np.asarray(s["polygon"], float)
+        n = np.cross(P[1] - P[0], P[3] - P[0]); n /= np.linalg.norm(n)
+        out |= np.abs((X - P[0]) @ n) < p.wall_gap
+    floor = next((s for s in room["surfaces"] if s["kind"] == "floor"), None)
+    if floor is not None:
+        from matplotlib.path import Path as PolygonPath
+        out |= ~PolygonPath(np.asarray(floor["polygon"], float)[:, [0, 2]]).contains_points(X[:, [0, 2]])
+    return out
+
+
+# ---------------------------------------------------------------- lift
+
+def lift_masks(views, room, p):
+    """views: list of dicts with 'points' (N, 3) package frame and 'labels' (N, M) bool: point i in
+    mask j of that photo. Returns masks: list of (view index, point array) for the kept masks."""
+    out = []
+    for vi, v in enumerate(views):
+        X, L = v["points"], v["labels"]
+        if L.shape[1] == 0:
+            continue
+        shell = shell_mask(X, room, p)
+        for j in range(L.shape[1]):
+            inm = L[:, j]
+            n_all = int(inm.sum())
+            if n_all == 0:
+                continue
+            keep = inm & ~shell
+            n = int(keep.sum())
+            if n < p.min_mask_points or (n_all - n) / n_all > p.max_shell_share:
+                continue
+            out.append((vi, X[keep]))
+    return out
+
+
+# ---------------------------------------------------------------- merge
+
+def voxel_keys(X, lo, vox):
+    g = np.floor((X - lo) / vox).astype(np.int64)
+    return np.unique(g[:, 0] * 1_000_000 + g[:, 1] * 1_000 + g[:, 2])
+
+
+def merge_masks(masks, lo, p):
+    """Masks -> objects. Returns (labels per mask (-1 = none), voxel table): the voxel table maps
+    each voxel key to its object."""
+    keys = [voxel_keys(X, lo, p.vox) for _, X in masks]
+    allk, inv = np.unique(np.concatenate(keys), return_inverse=True)
+    rows = np.repeat(np.arange(len(keys)), [len(k) for k in keys])
+    A = sparse.csr_matrix((np.ones(len(rows), np.float32), (rows, inv)), shape=(len(keys), len(allk)))
+    inter = (A @ A.T).tocoo()
+    size = np.asarray(A.sum(1)).ravel()
+    view = np.array([v for v, _ in masks])
+    i, j, c = inter.row, inter.col, inter.data
+    ok = ((i < j) & (view[i] != view[j]) & (c >= p.join * size[i]) & (c >= p.join * size[j])
+          & (np.minimum(size[i], size[j]) >= p.size_ratio * np.maximum(size[i], size[j])))
+    G = sparse.csr_matrix((np.ones(int(ok.sum())), (i[ok], j[ok])), shape=(len(keys), len(keys)))
+    n, comp = connected_components(G, directed=False)
+    # objects need masks from several photos
+    views_per = [len(set(view[comp == k])) for k in range(n)]
+    good = np.array([views_per[k] >= p.min_views for k in range(n)])
+    labels = np.where(good[comp], comp, -1)
+    # one voxel, one object: the object whose masks cover it most often
+    lr = labels[rows]
+    use = lr >= 0
+    votes = sparse.csr_matrix((np.ones(int(use.sum())), (lr[use], inv[use])), shape=(n, len(allk))) \
+        if use.any() else None
+    table = {}
+    if votes is not None:
+        vt = votes.tocsc()
+        best = np.asarray(vt.argmax(axis=0)).ravel()
+        top = np.asarray(vt.max(axis=0).todense()).ravel()
+        for key, b, t in zip(allk, best, top):
+            if t >= p.min_support:
+                table[int(key)] = int(b)
+    return labels, table
+
+
+def object_voxels(table, lo, vox, min_voxels):
+    """{object: (K, 3) voxel centres}, dropping objects with too few voxels."""
+    by = {}
+    for key, obj in table.items():
+        by.setdefault(obj, []).append(key)
+    out = {}
+    for obj, ks in by.items():
+        if len(ks) < min_voxels:
+            continue
+        ks = np.array(ks)
+        g = np.c_[ks // 1_000_000, (ks // 1_000) % 1_000, ks % 1_000]
+        out[obj] = lo + (g + 0.5) * vox
+    return out
+
+
+# ---------------------------------------------------------------- shape
+
+def solids(objects, vox, floor_y, p):
+    """objects: {key: (K, 3) voxel centres}. One closed solid per object, built in one shared grid
+    of p.mesh_vox cells where each cell belongs to one object only; where two objects meet, a gap
+    of about p.gap is cut, so neighbours never read as one mass. -> {key: mesh}."""
+    if not objects:
+        return {}
+    allc = np.concatenate(list(objects.values()))
+    lo = allc.min(0) - vox - 2 * p.mesh_vox
+    lo[1] = min(lo[1], floor_y)
+    hi = allc.max(0) + vox + 2 * p.mesh_vox
+    dims = np.ceil((hi - lo) / p.mesh_vox).astype(int) + 1
+    L = np.zeros(dims, np.int32)                          # 0 = empty, k + 1 = object k
+    keys = list(objects)
+    half = vox / 2
+    offs = np.arange(-half + p.mesh_vox / 2, half, p.mesh_vox)
+    for n, k in enumerate(keys, 1):
+        c = objects[k]
+        for dx in offs:
+            for dy in offs:
+                for dz in offs:
+                    g = np.floor((c + [dx, dy, dz] - lo) / p.mesh_vox).astype(int)
+                    g = np.clip(g, 0, dims - 1)
+                    L[g[:, 0], g[:, 1], g[:, 2]] = np.where(L[g[:, 0], g[:, 1], g[:, 2]] == 0, n,
+                                                            L[g[:, 0], g[:, 1], g[:, 2]])
+    fy = int(np.floor((floor_y - lo[1]) / p.mesh_vox))
+    occs = {}
+    for n, k in enumerate(keys, 1):
+        occ = L == n
+        if objects[k][:, 1].min() - floor_y < p.to_floor:   # stands on the floor: carry it down
+            col = np.cumsum(occ[:, ::-1, :], axis=1)[:, ::-1, :] > 0
+            col[:, :fy, :] = False
+            occ |= col & ((L == 0) | (L == n))
+        occs[k] = binary_fill_holes(binary_closing(occ, iterations=2)) & ((L == 0) | (L == n))
+    # cut the gap: a cell next to another object's cell is left empty
+    from scipy.ndimage import binary_dilation
+    r = max(1, int(round(p.gap / p.mesh_vox)))
+    meshes = {}
+    for k in keys:
+        others = np.zeros(dims, bool)
+        for k2 in keys:
+            if k2 != k:
+                others |= occs[k2]
+        occ = occs[k] & ~binary_dilation(others, iterations=r)
+        if occ.sum() < 8:
+            continue
+        idx = np.argwhere(occ)
+        a0, a1 = idx.min(0), idx.max(0) + 1
+        sub = occ[a0[0]:a1[0], a0[1]:a1[1], a0[2]:a1[2]]
+        field = gaussian_filter(np.pad(sub.astype(np.float32), 2), 0.8)
+        if field.max() < 0.5:
+            continue
+        verts, faces, _, _ = marching_cubes(field, level=0.5, spacing=(p.mesh_vox,) * 3)
+        verts = verts + lo + (a0 - 2 + 0.5) * p.mesh_vox
+        verts[:, 1] = np.maximum(verts[:, 1], floor_y)
+        mesh = trimesh.Trimesh(verts, faces, process=True)
+        parts = mesh.split(only_watertight=False)
+        mesh = max(parts, key=lambda m: m.area) if len(parts) else mesh
+        mesh.fix_normals()
+        meshes[k] = mesh
+    return meshes
+
+
+def oriented_box(centres):
+    """center, size, yaw_deg (about +y, counter-clockwise from above) of the points' footprint."""
+    xz = centres[:, [0, 2]]
+    c = xz.mean(0)
+    u, s, vt = np.linalg.svd(xz - c, full_matrices=False)
+    a = vt[0]
+    yaw = np.degrees(np.arctan2(-a[1], a[0]))
+    R = np.array([[np.cos(np.radians(yaw)), np.sin(np.radians(yaw))], [-np.sin(np.radians(yaw)), np.cos(np.radians(yaw))]])
+    loc = (xz - c) @ R.T
+    lo, hi = loc.min(0), loc.max(0)
+    mid = (lo + hi) / 2
+    cxz = c + mid @ R
+    y0, y1 = centres[:, 1].min(), centres[:, 1].max()
+    return [float(cxz[0]), float((y0 + y1) / 2), float(cxz[1])], \
+        [float(hi[0] - lo[0]), float(y1 - y0), float(hi[1] - lo[1])], float(yaw)
+
+
+def grey(name):
+    return PBRMaterial(name=name, baseColorFactor=[205, 205, 205, 255], doubleSided=True,
+                       metallicFactor=0.0, roughnessFactor=1.0)
+
+
+def build_objects(room, views, p):
+    """-> list of (id, mesh, centres)."""
+    lo = np.asarray(room["bounds"]["min"], float) - 0.1
+    masks = lift_masks(views, room, p)
+    log(f"{len(masks)} masks off the shell")
+    if not masks:
+        return []
+    labels, table = merge_masks(masks, lo, p)
+    vox = object_voxels(table, lo, p.vox, p.min_voxels)
+    log(f"{len(set(labels[labels >= 0]))} groups; {len(vox)} objects with enough voxels")
+    out = []
+    floor_y = float(room.get("floor_y", 0.0))
+    order = sorted(vox, key=lambda k: -len(vox[k]))
+    panels = 0
+    keep = {}
+    for k in order:
+        _, size, _ = oriented_box(vox[k])
+        if is_panel(size, vox[k], floor_y, p):
+            panels += 1
+            continue
+        keep[k] = vox[k]
+    meshes = solids(keep, p.vox, floor_y, p)
+    for k in keep:
+        m = box_mesh(vox[k], floor_y, p) if p.boxes else meshes.get(k)
+        if m is None or len(m.faces) == 0:
+            continue
+        oid = f"object-{len(out) + 1:02d}"
+        m.visual = trimesh.visual.TextureVisuals(material=grey(oid))
+        out.append((oid, m, vox[k]))
+    log(f"{len(out)} objects; {panels} thin panels (doors, boards) left to the walls")
+    return out
+
+
+def box_mesh(centres, floor_y, p):
+    """The object's oriented box (carried to the floor when it stands on it), less half the gap."""
+    c, s, yaw = oriented_box(centres)
+    y0, y1 = c[1] - s[1] / 2 - p.vox / 2, c[1] + s[1] / 2 + p.vox / 2
+    if y0 - floor_y < p.to_floor:
+        y0 = floor_y
+    sx, sz = max(s[0] + p.vox - p.gap, 0.04), max(s[2] + p.vox - p.gap, 0.04)
+    m = trimesh.creation.box(extents=[sx, max(y1 - y0, 0.04), sz])
+    a = np.radians(yaw)
+    R = np.array([[np.cos(a), 0, np.sin(a)], [0, 1, 0], [-np.sin(a), 0, np.cos(a)]])
+    m.vertices = m.vertices @ R.T + [c[0], (y0 + y1) / 2, c[2]]
+    return m
+
+
+def is_panel(size, centres, floor_y, p):
+    """A thin upright panel (a door, a whiteboard, a picture) or something only seen near the
+    ceiling: these belong to the walls, not to the room's furniture."""
+    thin, tall = min(size[0], size[2]), size[1]
+    if thin < p.panel_thin and tall > p.panel_tall:
+        return True
+    return centres[:, 1].min() - floor_y > p.max_height - 0.2
+
+
+def write_objects(package, out, objects):
+    package, out = Path(package), Path(out)
+    room = json.loads((package / "room.json").read_text(encoding="utf-8"))
+    if out.exists():
+        shutil.rmtree(out)
+    shutil.copytree(package, out)
+    scene = trimesh.Scene()
+    things = [t for t in room.get("things", []) if not str(t.get("id", "")).startswith("object-")]
+    for oid, mesh, centres in objects:
+        scene.add_geometry(mesh, node_name=oid, geom_name=oid)
+        c, s, yaw = oriented_box(centres)
+        things.append({"id": oid, "label": f"object {oid.split('-')[1].lstrip('0')}", "kind": "mesh",
+                       "status": "seen", "box": {"center": c, "size": s, "yaw_deg": yaw},
+                       "file": "things.glb", "needs_closeup": False})
+    if objects:
+        (out / "things.glb").write_bytes(scene.export(file_type="glb", include_normals=True))
+        room["things_file"] = "things.glb"
+    room["things"] = things
+    room["notes"] = [n for n in room.get("notes", []) if not n.startswith("Furniture:")] + [NOTE]
+    (out / "room.json").write_text(json.dumps(room, indent=1), encoding="utf-8")
+    return len(objects)
+
+
+# ---------------------------------------------------------------- the real data
+
+def stored_views(package_id, masks_dir):
+    """Stage 1's dense points per capture photo (package frame) with that photo's SAM masks."""
+    from .paint import levelled_from_package, load_views, project
+    D = load_views()
+    m = np.linalg.inv(levelled_from_package(package_id))
+    views = []
+    for v, name in enumerate(D["names"]):
+        f = Path(masks_dir) / (Path(name).stem + ".npz")
+        Xl = D["points"][v][D["valid"][v]].astype(np.float64)
+        X = Xl @ m[:3, :3].T + m[:3, 3]
+        if not f.exists():
+            views.append({"points": X, "labels": np.zeros((len(X), 0), bool)})
+            continue
+        d = np.load(f)
+        hs, ws = (int(a) for a in d["shape"])
+        M = np.unpackbits(d["packed"], axis=1)[:, :hs * ws].reshape(-1, hs, ws).astype(bool)
+        u, vv, z, _ = project(Xl, D["c2w"][v], D["K"], float(D["k1"]))
+        W, H = (int(a) for a in d["photo_wh"])
+        iu = np.clip(((u + 0.5) * ws / W).astype(int), 0, ws - 1)
+        iv = np.clip(((vv + 0.5) * hs / H).astype(int), 0, hs - 1)
+        labels = M[:, iv, iu].T                       # (N, masks)
+        views.append({"points": X, "labels": labels})
+    return views
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap.add_argument("--package", type=Path, default=PACKAGE)
+    ap.add_argument("--masks", type=Path, default=MASKS)
+    ap.add_argument("--out", type=Path, default=OUT)
+    ap.add_argument("--boxes", action="store_true", help="each object as its oriented box")
+    a = ap.parse_args(argv)
+    room = json.loads((a.package / "room.json").read_text(encoding="utf-8"))
+    views = stored_views(room["package_id"], a.masks)
+    log(f"{len(views)} photos, {sum(v['labels'].shape[1] for v in views)} masks")
+    objects = build_objects(room, views, ObjectParams(boxes=a.boxes))
+    n = write_objects(a.package, a.out / a.package.name, objects)
+    for oid, m, c in objects:
+        b = oriented_box(c)
+        log(f"{oid}: {len(c)} voxels, box {np.round(b[1], 2).tolist()} at {np.round(b[0], 2).tolist()}")
+    log(f"{n} objects -> {a.out / a.package.name}")
+
+
+if __name__ == "__main__":
+    main()

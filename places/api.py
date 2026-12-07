@@ -28,8 +28,8 @@ from django.views.decorators.http import require_GET, require_POST
 
 from places.forms import MemoryUploadForm
 from places.jobs import JobLimitReached, fail_if_orphaned
-from places.memories import add_memory_photo
-from places.models import Job, Place, Placement, Version
+from places.memories import BadVideo, add_memory_photo, add_memory_video
+from places.models import Job, Memory, Place, Placement, Version
 from places.stats import version_stats
 
 PACKAGE_TYPES = {".glb": "model/gltf-binary", ".json": "application/json", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".mp4": "video/mp4"}
@@ -111,15 +111,20 @@ def placement_dict(placement):
 
 def memory_dict(memory, placement=None):
     image = reverse("memory_image", args=[memory.pk]) if memory.shown_file else None
+    if memory.kind == "video":  # a video has no picture of its own, only a thumbnail
+        image = None
     data = {
         "id": str(memory.pk),
         "kind": memory.kind,
         "image": image,
-        "thumb": f"{image}?thumb=1" if image and memory.thumb else image,
+        "thumb": (f"{reverse('memory_image', args=[memory.pk])}?thumb=1" if memory.thumb else None)
+        if image or memory.kind == "video" else None,
         "taken_at": taken_at_text(memory),
         "title": memory.title,
         "clip": memory.clip,
     }
+    if memory.kind == "video" and memory.video:
+        data["video"] = reverse("memory_video", args=[memory.pk])
     if placement is not None:
         data["placement"] = placement_dict(placement)
     return data
@@ -141,6 +146,15 @@ def merged_room(version):
         .order_by("memory__taken_at", "memory__created", "memory__pk")
     )
     room["memories"] = [memory_dict(p.memory, p) for p in placements]
+    # The videos whose frames were sent to this version, listed (not placed) with their
+    # "video" URL, so the viewer can play a clip's frames (CONTRACT, memories[].kind).
+    clip_ids = {str((clip or {}).get("id")) for clip in Job.objects.filter(
+        version=version, kind="place_memory", memory__kind="video_frame").values_list("memory__clip", flat=True)}
+    videos = Memory.objects.filter(place=version.place, kind="video", pk__in=[int(i) for i in clip_ids if i.isdigit()])
+    room["memories"] += [{**memory_dict(v), "placement": {"status": "unplaced", "world_from_cam_gl": None,
+                                                          "vfov_deg": None, "aspect": None, "quality": None,
+                                                          "placed_by": "ai"}}
+                         for v in videos.order_by("created", "pk")]
     return room
 
 
@@ -253,7 +267,13 @@ def memory_create(request, pk):
     if not form.is_valid():
         return JsonResponse({"error": "invalid", "errors": form.errors.get_json_data()}, status=400)
     try:
+        if form.cleaned_data.get("video"):
+            video, frame_jobs = add_memory_video(request.user, version, form.cleaned_data["video"],
+                                                 form.cleaned_data["title"])
+            return JsonResponse({"memory_id": video.pk, "job_ids": [j.pk for j in frame_jobs]}, status=202)
         job = add_memory_photo(request.user, version, form.cleaned_data["photo"], form.cleaned_data["title"])
     except JobLimitReached as limit:
         return JsonResponse({"error": "too_many_jobs", "message": str(limit)}, status=429)
+    except BadVideo as problem:
+        return JsonResponse({"error": "invalid", "errors": {"video": [{"message": str(problem)}]}}, status=400)
     return JsonResponse({"job_id": job.pk, "status_url": reverse("api_job", args=[job.pk])}, status=202)

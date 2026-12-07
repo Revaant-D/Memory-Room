@@ -75,6 +75,10 @@ def memory_upload_to(instance, filename):
     return _upload_name(f"memories/{instance.place_id}", filename)
 
 
+def video_upload_to(instance, filename):
+    return _upload_name(f"memories/{instance.place_id}/videos", filename)
+
+
 def original_upload_to(instance, filename):
     return _upload_name(f"memories/{instance.place_id}/originals", filename)
 
@@ -195,6 +199,9 @@ class Memory(models.Model):
     # there is no picture from the job.
     original = models.FileField(upload_to=original_upload_to, blank=True, max_length=255)
     thumb = models.FileField(upload_to=thumb_upload_to, blank=True, max_length=255)
+    # For kind "video" only: the video as uploaded. Its frames are memories of
+    # kind "video_frame" whose clip["id"] is this memory's id.
+    video = models.FileField(upload_to=video_upload_to, blank=True, max_length=255)
     # SHA-256 of the bytes exactly as uploaded, before any processing (CONTRACT).
     image_sha256 = models.CharField(max_length=64, blank=True)
     # The memory's id inside its package, so load_demo can run again safely.
@@ -230,7 +237,7 @@ class Memory(models.Model):
 
     def delete_files(self):
         """Remove this memory's pictures and thumbnail from disk."""
-        for field in (self.file, self.original, self.thumb):
+        for field in (self.file, self.original, self.thumb, self.video):
             if field and field.name:
                 field.storage.delete(field.name)
 

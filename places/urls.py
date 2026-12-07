@@ -20,4 +20,6 @@ urlpatterns = [
     path("memories/<int:pk>/delete/", views.memory_delete, name="memory_delete"),
     path("memories/<int:pk>/place/<int:version_pk>/", views.memory_place_by_hand, name="memory_place_by_hand"),
     path("memories/<int:pk>/image/", views.memory_image, name="memory_image"),
+    path("memories/<int:pk>/video/", views.memory_video, name="memory_video"),
+    path("memories/<int:pk>/clip/", views.video_detail, name="video_detail"),
 ]
