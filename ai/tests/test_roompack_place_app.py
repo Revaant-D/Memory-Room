@@ -134,6 +134,9 @@ class DemoResults(unittest.TestCase):
             stored = json.loads(git.read_text())
             self.assertIsNone(stored["picture_b64"])
             self.assertIn("withheld", stored["recorded"]["picture"])
+            # The committed note names no machine path, only the home-relative folder of the full result.
+            self.assertIn("~/MemoryRoom/sprint/results/pkg/", stored["recorded"]["picture"])
+            self.assertNotIn(str(Path.home()), json.dumps(stored))
             self.assertEqual(stored["placement"], out["placement"])
 
     def test_a_refusal_is_a_real_verdict_too(self):

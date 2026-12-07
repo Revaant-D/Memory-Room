@@ -174,7 +174,8 @@ def store_result(results_dir: Path, package_id: str, out: dict, files, run_log: 
         if not keep_picture and out.get("picture_b64"):
             stored["picture_b64"] = None
             stored["recorded"]["picture"] = ("withheld: it is a photo of the room, which is not committed without "
-                                             "the builder's review (M3); the full result is in " + str(FULL_RESULTS))
+                                             "the builder's review (M3); the full result is in ~/MemoryRoom/sprint/results/"
+                                             f"{package_id}/")
         target = where / f"{sha}.json"
         target.write_text(json.dumps(stored, indent=1))
         written.append(target)
