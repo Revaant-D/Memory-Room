@@ -184,12 +184,13 @@ The picture travels as bytes (`image_b64`), because a Modal container can't read
     "thing": { "id": "desk", "label": "desk", "kind": "mesh", "status": "built",
                "box": { "center": [...], "size": [...], "yaw_deg": ... },
                "file": "things/desk.glb", "needs_closeup": false,
-               "built_from": { "frames": 30, "used": 24 } },
+               "built_from": { "frames": 30, "used": 24, "taken_at": "2026-12-07" } },
     "glb_b64": "<the thing's glb, already in package coordinates, base64>",
     "fit": { "method": "placed_frames" | "stand_in_box", "frames_placed": 3, "rms_cm": 2.1 },
     "seconds": 300.0, "log": "..." }
   ```
   The glb follows the glb rules above: one node named by the thing's `id`, a material with `metallicFactor` 0, normals, grey.
+  **What is built is the thing itself** (for the desk: its top, frame and legs), never what stands on it: the things on top are separate objects and change from day to day. `built_from.taken_at` is the date of the close-ups, and the viewer's label says it ("Built from 24 close-ups, 7 Dec"). **Where it goes:** the placed frames decide. If that position differs from the stand-in's by more than 20 cm, the placed frames still win: the thing has moved. The result's `log` says so, and the stand-in fit is only the fallback when no frame places.
 - **on failure:** `{ "ok": false, "backend": "...", "error_code": "too_few_views" | "thing_not_found" | "not_this_room" | "bad_image" | "backend_down" | "no_stored_result", "message": "<plain words>" }`. The message may only ask for more capture ("Walk all the way round the desk, slowly"), never for an edit.
 - **Demo results:** `demo/results/<package_id>/things/<source_sha256>.json`, written only from real runs. While they hold the shape of the builder's room they stay outside git, in `~/MemoryRoom/sprint/results/<package_id>/things/`, read through `DEMO_RESULTS_DIR`.
 - **The app** stores the glb as a package file (owner-checked, like every package file). In the merged `room.json`, it **replaces** that thing's entry with the job's `thing`, and sets the matching `capture_requests` entry (`target: "thing:<id>"`) to `"status": "done"`. For each open request, it adds `"add_url"`: the app's page for adding close-ups.
@@ -211,4 +212,4 @@ The picture travels as bytes (`image_b64`), because a Modal container can't read
   - added the error code `no_stored_result`, the definition of `image_sha256` (the bytes as uploaded), and the Modal app and function names.
 - **7 Dec, A4 (for lane P's job):** `picture_b64` in `place_memory`'s output (the undistorted, cropped picture the placement describes); the error code `no_room_cache` (a package with no stored room features, such as the sample); the real package's id is `builder-room-2026-11-29`, and `roompack.frame.resolve_to_package(c2w, package_id)` turns a re-solve pose into a package pose.
 - **7 Dec, A1 (clarifications, no field changes):** the second sample package `demo/sample-package-2/`; stand-in boxes are drawn by the viewer from `things[].box`, not put in `shell.glb`; `placement.quality` may carry a `note`; `ai/roompack/check.py` is the reference check (`python -m roompack.check <folder>`, from `ai/`).
-- **room-package/1.1 (7 Dec, 17:50, by the lead for the builder's "go, the desk"):** the `build_thing` job (input, output, failures, demo results under `things/`), what the app does with its result (the thing's entry replaced, the request marked done, `add_url` on open requests), and what the viewer shows. No existing field changes.
+- **room-package/1.1 (7 Dec, 17:50, by the lead for the builder's "go, the desk"):** the `build_thing` job (input, output, failures, demo results under `things/`), what the app does with its result (the thing's entry replaced, the request marked done, `add_url` on open requests), and what the viewer shows. No existing field changes. (17:58) `built_from.taken_at`; the thing itself only, never what stands on it; the placed frames win over the stand-in when the thing has moved.

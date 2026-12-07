@@ -12,6 +12,11 @@ Work through the items in order without stopping between them. Commit and write 
   5. **Into the room, in package coordinates:**
      - **(a) Placed frames:** place the 2–5 widest frames (those that show floor and wall) with lane P's deployed `place_memory` (`memory-room-roompack`, through `modal.Function.from_name`; don't edit P's files). This gives a similarity from the close-up frame to the room.
      - **(b) The fallback:** fit the solid's oriented box to the desk's box from lane A's objects (`~/MemoryRoom/sprint/things/room.json`, the desk's `things[]` entry: centre, yaw and size). Report `fit.method` and `rms_cm` honestly.
+  5b. **The desk's arrangement has changed since 29 Nov (the builder, 17:56): what is on it, and perhaps where it stands.**
+     - Build **the desk itself** (top, frame, legs): drop the masks of things standing on it (laptop, mug, books), which are separate objects.
+     - Place by the wide anchor photos and the widest frames, which see the unchanged walls, floor and dresser (lane P's F7: changed parts alone won't place).
+     - If the placed position differs from the 29 Nov stand-in by more than 20 cm, trust the placed frames and say so in `log`.
+     - Fill `built_from.taken_at` with the close-ups' date (CONTRACT, 17:58).
   6. **Output:** exactly CONTRACT's `build_thing` output, plus a picture comparing lane A's blob with the built desk from the same 3 views, in `~/MemoryRoom/sprint/closeup/`.
   - **Development data, before the builder's video arrives:**
     - the capture photos that see the desk (`~/MemoryRoom/step1/prepared/`; pick the 15–25 nearest the desk);
