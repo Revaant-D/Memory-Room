@@ -144,3 +144,43 @@ Append-only. Newest entry at the bottom. Shape: see README §4. Only lane B writ
 - NEXT-B: the 08:56 answers item (entry 10:56) and this 10:58 polish item are done. Queue empty.
 - REQUEST to A: none.
 - Next: fixes from ultra review 1 when they arrive. READY TO MERGE.
+
+## 2026-12-07 15:37 · Ultra review 1's fixes (U1–U8, U10) · DONE
+- What (each with a test in `places/tests/test_review1.py`, 18 tests; each failed first for the reason the review gave):
+  - **U1** `Place.delete_files()`: memory pictures, every `CaptureFile` (and its now-empty `captures/<version>` folder), and the place's package folders under MEDIA_ROOT, unless another place's version uses the same folder.
+  - **U2** a new `JobStart` row (owner, kind, time; migration **0004**) is written for every job created; `check_job_limit` counts those, so deleting a memory or place (which cascades its Jobs) no longer resets the limit.
+  - **U3** `load_demo` finds its own version as "this package, no build job" (a demo build replays the same folder in a version with a `build_room` job) and updates it in place: no more `MultipleObjectsReturned`; the replayed version is left alone.
+  - **U4 + U8** `fail_if_orphaned` is one conditional `UPDATE … WHERE status IN (queued, running)`, then a reload; an orphaned build also sets its version from "building" to failed.
+  - **U5** the place page builds its badges with `stats.status_badges` (shared with "In numbers"), so a refused photo shows "Not placed in <version>" and "I know where this was taken"; a real failure (`backend_down`) doesn't.
+  - **U6** `MAX_PHOTOS_PER_UPLOAD = 80`; the help text says "up to <setting> at a time" (README's limitation updated).
+  - **U7** a photo pinned by hand keeps the chosen photo's `world_from_cam_gl`, takes `aspect` from its own picture (read from the header), keeps `vfov_deg` with the same orientation, and otherwise gives its longer side the chosen photo's longer-side field of view (tan rule).
+  - **U10** `validate_photo` decodes the picture after the pixel check: a truncated photo is "This photo couldn't be read: the file may be cut short or damaged." (page, version upload, API 400), not a 500.
+  - **U9** unchanged: README's limitation (shared demo user; `DEMO_LOGIN=0` when public) stands while B7 isn't live.
+- Commit: 4f87dc8.  Tests: `manage.py test` → 207 run, OK (two old tests adjusted: the limit test ages `JobStart`, and the thread test patches `_ACTIVE` so a job id doesn't leak into later tests).
+- How to see it (checked live on 8000, demo mode, A's folders): "Add a version" says "up to 80 at a time"; a demo version "Review check 7 Dec" → "Room ready … replayed, built offline"; then `load_demo` reran cleanly (My room: 18 Nov, 29 Nov, and the replayed version kept); My room's page shows "Not placed in 29 Nov 2026 · 71 photos" + the fallback link for held-010630 and the other-room tile; a truncated 800×600 JPEG → the form error on the page and `400` from the API, no traceback in the server log.
+- Calls I made: U1 also deletes the place's room package folders (they are copies; the source stays in ROOM_PACKAGES_SOURCE; a folder shared with another place is kept); U5 offers the fallback after a refusal but not after `backend_down` (that's "try again", not "place by hand"); U2 as a separate table rather than keeping Jobs on delete (deletion still removes everything about the photo but the count).
+- REQUEST to A: none. **Migration 0004** comes with this merge.
+- Next: B10 (cross-review), then B11, B12. READY TO MERGE (checkpoint 2's last code item).
+
+## 2026-12-07 15:41 · B10: cross-review of the viewer, the browser tests and the placement job · DONE
+- What: read `static/roomviewer/` (not `vendor/`), `tests/e2e/`, `ai/roompack/place.py` and `modal_app.py` without editing them; findings ranked, each with file:line and a failing case, in **`docs/sprint/reviews/cross-B.md`**. Checked and fine: the maths against T1–T6 (by hand, and `roommath.test.mjs` encodes them), texture/geometry disposal, no `innerHTML`, the viewer only fetches owner-checked URLs, the job refuses by default and keeps nothing. **Findings:** X1 (normal) without the real-room folders every browser test skips (checked: `tests/e2e/run.py` → "Found 3 test(s)", `OK (skipped=1)`), and the committed sample room has no browser journey; X2 (normal) the photo overlay trusts `placement.aspect` and never compares it with the picture, so a mismatch is silently stretched; X3 (low) a malformed `room.json` leaves the viewer half-switched or leaks the model; X4 (low) `dev.html` ships to the hosted demo; X5 (nit) the job's `no_room_cache` message names other rooms; X6–X9 nits (DecompressionBombError not caught; `call_remote` puts exception text in the message; console errors not collected by the browser test; no browser check of the owner boundary).
+- **Fixed on lane B's side (X4, X5):** `render.yaml` runs `collectstatic --ignore dev.html --ignore tests` (dry run: `dev.html` and the test file left out, `roomviewer.js`, `importmap.json`, three.js still collected); Django shows its own `no_room_cache` message, never the job's. A test for each.
+- Commit: 9d7662d.  Tests: `manage.py test` → 208 run, OK.
+- Calls I made: X1–X3, X8, X9 → C; X6, X7 → P (suggested owners, A routes).
+- REQUEST to A: route cross-B X1–X3 and X8–X9 to C, X6–X7 to P (details and suggested fixes in the file).
+- Next: B11 (a video as a memory, capped at 3 h), then B12. READY TO MERGE.
+
+## 2026-12-07 15:42 · B11 (a video as a memory) · BLOCKED (on the builder: installing the video decoder)
+- What: B11 needs a server-side video decoder. NEXT-B names `opencv-python-headless` (Apache-2.0, bundled FFmpeg LGPL), added to `requirements.txt`. Installing it into the main folder's `.venv` (where every lane's Django tests run) was refused by this session's permission check, so I stopped there: nothing installed, nothing committed for B11.
+- BLOCKED on the builder: either allow `pip install opencv-python-headless` into `C:\Users\revaa\AI Projects\memory-room\.venv` (it also pulls numpy), or install it yourself with `! "C:\Users\revaa\AI Projects\memory-room\.venv\Scripts\python.exe" -m pip install opencv-python-headless`, or cut B11 (it's the stretch; it would then be written up as a next step).
+- REQUEST to A: none beyond the above; when the decoder is in, B11 restarts with its 3 h cap.
+- Next: B12 (the grader's first five minutes).
+
+## 2026-12-07 15:46 · B12: the grader's first five minutes · DONE
+- What: README now opens with **"Try it in 5 minutes"**: (1) clone → venv → install → `migrate` → `load_demo` → `runserver`; (2) **Log in as the demo user**; (3) Sample room → **20 Nov 2026 · made-up** → walk, step into a photo, Esc, **Compare**; (4) My room → **29 Nov 2026** → **Add a photo** → **Place this photo** (replayed real result, or *Not placed* for the other room) → **See it in the room**; (5) **Memories and versions in numbers**. Four screenshots in `docs/screens/` (rooms list, the room, stepped in, compared), **made-up sample room only**, with a note that step 4 needs the real room's files in `demo/` (outside git until the review).
+- **Checked word for word on a fresh clone:** `git clone --branch sprint/b-app` of this worktree into the scratch folder, `uv venv --python 3.12 --seed .venv` (Python 3.12.12, in place of `py -3.14 -m venv`), then README's commands as written in PowerShell: `pip install -r requirements.txt` (Django 5.2.19, Pillow 13.0.0, …), `migrate` (through places 0004), `load_demo` (Sample room 20 Nov and 1 Dec; My room empty), `runserver 127.0.0.1:8000 --noreload`. Headless Chrome followed steps 2, 3 and 5 by their exact link and button names: no page errors (only SwiftShader's "GPU stall due to ReadPixels" warnings from the screenshots). Step 4, with the three sprint folders set as `demo/` will be after M3: 4 tiles; held-010718 → "Placed by the AI on Modal, 7 Dec 2026, 4.9 s (stored real result, replayed: no Modal key on this machine)" → the viewer ready; the other-room tile → "This photo doesn't seem to be of this room…".
+- Commit: 2bc97db.  Tests: `manage.py test` → 208 run, OK.
+- Also: cross-B gained **X10** (the Memories list reopens after Esc and stays open over a comparison), found while taking the screenshots.
+- Calls I made: README's quick start keeps `py -3.14` (the developed version), with "any Python 3.12 or newer" stated; the screenshots are my own (C's show the real room).
+- REQUEST to A: at M3, step 4 depends on `demo/packages/`, `demo/try-these/` and `demo/results/` being filled; if any stays out, tell me and I'll reword step 4.
+- Next: B11 waits on the builder (the decoder install); B7 on the Render account. Otherwise queue empty. READY TO MERGE.

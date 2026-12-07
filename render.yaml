@@ -10,7 +10,7 @@ services:
     name: memory-room-demo
     runtime: python
     plan: free
-    buildCommand: pip install -r requirements.txt -r requirements-deploy.txt && python manage.py collectstatic --noinput
+    buildCommand: pip install -r requirements.txt -r requirements-deploy.txt && python manage.py collectstatic --noinput --ignore dev.html --ignore tests
     # One worker process: AI jobs are tracked in the process that runs them.
     startCommand: python manage.py migrate --noinput && python manage.py load_demo --sample-only && gunicorn config.wsgi --workers 1 --threads 4 --bind 0.0.0.0:$PORT
     envVars:

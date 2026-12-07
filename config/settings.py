@@ -170,8 +170,8 @@ MAX_PHOTO_BYTES = 20 * 1024 * 1024
 # full resolution, and far below what would exhaust memory when decoded.
 MAX_PHOTO_PIXELS = 64_000_000
 
-# The most photos accepted in one upload.
-MAX_PHOTOS_PER_UPLOAD = 50
+# The most photos accepted in one upload (a room takes about 60–80; the real one used 71).
+MAX_PHOTOS_PER_UPLOAD = 80
 
 
 # --- Room packages and the demo -------------------------------------------

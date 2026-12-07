@@ -15,7 +15,7 @@ from django.test import TestCase, override_settings
 from django.utils import timezone
 
 from places import jobs
-from places.models import Job, Memory, Placement
+from places.models import Job, JobStart, Memory, Placement
 from places.tests.utils import TempMediaMixin, make_user, make_world
 
 PICTURE = b"\xff\xd8\xff-processed-jpeg-bytes"
@@ -103,6 +103,17 @@ class DemoBackendTests(JobTestBase):
         self.assertEqual(job.error_code, "not_this_room")
         self.assertEqual(job.message, "This photo doesn't look like this room.")
         self.assertFalse(Placement.objects.filter(memory=self.memory).exists())
+
+    def test_no_room_cache_shows_our_own_message(self):
+        # The job's message names the packages that have caches (other people's rooms):
+        # never shown (cross-review B, X5).
+        self.store({"ok": False, "backend": "modal", "error_code": "no_room_cache",
+                    "message": "The package 'pkg-a' has no stored room features (only builder-room-x do)."})
+        job = self.job()
+        jobs.run_job(job)
+        job.refresh_from_db()
+        self.assertEqual(job.message, jobs.MESSAGES["no_room_cache"])
+        self.assertNotIn("builder-room-x", job.message)
 
     def test_no_room_cache_is_a_clear_failure(self):
         # Lane P's job answers this for a package with no stored room features (the sample).
@@ -294,8 +305,8 @@ class LimitTests(JobTestBase):
 
     @override_settings(AI_JOBS_PER_HOUR=1)
     def test_old_jobs_and_other_people_do_not_count(self):
-        old = self.job()
-        Job.objects.filter(pk=old.pk).update(created=timezone.now() - timedelta(hours=2))
+        self.job()
+        JobStart.objects.update(created=timezone.now() - timedelta(hours=2))  # the limit counts JobStart
         other = make_user("bo")
         jobs.check_job_limit(other)
         jobs.check_job_limit(self.user)
@@ -333,8 +344,10 @@ class StartJobTests(JobTestBase):
     @override_settings(AI_JOBS_INLINE=False)
     def test_thread_mode_starts_a_thread(self):
         job = self.job()
-        with mock.patch("places.jobs.threading.Thread") as thread:
+        active = set()  # a fresh set, so this job's id isn't left in the real one for later tests
+        with mock.patch("places.jobs.threading.Thread") as thread, mock.patch.object(jobs, "_ACTIVE", active):
             jobs.start_job(job)
+        self.assertEqual(active, {job.pk})
         thread.assert_called_once()
         thread.return_value.start.assert_called_once()
 

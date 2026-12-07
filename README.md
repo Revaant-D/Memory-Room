@@ -4,7 +4,9 @@
 
 A Django web app for INFO 490, Project 2, by Revaant Daga (final submission, 8 Dec 2026). What the product is and how it differs from the alternatives: [`docs/product-scope.md`](docs/product-scope.md). How the AI works and why each model was chosen: [`README_AI.md`](README_AI.md). Hosting, costs at 10,000 daily users, and security: [`docs/deployment.md`](docs/deployment.md). The first draft (18 Nov), kept as history: [`FIRST_DRAFT.md`](FIRST_DRAFT.md).
 
-## The fastest way to see it (about 2 minutes)
+## Try it in 5 minutes
+
+**1. Install and start it** (about 2 minutes; any Python 3.12 or newer):
 
 ```powershell
 git clone https://github.com/Revaant-D/Memory-Room.git
@@ -16,9 +18,22 @@ py -3.14 -m venv .venv
 .venv\Scripts\python.exe manage.py runserver 127.0.0.1:8000 --noreload
 ```
 
-Open http://127.0.0.1:8000/ and press **Log in as the demo user**. Then open a room, open a version to walk around it in 3D, and press **Add a photo** to have the AI place one of the sample photos.
+macOS and Linux: the same, with `python3 -m venv .venv` and `.venv/bin/python` wherever this file says `.venv\Scripts\python.exe`. No account, key or GPU is needed.
 
-macOS and Linux: the same, with `python3 -m venv .venv` and `.venv/bin/python` wherever this file says `.venv\Scripts\python.exe`.
+**2. Log in:** open http://127.0.0.1:8000/ and press **Log in as the demo user**.
+
+**3. Walk around a room:** open **Sample room (made-up test data)**, then the version **20 Nov 2026 · made-up**. The room loads in 3D: drag to look around, press **Walk** to move inside it (WASD or the arrow keys), and click a photo's marker (or open **Memories**) to **step into the photo**: the camera flies to where it was taken and the photo lines up over the room. **Esc** comes back. **Compare** shows the other version from the same spot.
+
+**4. Have the AI place a photo:** open **My room**, then its **29 Nov 2026** version, and press **Add a photo**. Under one of the sample photos, press **Place this photo**. The job page answers in a few seconds: *Placed* with "stored real result, replayed" (demo mode replays real runs of the AI; see [Demo mode and the real AI](#demo-mode-and-the-real-ai)), or *Not placed* for the photo of another room. **See it in the room** opens the room with the new photo at its spot.
+
+**5. The numbers:** on a room's page, **Memories and versions in numbers** groups the memories by date, counts what is placed in each version, compares two versions, and downloads everything as JSON.
+
+| | |
+| --- | --- |
+| ![Your rooms, after the demo login](docs/screens/01-rooms.png) | ![The sample room in 3D](docs/screens/02-room.png) |
+| ![Stepped into a photo: it lines up over the room](docs/screens/03-step-in.png) | ![Two versions compared from the same spot](docs/screens/04-compare.png) |
+
+(The screenshots show the made-up sample room only. Step 4 uses the real room's package, sample photos and stored results in `demo/`; before the submission review they live outside git, see [Run the demo with the real room](#run-the-demo-with-the-real-room-before-tuesdays-review).)
 
 ## Features
 
@@ -205,7 +220,7 @@ Made when the app runs, never in git: `.venv/`, `db.sqlite3`, `.secret_key`, `me
 - **Scale is approximate** (not tape-checked).
 - **Jobs run in a thread** inside the web server: a job running when the server stops is shown as failed ("The server restarted while this job was running"). Why there is no task queue: [`README_AI.md`](README_AI.md#the-workflow).
 - **One machine, one process:** SQLite and local files suit the demo, not many users ([`docs/deployment.md`](docs/deployment.md) says what changes at scale). Jobs are tracked in the server process, so the app must run as one process; under several worker processes, one worker would show another's running job as failed.
-- **Security limits we know of** (from our own review of `places/`): the login form has no rate limit of its own (Django's password hashing slows guessing, nothing more); the demo user is shared, so anyone who can reach the site while `DEMO_LOGIN` is on can use and change the demo rooms (`load_demo` puts them back; set `DEMO_LOGIN=0` anywhere public); a new version may be up to 50 photos of 20 MB plus a 500 MB video in one request, which a public site would cap further; debug pages are on by default for local use, and a deployed site must set `DJANGO_DEBUG=0`.
+- **Security limits we know of** (from our own review of `places/`): the login form has no rate limit of its own (Django's password hashing slows guessing, nothing more); the demo user is shared, so anyone who can reach the site while `DEMO_LOGIN` is on can use and change the demo rooms (`load_demo` puts them back; set `DEMO_LOGIN=0` anywhere public); a new version may be up to 80 photos of 20 MB plus a 500 MB video in one request, which a public site would cap further; debug pages are on by default for local use, and a deployed site must set `DJANGO_DEBUG=0`.
 
 ## License
 

@@ -55,12 +55,17 @@ def memories_by_date(memories):
 
 
 def status_badges(memory):
-    """[{"status", "text"}, ...]: one per placement, and "Not placed in <version>"
-    for each version whose latest job for this memory was a refusal (the AI's
-    answer; a refusal stores no placement). Expects placements__version and
+    """[{"status", "text", "version_id"}, ...]: one per placement, and "Not placed
+    in <version>" for each version whose latest job for this memory was a refusal
+    (the AI's answer; a refusal stores no placement). An unplaced badge is where
+    the by-hand fallback is offered. Expects placements__version and
     jobs__version prefetched."""
     placements = list(memory.placements.all())
-    badges = [{"status": p.status, "text": f"{p.get_status_display()} in {p.version.label}"} for p in placements]
+    badges = [
+        {"status": p.status, "version_id": p.version_id,
+         "text": f"{p.get_status_display()}{' by hand' if p.placed_by == 'person' else ''} in {p.version.label}"}
+        for p in placements
+    ]
     placed_in = {p.version_id for p in placements}
     latest = {}
     for job in memory.jobs.all():  # newest first
@@ -68,7 +73,7 @@ def status_badges(memory):
             latest.setdefault(job.version_id, job)
     for version_id, job in latest.items():
         if version_id not in placed_in and job.refused:
-            badges.append({"status": "unplaced", "text": f"Not placed in {job.version.label}"})
+            badges.append({"status": "unplaced", "version_id": version_id, "text": f"Not placed in {job.version.label}"})
     return badges
 
 

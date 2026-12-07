@@ -157,17 +157,25 @@ class Command(BaseCommand):
         shutil.copytree(folder, target, dirs_exist_ok=True)
 
         info = data.get("version") or {}
-        version, _ = Version.objects.update_or_create(
-            place=place,
-            package_dir=package_dir,
-            defaults={
-                "label": info.get("label") or package_id,
-                "captured_at": parse_day(info.get("captured_at")),
-                "source": info.get("source") if info.get("source") in ("photos", "video", "mixed") else "photos",
-                "status": "ready",
-                "frame_id": (data.get("frame") or {}).get("id") or "",
-            },
+        fields = {
+            "label": info.get("label") or package_id,
+            "captured_at": parse_day(info.get("captured_at")),
+            "source": info.get("source") if info.get("source") in ("photos", "video", "mixed") else "photos",
+            "status": "ready",
+            "frame_id": (data.get("frame") or {}).get("id") or "",
+        }
+        # The version load_demo made for this package. A demo "add a version" replays the
+        # same package folder in a version of its own (with a build job); leave that one alone.
+        version = (
+            Version.objects.filter(place=place, package_dir=package_dir)
+            .exclude(jobs__kind="build_room").order_by("pk").first()
         )
+        if version is None:
+            version = Version.objects.create(place=place, package_dir=package_dir, **fields)
+        else:
+            for name, value in fields.items():
+                setattr(version, name, value)
+            version.save()
 
         count = 0
         for item in data.get("memories") or []:

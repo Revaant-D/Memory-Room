@@ -63,10 +63,16 @@ class VersionUploadForm(forms.Form):
                             help_text="For example: 7 Dec 2026, after moving the desk.")
     captured_at = forms.DateField(label="When you took them", required=False,
                                   widget=forms.DateInput(attrs={"type": "date"}))
-    photos = MultipleFileField(label="Photos of the room", required=False,
-                               help_text="JPEG, PNG or WebP. About 60–80 photos all round the room work best.")
+    photos = MultipleFileField(label="Photos of the room", required=False)
     video = forms.FileField(label="Or a video of the room", required=False, validators=[validate_video],
                             help_text="MP4 or MOV.")
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["photos"].help_text = (
+            f"JPEG, PNG or WebP, up to {settings.MAX_PHOTOS_PER_UPLOAD} at a time. "
+            "About 60–80 photos all round the room work best."
+        )
 
     def clean_photos(self):
         photos = self.cleaned_data.get("photos") or []

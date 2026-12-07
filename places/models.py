@@ -14,6 +14,7 @@ truth for memories and placements: ``load_demo`` imports a package's memories
 once, and the API merges the database's list back into ``room.json``.
 """
 
+import shutil
 import uuid
 from pathlib import Path
 
@@ -104,6 +105,22 @@ class Place(models.Model):
     def get_absolute_url(self):
         return reverse("place_detail", args=[self.pk])
 
+    def delete_files(self):
+        """Remove everything this place has on disk: its memories' pictures, the
+        photos and videos uploaded to build its versions, and its room packages
+        (unless another place's version uses the same package folder)."""
+        for memory in self.memories.all():
+            memory.delete_files()
+        for capture in CaptureFile.objects.filter(version__place=self):
+            capture.delete_file()
+        media = Path(settings.MEDIA_ROOT).resolve()
+        for package_dir in set(self.versions.exclude(package_dir="").values_list("package_dir", flat=True)):
+            if Version.objects.filter(package_dir=package_dir).exclude(place=self).exists():
+                continue
+            folder = (media / package_dir).resolve()
+            if folder != media and media in folder.parents and folder.is_dir():
+                shutil.rmtree(folder, ignore_errors=True)
+
 
 class Version(models.Model):
     """One build of a place's room, from one capture (photos, a video, or both)."""
@@ -150,6 +167,16 @@ class CaptureFile(models.Model):
 
     def __str__(self):
         return f"{self.kind} for {self.version}"
+
+    def delete_file(self):
+        """Remove the uploaded file from disk, and its folder once empty."""
+        if self.file and self.file.name:
+            folder = Path(self.file.path).parent
+            self.file.storage.delete(self.file.name)
+            try:
+                folder.rmdir()  # only if empty
+            except OSError:
+                pass
 
 
 class Memory(models.Model):
@@ -242,6 +269,19 @@ class Job(models.Model):
     def refused(self):
         """The AI answered that this photo can't be placed (a verdict, not an error)."""
         return self.status == "failed" and self.error_code in self.REFUSALS
+
+
+class JobStart(models.Model):
+    """One AI job a person started, for the hourly limit. Kept when the job's
+    memory or place is deleted (they cascade the Job away), so deleting and
+    retrying can't get round the limit."""
+
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="job_starts")
+    kind = models.CharField(max_length=14)
+    created = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    def __str__(self):
+        return f"{self.kind} by {self.owner} at {self.created:%Y-%m-%d %H:%M}"
 
 
 class Placement(models.Model):

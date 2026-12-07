@@ -160,3 +160,5 @@ class DeployHelperTests(SimpleTestCase):
         self.assertIn("load_demo --sample-only", text)
         self.assertIn("DJANGO_DEBUG", text)
         self.assertIn("--workers 1", text)  # jobs are tracked in one process
+        # The viewer's developer page and its tests aren't published (cross-review B, X4).
+        self.assertIn("collectstatic --noinput --ignore dev.html --ignore tests", text)

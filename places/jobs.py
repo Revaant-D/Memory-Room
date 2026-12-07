@@ -39,7 +39,7 @@ from django.core.files.base import ContentFile
 from django.db import close_old_connections, connection
 from django.utils import timezone
 
-from places.models import Job, Placement
+from places.models import Job, JobStart, Placement, Version
 
 log = logging.getLogger("places.jobs")
 
@@ -86,7 +86,8 @@ def check_job_limit(user):
     """Refuse a new job once this person has started AI_JOBS_PER_HOUR in the last hour."""
     limit = settings.AI_JOBS_PER_HOUR
     since = timezone.now() - timedelta(hours=1)
-    if Job.objects.owned_by(user).filter(created__gte=since).count() >= limit:
+    # Counted from JobStart, which deleting a memory or a place doesn't remove (Jobs cascade away).
+    if JobStart.objects.filter(owner=user, created__gte=since).count() >= limit:
         raise JobLimitReached(
             f"You've started {limit} AI jobs in the last hour, the most allowed. Please try again later."
         )
@@ -105,6 +106,7 @@ def package_id_of(version):
 
 def create_place_memory_job(memory, version, focal_35mm=None):
     """A queued place_memory job. Its stored input leaves out the picture's bytes."""
+    JobStart.objects.create(owner=version.place.owner, kind="place_memory")
     return Job.objects.create(
         kind="place_memory",
         version=version,
@@ -125,6 +127,7 @@ def create_place_memory_job(memory, version, focal_35mm=None):
 def create_build_room_job(version):
     """A queued build_room job for a version whose capture files are uploaded."""
     files = list(version.capture_files.all())
+    JobStart.objects.create(owner=version.place.owner, kind="build_room")
     version.status = "building"
     version.save(update_fields=["status"])
     return Job.objects.create(
@@ -167,11 +170,21 @@ def _run_in_thread(job_pk):
 
 
 def fail_if_orphaned(job):
-    """Show a job left queued or running by a stopped server as failed."""
-    if job.status in ("queued", "running") and job.pk not in _ACTIVE and not settings.AI_JOBS_INLINE:
-        _finish(job, "failed", error_code="server_restarted")
-    elif job.status == "running" and job.pk not in _ACTIVE:
-        _finish(job, "failed", error_code="server_restarted")
+    """Show a job left queued or running by a stopped server as failed (and its
+    version, for a build). The update is conditional on the row still being
+    queued or running, so a job that finished meanwhile is never overwritten."""
+    if job.pk in _ACTIVE:
+        return job
+    stuck = ("queued", "running") if not settings.AI_JOBS_INLINE else ("running",)
+    if job.status not in stuck:
+        return job
+    changed = Job.objects.filter(pk=job.pk, status__in=stuck).update(
+        status="failed", error_code="server_restarted", message=MESSAGES["server_restarted"],
+        finished=timezone.now(),
+    )
+    job.refresh_from_db()
+    if changed and job.kind == "build_room":
+        Version.objects.filter(pk=job.version_id, status="building").update(status="failed")
     return job
 
 
@@ -331,7 +344,9 @@ def _store(job, result):
             if code not in ERROR_CODES:
                 raise BadResult(f"error_code {code!r}")
             job.result = result
-            message = result.get("message") if code != "no_stored_result" else None
+            # Our own words for these: no_stored_result is ours, and the job's no_room_cache
+            # message names the packages that have caches (other people's rooms).
+            message = result.get("message") if code not in ("no_stored_result", "no_room_cache") else None
             _finish(job, "failed", error_code=code, message=message if isinstance(message, str) and message else None)
             return
         check_placement(result.get("placement"))
