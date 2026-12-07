@@ -129,6 +129,17 @@ class DemoResults(unittest.TestCase):
             (f,) = modal_app.store_result(Path(tmp) / "r", "pkg", out, [src])
             self.assertEqual(json.loads(f.read_text())["error_code"], "not_this_room")
 
+    def test_a_borrowed_photo_keeps_its_credit(self):
+        # The CC0 stand-in for "another room" goes into git, so its credit travels with the result.
+        out = {"ok": False, "backend": "modal", "error_code": "not_this_room", "message": "m", "seconds": 4.0}
+        with tempfile.TemporaryDirectory() as tmp:
+            src = Path(tmp) / "other.jpg"
+            src.write_bytes(b"x")
+            (f,) = modal_app.store_result(Path(tmp) / "r", "pkg", out, [src], credit="Author X, CC0 1.0")
+            (g,) = modal_app.store_result(Path(tmp) / "s", "pkg", out, [src])
+            self.assertEqual(json.loads(f.read_text())["recorded"]["credit"], "Author X, CC0 1.0")
+            self.assertNotIn("credit", json.loads(g.read_text())["recorded"])
+
     def test_never_stores_a_result_that_is_not_from_the_job(self):
         with tempfile.TemporaryDirectory() as tmp:
             for bad in ({"ok": False, "backend": "modal", "error_code": "backend_down", "message": "m"},
