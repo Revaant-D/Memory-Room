@@ -219,6 +219,12 @@ class DemoJourney(BrowserJourney):
         pill.get_by_role("button", name="Step in").click()
         expect(viewer).to_have_attribute("data-memory", photo["id"])
         expect(viewer.locator(".rv-memory-photo")).to_have_css("opacity", "1")
+        page.keyboard.press("Escape")
+        viewer.get_by_role("button", name="Overview", exact=True).click()
+        viewer.locator(f'[data-memory-trace="{photo["id"]}"]').click()
+        expect(viewer).to_have_attribute("data-mode", "walk")
+        expect(viewer).to_have_attribute("data-memory-arrival", "settled")
+        expect(viewer).to_have_attribute("data-memory-active", photo["id"])
 
     def test_upload_replays_a_real_result_and_opens_the_new_photo(self):
         try_these = Path(settings.TRY_THESE_DIR)

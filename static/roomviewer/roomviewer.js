@@ -10,7 +10,7 @@ import { versionView } from "./version-view.js";
 import { button, describe } from "./viewer-dom.js";
 import { validateRoomPackage } from "./room-package.js";
 import { memoryTraces } from "./memory-traces.js";
-import { traceConfig } from "./trace-math.js";
+import { smoothstep, traceConfig } from "./trace-math.js";
 
 const walkKeys = new Map([
     ["w", [0, -1]], ["a", [-1, 0]], ["s", [0, 1]], ["d", [1, 0]],
@@ -211,10 +211,12 @@ export function mountRoomViewer(element, {
     let clipPlayback;
     let savedView;
     let intro;
+    let guide;
+    let preferredMemory;
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
     const memories = memoryView(root, toolbar, listen, { open: openMemory, close: closeMemory, toggleClip });
     const traces = memoryTraces(root, renderer, listen, {
-        open: openMemory, arrive: memory => openMemory(memory.item.id), invalidate, reducedMotion,
+        open: openMemory, arrive: guideToMemory, invalidate, reducedMotion,
     });
     let picturePress;
     const versions = versionView(toolbar, listen, { setVersion, compareVersion, closeComparison });
@@ -235,6 +237,8 @@ export function mountRoomViewer(element, {
             animateStep(time);
         } else if (intro) {
             animateIntro(time);
+        } else if (guide) {
+            animateGuide(time);
         } else if (mode === "walk" && keys.size) {
             direction.set(0, 0, 0);
             for (const key of keys) {
@@ -275,7 +279,7 @@ export function mountRoomViewer(element, {
 
     function renderViews(time) {
         const [primary, secondary] = panes();
-        traces.prepare(camera, width, height, !step && !comparison, mode === "walk", time);
+        traces.prepare(camera, width, height, !step && !comparison, mode === "walk", time, preferredMemory);
         if (!comparison) {
             renderPane(active, scene, camera, primary);
             traces.draw(camera);
@@ -326,6 +330,7 @@ export function mountRoomViewer(element, {
 
     function selectMode(next) {
         if (!active) return;
+        cancelGuide();
         mode = next;
         keys.clear();
         pointers.clear();
@@ -350,6 +355,48 @@ export function mountRoomViewer(element, {
         root.dataset.mode = mode;
         modeButton.textContent = mode === "overview" ? "Walk" : "Overview";
         lens();
+    }
+
+    function guideToMemory(memory, duration = traceConfig.glideMs) {
+        if (!active || disposed || step || comparison) return false;
+        stopIntro();
+        const from = camera.position.clone();
+        const fromRotation = camera.quaternion.clone();
+        if (mode !== "walk") selectMode("walk");
+        cancelGuide();
+        keys.clear();
+        pointers.clear();
+        camera.position.copy(from);
+        camera.quaternion.copy(fromRotation);
+        guide = {
+            memory, from, fromRotation,
+            to: new THREE.Vector3(...memory.position), toRotation: new THREE.Quaternion(...memory.quaternion),
+            start: performance.now(), duration: reducedMotion.matches ? 0 : duration,
+        };
+        root.dataset.memoryArrival = "moving";
+        root.focus({ preventScroll: true });
+        invalidate();
+        return true;
+    }
+
+    function animateGuide(time) {
+        const progress = guide.duration ? clamp((time - guide.start) / guide.duration, 0, 1) : 1;
+        const ease = smoothstep(0, 1, progress);
+        camera.position.lerpVectors(guide.from, guide.to, ease);
+        camera.quaternion.slerpQuaternions(guide.fromRotation, guide.toRotation, ease);
+        angles.setFromQuaternion(camera.quaternion);
+        if (progress < 1) {
+            invalidate();
+            return;
+        }
+        preferredMemory = guide.memory;
+        root.dataset.memoryArrival = "settled";
+        guide = undefined;
+    }
+
+    function cancelGuide() {
+        guide = preferredMemory = undefined;
+        delete root.dataset.memoryArrival;
     }
 
     function startIntro() {
@@ -432,6 +479,7 @@ export function mountRoomViewer(element, {
         const item = active?.room.memories.find(memory => memory.id === id);
         if (!item || !canStepInto(item)) return false;
         if (step?.item === item && !clipPlayback) return true;
+        if (guide) cancelGuide();
         let pose;
         try {
             pose = poseFromRowMajor(item.placement.world_from_cam_gl);
@@ -632,6 +680,7 @@ export function mountRoomViewer(element, {
         if (key === "m" && !event.repeat) toggleMode();
         if (mode !== "walk" || !walkKeys.has(key)) return;
         event.preventDefault();
+        cancelGuide();
         keys.add(key);
         invalidate();
     });
@@ -661,6 +710,7 @@ export function mountRoomViewer(element, {
         const next = [event.clientX, event.clientY];
         const dx = next[0] - point[0];
         const dy = next[1] - point[1];
+        if (dx || dy) cancelGuide();
         pointers.set(event.pointerId, next);
         if (pointers.size === 1) {
             angles.y -= dx * 0.004;
@@ -685,6 +735,7 @@ export function mountRoomViewer(element, {
         }
         if (mode !== "walk") return;
         event.preventDefault();
+        if (event.deltaY) cancelGuide();
         const units = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? height : 1;
         zoomWalk(event.deltaY * units * 0.001);
     }, { passive: false });
@@ -749,6 +800,7 @@ export function mountRoomViewer(element, {
                 return false;
             }
             closeMemory({ restoreFocus: false });
+            cancelGuide();
             const otherScene = createScene();
             otherScene.add(pkg.model);
             pkg.annotations = roomAnnotations(root, pkg);
@@ -783,6 +835,7 @@ export function mountRoomViewer(element, {
             const urls = packageUrls(document.baseURI, nextBase, nextRoom);
             next = await loadPackage(urls, request.signal);
             closeMemory({ restoreFocus: false });
+            cancelGuide();
             previous = active;
             const mapping = previous && viewMapping(previous, next);
             next.annotations = roomAnnotations(root, next);

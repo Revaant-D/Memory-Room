@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { makeMemoryProjector } from "./memory-projector.js";
 import { button, describe } from "./viewer-dom.js";
 import { horizontalDistance, memoryDate, nearestHeading, strongestTrace, traceConfig as config,
-    traceSpots } from "./trace-math.js";
+    traceSpots, traceStrength } from "./trace-math.js";
 
 const patchVertex = `
     varying vec2 vPatch;
@@ -108,6 +108,7 @@ export function memoryTraces(root, renderer, listen, { open, arrive, invalidate,
 
     function projectTargets(camera, width, height) {
         const right = edge.setFromMatrixColumn(camera.matrixWorld, 0);
+        const positions = [];
         for (const { patch, target } of state.entries) {
             centre.copy(patch.position).project(camera);
             const visible = Math.max(Math.abs(centre.x), Math.abs(centre.y), Math.abs(centre.z)) < 1;
@@ -116,12 +117,19 @@ export function memoryTraces(root, renderer, listen, { open, arrive, invalidate,
             projected.copy(patch.position).addScaledVector(right, config.patchRadius).project(camera);
             const size = THREE.MathUtils.clamp(Math.abs(projected.x - centre.x) * width,
                 config.minPatchTarget, config.maxPatchTarget);
-            Object.assign(target.style, { left: (centre.x + 1) * width / 2 + "px",
-                top: (1 - centre.y) * height / 2 + "px", width: size + "px", height: size + "px" });
+            positions.push({ target, size, x: (centre.x + 1) * width / 2, y: (1 - centre.y) * height / 2 });
+        }
+        for (const point of positions) {
+            // Keep each projected patch centre tappable when the discs overlap.
+            const nearest = positions.reduce((distance, other) => other === point ? distance
+                : Math.min(distance, Math.hypot(point.x - other.x, point.y - other.y)), Infinity);
+            const size = Math.max(1, Math.min(point.size, nearest * config.patchNeighbourDiameter));
+            Object.assign(point.target.style, { left: point.x + "px", top: point.y + "px",
+                width: size + "px", height: size + "px" });
         }
     }
 
-    function prepare(camera, width, height, visible, walking, time) {
+    function prepare(camera, width, height, visible, walking, time, preferred) {
         if (!state) return;
         camera.updateMatrixWorld();
         camera.getWorldDirection(direction);
@@ -137,7 +145,15 @@ export function memoryTraces(root, renderer, listen, { open, arrive, invalidate,
             showPill();
             return;
         }
-        active = strongestTrace(state.spots, camera.position.toArray(), direction.toArray(), false);
+        const position = camera.position.toArray();
+        const heading = direction.toArray();
+        const strength = preferred ? traceStrength(position, heading, preferred) : 0;
+        if (strength > config.activeStrength) {
+            const max = preferred.item.placement.status === "pinned" ? config.pinnedOpacity : 1;
+            active = { memory: preferred, strength, opacity: Math.min(strength, max) };
+        } else {
+            active = strongestTrace(state.spots, position, heading, false);
+        }
         const wanted = active?.memory;
         const rate = wanted?.item.kind === "video_frame" ? config.frameFadeMs : config.photoFadeMs;
         const elapsed = previous == null ? 0 : time - previous;
