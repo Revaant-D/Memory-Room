@@ -188,6 +188,53 @@ class SolvePose(unittest.TestCase):
         self.assertEqual(place.spread_cells(np.array([[10, 10], [20, 20], [W - 1, H - 1]]), (W, H)), 2)
 
 
+class SplitCheck(unittest.TestCase):
+    """The stand-in second answer. On 7 Dec the first version gave each keypoint to its first voter
+    in name order, which left 010558's halves at 1,227 and 18 inliers, so a 1.2 cm photo read 16 cm."""
+
+    def votes(self):
+        room, xyz, cams = made_up_room()
+        true = look([1.6, 1.2, 1.4], [3.9, 2.4, 1.1])
+        uv, d = project(true, xyz, f=1350)
+        seen = np.flatnonzero((d > 0.1) & (uv[:, 0] > 0) & (uv[:, 0] < W) & (uv[:, 1] > 0) & (uv[:, 1] < H))
+        kp = uv[seen] + np.random.default_rng(5).normal(0, 0.4, (len(seen), 2))
+        votes = place.tie_to_3d(matcher_for(room, cams, seen)(kp, None, (W, H)), room.tracks)
+        return votes, kp
+
+    def test_each_half_uses_only_its_own_room_photos_and_both_are_full(self):
+        votes, kp = self.votes()
+        out = place.split_check(votes, kp, (W, H), 1350.0, 0.0)
+        self.assertLess(out["cm"], 1.0)
+        self.assertLess(out["deg"], 0.2)
+        n = len(votes)
+        self.assertGreater(out["links"][0], 0.4 * n)  # a keypoint seen by both halves counts in both
+        self.assertGreater(out["links"][1], 0.4 * n)
+        names = {v[0] for vs in votes.values() for v in vs}
+        self.assertEqual(set(out["halves"][0]) | set(out["halves"][1]), names)
+        self.assertFalse(set(out["halves"][0]) & set(out["halves"][1]))
+
+    def test_the_halves_keep_the_lens_fixed(self):
+        votes, kp = self.votes()
+        calls = []
+        real = place.solve_pose
+
+        def spy(p2, p3, wh, f_guess, **kw):
+            calls.append(kw.get("lens"))
+            return real(p2, p3, wh, f_guess, **kw)
+
+        place.solve_pose, saved = spy, place.solve_pose
+        try:
+            place.split_check(votes, kp, (W, H), 1350.0, 0.01)
+        finally:
+            place.solve_pose = saved
+        self.assertEqual(calls, [(1350.0, 0.01), (1350.0, 0.01)])
+
+    def test_too_thin_a_half(self):
+        votes = {k: [("a.jpg", [0.0, 0.0, float(k)])] for k in range(100)}
+        out = place.split_check(votes, np.zeros((100, 2)), (W, H), 1350.0, 0.0)
+        self.assertIsNone(out["cm"])
+
+
 class Inside(unittest.TestCase):
     def test_hull_of_the_room_points(self):
         room, xyz, _ = made_up_room()
@@ -261,6 +308,7 @@ class RunJob(unittest.TestCase):
             self.assertIsInstance(q[k], float)
         self.assertIsInstance(out["seconds"], float)
         self.assertIn("inliers", out["log"])
+        self.assertIn(f"job {place.JOB_VERSION}", out["log"])
 
     def test_the_photo_is_prepared_before_extracting(self):
         self.run_job(a_job(jpeg_bytes(3000, 4000)))
@@ -292,9 +340,9 @@ class RunJob(unittest.TestCase):
         seen = {}
         real = place.solve_pose
 
-        def spy(p2, p3, wh, f_guess):
+        def spy(p2, p3, wh, f_guess, **kw):
             seen.setdefault("f", f_guess)
-            return real(p2, p3, wh, f_guess)
+            return real(p2, p3, wh, f_guess, **kw)
 
         place.solve_pose, saved = spy, place.solve_pose
         try:
@@ -308,6 +356,24 @@ class RunJob(unittest.TestCase):
         self.assertTrue(out["ok"])
         self.assertIsNone(out["placement"]["world_from_cam_gl"])
         self.assertIn("transform", out["log"])
+
+
+class PackageTransform(unittest.TestCase):
+    def test_lane_a_build_json_maps_a_resolve_pose_to_the_package(self):
+        m = np.eye(4)
+        m[:3, :3] = [[1, 0, 0], [0, 0, 1], [0, -1, 0]]
+        m[:3, 3] = [0.1, 1.4, -0.2]
+        to_package = place.package_transform({"package_id": "p", "package_from_resolve": m.reshape(16).tolist()}, "p")
+        c2w = look([1, 2, 0.5], [3, 2, 0.4])
+        np.testing.assert_allclose(to_package(c2w), m @ c2w @ place.CV_TO_GL)
+        self.assertAlmostEqual(np.linalg.det(to_package(c2w)[:3, :3]), 1.0)
+
+    def test_refuses_another_package_or_a_non_rigid_matrix(self):
+        with self.assertRaises(ValueError):
+            place.package_transform({"package_id": "q", "package_from_resolve": np.eye(4).reshape(16).tolist()}, "p")
+        with self.assertRaises(ValueError):
+            place.package_transform({"package_id": "p", "package_from_resolve": (2 * np.eye(4)).reshape(16).tolist()},
+                                    "p")
 
 
 class CallRemote(unittest.TestCase):

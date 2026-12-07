@@ -15,7 +15,7 @@ The floor of 120 was TUNED ON THE 5 HELD-BACK PHOTOS: 010630 gets 78 lens-free i
 lands 17 cm and 4.3 degrees off; the weakest good one, 010609, gets 201. It is not a law.
 
 The "second answer" (report 21's agreement check) is a stand-in: the matched room photos are
-split into two halves, each half solves the pose alone, and the two answers must agree.
+split into two halves, each half solves the pose alone (lens fixed), and the two answers must agree.
 
 This module needs numpy, Pillow, scipy and pycolmap, but no torch: the GPU steps are passed in
 as functions (modal_app.py gives the real ones), so the tests run on the laptop.
@@ -36,6 +36,9 @@ from pathlib import Path
 import numpy as np
 
 METHOD = "aliked-lightglue-all71-lensfree-pnp"
+# Bumped with every change to the job, and written in each log: right after a deploy, a warm
+# container of the old version can still answer (seen 7 Dec), and the log must show which ran.
+JOB_VERSION = "2026-12-07.3"
 APP_NAME = "memory-room-roompack"
 FUNCTION_NAME = "place_memory"
 
@@ -169,20 +172,21 @@ def correspondences(votes: dict, keep=None):
     return keys, p3, [votes[k][0][0] for k in keys]
 
 
-def _solve_once(p2, p3, wh, f_guess, seed):
+def _solve_once(p2, p3, wh, f_guess, seed, lens=None):
     import pycolmap
 
     w, h = wh
-    cam = pycolmap.Camera(model="SIMPLE_RADIAL", width=int(w), height=int(h), params=[float(f_guess), w / 2, h / 2, 0.0])
+    f0, k10 = (float(f_guess), 0.0) if lens is None else (float(lens[0]), float(lens[1]))
+    cam = pycolmap.Camera(model="SIMPLE_RADIAL", width=int(w), height=int(h), params=[f0, w / 2, h / 2, k10])
     est = pycolmap.AbsolutePoseEstimationOptions()
     est.ransac.max_error = RANSAC_PX * max(w, h) / 2048
     est.ransac.min_num_trials = RANSAC_MIN_TRIALS
     est.ransac.max_num_trials = max(RANSAC_MIN_TRIALS, est.ransac.max_num_trials)
     est.ransac.random_seed = seed
-    est.estimate_focal_length = True
+    est.estimate_focal_length = lens is None
     ref = pycolmap.AbsolutePoseRefinementOptions()
-    ref.refine_focal_length = True
-    ref.refine_extra_params = True
+    ref.refine_focal_length = lens is None
+    ref.refine_extra_params = lens is None
     ans = pycolmap.estimate_and_refine_absolute_pose(p2, p3, cam, est, ref)
     if ans is None:
         return None
@@ -196,8 +200,9 @@ def _solve_once(p2, p3, wh, f_guess, seed):
                 f_px=float(cam.params[0]), k1=float(cam.params[3]))
 
 
-def solve_pose(p2, p3, wh, f_guess):
-    """PnP with the lens free (SIMPLE_RADIAL: f and k1 refined), RANSAC 4 px at 2048.
+def solve_pose(p2, p3, wh, f_guess, lens=None):
+    """PnP with the lens free (SIMPLE_RADIAL: f and k1 refined), RANSAC 4 px at 2048; or, given
+    lens=(f_px, k1), with that lens fixed.
     -> {c2w (OpenCV, 4x4), inliers, mask, reproj_px (median over inliers), f_px, k1}, or None.
 
     Lens-free RANSAC is random, and the focal length trades against depth: on 010718's stored
@@ -211,7 +216,7 @@ def solve_pose(p2, p3, wh, f_guess):
         return None
     best = None
     for seed in range(RANSAC_RUNS):
-        ans = _solve_once(p2, p3, wh, f_guess, seed)
+        ans = _solve_once(p2, p3, wh, f_guess, seed, lens)
         if ans is not None and (best is None or ans["inliers"] > best["inliers"]):
             best = ans
     return best
@@ -227,25 +232,35 @@ def rot_deg(a, b) -> float:
     return float(np.degrees(np.arccos(np.clip((np.trace(r) - 1) / 2, -1, 1))))
 
 
-def split_check(votes, query_kp, keys, p3, sources, wh, f_px):
-    """The stand-in second answer: rank the contributing room photos by how many links they give,
-    deal them alternately into two halves, give each query keypoint to the half of its first
-    voter, solve each half alone. -> (cm, degrees) apart, or (None, None) if a half is too thin."""
+def split_check(votes, query_kp, wh, f_px, k1):
+    """The stand-in second answer (report 21's agreement check). The room photos that gave links are
+    ranked by how many, and dealt alternately into two halves. Each half solves the pose ALONE, from
+    only its own room photos' votes (a keypoint seen from both halves counts in both), with the lens
+    fixed at the full solve's: the check is about the pose, and a free lens trades focal length
+    against depth. -> {cm, deg, links: (a, b), halves: (names, names)}; cm None if a half is too thin.
+
+    Its agreement understates the real error (on the held-back photos, 0.1-0.2 cm apart against
+    1.2-1.9 cm from the reference, 7 Dec): both halves share the photo's keypoints and its lens."""
     count = {}
     for vs in votes.values():
         for name, _ in vs:
             count[name] = count.get(name, 0) + 1
     ranked = sorted(count, key=lambda n: (-count[n], n))
-    half_a = set(ranked[0::2])
-    in_a = np.array([s in half_a for s in sources])
-    if in_a.sum() < MIN_CORRESPONDENCES or (~in_a).sum() < MIN_CORRESPONDENCES:
-        return None, None
-    p2 = query_kp[keys]
-    a = solve_pose(p2[in_a], p3[in_a], wh, f_px)
-    b = solve_pose(p2[~in_a], p3[~in_a], wh, f_px)
-    if a is None or b is None:
-        return None, None
-    return (float(UNITS_TO_CM * np.linalg.norm(a["c2w"][:3, 3] - b["c2w"][:3, 3])), rot_deg(a["c2w"], b["c2w"]))
+    halves = (ranked[0::2], ranked[1::2])
+    poses, links = [], []
+    for half in halves:
+        keep = set(half)
+        sub = {k: [v for v in vs if v[0] in keep] for k, vs in votes.items()}
+        keys, p3, _ = correspondences({k: vs for k, vs in sub.items() if vs})
+        links.append(len(keys))
+        ans = (solve_pose(query_kp[keys], p3, wh, f_px, lens=(f_px, k1))
+               if len(keys) >= MIN_CORRESPONDENCES else None)
+        poses.append(ans)
+    out = {"cm": None, "deg": None, "links": tuple(links), "halves": halves}
+    if poses[0] is not None and poses[1] is not None:
+        a, b = poses[0]["c2w"], poses[1]["c2w"]
+        out.update(cm=float(UNITS_TO_CM * np.linalg.norm(a[:3, 3] - b[:3, 3])), deg=rot_deg(a, b))
+    return out
 
 
 def verdict(c: dict):
@@ -260,6 +275,19 @@ def verdict(c: dict):
     if c["split_cm"] <= PINNED[0] and c["split_deg"] <= PINNED[1]:
         return "pinned", None
     return "refused", "too_few_matches"
+
+
+def package_transform(build: dict, package_id: str):
+    """Lane A's transform, from the package's build.json (roompack.build):
+    package_pose = package_from_resolve . c2w . diag(1, -1, -1, 1). -> a function of c2w."""
+    if build.get("package_id") != package_id:
+        raise ValueError(f"build.json is for {build.get('package_id')!r}, not {package_id!r}")
+    m = np.asarray(build["package_from_resolve"], float).reshape(4, 4)
+    r = m[:3, :3]
+    if not (np.allclose(r.T @ r, np.eye(3), atol=1e-6) and abs(np.linalg.det(r) - 1) < 1e-6
+            and np.allclose(m[3], [0, 0, 0, 1])):
+        raise ValueError("package_from_resolve is not a rotation plus a translation")
+    return lambda c2w: m @ np.asarray(c2w, float) @ CV_TO_GL
 
 
 def failure(code: str, message: str | None = None, backend: str = "modal", **extra) -> dict:
@@ -292,7 +320,7 @@ def run_job(job: dict, *, rooms: dict, extract, match, to_package=None, backend:
     except (binascii.Error, ValueError, BadImage) as problem:
         return failure("bad_image", backend=backend, log=f"{type(problem).__name__}: {problem}"[:300])
     room = rooms[package_id]() if callable(rooms[package_id]) else rooms[package_id]
-    say(f"photo {wh[0]}x{wh[1]}; room {package_id}: {len(room.names)} photos")
+    say(f"job {JOB_VERSION}; photo {wh[0]}x{wh[1]}; room {package_id}: {len(room.names)} photos")
 
     with tempfile.TemporaryDirectory() as tmp:
         path = Path(tmp) / "memory.jpg"
@@ -303,7 +331,7 @@ def run_job(job: dict, *, rooms: dict, extract, match, to_package=None, backend:
     matches = match(query_kp, query_desc, wh)
     say(f"matched against {len(matches)} room photos: {sum(len(m) for m in matches.values())} matches")
     votes = tie_to_3d(matches, room.tracks)
-    keys, p3, sources = correspondences(votes)
+    keys, p3, _ = correspondences(votes)
     say(f"{len(keys)} keypoints tied to the room's 3D points")
 
     focal35 = job.get("focal_35mm") or exif_focal
@@ -324,7 +352,8 @@ def run_job(job: dict, *, rooms: dict, extract, match, to_package=None, backend:
         return done(failure("not_this_room", backend=backend))
 
     f35 = ans["f_px"] * FULL_FRAME_DIAGONAL_MM / diag
-    split_cm, split_deg = split_check(votes, query_kp, keys, p3, sources, wh, ans["f_px"])
+    split = split_check(votes, query_kp, wh, ans["f_px"], ans["k1"])
+    split_cm, split_deg = split["cm"], split["deg"]
     checks = dict(inliers=ans["inliers"], cells=spread_cells(query_kp[keys][ans["mask"]], wh), f35=round(f35, 2),
                   inside=room.inside(ans["c2w"][:3, 3]), split_cm=split_cm, split_deg=split_deg)
     state, code = verdict(checks)

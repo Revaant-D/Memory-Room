@@ -34,6 +34,10 @@ class App(unittest.TestCase):
         self.assertEqual(t.as_posix(), "/data/roompack/photos-60/resolve-tracks.npz")
         self.assertEqual(r.as_posix(), "/data/roompack/photos-60/resolve-resolve.json")
 
+    def test_the_transform_lives_beside_the_room_on_the_volume(self):
+        self.assertEqual(modal_app.build_json_path("builder-room-2026-11-29").as_posix(),
+                         "/data/roompack/packages/builder-room-2026-11-29/build.json")
+
     def test_job_for_a_file_follows_the_contract(self):
         raw = jpeg_bytes(focal35=26)
         with tempfile.TemporaryDirectory() as tmp:
@@ -63,6 +67,41 @@ class App(unittest.TestCase):
                 self.assertIsNone(modal_app.against_reference("a.jpg", {"ok": False}))
             finally:
                 modal_app.HELD_REFERENCE = saved
+
+
+class DemoResults(unittest.TestCase):
+    def test_one_real_result_stored_under_every_hash(self):
+        out = {"ok": True, "backend": "modal", "placement": {"status": "placed", "world_from_cam_gl": [1.0] * 16}, "seconds": 3.1, "log": "x"}
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            original, copy = tmp / "a.jpg", tmp / "a-stripped.jpg"
+            original.write_bytes(b"original bytes")
+            copy.write_bytes(b"stripped bytes")
+            written = modal_app.store_result(tmp / "results", "pkg-1", out, [original, copy], run_log="eval/x.json")
+            self.assertEqual(len(written), 2)
+            for f, src in zip(written, (original, copy)):
+                self.assertEqual(f, tmp / "results" / "pkg-1" / f"{hashlib.sha256(src.read_bytes()).hexdigest()}.json")
+                stored = json.loads(f.read_text())
+                self.assertEqual({k: stored[k] for k in out}, out)  # the job's own output, unchanged
+                self.assertEqual(stored["recorded"]["from"], "a real run of place_memory on Modal")
+                self.assertEqual(stored["recorded"]["file"], src.name)
+                self.assertEqual(stored["recorded"]["run_log"], "eval/x.json")
+
+    def test_a_refusal_is_a_real_verdict_too(self):
+        out = {"ok": False, "backend": "modal", "error_code": "not_this_room", "message": "m", "seconds": 4.0}
+        with tempfile.TemporaryDirectory() as tmp:
+            src = Path(tmp) / "other.jpg"
+            src.write_bytes(b"x")
+            (f,) = modal_app.store_result(Path(tmp) / "r", "pkg", out, [src])
+            self.assertEqual(json.loads(f.read_text())["error_code"], "not_this_room")
+
+    def test_never_stores_a_result_that_is_not_from_the_job(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            for bad in ({"ok": False, "backend": "modal", "error_code": "backend_down", "message": "m"},
+                        {"ok": True, "backend": "demo", "placement": {"world_from_cam_gl": [1.0] * 16}},
+                        {"ok": True, "backend": "modal", "placement": {"world_from_cam_gl": None}}):
+                with self.assertRaises(ValueError):
+                    modal_app.store_result(Path(tmp), "pkg", bad, [Path(tmp)])
 
 
 if __name__ == "__main__":
