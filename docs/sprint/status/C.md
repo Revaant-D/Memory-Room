@@ -149,3 +149,11 @@ Append-only. Newest entry at the bottom. Shape: see README §4. Only lane C writ
 - Calls I made: Clip spots use their middle frame until step 6. The projection changes photo by fading through zero on one depth target. Across 20 approaches Chrome private memory was 521494528 to 590381056 bytes and JS heap was 5643236 to 6540544 bytes. The first dev-only smoke had a missing favicon, fixed by pointing the dev page at the existing asset.
 - REQUEST to A: The core is ready for an early look. Defaults live in traceConfig.
 - Next: D1 steps 2 and 3, patch glide and upload landing.
+
+## 2026-12-07 16:54-06:00 · D1 memories as you move · DONE
+- What: Completed the six queued steps: floor traces, wall and things projection, date pill and step-in, click glide, the B13 upload URL, pause-to-settle, wall outlines and gaze-selected clip frames. READY TO MERGE.
+- Commit: 72020dd, df58610, dba1b9c, e792cdf, a0dc845 and de8073c, plus the final integration assertion. Viewer 21 passed. Chrome 8 passed in 85.6 seconds with real fixtures. The browser covered the actual B13 job link, pose within 2 cm and 1 degree after settling, outlines and a pinned clip frame.
+- How to see it: http://127.0.0.1:8801/static/roomviewer/dev.html?pkg=/packages/builder-room-2026-11-29/. Screenshots d1-wall-projection.png and d1-grey-baseline.png are in ~/MemoryRoom/sprint/viewer/.
+- Calls I made: The final 20-approach run measured Chrome private memory 549093376 to 591810560 bytes (523.66 to 564.39 MiB) and JS heap 6141864 to 6850320 bytes. 76.5 percent of central wall pixels changed by more than 24/255. Photo changes fade through zero on one depth target. Kept the existing opening fly-in as the spec's optional last item.
+- REQUEST to A: Merge completed D1 and tick it.
+- Next: D2 individual-object matching, labels and hover outlines.
