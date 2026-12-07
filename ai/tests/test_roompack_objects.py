@@ -110,6 +110,19 @@ class ObjectsTest(unittest.TestCase):
         self.assertAlmostEqual(y1, 0.5, delta=0.08)
         self.assertAlmostEqual(z1 - z0, 1.9, delta=0.15)
 
+    def test_pieces_of_one_desk_become_one_object_and_a_laptop_on_it_stays_separate(self):
+        from roompack.objects import join_parts
+        rng = np.random.default_rng(9)
+        def cloud(c, s, n=400):
+            return np.asarray(c) + rng.uniform(-0.5, 0.5, (n, 3)) * np.asarray(s)
+        top = cloud([2.0, 0.72, 2.0], [1.0, 0.04, 0.5])
+        body = cloud([2.0, 0.40, 2.0], [0.95, 0.6, 0.45])
+        laptop = cloud([2.0, 0.80, 2.0], [0.35, 0.1, 0.25])
+        out = join_parts({0: body, 1: top, 2: laptop}, 0.06, ObjectParams())
+        self.assertEqual(len(out), 2)
+        sizes = sorted(len(v) for v in out.values())
+        self.assertEqual(sizes[0], len(np.unique(laptop, axis=0)))
+
     def test_something_seen_in_one_photo_only_is_dropped(self):
         rng = np.random.default_rng(4)
         objs = build_objects(box_room(), views_for([BED], 1, rng), ObjectParams())
