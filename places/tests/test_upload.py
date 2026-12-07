@@ -150,6 +150,13 @@ class UploadPageTests(UploadTestBase):
         self.assertFalse(Memory.objects.exists())
         self.assertFalse(Job.objects.exists())
 
+    @override_settings(MAX_PHOTO_PIXELS=1000)
+    def test_refuses_a_photo_with_too_many_pixels(self):
+        # A small file can decode to a huge image; it must be refused before decoding.
+        response = self.upload(jpeg_with_exif(size=(40, 30)))  # 1,200 pixels
+        self.assertContains(response, "too many pixels")
+        self.assertFalse(Memory.objects.exists())
+
     @override_settings(MAX_PHOTO_BYTES=100)
     def test_refuses_a_photo_too_large(self):
         response = self.upload(jpeg_with_exif())

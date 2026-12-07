@@ -76,14 +76,23 @@ def validate_photo(file):
         limit = size_words(settings.MAX_PHOTO_BYTES)
         raise ValidationError(f"This photo is too large. The limit is {limit}.")
 
+    pixels = 0
     try:
         file.seek(0)
         with Image.open(file) as image:  # reads only the start of the file
             kind = image.format
-    except Exception:  # not an image Pillow knows
+            pixels = image.width * image.height
+    except Exception:  # not an image Pillow knows (or one so large Pillow refuses it)
         kind = None
     finally:
         file.seek(0)  # leave the file rewound for whoever reads it next
     if kind not in PHOTO_FORMATS:
         raise ValidationError("Upload JPEG, PNG or WebP photos. HEIC is not supported yet.")
+    # A small file can decode to a huge picture (a "decompression bomb"); refuse
+    # it from its header, before anything decodes it.
+    if pixels > settings.MAX_PHOTO_PIXELS:
+        raise ValidationError(
+            f"This photo has too many pixels ({pixels / 1e6:.0f} megapixels). "
+            f"The limit is {settings.MAX_PHOTO_PIXELS / 1e6:.0f}."
+        )
     return kind

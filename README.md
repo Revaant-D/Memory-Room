@@ -44,7 +44,7 @@ All of these work in the app today:
   | `GET /api/jobs/<id>` | a job's status and result |
   | `GET /api/places/<id>/export.json` | everything about a room, as a download |
 
-- **Security, built in:** every page and API call checks the owner; uploads are checked by their content (JPEG, PNG or WebP; HEIC is refused with a message saying how to export as JPEG; 20 MB at most); photos are turned upright and their GPS and other personal EXIF removed before they are stored (only the 35 mm focal length, which the AI uses, is kept); room files are served only through owner-checked views, never as public files; each person may start at most 20 AI jobs an hour (HTTP 429 after that); every AI job's start, end, backend, error code and duration is logged; secrets come only from environment variables.
+- **Security, built in:** every page and API call checks the owner; uploads are checked by their content (JPEG, PNG or WebP; HEIC is refused with a message saying how to export as JPEG; 20 MB and 64 megapixels at most, read from the header before anything is decoded); photos are turned upright and their GPS and other personal EXIF removed before they are stored (only the 35 mm focal length, which the AI uses, is kept); room files are served only through owner-checked views, never as public files; each person may start at most 20 AI jobs an hour (HTTP 429 after that); every AI job's start, end, backend, error code and duration is logged, and the API returns a job's answer without the backend's log or internals; secrets come only from environment variables.
 
 **Not built yet** (named honestly): building a new room from photos uploaded on the website (the rooms in the demo were built offline by `ai/stage1` and `ai/roompack`, then loaded; an uploaded version gets the offline room, labelled); placing a photo by hand anywhere in the 3D room (only the "same spot as" fallback exists); video memories other than the pre-placed frames inside a room package; painting the room with the photos' colours (the room is shown grey, labelled so).
 
@@ -203,7 +203,8 @@ Made when the app runs, never in git: `.venv/`, `db.sqlite3`, `.secret_key`, `me
 - **Demo mode replays stored results** for the sample photos only; any other photo needs `AI_BACKEND=modal`.
 - **Scale is approximate** (not tape-checked).
 - **Jobs run in a thread** inside the web server: a job running when the server stops is shown as failed ("The server restarted while this job was running"). Why there is no task queue: [`README_AI.md`](README_AI.md#the-workflow).
-- **One machine:** SQLite and local files suit the demo, not many users ([`docs/deployment.md`](docs/deployment.md) says what changes at scale).
+- **One machine, one process:** SQLite and local files suit the demo, not many users ([`docs/deployment.md`](docs/deployment.md) says what changes at scale). Jobs are tracked in the server process, so the app must run as one process; under several worker processes, one worker would show another's running job as failed.
+- **Security limits we know of** (from our own review of `places/`): the login form has no rate limit of its own (Django's password hashing slows guessing, nothing more); the demo user is shared, so anyone who can reach the site while `DEMO_LOGIN` is on can use and change the demo rooms (`load_demo` puts them back; set `DEMO_LOGIN=0` anywhere public); a new version may be up to 50 photos of 20 MB plus a 500 MB video in one request, which a public site would cap further; debug pages are on by default for local use, and a deployed site must set `DJANGO_DEBUG=0`.
 
 ## License
 

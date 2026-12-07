@@ -196,6 +196,18 @@ def job_detail(request, pk):
     return private(JsonResponse(job_dict(job)))
 
 
+# What of a backend's result the API returns: the answer, never its log or
+# internals (a log can carry server paths and tracebacks).
+RESULT_KEYS = ("ok", "backend", "placement", "seconds", "ran_at", "error_code", "message",
+               "note", "source_label", "package_path")
+
+
+def public_result(result):
+    if not isinstance(result, dict):
+        return None
+    return {key: result[key] for key in RESULT_KEYS if key in result}
+
+
 def job_dict(job):
     return {
         "id": job.pk,
@@ -206,7 +218,7 @@ def job_dict(job):
         "memory_id": job.memory_id,
         "error_code": job.error_code,
         "message": job.message,
-        "result": job.result,
+        "result": public_result(job.result),
         "created": iso(job.created),
         "started": iso(job.started),
         "finished": iso(job.finished),

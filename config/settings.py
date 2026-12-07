@@ -158,6 +158,10 @@ MAX_VIDEO_BYTES = 500 * 1024 * 1024
 # The largest single photo the app accepts. Phone photos are 2 to 12 MB.
 MAX_PHOTO_BYTES = 20 * 1024 * 1024
 
+# The most pixels a photo may have: 64 megapixels is above any phone camera's
+# full resolution, and far below what would exhaust memory when decoded.
+MAX_PHOTO_PIXELS = 64_000_000
+
 # The most photos accepted in one upload.
 MAX_PHOTOS_PER_UPLOAD = 50
 
