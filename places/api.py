@@ -28,6 +28,7 @@ from django.views.decorators.http import require_GET, require_POST
 
 from places.forms import MemoryUploadForm
 from places.jobs import JobLimitReached, fail_if_orphaned
+from places.closeups import built_glb, merge_things
 from places.memories import BadVideo, add_memory_photo, add_memory_video
 from places.models import Job, Memory, Place, Placement, Version
 from places.stats import version_stats
@@ -158,7 +159,8 @@ def merged_room(version):
                        .exclude(pk__in=listed).order_by("created", "pk"))
     room["memories"] += [{**memory_dict(m), "placement": unplaced_placement()}
                          for m in list(unplaced_frames) + list(videos.order_by("created", "pk"))]
-    return room
+    # Things built from close-ups replace their stand-ins; open requests get add_url (CONTRACT 1.1).
+    return merge_things(room, version)
 
 
 def unplaced_placement():
@@ -199,6 +201,12 @@ def package_file(request, pk, path=""):
         return private(JsonResponse(merged_room(version)))
     if not version.package_dir or not path:
         raise JsonNotFound
+    built = built_glb(version, path)  # a thing built from close-ups, at its entry's file path
+    if built is not None:
+        try:
+            return private(FileResponse(built.glb.open("rb"), content_type="model/gltf-binary"))
+        except OSError:
+            raise JsonNotFound from None
     try:
         full = safe_join(version.package_path, path)
     except SuspiciousFileOperation:
@@ -222,7 +230,7 @@ def job_detail(request, pk):
 # What of a backend's result the API returns: the answer, never its log or
 # internals (a log can carry server paths and tracebacks).
 RESULT_KEYS = ("ok", "backend", "placement", "seconds", "ran_at", "error_code", "message",
-               "note", "source_label", "package_path")
+               "note", "source_label", "package_path", "thing", "fit")
 
 
 def public_result(result):

@@ -80,6 +80,55 @@ class MultipleFileField(forms.FileField):
         return [super(MultipleFileField, self).clean(item, initial) for item in files]
 
 
+class CloseupForm(forms.Form):
+    """Close-ups of one thing: one video, or a few photos. Nothing to edit."""
+
+    video = forms.FileField(label="A video of it", required=False)
+    photos = MultipleFileField(label="Or photos of it", required=False)
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["video"].help_text = f"MP4 or MOV, up to {settings.MAX_CLOSEUP_VIDEO_SECONDS} seconds."
+        self.fields["photos"].help_text = (
+            f"JPEG, PNG or WebP, {settings.CLOSEUP_PHOTOS_MIN} to {settings.CLOSEUP_PHOTOS_MAX} of them.")
+
+    def clean_video(self):
+        video = self.cleaned_data.get("video")
+        if video:
+            name = (video.name or "").lower()
+            if not name.endswith((".mp4", ".mov")):
+                raise forms.ValidationError("Upload an MP4 or MOV video.")
+            if video.size > settings.MAX_CLOSEUP_VIDEO_BYTES:
+                raise forms.ValidationError(
+                    f"This video is too large. The limit is {settings.MAX_CLOSEUP_VIDEO_BYTES // (1024 * 1024)} MB.")
+            video.seek(0)
+            start = video.read(12)
+            video.seek(0)
+            if start[4:8] != b"ftyp":
+                raise forms.ValidationError("This file is not a video the app can read.")
+        return video
+
+    def clean_photos(self):
+        photos = self.cleaned_data.get("photos") or []
+        if photos and len(photos) < settings.CLOSEUP_PHOTOS_MIN:
+            raise forms.ValidationError(f"Add at least {settings.CLOSEUP_PHOTOS_MIN} photos, from all round it.")
+        if len(photos) > settings.CLOSEUP_PHOTOS_MAX:
+            raise forms.ValidationError(f"Add at most {settings.CLOSEUP_PHOTOS_MAX} photos.")
+        for photo in photos:
+            validate_photo(photo)
+        return photos
+
+    def clean(self):
+        cleaned = super().clean()
+        if self.errors:
+            return cleaned
+        if cleaned.get("video") and cleaned.get("photos"):
+            raise forms.ValidationError("Choose a video or photos, not both.")
+        if not cleaned.get("video") and not cleaned.get("photos"):
+            raise forms.ValidationError("Choose a video or photos.")
+        return cleaned
+
+
 class VersionUploadForm(forms.Form):
     """Photos and/or a video of the room as it is now: a new version."""
 
