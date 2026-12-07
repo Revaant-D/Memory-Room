@@ -18,6 +18,7 @@ Deploy (Function.from_name needs a deployed app, not `modal run`), from ai/ in G
 Run the deployed job on files from the laptop (each run is logged in ~/MemoryRoom/sprint/eval/):
     python -m roompack.modal_app place <photo> [<photo> ...] [--package <id>] [--label <name>]
     python -m roompack.modal_app stability [<repeats>]   before/after of the solve, local, on stored links
+    python -m roompack.modal_app overlay <full result .json> ...   the room's points drawn through a placed pose
     python -m roompack.modal_app accept       the 5 held-back photos and the other room's photos
     python -m roompack.modal_app results <original>[,<stripped copy>...] ... [--credit <CREDIT.txt>]
                                                     -> demo/results/<package>/<sha>.json
@@ -211,6 +212,58 @@ def run_files(paths, label: str, package_id: str = place.REAL_PACKAGE) -> tuple:
     return rows, log
 
 
+def project_points(xyz, c2w, f_px: float, wh) -> tuple:
+    """The room's 3D points through an OpenCV camera-to-world pose into a picture of size wh with its
+    principal point at the centre (the job's undistorted picture): u, v, depth, and which are on it."""
+    import numpy as np
+
+    c2w = np.asarray(c2w, float)
+    cam = (np.asarray(xyz, float) - c2w[:3, 3]) @ c2w[:3, :3]
+    z = cam[:, 2]
+    with np.errstate(divide="ignore", invalid="ignore"):
+        u = f_px * cam[:, 0] / z + wh[0] / 2
+        v = f_px * cam[:, 1] / z + wh[1] / 2
+    seen = (z > 0.1) & (u >= 0) & (u < wh[0]) & (v >= 0) & (v < wh[1])
+    return u, v, z, seen
+
+
+def overlay(result_files, out_dir: Path = EVAL / "overlays") -> list:
+    """A visual check of a placed result: the room's 3D points (stage 1's tracks) drawn through the
+    solved pose onto the picture the job returned, beside the picture alone, coloured near (red) to far
+    (green). The points don't hide behind walls. The output holds a photo of the room: it stays outside git."""
+    import io
+
+    import numpy as np
+    from PIL import Image, ImageDraw
+
+    with np.load(STEP1 / "records" / "photos-60" / "resolve-tracks.npz") as tr:
+        xyz = np.unique(np.round(np.vstack([tr[k] for k in tr.files if k.startswith("xyz")]), 4), axis=0)
+    Path(out_dir).mkdir(parents=True, exist_ok=True)
+    written = []
+    for f in result_files:
+        d = json.loads(Path(f).read_text())
+        p = d.get("placement") or {}
+        if not d.get("picture_b64") or not p.get("resolve_c2w"):
+            print(f"{Path(f).name}: no picture or no pose (a refusal, or a git copy): skipped")
+            continue
+        pic = Image.open(io.BytesIO(base64.b64decode(d["picture_b64"]))).convert("RGB")
+        u, v, z, seen = project_points(xyz, np.reshape(p["resolve_c2w"], (4, 4)), p["picture"]["f_px"], pic.size)
+        dots = pic.copy()
+        draw = ImageDraw.Draw(dots)
+        near, far = np.percentile(z[seen], [5, 95])
+        for x, y, q in zip(u[seen], v[seen], z[seen]):
+            t = float(np.clip((q - near) / (far - near + 1e-9), 0, 1))
+            draw.ellipse((x - 2, y - 2, x + 2, y + 2), fill=(int(255 * (1 - t)), int(255 * t), 60))
+        both = Image.new("RGB", (pic.width * 2 + 10, pic.height), "white")
+        both.paste(pic, (0, 0))
+        both.paste(dots, (pic.width + 10, 0))
+        target = Path(out_dir) / f"{Path(f).stem[:12]}-overlay.jpg"
+        both.save(target, quality=88)
+        written.append(target)
+        print(f"{target}  ({int(seen.sum())} room points drawn; {d.get('recorded', {}).get('file')})")
+    return written
+
+
 def stability(repeats: int = 10) -> dict:
     """Before and after (local, no Modal): the first version's single lens-free run against the job's
     seeded best-of-8 solve, repeated on stage 1's STORED links for the 5 held-back photos
@@ -262,6 +315,9 @@ def _main(argv):
         print(__doc__)
         return 2
     cmd, rest = argv[0], argv[1:]
+    if cmd == "overlay":
+        overlay(rest)
+        return 0
     if cmd == "stability":
         stability(int(rest[0]) if rest else 10)
         return 0

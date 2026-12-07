@@ -57,11 +57,11 @@ Job version `2026-12-07.4` on an L4 GPU, unless noted. Version .5 (15:25, §4 C)
 
 **Cold start:** the first call after a deploy or a quiet spell took a 13.5 s job and a 19.7 s call (`20261207-080901-demo-results.json`). The very first run took a 19.5 s job and a 28.1 s call (`20261207-074558-first-run.json`). A container stays warm for 5 minutes.
 
-**Do the new photos line up? (11b, 11c)** A new photo has no reference pose, so its offset can't be measured, and the agreement check is optimistic (F3). So the room's 3D points were drawn through each solved pose onto the picture the job returned (`~/MemoryRoom/sprint/eval/overlays/`, outside git: photos of the room).
+**Do the new photos line up? (11b, 11c)** A new photo has no reference pose, so its offset can't be measured, and the agreement check is optimistic (F3). So the room's 3D points were drawn through each solved pose onto the picture the job returned, with `python -m roompack.modal_app overlay <full results>` (`~/MemoryRoom/sprint/eval/overlays/`, outside git: photos of the room). The points don't hide behind walls, so points on a far wall show through a near one.
 - In 11b, the points of the collage land as small rectangles on each print, and the thermostat's points on the thermostat.
 - In 11c, under the projector, the points trace the LED strip along its curves and fill the window blinds, with the blinds' top edge in line.
 - By eye that is a few pixels at the picture's full size. One doubtful spot: the blinds' points run up to about 25 px past their right edge, which may be the window frame.
-- So 8 is an estimate, by eye, consistent with tests 1–4, whose agreement figures were similar and whose measured offsets were 1.2–1.9 cm.
+- **The calibration:** the same drawing for test 1 (010558, measured 1.22 cm from the reference) looks just as tight: the points land on the speaker grille, the smoke detector and each print. So 8 is an estimate by eye, but against a photo whose offset was measured.
 
 **12a against 12b.** Without EXIF the job starts from a different lens guess (no 26 mm hint), so its best pose on 4–5 chance matches lands elsewhere: outside the room in 12a, just inside in 12b. That doesn't matter, because the refusal comes from the inlier count in both: 4–5 against a floor of 30, where the builder's room's own photos have 211–1,238 (tests 1–4).
 

@@ -86,6 +86,21 @@ class App(unittest.TestCase):
                 modal_app.HELD_REFERENCE = saved
 
 
+class Overlay(unittest.TestCase):
+    def test_room_points_land_where_the_pose_says(self):
+        # OpenCV camera at (1, 0, 0) looking down +z: a point 2 m ahead and 0.5 m right lands f/4 right of centre.
+        c2w = np.eye(4)
+        c2w[0, 3] = 1.0
+        xyz = np.array([[1.0, 0.0, 2.0], [1.5, 0.0, 2.0], [1.0, -0.4, 2.0], [1.0, 0.0, -2.0], [9.0, 0.0, 2.0]])
+        u, v, z, seen = modal_app.project_points(xyz, c2w, f_px=1000.0, wh=(1600, 1200))
+        self.assertEqual(list(seen), [True, True, True, False, False])  # behind the camera; off the picture
+        self.assertAlmostEqual(u[0], 800.0)
+        self.assertAlmostEqual(v[0], 600.0)
+        self.assertAlmostEqual(u[1], 1050.0)
+        self.assertAlmostEqual(v[2], 400.0)  # OpenCV: y points down, so -0.4 is up
+        self.assertAlmostEqual(z[1], 2.0)
+
+
 class DemoResults(unittest.TestCase):
     def test_one_real_result_stored_under_every_hash(self):
         out = {"ok": True, "backend": "modal", "placement": {"status": "placed", "world_from_cam_gl": [1.0] * 16}, "seconds": 3.1, "log": "x"}
