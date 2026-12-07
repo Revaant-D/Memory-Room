@@ -27,9 +27,15 @@ def browser_errors(page):
     return errors
 
 
-def open_sample(page):
+def sign_in_sample(page):
     page.goto("/", wait_until="domcontentloaded")
     page.get_by_role("button", name="Log in as the demo user").click()
+    expect(page.get_by_role("button", name="Log out")).to_be_visible()
+
+
+def open_sample(page, *, signed_in=False):
+    if not signed_in:
+        sign_in_sample(page)
     page.get_by_role("link", name=re.compile(r"^Sample room")).click()
     page.get_by_role("link", name=re.compile(r"20 Nov 2026")).click()
     viewer = page.get_by_role("region", name="3D room viewer")
@@ -38,8 +44,8 @@ def open_sample(page):
     return viewer
 
 
-def sample_journey(page):
-    viewer = open_sample(page)
+def sample_journey(page, *, signed_in=False):
+    viewer = open_sample(page, signed_in=signed_in)
     viewer.get_by_role("button", name="Memories", exact=True).click()
     memories = viewer.get_by_role("complementary", name="Memories", exact=True)
     row = memories.get_by_role("button", name=re.compile("^Step into")).first
