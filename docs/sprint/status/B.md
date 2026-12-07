@@ -116,3 +116,13 @@ Append-only. Newest entry at the bottom. Shape: see README §4. Only lane B writ
 - Calls I made: 64 MP as the pixel limit (above phone cameras' full resolution).
 - REQUEST to A: none.
 - Next: B7, the hosted demo's config. READY TO MERGE.
+
+## 2026-12-07 08:56 · B7 config (the hosted demo) · BLOCKED (on the builder's Render account and a push; the config is done)
+- What: `render.yaml` (Render Blueprint, free plan): build installs `requirements.txt` + `requirements-deploy.txt` and runs `collectstatic`; start runs `migrate`, `load_demo --sample-only`, `gunicorn config.wsgi --workers 1 --threads 4`. Env: `DJANGO_DEBUG=0`, a generated secret key, `DJANGO_HTTPS=1`, `DJANGO_WHITENOISE=1`, `AI_BACKEND=demo`, and **`ROOM_PACKAGES_SOURCE`, `TRY_THESE_DIR`, `DEMO_RESULTS_DIR` pointing at an empty folder, so no photo of the real room is ever online** (a test checks the blueprint keeps that). `config/deploy.py`: allowed hosts and CSRF trusted origins include `RENDER_EXTERNAL_HOSTNAME`; `DJANGO_HTTPS=1` → secure cookies, proxy SSL header, HTTPS redirect, HSTS. `load_demo --sample-only` (no "My room"). docs/deployment.md and README updated.
+- Commit: d990c83.  Tests: `manage.py test` → 182 run, OK.
+- How to see it: verified as far as Windows allows. In a scratch venv, the pinned gunicorn 23.0.0 and whitenoise 6.9.0 install; with `DJANGO_DEBUG=0 DJANGO_WHITENOISE=1`, `collectstatic` copied 155 files, `/` → 200, `/static/css/site.css` and three.js → 200 with the right types, an unknown page → 404. `check --deploy` with the demo's settings leaves only the HSTS subdomain/preload warnings (not ours to set on onrender.com). gunicorn itself doesn't run on Windows, so it's untested until Render.
+- Also checked (08:41): with A's folders, the try-these tiles replay: held-010718 → "Placed by the AI on Modal, 7 Dec 2026, 4.9 s (stored real result, replayed…)"; held-010630 → "Not placed. Part of this photo matches the room, but not enough to place it reliably."
+- Calls I made: Render over PythonAnywhere (a Blueprint file, no manual setup); gunicorn + WhiteNoise kept out of `requirements.txt` in an optional `requirements-deploy.txt`; `render.yaml` at the repository root (Render looks there).
+- REQUEST to A: (1) approve the two deploy-only dependencies (gunicorn 23.0.0, whitenoise 6.9.0, both MIT) in `requirements-deploy.txt`; (2) Render deploys from GitHub, so it needs a pushed branch (the builder's word).
+- BLOCKED on the builder: a free Render account (render.com → sign up with GitHub), then New → Blueprint → this repository, once a branch with `render.yaml` is pushed. Cut by the plan if not live by Tue 10 AM.
+- Next: queue empty; fixes from ultra review 1 when they arrive. READY TO MERGE.
