@@ -51,6 +51,24 @@ def validate_video(file):
         raise ValidationError("This file is not a video the app can read.")
 
 
+def validate_memory_video(file):
+    """A short video added as a memory: MP4 or MOV, at most settings.MAX_MEMORY_VIDEO_BYTES.
+    Its length is checked when its frames are read (places/videos.py)."""
+    name = (file.name or "").lower()
+    if not name.endswith(VIDEO_ENDINGS):
+        raise ValidationError("Upload an MP4 or MOV video.")
+    if file.size > settings.MAX_MEMORY_VIDEO_BYTES:
+        limit = size_words(settings.MAX_MEMORY_VIDEO_BYTES)
+        raise ValidationError(f"This video is too large. The limit is {limit}.")
+    try:
+        file.seek(0)
+        start = file.read(12)
+    finally:
+        file.seek(0)
+    if start[4:8] != b"ftyp":
+        raise ValidationError("This file is not a video the app can read.")
+
+
 def validate_photo(file):
     """Accept a JPEG, PNG or WebP photo; refuse anything else.
 

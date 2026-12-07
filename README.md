@@ -43,6 +43,7 @@ All of these work in the app today:
 - **Rooms (places):** add, rename and delete a room (delete asks first). Each person sees only their own; another person's room, version, photo, job or file answers "page not found" (404).
 - **The 3D room:** each version of a room opens in a three.js viewer (`static/roomviewer/`). You can orbit the whole room, walk inside it at eye height, and zoom. Your photos sit at the spots where they were taken; open one to **step into it**: the camera flies to the photo's spot and the photo lines up over the room. Hold to see today's room. Versions that share a frame are compared from the same spot; others switch.
 - **Adding a memory photo, placed by the AI:** upload a photo (or press **Place this photo** on a sample). The app starts an AI job, which finds where in the room the photo was taken. The result page says what happened, in plain words: *placed* (within about 5 cm and 1°), *placed roughly / pinned* (about 15 cm and 5°), or not placed ("This photo doesn't look like this room"). It also says who placed it, and whether the result was replayed (see [Demo mode and the real AI](#demo-mode-and-the-real-ai)).
+- **Adding a short video as a memory:** the same form takes one MP4 or MOV video (at most 30 seconds and 100 MB), or press **Place this video** on a sample. The app keeps the video and takes about one frame a second from it (at most 10, skipping blurred seconds by a sharpness score); each frame is a memory of its own with its own AI job, run one after another, and the whole video counts as one upload for the hourly limit. The video's page plays it and says "Placed 6 of 9 frames"; in the 3D room the viewer steps through the clip's placed frames. A frame can't tell a changed part of the room from another room, so once any frame of a video is placed, the others say "not placed", never "not this room". In demo mode a frame without a stored real result says so and isn't placed. `VIDEO_MEMORIES=0` turns the choice off.
 - **Adding a version:** upload new photos or a video of the room; a `build_room` job starts. In demo mode it doesn't build anything: it attaches the room this place already has, built offline, and the version is labelled **"replayed, built offline"** on every page. With `AI_BACKEND=modal` it says building from the website isn't available yet.
 - **A fallback, never the normal route:** beside a photo the AI couldn't place, "I know where this was taken" lets the person say it was taken from the same spot as a placed photo. It is stored as *pinned* (rough) and marked "by hand".
 - **Editing your memories:** change a photo's title and date, or delete it with its files.
@@ -55,13 +56,13 @@ All of these work in the app today:
   | `GET /api/places/<id>/versions/` | a room's versions, with the URLs of their room files |
   | `GET /api/versions/<id>/room.json` | the version's room package description, with the memories and placements from the database merged in (also at `/api/versions/<id>/package/room.json`) |
   | `GET /api/versions/<id>/package/<path>` | a file of the room package (the 3D shell, pictures), private |
-  | `POST /api/versions/<id>/memories/` | multipart `photo` (and `title`): adds a memory and starts its AI job → `202 {"job_id": …}`; `429` over the hourly limit |
+  | `POST /api/versions/<id>/memories/` | multipart `photo` (and `title`): adds a memory and starts its AI job → `202 {"job_id": …}`; or multipart `video`: adds the video and its frames → `202 {"memory_id": …, "job_ids": […]}`; `429` over the hourly limit |
   | `GET /api/jobs/<id>` | a job's status and result |
   | `GET /api/places/<id>/export.json` | everything about a room, as a download |
 
 - **Security, built in:** every page and API call checks the owner; uploads are checked by their content (JPEG, PNG or WebP; HEIC is refused with a message saying how to export as JPEG; 20 MB and 64 megapixels at most, read from the header before anything is decoded); photos are turned upright and their GPS and other personal EXIF removed before they are stored (only the 35 mm focal length, which the AI uses, is kept); room files are served only through owner-checked views, never as public files; each person may start at most 20 AI jobs an hour (HTTP 429 after that); every AI job's start, end, backend, error code and duration is logged, and the API returns a job's answer without the backend's log or internals; secrets come only from environment variables.
 
-**Not built yet** (named honestly): building a new room from photos uploaded on the website (the rooms in the demo were built offline by `ai/stage1` and `ai/roompack`, then loaded; an uploaded version gets the offline room, labelled); placing a photo by hand anywhere in the 3D room (only the "same spot as" fallback exists); video memories other than the pre-placed frames inside a room package; painting the room with the photos' colours (the room is shown grey, labelled so).
+**Not built yet** (named honestly): building a new room from photos uploaded on the website (the rooms in the demo were built offline by `ai/stage1` and `ai/roompack`, then loaded; an uploaded version gets the offline room, labelled); placing a photo by hand anywhere in the 3D room (only the "same spot as" fallback exists); playing a video memory in the browser needs a codec the browser has (H.264 plays everywhere; HEVC only where the device decodes it; MPEG-4 Part 2 nowhere), though its frames are placed whatever the codec; painting the room with the photos' colours (the room is shown grey, labelled so).
 
 ## What you need
 
@@ -95,7 +96,7 @@ python3 -m venv .venv
 
 (With Python 3.12 or 3.13 on Windows, write `py -3.12` or `py -3.13`.) The commands call the environment's Python by its path, so nothing needs activating.
 
-**Dependencies** (`requirements.txt`, exact versions): Django 5.2, Pillow 13, and their own small dependencies (asgiref, sqlparse, tzdata). `requirements-modal.txt` adds `modal`, only for the real AI backend. The 3D viewer uses three.js (MIT), vendored in `static/roomviewer/vendor/`, so nothing is downloaded at run time except the two web fonts.
+**Dependencies** (`requirements.txt`, exact versions): Django 5.2, Pillow 13, `opencv-python-headless` 5.1 (Apache-2.0; its bundled FFmpeg is LGPL) and numpy 2.5 (BSD-3) to read the frames of video memories, and their own small dependencies (asgiref, sqlparse, tzdata). `requirements-modal.txt` adds `modal`, only for the real AI backend. The 3D viewer uses three.js (MIT), vendored in `static/roomviewer/vendor/`, so nothing is downloaded at run time except the two web fonts.
 
 **The database:** `manage.py migrate` creates `db.sqlite3` with every table. `manage.py load_demo` then:
 
@@ -170,6 +171,7 @@ All optional. Nothing needs setting to run the demo on your own computer. `.env.
 | `TRY_THESE_DIR` | the folder of sample photos shown as "Place this photo" tiles (`~` allowed) | `demo/try-these` |
 | `DEMO_RESULTS_DIR` | the folder of stored real results the demo backend replays (`~` allowed) | `demo/results` |
 | `DEMO_LOGIN` | `0` removes the "Log in as the demo user" button | on (`1`) |
+| `VIDEO_MEMORIES` | `0` removes the short-video choice from "Add a photo" and the API | on (`1`) |
 | `DJANGO_SECRET_KEY` | the key Django signs logins and forms with | a random key is made on first run and saved in `.secret_key` (git-ignored) |
 | `DJANGO_DEBUG` | `1` shows detailed error pages; anything else turns them off | on (`1`); a deployed site must set `0` |
 | `DJANGO_ALLOWED_HOSTS` | the host names the site answers to, comma-separated | only this computer while debug is on |

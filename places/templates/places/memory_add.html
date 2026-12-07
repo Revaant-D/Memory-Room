@@ -13,12 +13,17 @@
     {% if tiles %}
       <h2>Try one of these</h2>
       <ul class="tiles">
-        {% for name in tiles %}
+        {% for tile in tiles %}
           <li>
             <form method="post">
               {% csrf_token %}
-              <img src="{% url 'try_these_image' name %}" alt="Sample photo {{ name }}" loading="lazy">
-              <button class="act" type="submit" name="try_this" value="{{ name }}">Place this photo</button>
+              {% if tile.video %}
+                <video src="{% url 'try_these_image' tile.name %}" preload="metadata" muted playsinline aria-label="Sample video {{ tile.name }}"></video>
+                <button class="act" type="submit" name="try_this" value="{{ tile.name }}">Place this video</button>
+              {% else %}
+                <img src="{% url 'try_these_image' tile.name %}" alt="Sample photo {{ tile.name }}" loading="lazy">
+                <button class="act" type="submit" name="try_this" value="{{ tile.name }}">Place this photo</button>
+              {% endif %}
             </form>
           </li>
         {% endfor %}

@@ -104,9 +104,11 @@ def package_id_of(version):
         return None
 
 
-def create_place_memory_job(memory, version, focal_35mm=None):
-    """A queued place_memory job. Its stored input leaves out the picture's bytes."""
-    JobStart.objects.create(owner=version.place.owner, kind="place_memory")
+def create_place_memory_job(memory, version, focal_35mm=None, count=True):
+    """A queued place_memory job. Its stored input leaves out the picture's bytes.
+    count=False for a video's frames after the first: the video counts as one upload."""
+    if count:
+        JobStart.objects.create(owner=version.place.owner, kind="place_memory")
     return Job.objects.create(
         kind="place_memory",
         version=version,
@@ -158,6 +160,30 @@ def start_job(job):
         return
     _ACTIVE.add(job.pk)
     threading.Thread(target=_run_in_thread, args=(job.pk,), daemon=True, name=f"job-{job.pk}").start()
+
+
+def start_jobs(job_list):
+    """Run several jobs one after another (a video's frames), in one background thread."""
+    if settings.AI_JOBS_INLINE:
+        for job in job_list:
+            run_job(job)
+        return
+    pks = [job.pk for job in job_list]
+    _ACTIVE.update(pks)
+    threading.Thread(target=_run_many_in_thread, args=(pks,), daemon=True, name=f"jobs-{pks[0]}").start()
+
+
+def _run_many_in_thread(pks):
+    try:
+        close_old_connections()
+        for pk in pks:
+            try:
+                run_job(Job.objects.get(pk=pk))
+            finally:
+                _ACTIVE.discard(pk)
+    finally:
+        _ACTIVE.difference_update(pks)
+        connection.close()
 
 
 def _run_in_thread(job_pk):
