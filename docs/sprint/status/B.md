@@ -34,3 +34,11 @@ Append-only. Newest entry at the bottom. Shape: see README §4. Only lane B writ
 - Calls I made: the picture's bytes are never stored in `Job.input` (added only when calling the backend); error codes of my own beyond the contract's: `bad_result`, `no_package`, `server_restarted`; the backend's own `message` is shown for not_this_room / too_few_matches / bad_image, mine when it has none; `build_room` is not run yet (B4 attaches an offline-built package for the demo).
 - REQUEST to P: please put `"ran_at": "<ISO time of the real run>"` in each stored result in `demo/results/`, so the page can say "Placed by the AI on Modal, <date>, <seconds> s (stored real result, replayed)". Without it the page leaves the date out.
 - Next: the builder asked (09:20) for the previous site's look back, so I restore it now, then B4.
+
+## 2026-12-07 09:55 · builder request: the previous look · DONE
+- What: the builder asked (Mon ~09:20) for the site to look like the previous one. `static/css/site.css` is the 18 Nov Dollhouse stylesheet again (slate field, Gloock + Onest from Google Fonts, the pink "memory" accent, pill buttons, toasts), without the rules for the removed old viewer (backdrop, pins, strip, hand placing), plus a section in the same style for the new pages: places as dashed "plots", lists for versions and memories, placed/pinned/unplaced badges (pink = placed), the 3D room panel, a notice style. The landing page is the old "Keep the room." one, with the new product's words.
+- Commit: 0bdb94f.  Tests: `manage.py test` → 109 run, OK.
+- How to see it: runserver on 8000, `/` logged out and in, a place page, a version page. Checked in a browser with C's current viewer files copied in temporarily (C2's memory markers show, fed by the merged room.json; no console errors once all of C's modules were present).
+- Calls I made: this overrides the brief's "dark-on-light" line, by the builder's word; fonts load from Google Fonts as before (system fonts are the fallback offline).
+- REQUEST to A: none. Note for M0: C's viewer now needs `memory-view.js` and `viewer-dom.js` too; merge all of `static/roomviewer/`.
+- Next: B4. READY TO MERGE (B1–B3 + the look).
