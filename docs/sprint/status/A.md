@@ -314,3 +314,9 @@ $env:ROOM_PACKAGES_SOURCE = "C:\Users\revaa\MemoryRoom\sprint\packages"
 - Privacy note for M3: the builder's other-room photo (12c) shows people; it stays out of `demo/` (the CC0 stand-in is the tile). The new room photos join the M3 contact sheet.
 - REQUEST to P: NEXT-P ticked (A7, the 15:30 item); a small item for the path note.
 - Next: merge B's review fixes; checkpoint 2 notes; tag `sprint-cp2`.
+
+## 2026-12-07 15:38 · Merge P (home-relative path in the demo results) · DONE
+- What: trial-merged `sprint/p-place` up to `461e377` (authors checked) and committed. All 8 committed placed results now name `~/MemoryRoom/sprint/results/builder-room-2026-11-29/`; `git grep Users demo/results` finds nothing; P added a test that no stored result contains the home path. P confirmed the builder's party photo (12c) is stored nowhere.
+- Tests: AI 389 OK; Django 189 OK.
+- Calls I made: none.
+- Next: merge B's review fixes; tag `sprint-cp2`.
