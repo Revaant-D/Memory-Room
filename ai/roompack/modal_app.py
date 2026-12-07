@@ -1,0 +1,264 @@
+"""The Modal app memory-room-roompack: the place_memory job (lane P, A5a/A5b).
+
+A slim image (no MapAnything): torch, kornia, pycolmap 4.2.1 and LightGlue at the pinned commit,
+on an L4 GPU. The room is never re-extracted: the job reads stage 1's STORED keypoints and
+descriptors from the Volume, because the tracks tie to them by keypoint index (checked 7 Dec:
+0.0 px over 82,685 observations), and a fresh extraction may reorder the keypoints.
+
+What the job reads (Volumes):
+    memory-room-step1   /data/solves/photos-60/match/{features.npz, descriptors.npz, sizes.json}
+                        /data/roompack/photos-60/{resolve-tracks.npz, resolve-resolve.json}
+                        /data/roompack/packages/<package_id>/build.json (lane A's package_from_resolve)
+                        (copied up from ~/MemoryRoom/step1/records/photos-60/ on 7 Dec)
+    memory-room-weights /weights/torch/hub/checkpoints/ (ALIKED and LightGlue), TORCH_HOME=/weights/torch
+
+Deploy (Function.from_name needs a deployed app, not `modal run`), from ai/ in Git Bash:
+    PYTHONUTF8=1 PYTHONIOENCODING=utf-8 MSYS_NO_PATHCONV=1 \\
+        ~/MemoryRoom/venvs/ai/Scripts/python.exe -m modal deploy -m roompack.modal_app
+
+Run the deployed job on files from the laptop (each run is logged in ~/MemoryRoom/sprint/eval/):
+    python -m roompack.modal_app place <photo> [<photo> ...] [--package <id>] [--label <name>]
+    python -m roompack.modal_app upload-build [<package_id>]   lane A's build.json -> the Volume (the transform)
+    python -m roompack.modal_app accept       the 5 held-back photos and the other room's photos
+    python -m roompack.modal_app results <original>[,<stripped copy>...] ...   -> demo/results/<package>/<sha>.json
+
+Licences: see stage1/matching.py and stage1/pins.py (LightGlue: Apache-2.0, code and weights;
+its ALIKED wrapper BSD-3, ALIKED's weights from its BSD-3 repository; pycolmap's CPU wheel BSD-3).
+"""
+
+from __future__ import annotations
+
+import base64
+import hashlib
+import json
+import sys
+import time
+from datetime import datetime
+from pathlib import Path
+
+import modal
+
+from roompack import place
+from stage1 import pins
+
+app = modal.App(place.APP_NAME)
+data = modal.Volume.from_name("memory-room-step1")
+weights = modal.Volume.from_name("memory-room-weights")
+ROOT = Path("/data")
+
+image = (
+    modal.Image.debian_slim(python_version=pins.PYTHON)
+    .apt_install("git", "libgl1", "libglib2.0-0")
+    .pip_install(f"torch=={pins.TORCH}", f"torchvision=={pins.TORCHVISION}")
+    .pip_install(f"kornia=={pins.KORNIA}", f"pycolmap=={pins.PYCOLMAP}", "opencv-python-headless", "scipy",
+                 "pillow")
+    # LightGlue without its own opencv-python (the headless one above serves it).
+    .run_commands(f"pip install -q --no-deps git+https://github.com/cvg/LightGlue.git@{pins.LIGHTGLUE_COMMIT}",
+                  "python -c 'import lightglue, pycolmap, kornia, cv2, scipy'")
+    .env({"TORCH_HOME": "/weights/torch"})
+    .add_local_python_source("roompack", "stage1", "roompipe", "roomgeom", ignore=["**/__pycache__", "**/*.pyc"])
+)
+
+
+def room_paths(cache: str, root: Path = ROOT):
+    return (root / "solves" / cache / "match", root / "roompack" / cache / "resolve-tracks.npz",
+            root / "roompack" / cache / "resolve-resolve.json")
+
+
+_rooms: dict = {}
+
+
+def _room(package_id: str):
+    """Loaded once per container (about 150 MB of descriptors), then kept."""
+    if package_id not in _rooms:
+        _rooms[package_id] = place.load_room(*room_paths(place.ROOM_CACHES[package_id]))
+    return _rooms[package_id]
+
+
+def build_json_path(package_id: str, root: Path = ROOT) -> Path:
+    return root / "roompack" / "packages" / package_id / "build.json"
+
+
+def _package_transform(package_id: str):
+    """Lane A's re-solve -> package transform: package_from_resolve from the package's build.json
+    (roompack.build, A2), copied to the Volume with `python -m roompack.modal_app upload-build`.
+    Without it, the job reports the pose in the re-solve frame only and world_from_cam_gl is null."""
+    path = build_json_path(package_id)
+    if not path.exists():
+        return None
+    return place.package_transform(json.loads(path.read_text()), package_id)
+
+
+@app.function(image=image, gpu="L4", timeout=10 * 60, memory=8 * 1024, scaledown_window=5 * 60,
+              volumes={"/data": data, "/weights": weights})
+def place_memory(job: dict) -> dict:
+    from stage1.matching import extract_features, match_features
+
+    def extract(path):
+        feats, descs, sizes = extract_features([path])
+        name = Path(path).name
+        return feats[name], descs[name], sizes[name]
+
+    def match(query_kp, query_desc, wh):
+        room = _room(job["package_id"])
+        q = "__memory__.jpg"
+        found = match_features({**room.features, q: query_kp}, {**room.descriptors, q: query_desc},
+                               {**room.sizes, q: tuple(wh)}, [(q, n) for n in room.names])
+        return {b: m for (_, b), m in found.items()}
+
+    rooms = {pid: (lambda pid=pid: _room(pid)) for pid in place.ROOM_CACHES}
+    to_package = _package_transform(job.get("package_id", ""))
+    return place.run_job(job, rooms=rooms, extract=extract, match=match, to_package=to_package)
+
+
+# ---------------------------------------------------------------- the laptop side: runs and their logs
+
+STEP1 = Path.home() / "MemoryRoom" / "step1"
+EVAL = Path.home() / "MemoryRoom" / "sprint" / "eval"
+PACKAGES = Path.home() / "MemoryRoom" / "sprint" / "packages"  # lane A's built packages (A2)
+HELD_REFERENCE = Path.home() / "MemoryRoom" / "research_notes" / "P5 memories" / "work" / "held_reference.json"
+
+
+def job_for(path: Path, package_id: str = place.REAL_PACKAGE, memory_id: str | None = None) -> dict:
+    raw = Path(path).read_bytes()
+    _, _, focal = place.prepare_photo(raw)
+    return {"job": "place_memory", "package_id": package_id, "memory_id": memory_id or Path(path).stem,
+            "image_b64": base64.b64encode(raw).decode(), "image_sha256": hashlib.sha256(raw).hexdigest(),
+            "focal_35mm": focal, "kind": "photo", "clip": None}
+
+
+def against_reference(name: str, out: dict) -> dict | None:
+    """How far the job's pose is from report 28's known-lens reference (self-consistency, not truth)."""
+    import numpy as np
+
+    ref = json.loads(HELD_REFERENCE.read_text()).get(name) if HELD_REFERENCE.exists() else None
+    if not ref or not out.get("ok"):
+        return None
+    a = np.asarray(out["placement"]["resolve_c2w"], float).reshape(4, 4)
+    b = np.asarray(ref["c2w"], float)
+    return {"cm": round(100 * float(np.linalg.norm(a[:3, 3] - b[:3, 3])), 2), "deg": round(place.rot_deg(a, b), 3)}
+
+
+REPO = Path(__file__).resolve().parents[2]
+STORABLE_REFUSALS = {"not_this_room", "too_few_matches", "bad_image"}
+
+
+def store_result(results_dir: Path, package_id: str, out: dict, files, run_log: str | None = None,
+                 ran_at: str | None = None) -> list:
+    """Write one real job output to results_dir/<package_id>/<sha256>.json, once under each file's
+    hash (the original, and its EXIF-stripped copy in demo/try-these/), so either upload replays it
+    (CONTRACT, "The AI job interface"). Only real Modal verdicts are stored, never a demo replay,
+    a failure to reach the job, or a placement without a pose in the package frame."""
+    if out.get("backend") != "modal":
+        raise ValueError("only results of a real run of the job on Modal are stored")
+    if out.get("ok"):
+        if not (out.get("placement") or {}).get("world_from_cam_gl"):
+            raise ValueError("the placement has no pose in the package frame (lane A's transform is missing)")
+    elif out.get("error_code") not in STORABLE_REFUSALS:
+        raise ValueError(f"{out.get('error_code')!r} is not a verdict of the job")
+    where = Path(results_dir) / package_id
+    where.mkdir(parents=True, exist_ok=True)
+    written = []
+    for f in files:
+        f = Path(f)
+        sha = hashlib.sha256(f.read_bytes()).hexdigest()
+        stored = {**out, "ran_at": ran_at, "recorded": {"from": "a real run of place_memory on Modal", "file": f.name,
+                                      "at": datetime.now().astimezone().isoformat(timespec="seconds"),
+                                      "run_log": run_log}}
+        target = where / f"{sha}.json"
+        target.write_text(json.dumps(stored, indent=1))
+        written.append(target)
+    return written
+
+
+def run_files(paths, label: str, package_id: str = place.REAL_PACKAGE) -> tuple:
+    EVAL.mkdir(parents=True, exist_ok=True)
+    stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
+    rows = []
+    for path in paths:
+        path = Path(path)
+        job = job_for(path, package_id)
+        ran_at = datetime.now().astimezone().isoformat(timespec="seconds")
+        t0 = time.time()
+        out = place.call_remote(job)
+        call_s = round(time.time() - t0, 2)
+        row = {"file": str(path), "name": path.name, "ran_at": ran_at, "image_sha256": job["image_sha256"], "call_seconds": call_s,
+               "result": out, "vs_reference": against_reference(path.name, out)}
+        rows.append(row)
+        if out.get("ok"):
+            p = out["placement"]
+            q = p["quality"]
+            ref = row["vs_reference"]
+            print(f"{path.name:28s} {p['status']:7s} {q['inliers']:5d} inl {q['reproj_px']:5.2f} px "
+                  f"split {q['agreement_cm']:5.1f} cm {q['agreement_deg']:5.2f} deg  f35 {p['lens']['focal_35mm']:5.1f}"
+                  + (f"  vs ref {ref['cm']:5.2f} cm {ref['deg']:5.3f} deg" if ref else "")
+                  + f"  job {out['seconds']:5.1f} s, call {call_s:5.1f} s", flush=True)
+        else:
+            print(f"{path.name:28s} refused {out.get('error_code')}: {out.get('checks') or out.get('message')}"
+                  f"  call {call_s:5.1f} s", flush=True)
+    log = EVAL / f"{stamp}-{label}.json"
+    log.write_text(json.dumps({"label": label, "when": stamp, "package_id": package_id, "rows": rows}, indent=1))
+    print(f"logged: {log}")
+    return rows, log
+
+
+def _main(argv):
+    if not argv:
+        print(__doc__)
+        return 2
+    cmd, rest = argv[0], argv[1:]
+    if cmd == "accept":
+        held = sorted((STEP1 / "originals" / "held").glob("*.jpg"))
+        other = sorted(p for p in (STEP1 / "originals" / "other-room").glob("*") if p.is_file())
+        run_files(held, "accept-held")
+        if other:
+            run_files(other, "accept-other-room")
+        else:
+            print("no other-room photos yet in", STEP1 / "originals" / "other-room")
+        return 0
+    if cmd == "upload-build":
+        # lane A's build.json for a built package -> the Volume, where the job reads the transform
+        package_id = rest[0] if rest else place.REAL_PACKAGE
+        local = PACKAGES / package_id / "build.json"
+        place.package_transform(json.loads(local.read_text()), package_id)  # check it first
+        remote = build_json_path(package_id, Path("/")).as_posix()
+        with data.batch_upload(force=True) as batch:
+            batch.put_file(str(local), remote)
+        print(f"uploaded {local} -> memory-room-step1:{remote}")
+        return 0
+    if cmd == "results":
+        # each argument: the original, then its EXIF-stripped copies, comma-separated
+        package_id, groups = place.REAL_PACKAGE, []
+        it = iter(rest)
+        for a in it:
+            if a == "--package":
+                package_id = next(it)
+            else:
+                groups.append([Path(x) for x in a.split(",")])
+        rows, log = run_files([g[0] for g in groups], "demo-results", package_id)
+        for g, row in zip(groups, rows):
+            try:
+                for f in store_result(REPO / "demo" / "results", package_id, row["result"], g, run_log=log.name,
+                                      ran_at=row["ran_at"]):
+                    print(f"stored {f.relative_to(REPO)}  ({row['name']})")
+            except ValueError as problem:
+                print(f"NOT stored for {row['name']}: {problem}")
+        return 0
+    if cmd == "place":
+        package_id, label, files = place.REAL_PACKAGE, "place", []
+        it = iter(rest)
+        for a in it:
+            if a == "--package":
+                package_id = next(it)
+            elif a == "--label":
+                label = next(it)
+            else:
+                files.append(a)
+        run_files(files, label, package_id)
+        return 0
+    print(f"unknown command {cmd!r}")
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(_main(sys.argv[1:]))
