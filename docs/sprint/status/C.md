@@ -61,3 +61,11 @@ Append-only. Newest entry at the bottom. Shape: see README §4. Only lane C writ
 - Calls I made: Kept the pose alignment wording and labelled the reconstructed edges in the same panel.
 - REQUEST to A: C5 ownership and the matching real placed replay fixture are still pending as recorded above.
 - Next: C5 remains blocked.
+
+## 2026-12-07 08:31 -06:00 · Borrowed shape note · DONE
+- What: The note about the 18 Nov version borrowing the 29 Nov shape appears directly under its level label, including in comparison.
+- Commit: bf07ed3. Tests: Viewer 11 passed. Chrome verified the note in the real 18 Nov package and its absence from the 29 Nov package.
+- How to see it: http://127.0.0.1:8801/static/roomviewer/dev.html?pkg=/packages/builder-room-2026-11-18/
+- Calls I made: Display the package note verbatim when it marks the shape as assumed unchanged.
+- REQUEST to A: none.
+- Next: Overlapping markers, then C5.
