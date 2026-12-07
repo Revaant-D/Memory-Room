@@ -299,3 +299,9 @@ $env:ROOM_PACKAGES_SOURCE = "C:\Users\revaa\MemoryRoom\sprint\packages"
 - Calls I made: U6, raise the photo limit to 80 (the real room used 71) rather than lowering the advice; U7's rule for a pinned photo's field of view (in the review file).
 - REQUEST to B: top of NEXT-B (ultra review 1's fixes, a test each; READY TO MERGE).
 - Next: merge B's fixes; tag `sprint-cp2` once they're in and the builder's photos have given test 11 (or at the checkpoint, with test 11 written as waiting).
+
+## 2026-12-07 15:29 · The builder's word on painting · DONE
+- What: **the builder (15:28): keep the room grey for now; painted is decided tomorrow (Tue), after seeing the whole thing built today.** The live packages stay grey; the painted review copy stays in `~/MemoryRoom/sprint/painted/`. NEXT-A's deferred item now carries those words.
+- Commit: this entry's commit.  Tests: no code changed.
+- Calls I made: none.
+- Next: merge B's review fixes; checkpoint 2 notes; tag `sprint-cp2`.
