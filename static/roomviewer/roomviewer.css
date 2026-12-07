@@ -23,7 +23,10 @@
     border-radius: 0.45rem;
     background: var(--rv-panel);
 }
-.rv-help { position: absolute; top: 3.6rem; right: 0.75rem; z-index: 2; margin: 0; }
+.room-viewer .rv-help-button { min-width: 2.25rem; padding-inline: 0.4rem; }
+.rv-help { position: absolute; top: calc(100% + 0.4rem); right: 0; z-index: 1; width: min(19rem, 85vw); }
+.rv-help p { margin: 0; }
+.rv-help p + p { margin-top: 0.35rem; }
 .rv-message { position: absolute; top: 50%; left: 50%; z-index: 6; transform: translate(-50%, -50%); margin: 0; }
 .room-viewer :is(button, select) {
     padding: 0.45rem 0.7rem;
@@ -92,6 +95,7 @@
     background: #17374ccc;
     box-shadow: 0 0 0 3px #1430464d;
     pointer-events: auto;
+    touch-action: manipulation;
 }
 .rv-marker::before {
     content: "";

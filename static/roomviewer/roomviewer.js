@@ -157,9 +157,15 @@ export function mountRoomViewer(element, {
             compareVersion: async () => false, closeComparison: () => {}, dispose: () => root.remove() };
     }
 
-    const help = describe(root, "p", "rv-help", "WASD or arrows to move · Drag to look · Scroll or pinch to zoom");
     const toolbar = describe(root, "div", "rv-toolbar", "");
     const modeButton = button(toolbar, "", "Walk");
+    const helpButton = button(toolbar, "rv-help-button", "?");
+    helpButton.setAttribute("aria-label", "Viewer controls");
+    helpButton.setAttribute("aria-expanded", "false");
+    const help = describe(toolbar, "div", "rv-help");
+    describe(help, "p", "", "Drag to orbit in Overview. Scroll or pinch to zoom. Drag with two fingers to pan.");
+    describe(help, "p", "", "In Walk, use WASD or the arrow keys to move. Drag to look around.");
+    describe(help, "p", "", "Press M to switch modes. Press Esc to close a photo or these controls.");
     const introPanel = describe(root, "div", "rv-intro");
     const caption = describe(introPanel, "p", "");
     const skipButton = button(introPanel, "", "Skip intro");
@@ -223,11 +229,7 @@ export function mountRoomViewer(element, {
                 direction.x += x;
                 direction.z += z;
             }
-            direction.normalize().applyAxisAngle(THREE.Object3D.DEFAULT_UP, angles.y);
-            camera.position.addScaledVector(direction, 2 * seconds);
-            const { min, max } = active.room.bounds;
-            camera.position.x = clamp(camera.position.x, min[0], max[0]);
-            camera.position.z = clamp(camera.position.z, min[2], max[2]);
+            moveWalk(direction.normalize(), 2 * seconds);
             invalidate();
         } else {
             previousTime = 0;
@@ -332,7 +334,6 @@ export function mountRoomViewer(element, {
         }
         root.dataset.mode = mode;
         modeButton.textContent = mode === "overview" ? "Walk" : "Overview";
-        help.hidden = mode !== "walk";
         lens();
     }
 
@@ -441,7 +442,8 @@ export function mountRoomViewer(element, {
         keys.clear();
         pointers.clear();
         orbit.enabled = false;
-        help.hidden = toolbar.hidden = true;
+        setHelp(false);
+        toolbar.hidden = true;
         message.hidden = true;
         root.dataset.memory = "opening";
         if (!preview) root.focus({ preventScroll: true });
@@ -566,7 +568,6 @@ export function mountRoomViewer(element, {
         orbit.enabled = mode === "overview";
         toolbar.hidden = false;
         memories.hide();
-        help.hidden = mode !== "walk";
         if (restoreFocus && root.contains(document.activeElement)) {
             const focus = savedView.focus?.isConnected ? savedView.focus : root;
             focus.focus({ preventScroll: true });
@@ -580,18 +581,24 @@ export function mountRoomViewer(element, {
         selectMode(mode === "overview" ? "walk" : "overview");
     }
 
+    function setHelp(visible) {
+        help.hidden = !visible;
+        helpButton.setAttribute("aria-expanded", String(visible));
+    }
+
     function listen(node, type, handler, options = {}) {
         node.addEventListener(type, handler, { ...options, signal: lifetime.signal });
     }
 
     listen(modeButton, "click", toggleMode);
+    listen(helpButton, "click", () => setHelp(help.hidden));
     listen(skipButton, "click", stopIntro);
     for (const type of ["pointerdown", "wheel", "keydown"]) {
         listen(window, type, stopIntro, { capture: true, passive: true });
     }
     listen(reducedMotion, "change", event => { if (event.matches) stopIntro(); });
     listen(root, "keydown", event => {
-        if (event.altKey || event.ctrlKey || event.metaKey) return;
+        if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
         const key = event.key.toLowerCase();
         if (step) {
             if (key === "escape") {
@@ -601,6 +608,12 @@ export function mountRoomViewer(element, {
             return;
         }
         if (event.target.matches?.("input, select, textarea, [contenteditable]")) return;
+        if (key === "?" || (key === "escape" && !help.hidden)) {
+            event.preventDefault();
+            if (!event.repeat) setHelp(help.hidden);
+            helpButton.focus({ preventScroll: true });
+            return;
+        }
         if (key === "m" && !event.repeat) toggleMode();
         if (mode !== "walk" || !walkKeys.has(key)) return;
         event.preventDefault();
@@ -614,11 +627,12 @@ export function mountRoomViewer(element, {
     });
     listen(canvas, "pointerdown", event => {
         if (step) return;
+        orbit.enablePan = event.pointerType === "touch";
         root.focus({ preventScroll: true });
         if (mode !== "walk" || event.button !== 0) return;
         canvas.setPointerCapture(event.pointerId);
         pointers.set(event.pointerId, [event.clientX, event.clientY]);
-    });
+    }, { capture: true });
     listen(canvas, "pointermove", event => {
         const point = pointers.get(event.pointerId);
         if (!point) return;
@@ -635,7 +649,10 @@ export function mountRoomViewer(element, {
             const other = [...pointers.entries()].find(([id]) => id !== event.pointerId)[1];
             const before = Math.hypot(point[0] - other[0], point[1] - other[1]);
             const after = Math.hypot(next[0] - other[0], next[1] - other[1]);
+            direction.set(-dx, 0, -dy);
+            moveWalk(direction, 2 * fovTangent(walkFov) / height);
             if (before > 0 && after > 0) zoomWalk(Math.log(before / after));
+            else invalidate();
         }
     });
     listen(canvas, "lostpointercapture", event => pointers.delete(event.pointerId));
@@ -653,6 +670,14 @@ export function mountRoomViewer(element, {
     function zoomWalk(amount) {
         walkFov = clamp(walkFov * Math.exp(amount), 25, 100);
         lens();
+    }
+
+    function moveWalk(delta, scale) {
+        delta.applyAxisAngle(THREE.Object3D.DEFAULT_UP, angles.y);
+        camera.position.addScaledVector(delta, scale);
+        const { min, max } = active.room.bounds;
+        camera.position.x = clamp(camera.position.x, min[0], max[0]);
+        camera.position.z = clamp(camera.position.z, min[2], max[2]);
     }
 
     const observer = new ResizeObserver(resize);
