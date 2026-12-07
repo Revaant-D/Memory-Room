@@ -132,11 +132,12 @@ def against_reference(name: str, out: dict) -> dict | None:
 
 
 REPO = Path(__file__).resolve().parents[2]
+FULL_RESULTS = Path.home() / "MemoryRoom" / "sprint" / "demo-results"  # outside git, with the pictures
 STORABLE_REFUSALS = {"not_this_room", "too_few_matches", "bad_image"}
 
 
 def store_result(results_dir: Path, package_id: str, out: dict, files, run_log: str | None = None,
-                 ran_at: str | None = None) -> list:
+                 ran_at: str | None = None, keep_picture: bool = True) -> list:
     """Write one real job output to results_dir/<package_id>/<sha256>.json, once under each file's
     hash (the original, and its EXIF-stripped copy in demo/try-these/), so either upload replays it
     (CONTRACT, "The AI job interface"). Only real Modal verdicts are stored, never a demo replay,
@@ -157,6 +158,10 @@ def store_result(results_dir: Path, package_id: str, out: dict, files, run_log: 
         stored = {**out, "ran_at": ran_at, "recorded": {"from": "a real run of place_memory on Modal", "file": f.name,
                                       "at": datetime.now().astimezone().isoformat(timespec="seconds"),
                                       "run_log": run_log}}
+        if not keep_picture and out.get("picture_b64"):
+            stored["picture_b64"] = None
+            stored["recorded"]["picture"] = ("withheld: it is a photo of the room, which is not committed without "
+                                             "the builder's review (M3); the full result is in " + str(FULL_RESULTS))
         target = where / f"{sha}.json"
         target.write_text(json.dumps(stored, indent=1))
         written.append(target)
@@ -220,8 +225,9 @@ def _main(argv):
         rows, log = run_files([g[0] for g in groups], "demo-results", package_id)
         for g, row in zip(groups, rows):
             try:
+                store_result(FULL_RESULTS, package_id, row["result"], g, run_log=log.name, ran_at=row["ran_at"])
                 for f in store_result(REPO / "demo" / "results", package_id, row["result"], g, run_log=log.name,
-                                      ran_at=row["ran_at"]):
+                                      ran_at=row["ran_at"], keep_picture=False):
                     print(f"stored {f.relative_to(REPO)}  ({row['name']})")
             except ValueError as problem:
                 print(f"NOT stored for {row['name']}: {problem}")

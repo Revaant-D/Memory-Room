@@ -94,6 +94,21 @@ class DemoResults(unittest.TestCase):
                 self.assertEqual(stored["recorded"]["run_log"], "eval/x.json")
                 self.assertEqual(stored["ran_at"], "2026-12-07T08:04:23-06:00")  # lane B's request
 
+    def test_the_git_copy_never_carries_a_photo_of_the_room(self):
+        # CLAUDE.md: never commit photos of the room. The builder decides at M3 what goes in demo/.
+        out = {"ok": True, "backend": "modal", "placement": {"world_from_cam_gl": [1.0] * 16},
+               "picture_b64": "AAAA", "seconds": 3.0, "log": "x"}
+        with tempfile.TemporaryDirectory() as tmp:
+            src = Path(tmp) / "a.jpg"
+            src.write_bytes(b"a")
+            (kept,) = modal_app.store_result(Path(tmp) / "full", "pkg", out, [src])
+            (git,) = modal_app.store_result(Path(tmp) / "git", "pkg", out, [src], keep_picture=False)
+            self.assertEqual(json.loads(kept.read_text())["picture_b64"], "AAAA")
+            stored = json.loads(git.read_text())
+            self.assertIsNone(stored["picture_b64"])
+            self.assertIn("withheld", stored["recorded"]["picture"])
+            self.assertEqual(stored["placement"], out["placement"])
+
     def test_a_refusal_is_a_real_verdict_too(self):
         out = {"ok": False, "backend": "modal", "error_code": "not_this_room", "message": "m", "seconds": 4.0}
         with tempfile.TemporaryDirectory() as tmp:

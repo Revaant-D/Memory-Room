@@ -21,8 +21,8 @@
    0.0,
    1.0
   ],
-  "vfov_deg": 70.889,
-  "aspect": 0.75,
+  "vfov_deg": 69.7175,
+  "aspect": 0.749501,
   "quality": {
    "method": "aliked-lightglue-all71-lensfree-pnp",
    "inliers": 569,
@@ -37,7 +37,18 @@
    "width": 1536,
    "height": 2048,
    "focal_35mm": 24.3,
-   "note": "vfov_deg is for the picture as sent, before undistortion"
+   "note": "the solved lens of the picture as sent"
+  },
+  "picture": {
+   "size": [
+    1502,
+    2004
+   ],
+   "f_px": 1438.54,
+   "crop_px": [
+    17.0,
+    22.0
+   ]
   },
   "checks": {
    "inliers": 569,
@@ -67,13 +78,15 @@
    1.0
   ]
  },
- "seconds": 4.89,
- "log": "   0.4 s  job 2026-12-07.3; photo 1536x2048; room builder-room-2026-11-29: 71 photos\n   0.6 s  3474 keypoints\n   2.6 s  matched against 71 room photos: 9607 matches\n   2.7 s  1667 keypoints tied to the room's 3D points\n   4.9 s  pose: 569 inliers, 1.91 px, f 1438.5 px (24.3 mm), k1 0.0284; 14 cells; inside True; split 0.2 cm, 0.07 deg\n   4.9 s  verdict: placed",
- "ran_at": "2026-12-07T08:06:16-06:00",
+ "picture_b64": null,
+ "seconds": 4.49,
+ "log": "   0.3 s  job 2026-12-07.4; photo 1536x2048; room builder-room-2026-11-29: 71 photos\n   0.4 s  3474 keypoints\n   2.2 s  matched against 71 room photos: 9607 matches\n   2.3 s  1667 keypoints tied to the room's 3D points\n   3.8 s  pose: 569 inliers, 1.91 px, f 1438.5 px (24.3 mm), k1 0.0284; 14 cells; inside True; split 0.2 cm, 0.07 deg\n   3.8 s  verdict: placed\n   4.5 s  picture: undistorted and cropped to 1502x2004, vfov 69.72 deg",
+ "ran_at": "2026-12-07T08:11:16-06:00",
  "recorded": {
   "from": "a real run of place_memory on Modal",
   "file": "20261130_010825.jpg",
-  "at": "2026-12-07T08:06:23-06:00",
-  "run_log": "20261207-080547-demo-results.json"
+  "at": "2026-12-07T08:11:23-06:00",
+  "run_log": "20261207-081047-demo-results.json",
+  "picture": "withheld: it is a photo of the room, which is not committed without the builder's review (M3); the full result is in C:\\Users\\revaa\\MemoryRoom\\sprint\\demo-results"
  }
 }
