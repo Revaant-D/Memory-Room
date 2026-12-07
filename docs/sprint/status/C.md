@@ -77,3 +77,11 @@ Append-only. Newest entry at the bottom. Shape: see README §4. Only lane C writ
 - Calls I made: Kept the spatial markers and used one scrollable panel for accessible open actions and unplaced memories.
 - REQUEST to A: none.
 - Next: C5 browser test.
+
+## 2026-12-07 08:38 -06:00 · C5 · DONE
+- What: The Chrome browser test logs in, opens the real room, steps into an existing photo from Memories, submits held-010718 through the demo tile, verifies the real result replay notice, and steps into the newly placed photo. READY TO MERGE.
+- Commit: 1323c57. Tests: python tests/e2e/run.py -v 2 → 2 passed with private sprint fixtures; 1 passed and 1 explained skip when the try-these directory was absent. Django 175 passed. Viewer 11 passed.
+- How to see it: tests/e2e/README.md for the command and fixture settings. Screenshots in ~/MemoryRoom/sprint/e2e/.
+- Calls I made: The browser runner uses a temporary file-backed SQLite database, temporary media and installed Chrome. The test runs the demo job inline and uses the recorded real result. It leaves the app database and media alone.
+- REQUEST to A: C5 and the viewer follow-ups are ready to merge. Update NEXT-C; browser command and environment are in tests/e2e/README.md.
+- Next: Queue complete through C5.
