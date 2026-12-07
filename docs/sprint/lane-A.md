@@ -76,7 +76,11 @@ Choose a floor offset (about 0.08–0.10) and a ceiling (about 2.45). Write both
 - **Not found:** the step near y ≈ −0.2 to −0.3, and the alcove's left side at x ≈ 1.06. Leave them as gaps, or mark them `guessed`. This is the experiment-1 comparison with the builder's B6 drawing (`~/MemoryRoom/step1/pictures/b6-photos-60-walls-green.png`; the poster's `b_outline.py` has the drawing's coordinates); write it down for the evaluation.
 
 **Memories (A4):**
-- `~/MemoryRoom/research_notes/P5 memories/work/held.json`: 5 photos, 1 placed, 3 pinned, 1 unplaced. Each has inliers, cells, the split's cm and degrees, `pos_sd_cm`, `f_px` (at 3000×4000) and k1.
+- **Use `~/MemoryRoom/research_notes/P5 memories/work/held_reference.json` for the 5 held-back photos.** It holds stage 1's full-resolution features (`g1/in/heldback_features.npz`), tied to the re-solve's tracks, then PnP. Each entry has `c2w` (the room's known lens), `inliers` and `median_px`, plus `free` (the lens-free answer: `vs_ref_cm` and `vs_ref_deg`, 0.3–1.2 cm and 0.1–0.4° for 4 of the 5).
+  - This is the recipe the sprint adopts (CALLS item 7; `design/2026-12-06-memories-six-decisions.md`, 28-D4 option A).
+  - Package them as 4 `placed` and **010630 as `unplaced`**: it fails every method (93 inliers; the free and fixed answers are 17 cm apart).
+  - Record `placed_by: "ai"` and say in the quality notes that the pose uses the known lens, with the lens-free agreement given.
+- `work/held.json` is the **lighter CPU pass** (half resolution, re-extracted features): 1 placed, 3 pinned, 1 unplaced, 2.5–18 cm off. Don't use it for the package. It is a good **"before"** for the evaluation's before → after (CPU pass → full resolution).
 - `nov18_video.json`: 60 frames, 12 placed, 9 pinned, 39 unplaced (with a reason). Each has `f_px`, k1 and `wh` = 1080×1920.
 - `nov18.json`: the first pass (11 accepted). It is the "before" in the evaluation's before → after.
 - All their `c2w` are in the re-solve frame, OpenCV convention. The audit checked that `to_poster(c2w)` reproduces the stored `pos_poster` exactly.

@@ -280,7 +280,7 @@ A photo taken in other light shows up as a patch. The held-back photo, taken at 
 
 ## 7. Decisions for the builder
 
-Ids 28-D1… (register: `docs/decisions.md`, "Research recommendations").
+Ids 28-D1… (register: `docs/decisions.md`, "Research recommendations"). **Each is walked through, with its options, the evidence for and against, and what would change it, in [`design/2026-12-06-memories-six-decisions.md`](../design/2026-12-06-memories-six-decisions.md)** (written 6 Dec for the builder to decide later).
 
 | id | Question | Recommendation | Evidence |
 |---|---|---|---|
