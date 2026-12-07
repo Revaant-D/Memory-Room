@@ -69,3 +69,11 @@ Append-only. Newest entry at the bottom. Shape: see README §4. Only lane C writ
 - Calls I made: Display the package note verbatim when it marks the shape as assumed unchanged.
 - REQUEST to A: none.
 - Next: Overlapping markers, then C5.
+
+## 2026-12-07 08:32 -06:00 · Overlapping markers · DONE
+- What: The Memories toolbar list makes every placed photo and frame clickable independently of its projected marker. Unplaced memories and videos have their own section.
+- Commit: 088c361. Tests: Viewer 11 passed. Chrome verified all 23 step-in memories in the real 29 Nov package were in the list, clicked a row, and restored the list and focus on Escape.
+- How to see it: http://127.0.0.1:8801/static/roomviewer/dev.html?pkg=/packages/builder-room-2026-11-29/ → Memories.
+- Calls I made: Kept the spatial markers and used one scrollable panel for accessible open actions and unplaced memories.
+- REQUEST to A: none.
+- Next: C5 browser test.
