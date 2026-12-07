@@ -19,7 +19,8 @@ Run the deployed job on files from the laptop (each run is logged in ~/MemoryRoo
     python -m roompack.modal_app place <photo> [<photo> ...] [--package <id>] [--label <name>]
     python -m roompack.modal_app stability [<repeats>]   before/after of the solve, local, on stored links
     python -m roompack.modal_app accept       the 5 held-back photos and the other room's photos
-    python -m roompack.modal_app results <original>[,<stripped copy>...] ...   -> demo/results/<package>/<sha>.json
+    python -m roompack.modal_app results <original>[,<stripped copy>...] ... [--credit <CREDIT.txt>]
+                                                    -> demo/results/<package>/<sha>.json
 
 Licences: see stage1/matching.py and stage1/pins.py (LightGlue: Apache-2.0, code and weights;
 its ALIKED wrapper BSD-3, ALIKED's weights from its BSD-3 repository; pycolmap's CPU wheel BSD-3).
@@ -145,11 +146,12 @@ STORABLE_REFUSALS = {"not_this_room", "too_few_matches", "bad_image"}
 
 
 def store_result(results_dir: Path, package_id: str, out: dict, files, run_log: str | None = None,
-                 ran_at: str | None = None, keep_picture: bool = True) -> list:
+                 ran_at: str | None = None, keep_picture: bool = True, credit: str | None = None) -> list:
     """Write one real job output to results_dir/<package_id>/<sha256>.json, once under each file's
     hash (the original, and its EXIF-stripped copy in demo/try-these/), so either upload replays it
     (CONTRACT, "The AI job interface"). Only real Modal verdicts are stored, never a demo replay,
-    a failure to reach the job, or a placement without a pose in the package frame."""
+    a failure to reach the job, or a placement without a pose in the package frame. A borrowed photo's
+    credit (author, source, licence) goes into `recorded.credit`."""
     if out.get("backend") != "modal":
         raise ValueError("only results of a real run of the job on Modal are stored")
     if out.get("ok"):
@@ -166,6 +168,8 @@ def store_result(results_dir: Path, package_id: str, out: dict, files, run_log: 
         stored = {**out, "ran_at": ran_at, "recorded": {"from": "a real run of place_memory on Modal", "file": f.name,
                                       "at": datetime.now().astimezone().isoformat(timespec="seconds"),
                                       "run_log": run_log}}
+        if credit:
+            stored["recorded"]["credit"] = credit
         if not keep_picture and out.get("picture_b64"):
             stored["picture_b64"] = None
             stored["recorded"]["picture"] = ("withheld: it is a photo of the room, which is not committed without "
@@ -272,19 +276,22 @@ def _main(argv):
         return 0
     if cmd == "results":
         # each argument: the original, then its EXIF-stripped copies, comma-separated
-        package_id, groups = place.REAL_PACKAGE, []
+        package_id, groups, credit = place.REAL_PACKAGE, [], None
         it = iter(rest)
         for a in it:
             if a == "--package":
                 package_id = next(it)
+            elif a == "--credit":  # a text file with a borrowed photo's author, source and licence
+                credit = Path(next(it)).read_text(encoding="utf-8").strip()
             else:
                 groups.append([Path(x) for x in a.split(",")])
         rows, log = run_files([g[0] for g in groups], "demo-results", package_id)
         for g, row in zip(groups, rows):
             try:
-                store_result(FULL_RESULTS, package_id, row["result"], g, run_log=log.name, ran_at=row["ran_at"])
+                store_result(FULL_RESULTS, package_id, row["result"], g, run_log=log.name, ran_at=row["ran_at"],
+                             credit=credit)
                 for f in store_result(REPO / "demo" / "results", package_id, row["result"], g, run_log=log.name,
-                                      ran_at=row["ran_at"], keep_picture=False):
+                                      ran_at=row["ran_at"], keep_picture=False, credit=credit):
                     print(f"stored {f.relative_to(REPO)}  ({row['name']})")
             except ValueError as problem:
                 print(f"NOT stored for {row['name']}: {problem}")

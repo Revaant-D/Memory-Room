@@ -1,0 +1,24 @@
+{
+ "ok": false,
+ "backend": "modal",
+ "error_code": "not_this_room",
+ "message": "This photo doesn't seem to be of this room: too little of it matches the room's photos.",
+ "checks": {
+  "inliers": 4,
+  "cells": 3,
+  "f35": 23.69,
+  "inside": true,
+  "split_cm": 377.43903080235873,
+  "split_deg": 89.85583127174075
+ },
+ "seconds": 14.05,
+ "log": "   1.8 s  job 2026-12-07.4; photo 1536x2048; room builder-room-2026-11-29: 71 photos\n   9.3 s  4096 keypoints\n  11.4 s  matched against 71 room photos: 1900 matches\n  11.7 s  463 keypoints tied to the room's 3D points\n  14.0 s  pose: 4 inliers, 0.00 px, f 1401.4 px (23.7 mm), k1 -0.0090; 3 cells; inside True; split 377.4 cm, 89.86 deg\n  14.0 s  verdict: refused (not_this_room)",
+ "ran_at": "2026-12-07T11:01:25-06:00",
+ "recorded": {
+  "from": "a real run of place_memory on Modal",
+  "file": "other-room-cc0-lehavre.jpg",
+  "at": "2026-12-07T11:01:47-06:00",
+  "run_log": "20261207-110125-demo-results.json",
+  "credit": "lehavre-bedroom-1.jpg\nSource: https://commons.wikimedia.org/wiki/File:LeHavre_MaisonDel%27Armateur_Bedroom_1.jpg\nAuthor: SF-scio24 (Wikimedia Commons), own work. Licence: CC0 1.0 (public domain dedication).\nDownloaded 7 Dec 2026 by lane A as a stand-in \"photo of another room\" for the refusal test,\nuntil the builder's own photo arrives in ~/MemoryRoom/step1/originals/other-room/."
+ }
+}
