@@ -1,5 +1,6 @@
 ﻿import * as THREE from "three";
 import { fovTangent, projectCameraPoint } from "./roommath.js";
+import { clipSummary } from "./clip-math.js";
 import { button, describe } from "./viewer-dom.js";
 
 const approximatePhoto = "Approximate placement · The photo proportions differ from the estimated camera view.";
@@ -224,7 +225,9 @@ export function memoryView(root, toolbar, listen, { open, close, toggleClip }) {
         prev.disabled = frames[0] === item;
         next.disabled = frames.at(-1) === item;
         clipStatus.hidden = !timeline?.total;
-        clipStatus.textContent = timeline ? `${timeline.frames.length} of ${timeline.total} frames placed` : "";
+        const hasVideo = timeline && memories.some(candidate => candidate.kind === "video" && candidate.video
+            && String(candidate.id) === String(item.clip?.id));
+        clipStatus.textContent = timeline ? clipSummary(timeline, hasVideo) : "";
         play.hidden = !timeline || timeline.frames.length < 2;
         setClipPlaying(false);
         if (focus) back.focus({ preventScroll: true });
