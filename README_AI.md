@@ -19,8 +19,34 @@ Two jobs, both on [Modal](https://modal.com) (serverless GPU/CPU), both outside 
 | **ALIKED** keypoints | BSD-3-Clause | Stage 1 and placement: finding distinctive points in each photo at full resolution |
 | **LightGlue** (commit `5a650c4`) | Apache-2.0 (code and weights) | Stage 1 and placement: matching ALIKED points between photos, and between a memory photo and the room's stored points |
 | **pycolmap** (COLMAP) | BSD-3-Clause | Stage 1: the bundle adjustment that refines all cameras and points together; placement: the lens-free PnP solve |
+| **SAM 2.1** (Meta, 2024; `hiera-large`) | Apache-2.0 (code and weights) | The room's things as separate objects (a review copy, not in the live rooms): automatic masks on every capture photo, on Modal (`ai/roompack/sam_app.py`, app `memory-room-sam`) |
 | **Frame sampling for video memories** (not a model: OpenCV `opencv-python-headless` 5.1.0.95, with FFmpeg inside) | Apache-2.0 (OpenCV); LGPL-2.1 (the bundled FFmpeg, used as a library, unchanged) | The web app: about one frame a second from a memory video (the sharpest frame of each second by the variance of the Laplacian; blurred seconds skipped; at most 10), each placed by `place_memory` like a photo (`places/videos.py`) |
 | **PnP placement** (RANSAC, lens left free, then checks) | our code (MIT), on pycolmap | Placement: from 2D–3D matches to the camera pose and lens, then the gates that accept, pin or refuse |
+
+## The room's things as separate objects (review copy)
+
+The live rooms show furniture as labelled stand-in boxes. Lane A's object step makes each piece of furniture its own grey solid; it is a **review copy** until the builder decides (Tuesday morning), so nothing below is in the rooms a grader opens.
+
+**How it works** (`ai/roompack/sam_app.py`, `ai/roompack/objects.py`):
+
+1. **SAM 2.1** (`hiera-large`, Apache-2.0) gives automatic masks for all 71 capture photos, on Modal: 2,925 masks, about 6 s a photo on an L4, 6 containers in parallel (measured, lane A, 7 Dec).
+2. **Lifted to 3D with stage 1's stored depth:** each mask's points come from its own photo's dense depth, so nothing is re-estimated. Points on the room's shell are dropped, so a mask that is mostly wall (a poster) is dropped.
+3. **Merged across photos:** masks from different photos join when they share at least 35% of their 6 cm voxels **both ways** and are of similar size, so one photo seeing the desk and the chair as one mask doesn't chain them together. Thin upright panels (doors, boards) are left to the walls.
+4. **One solid per object,** built in one shared grid with a 3 cm gap where two objects meet, carried down to the floor when it stands on it (closed by rule, and labelled).
+
+**How well it works: evaluation test 14** (`docs/evaluation.md` §2b and failure F8; lane P, on the first version's 15 objects of 16:31, against the 15 real objects of about 25 cm or more in the 71 photos):
+
+| | Count |
+| --- | --- |
+| Found as exactly one object | **5 of 15** (pillow, laptop, book stack, box, backpack) |
+| Split into pieces | 4 objects into 10 pieces (the bed and the desk into 3 each, the dresser and the black bag into 2 each) |
+| Merged with a neighbour | **0** |
+| Missed | **6 of 15** (the desk chair and small things on the floor) |
+| False objects (nothing real) | **0 of 15** |
+
+Sizes of the big ones, pieces joined, against an estimate by eye: the desk's footprint within 20 cm and its top about 7 cm low; the dresser within 10 cm; the bed about 25 cm short. In plain terms: nothing invented and nothing joined to its neighbour, but the big things came in pieces and small floor things were missed. Lane A has tuned it since (by 17:19: the bed and the desk come out whole, 20 objects, thin things such as the chair rescued from depth the confidence cut dropped); that version is **not scored yet**.
+
+**Cost:** about 600 GPU-seconds of L4 over two runs, about **$0.10** at list price, about $0.35 at the 3.3× our bills have run (estimate; Modal's Usage page is the real figure).
 
 ## The model-choice table
 
