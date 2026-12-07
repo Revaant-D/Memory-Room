@@ -366,3 +366,8 @@ $env:ROOM_PACKAGES_SOURCE = "C:\Users\revaa\MemoryRoom\sprint\packages"
 - → Lead (for the builder): the things mesh is a review copy; does it go into the live package (and the 18 Nov version, borrowed like the shell)? A better method (real per-object shapes, under-desk space, small things) is after Tuesday.
 - Also: **requirements-deploy.txt approved** (lane B's request: gunicorn 23.0.0 and whitenoise 6.9.0, both MIT, deploy-only; checked 08:56).
 - Next: merge lanes on READY TO MERGE; improve the things mesh if time (fewer false pillars; the 18 Nov version).
+
+## 2026-12-07 16:19 · Checkpoint 1 accepted; the things must be individual · DOING
+- **Checkpoint 1: the builder accepted it (via the lead, 16:17): "that is the shape of my room".**
+- **The height-field things stay a review copy:** the builder: "the entire thing looks like a connected blob … everything should be individual." Next task (NEXT-A, CALLS 39, capped about 4 h, stop by about 9 PM): SAM 2.1 masks on Modal over the capture photos, lifted with stage 1's stored depth, merged across photos (MaskClustering idea, re-implemented), one grey solid per object. Modal spend: stop and tell the lead before $3.
+- Resume from: `ai/roompack/objects.py` (local: lift, merge, mesh) and `ai/roompack/sam_app.py` (Modal: masks); results in `~/MemoryRoom/sprint/objects/`.
