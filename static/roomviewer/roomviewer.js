@@ -4,6 +4,7 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { clamp, fovTangent, frameMapping, introCaption, packageUrls, photoLayout, poseFromRowMajor,
     tangentFov, walkStart } from "./roommath.js";
 import { canStepInto, memoryView } from "./memory-view.js";
+import { clipSample, clipTimeline } from "./clip-math.js";
 import { roomAnnotations } from "./room-annotations.js";
 import { versionView } from "./version-view.js";
 import { button, describe } from "./viewer-dom.js";
@@ -192,10 +193,11 @@ export function mountRoomViewer(element, {
     let previousTime = 0;
     let disposed = false;
     let step;
+    let clipPlayback;
     let savedView;
     let intro;
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const memories = memoryView(root, toolbar, listen, { open: openMemory, close: closeMemory });
+    const memories = memoryView(root, toolbar, listen, { open: openMemory, close: closeMemory, toggleClip });
     const versions = versionView(toolbar, listen, { setVersion, compareVersion, closeComparison });
     versions.addVersions(versionOptions);
 
@@ -208,7 +210,9 @@ export function mountRoomViewer(element, {
         const seconds = previousTime ? Math.min((time - previousTime) / 1000, 0.05) : 0;
         previousTime = time;
         if (!active) return;
-        if (step) {
+        if (clipPlayback?.running) {
+            advanceClip(time);
+        } else if (step) {
             animateStep(time);
         } else if (intro) {
             animateIntro(time);
@@ -278,7 +282,9 @@ export function mountRoomViewer(element, {
     function lens() {
         const [pane] = panes();
         camera.aspect = pane.width / pane.height;
-        if (step) {
+        if (clipPlayback) {
+            drawClipFrame();
+        } else if (step) {
             step.layout = photoLayout(step.item.placement.vfov_deg, step.item.placement.aspect, width, height);
             memories.sizePhoto(step.layout);
             camera.fov = tangentFov(THREE.MathUtils.lerp(step.startTangent, step.layout.tangent, step.progress));
@@ -409,7 +415,7 @@ export function mountRoomViewer(element, {
         if (!preview) stopIntro();
         const item = active?.room.memories.find(memory => memory.id === id);
         if (!item || !canStepInto(item)) return false;
-        if (step?.item === item) return true;
+        if (step?.item === item && !clipPlayback) return true;
         let pose;
         try {
             pose = poseFromRowMajor(item.placement.world_from_cam_gl);
@@ -419,12 +425,14 @@ export function mountRoomViewer(element, {
             return false;
         }
         closeComparison();
+        clipPlayback = undefined;
         if (!step) {
             savedView = { position: camera.position.clone(), quaternion: camera.quaternion.clone(),
                 zoom: camera.zoom, focus: document.activeElement };
         }
         step = {
-            item, preview, from: camera.position.clone(), rotation: camera.quaternion.clone(),
+            item, preview, timeline: item.clip && clipTimeline(active.room.memories, item.clip.id),
+            from: camera.position.clone(), rotation: camera.quaternion.clone(),
             position: new THREE.Vector3(...pose.position), quaternion: new THREE.Quaternion(...pose.quaternion),
             startTangent: fovTangent(camera.fov) / camera.zoom,
             start: performance.now(), duration: reducedMotion.matches ? 0 : 1000, progress: 0,
@@ -457,7 +465,7 @@ export function mountRoomViewer(element, {
         const arrived = step;
         root.dataset.memory = arrived.item.id;
         const photo = memories.show(arrived.item, arrived.layout,
-            !arrived.preview && root.contains(document.activeElement), arrived.preview);
+            !arrived.preview && root.contains(document.activeElement), arrived.preview, arrived.timeline);
         if (!arrived.preview) {
             onMemoryOpen?.(arrived.item.id);
             return;
@@ -471,9 +479,86 @@ export function mountRoomViewer(element, {
         });
     }
 
+    function toggleClip() {
+        const frames = step?.timeline?.frames;
+        if (!frames || frames.length < 2 || step.progress < 1) return;
+        const video = memories.video;
+        if (clipPlayback?.running) {
+            clipPlayback.running = false;
+            video.pause();
+            memories.setClipPlaying(false);
+            return;
+        }
+        if (!clipPlayback) {
+            const parent = active.room.memories.find(item =>
+                item.kind === "video" && String(item.id) === String(step.item.clip.id));
+            clipPlayback = {
+                frames, time: frames[0].time, end: frames.at(-1).time,
+                url: parent?.video && new URL(parent.video, active.urls.packageBaseUrl).href,
+            };
+        }
+        const session = clipPlayback;
+        if (session.time >= session.end) session.time = frames[0].time;
+        session.running = true;
+        session.startedAt = performance.now() - session.time * 1000;
+        if (session.url) {
+            if (video.src !== session.url) video.src = session.url;
+            video.currentTime = session.time;
+            const request = video.play();
+            session.playRequest = request;
+            request.catch(() => {
+                if (clipPlayback === session && session.running && session.playRequest === request) {
+                    fallbackToStills(session, performance.now());
+                    invalidate();
+                }
+            });
+        }
+        memories.setClipPlaying(true);
+        invalidate();
+    }
+
+    function fallbackToStills(session, now) {
+        session.url = undefined;
+        session.startedAt = now - session.time * 1000;
+        memories.clearVideo();
+    }
+
+    function advanceClip(now) {
+        const session = clipPlayback;
+        const video = memories.video;
+        if (session.url) {
+            if (video.error || (video.ended && video.currentTime < session.end)) {
+                fallbackToStills(session, now);
+            } else if (!video.seeking) {
+                session.time = Math.max(session.frames[0].time, video.currentTime);
+            }
+        }
+        if (!session.url) session.time = Math.max(session.time, (now - session.startedAt) / 1000);
+        session.time = Math.min(session.time, session.end);
+        drawClipFrame();
+        if (session.time >= session.end) {
+            session.running = false;
+            video.pause();
+            memories.setClipPlaying(false, true);
+        } else {
+            invalidate();
+        }
+    }
+
+    function drawClipFrame() {
+        const sample = clipSample(clipPlayback.frames, clipPlayback.time, width, height);
+        camera.position.fromArray(sample.position);
+        camera.quaternion.fromArray(sample.quaternion);
+        camera.fov = tangentFov(sample.tangent);
+        camera.updateProjectionMatrix();
+        memories.showClip(sample);
+        root.dataset.memory = (sample.mix >= 0.5 ? sample.b : sample.a).item.id;
+    }
+
     function closeMemory({ restoreFocus = true } = {}) {
         if (!step) return;
         step = undefined;
+        clipPlayback = undefined;
         delete root.dataset.memory;
         camera.position.copy(savedView.position);
         camera.quaternion.copy(savedView.quaternion);
@@ -684,6 +769,7 @@ export function mountRoomViewer(element, {
         disposed = true;
         loading?.abort();
         stopIntro();
+        closeMemory({ restoreFocus: false });
         closeComparison();
         lifetime.abort();
         observer.disconnect();
