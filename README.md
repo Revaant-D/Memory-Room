@@ -100,6 +100,20 @@ Running it again changes nothing that is already there. Optional: `manage.py cre
 
 Use `--noreload`: AI jobs run in a background thread, and Django's auto-reloader would stop them when it restarts. Open http://127.0.0.1:8000/.
 
+### Run the demo with the real room (before Tuesday's review)
+
+Until the submission review, the real room's packages, its sample photos and the stored results that embed them live outside git, on the builder's machine. Point the app at them with three environment variables before `load_demo` and `runserver`:
+
+```powershell
+$env:ROOM_PACKAGES_SOURCE = "~/MemoryRoom/sprint/packages"
+$env:TRY_THESE_DIR = "~/MemoryRoom/sprint/try-these"
+$env:DEMO_RESULTS_DIR = "~/MemoryRoom/sprint/results"
+.venv\Scripts\python.exe manage.py load_demo
+.venv\Scripts\python.exe manage.py runserver 127.0.0.1:8000 --noreload
+```
+
+(macOS/Linux: `export ROOM_PACKAGES_SOURCE=~/MemoryRoom/sprint/packages` and so on.) After the review, the minimal real package, the sample photos and their results are in `demo/`, and none of this is needed.
+
 ## Reaching the AI feature
 
 1. Log in (the demo button, or your own account).
