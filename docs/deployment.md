@@ -6,7 +6,7 @@ How Memory Room is deployed for grading, two ways it could be hosted for real us
 
 ## The graded deployment: the web app locally, the AI on Modal
 
-- **The GPU work is deployed**, on Modal (serverless): the placement job `place_memory` (app `memory-room-roompack`) and stage 1's room build (app `memory-room-step1`) run there on L4 GPUs and CPUs. Django calls the placement job with `modal.Function.from_name(...).remote(...)` when `AI_BACKEND=modal`.
+- **The GPU work is deployed**, on Modal (serverless): the placement job `place_memory` (app `memory-room-roompack`) and stage 1's room build (app `memory-room-step1`) run there on L4 GPUs and CPUs. A third app, `memory-room-sam` (SAM 2.1 masks for the room's things as separate objects), has run for the review copy only; it is an optional step of building a room, not part of the live rooms. Django calls the placement job with `modal.Function.from_name(...).remote(...)` when `AI_BACKEND=modal`.
 - **The web app runs locally** (`manage.py runserver`, SQLite, files on disk), for two reasons:
   1. **Privacy:** a room package shows the inside of someone's real room. The real packages and photos stay on the owner's machine; the repository holds only the minimal demo package the builder approved.
   2. **A grader must be able to run it from a clone with no accounts:** `migrate`, `load_demo`, `runserver`, then "Log in as the demo user". The demo backend replays stored results of real Modal runs, labelled as replayed, so nothing waits on a GPU or needs a key.
@@ -30,7 +30,7 @@ How Memory Room is deployed for grading, two ways it could be hosted for real us
 - **Web:** Django behind gunicorn, WhiteNoise or a CDN for static files, `DEBUG=0`, `ALLOWED_HOSTS` and `CSRF_TRUSTED_ORIGINS` set, HTTPS.
 - **Database:** Postgres (SQLite is fine for one person on one machine, not for many writers).
 - **Files:** object storage (S3-compatible) for room packages, uploads and job pictures, served through short-lived signed URLs after the owner check, never as public files.
-- **AI:** the two Modal apps, their stored room features on a Modal Volume, and the model weights cached in another Volume.
+- **AI:** the two Modal apps, their stored room features on a Modal Volume, and the model weights cached in another Volume; a third, `memory-room-sam`, if the things-as-objects step becomes part of building a room.
 - **Jobs:** a queue in place of the in-process thread (Modal's `spawn` with a status check, or a Redis-backed queue), so jobs survive web restarts.
 - **Secrets:** `DJANGO_SECRET_KEY`, `MODAL_TOKEN_ID`, `MODAL_TOKEN_SECRET`, the database and storage credentials, all as environment variables in the host's secret store.
 
@@ -38,7 +38,7 @@ How Memory Room is deployed for grading, two ways it could be hosted for real us
 
 **Assumptions** (estimates, to be replaced by real usage): each active user opens a room (a few MB: the shell and thumbnails) and adds one photo a day on average; 1% of them (100 a day) build a new room or version.
 
-- **The bottleneck is the GPU room build.** One build runs stage 1 (MapAnything, matching, bundle adjustment) on an L4 and 8 CPUs for about 8 minutes: 282 s of GPU and about 175 s of CPU, measured on one room of 71 photos (30 Nov, stage 1's records). At 100 builds a day that is about **7.8 GPU-hours a day** (100 × 282 s), about $6 a day at list price, about $20 at the 3.3× our bills have run (estimate). Builds are batch work, so they can queue for minutes without harm; the person is told the room is building.
+- **The bottleneck is the GPU room build.** One build runs stage 1 (MapAnything, matching, bundle adjustment) on an L4 and 8 CPUs for about 8 minutes: 282 s of GPU and about 175 s of CPU, measured on one room of 71 photos (30 Nov, stage 1's records). At 100 builds a day that is about **7.8 GPU-hours a day** (100 × 282 s), about $6 a day at list price, about $20 at the 3.3× our bills have run (estimate). Builds are batch work, so they can queue for minutes without harm; the person is told the room is building. If the things-as-objects step joins the build, it adds SAM 2.1 on every capture photo: about 6 s a photo on an L4 (measured, lane A, 7 Dec), so about 426 GPU-seconds for 71 photos, about 1.2 minutes when spread over 6 containers as lane A ran it; about $0.09 a room at list price, $0.29 at 3.3× (estimate: 426 s × $0.000206/s), so about another $9–29 a day at 100 builds.
 - **Placements:** 10,000 a day × $0.01–0.05 ≈ **$100–500 a day** at our estimate, and possibly 3.3× that if bills keep running over estimates (estimate). This is the cost to cut first: batch several photos per container call, keep one container warm only at busy hours, and skip photos that are obviously another room (date and GPS before stripping, a cheap image check) before the GPU sees them.
 - **Web and storage:** modest. 10,000 users opening a few MB each is tens of GB a day of transfer, best served from a CDN with signed URLs; the web tier needs a few small instances behind a load balancer.
 

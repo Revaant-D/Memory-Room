@@ -32,6 +32,8 @@ What makes this possible with no effort from the person is the AI: it builds the
 | --- | --- | --- | --- |
 | 1 | **Walk the room in 3D** | Opens a room: orbits the whole room, walks inside at eye height, zooms | Built the room's cameras and shape from about 70 phone photos (stage 1 and the room package builder, run offline for this submission) |
 | 2 | **Your photos, placed where they were taken** | Adds a photo (or presses "Place this photo" on a sample), then opens it in the room to step into it | The `place_memory` job on Modal matches the photo against the room's stored features and solves where the camera stood: *placed* (about 5 cm, 1°), *pinned* (rough), or refused with a plain reason |
+| 2a | **Memories as you move** | Walks the room: warm patches on the floor show where photos were taken; near one, the photo appears cast onto the walls from that spot, with its date; clicks a patch to glide there, or stands still and the room settles onto the spot; "Step in" opens it | The placements are what put each patch and each projection in the right place |
+| 2b | **A short video as a memory** | Adds a video of up to 30 s; its page plays it and says how many of its frames were placed; in the room the video plays along its placed frames | About one sharp frame a second (at most 10) is taken from the video, and each is placed by the same job as a photo |
 | 3 | **Versions over time** | Opens another version of the room; compares two versions from the same spot when they share a frame | Lines the versions up (one frame) so the viewer can keep the camera when switching |
 | 4 | **Memories and versions in numbers** (the data feature) | Filters memories by kind and date; compares two versions; downloads everything as JSON | Its placement quality (matches, reprojection error) is what the statistics summarise |
 
@@ -68,4 +70,13 @@ Plus the expected parts of a web product: accounts, private data (every object i
 | The AI ran outside the app, in Colab | **The AI runs on Modal, started from Django** (a job per photo, with a demo mode that replays stored real results, clearly labelled) | The rubric's AI integration, and a demo that runs from a clone with no accounts |
 | A slate "Dollhouse" look | The same look, kept at the builder's request | — |
 
-**What waits for after this submission:** painting the room with the photos' real colours (in progress), detailed things from close-ups, building a room from photos uploaded on the website, video memories played along their path, and old photos from other phones and years.
+## Tuesday's version and what comes next
+
+**In Tuesday's version (8 Dec):** the features above; your photos and a short video placed by the AI, or refused with a reason; memories as you move, and stepping into a photo; versions compared from the same spot; the numbers; and, after an upload, "See it in the room" gliding you onto the new photo. The room is a grey shell with labelled stand-ins for the furniture. Two pieces are **review copies**, decided by the builder on Tuesday morning: the room painted with the photos' own colours, and the furniture as separate grey objects (SAM 2.1 masks, `README_AI.md`).
+
+**Next, after this submission:** building a room from photos uploaded on the website (rooms are built offline today); the things as separate objects, once they come out whole; detailed things from close-ups; and old photos from other phones and years.
+
+**The long-term vision** (approved in outline by the builder, 7 Dec; `docs/design/2026-12-07-memories-as-you-move.md`, "Long-term vision"):
+- **Place leads:** a memory is a place you can stand. With hundreds of memories, the floor glows where life happened, warmest where most were taken, and a crowded spot splits into its separate memories as you walk in.
+- **Time as a dial on top:** turn a dial to a year and only that year's memories glow; where a version of the room exists from then, the room itself changes to it, labelled.
+- **Things later:** a thing remembers the photos that show it ("12 memories show this desk"), once objects keep their identity across versions.
