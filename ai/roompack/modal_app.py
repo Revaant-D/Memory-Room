@@ -114,7 +114,10 @@ HELD_REFERENCE = Path.home() / "MemoryRoom" / "research_notes" / "P5 memories" /
 
 def job_for(path: Path, package_id: str = place.REAL_PACKAGE, memory_id: str | None = None) -> dict:
     raw = Path(path).read_bytes()
-    _, _, focal = place.prepare_photo(raw)
+    try:
+        _, _, focal = place.prepare_photo(raw)  # the app reads the EXIF focal before stripping (CONTRACT)
+    except place.BadImage:
+        focal = None  # the job itself gives the verdict, bad_image
     return {"job": "place_memory", "package_id": package_id, "memory_id": memory_id or Path(path).stem,
             "image_b64": base64.b64encode(raw).decode(), "image_sha256": hashlib.sha256(raw).hexdigest(),
             "focal_35mm": focal, "kind": "photo", "clip": None}

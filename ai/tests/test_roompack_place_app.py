@@ -56,6 +56,14 @@ class App(unittest.TestCase):
         self.assertEqual(job["focal_35mm"], 26.0)
         self.assertEqual(job["package_id"], place.REAL_PACKAGE)
 
+    def test_job_for_a_file_that_is_not_a_picture_still_goes_to_the_job(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            p = Path(tmp) / "x.jpg"
+            p.write_bytes(b"not a picture")
+            job = modal_app.job_for(p)
+        self.assertIsNone(job["focal_35mm"])
+        self.assertEqual(base64.b64decode(job["image_b64"]), b"not a picture")
+
     def test_against_reference(self):
         c2w = np.eye(4)
         c2w[:3, 3] = [1, 2, 3]
