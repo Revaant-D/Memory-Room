@@ -13,7 +13,8 @@ Make a work-in-progress commit plus a DOING status entry about every 45 minutes 
 - [x] Merged P, B3–B5, C3–C4; switching and compare checked in the app (08:11).
 - [x] M1 and the checkpoint 1 notes; tag `sprint-cp1`.
 - [x] Install `requirements-modal.txt` into the main `.venv`; **the first real run from Django** (`AI_BACKEND=modal`): upload a kept-out held-back photo through the form, check it is placed and steps in; log it in `~/MemoryRoom/sprint/eval/`.
-- [ ] Merge each lane on READY TO MERGE; the checkpoint 2 notes (Mon ~10 PM); tag `sprint-cp2`. Ask the builder for ultra review 1 at about 4 PM (`/code-review ultra places/`).
+- [x] Checkpoint 2's checks that don't need the builder (10:58): versions, "In numbers", JSON export; another room refused for real from Django (CC0 stand-in, CALLS 35).
+- [ ] Merge each lane on READY TO MERGE; the checkpoint 2 notes (Mon ~10 PM, or as soon as the builder's photos are in and P finishes A7); tag `sprint-cp2`. Ask the builder for ultra review 1 at about 4 PM (`/code-review ultra places/`).
 - [x] A3 painting, done early as prep: `~/MemoryRoom/sprint/painted/` (review copy; the live packages stay grey). **The builder decides** from `~/MemoryRoom/sprint/eval/a3-painted-vs-photos.jpg` whether it replaces grey.
 - [ ] If the builder says yes: swap the painted shell into the 29 Nov package (and the 18 Nov one, labelled as painted from 29 Nov photos), reload, check the app.
 - [ ] Stretch, only once checkpoint 2 is green: A8 boxes or A8s splats (furniture is painted flat today).
