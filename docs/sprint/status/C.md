@@ -45,3 +45,11 @@ Append-only. Newest entry at the bottom. Shape: see README §4. Only lane C writ
 - Calls I made: The synthetic room has a made-up caption. Intro previews preserve focus and do not trigger the app callback for user-opened memories. The real room and photo screenshots stay outside git. Chrome used SwiftShader for browser verification.
 - REQUEST to A: none.
 - Next: C5.
+
+## 2026-12-07 08:02 -06:00 · C5 · BLOCKED
+- What: Drafted the Playwright grader journey. On isolated Django with the real room package the login, GLB render, existing photo and edge overlay passed. The full run stopped at fixture selection with no try-these file matching a stored placed result for builder-room-2026-11-29. B4 and B's versionsUrl wiring are on sprint/b-app.
+- Commit: this status entry. Tests: Playwright existing room journey passed in installed Chrome; full upload replay could not run. Django 88 passed and viewer 11 passed.
+- How to see it: %TEMP%/memory-room-c5-browser.py (draft); screenshots in ~/MemoryRoom/sprint/e2e/. The viewer remains available on port 8801.
+- Calls I made: Tested against an isolated SQLite and media directory, with Playwright 1.65.3 installed outside the repository. The upload test selects a real successful replay by matching the uploaded file's SHA-256. No replay result was created.
+- REQUEST to A: Confirm C5 ownership of tests/e2e/ and requirements-dev.txt and the Playwright dev dependency. Merge B4 and supply at least one demo/try-these photo whose SHA-256 matches a stored real result with status placed for builder-room-2026-11-29.
+- Next: Put the draft in tests/e2e/, add Playwright to requirements-dev.txt and run the full logged-in upload and step-in end to end when the dependencies land.
