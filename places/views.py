@@ -37,7 +37,7 @@ def place_create(request):
 def place_detail(request, pk):
     place = get_object_or_404(Place.objects.owned_by(request.user), pk=pk)
     versions = place.versions.all()
-    memories = place.memories.prefetch_related("placements")
+    memories = place.memories.prefetch_related("placements__version")
     return render(request, "places/place_detail.html", {"place": place, "versions": versions, "memories": memories})
 
 

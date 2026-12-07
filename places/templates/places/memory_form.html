@@ -3,7 +3,7 @@
 {% block title %}Edit {{ memory }} · Memory Room{% endblock %}
 
 {% block content %}
-  <p class="crumbs"><a href="{{ place.get_absolute_url }}">{{ place.name }}</a></p>
+  <a class="back" href="{{ place.get_absolute_url }}">{{ place.name }}</a>
   <h1>Edit details</h1>
   <form method="post">
     {% csrf_token %}

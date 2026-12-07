@@ -15,12 +15,12 @@
 {% endblock %}
 
 {% block main %}
-  <main class="column column--wide">
-    <p class="crumbs"><a href="{% url 'home' %}">Your rooms</a> / <a href="{{ place.get_absolute_url }}">{{ place.name }}</a></p>
+  <main class="column column--room">
+    <a class="back" href="{{ place.get_absolute_url }}">{{ place.name }}</a>
     <h1>{{ version.label }}</h1>
     <p class="meta">{{ version.get_source_display }} · {{ version.get_status_display }}</p>
     {% if version.package_dir %}
-      <div id="room" class="room"
+      <div id="room" class="room-view"
            data-room-json="{% url 'api_room_json' version.pk %}"
            data-package-base="{% url 'api_package_base' version.pk %}">
         <noscript>The 3D room needs JavaScript.</noscript>
@@ -34,7 +34,7 @@
         });
       </script>
     {% else %}
-      <div class="room-placeholder">This version has no room yet.</div>
+      <div class="room-view room-view--empty">This version has no room yet.</div>
     {% endif %}
   </main>
 {% endblock %}
