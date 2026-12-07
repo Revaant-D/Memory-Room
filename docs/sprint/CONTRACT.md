@@ -13,7 +13,7 @@
   thumbs/<id>.jpg      the same, at most 320 px
 ```
 
-All paths inside `room.json` are relative to the package folder. **The app serves a package only through an owner-checked view**, for example `/api/versions/<id>/package/<path>`, never as public files under `/media/`, because a package shows the inside of someone's room. The viewer is given two URLs: the `room.json` URL and the package base URL. On disk, the app keeps each package in `MEDIA_ROOT/packages/<package_id>/`, where `package_id` is the value in its `room.json`. URLs use the database's version id.
+All paths inside `room.json` are relative to the package folder. **The app serves a package only through an owner-checked view**, for example `/api/versions/<id>/package/<path>`, never as public files under `/media/`, because a package shows the inside of someone's room. The viewer is given two URLs: the `room.json` URL and the package base URL. On disk, the app keeps each package in `MEDIA_ROOT/packages/<package_id>/`, where `package_id` is the value in its `room.json`. URLs use the database's version id. **The app serves its merged `room.json` at the package path too** (`/api/versions/<id>/package/room.json`), so the viewer can always load `room.json` from the package base URL.
 
 **Where packages come from:**
 - `demo/sample-package/`: made-up, committed, used by B and C from the start;

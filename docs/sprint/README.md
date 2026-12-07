@@ -28,27 +28,34 @@ A **walking skeleton** of the product in the [product brief](../design/2026-12-0
 **Each lane's brief:** [lane-A.md](lane-A.md) (this session), [lane-B.md](lane-B.md), [lane-C.md](lane-C.md). Each is self-contained.
 
 **Every lane, at the start of every session, without being asked:**
-1. read this file, your brief, your status file's last entry, and **every entry the other lanes added since your own last entry** (for REQUEST lines to you and READY TO MERGE);
+1. read your instruction file (CLAUDE.md or AGENTS.md), **your queue `NEXT-<lane>.md`** (the top unchecked item is your next task), your status file's last entry, and the other lanes' REQUESTs to you (`git show <branch>:docs/sprint/status/X.md | grep -A1 "REQUEST to <you>"`). Read this README, your brief and CONTRACT.md when a task needs them, not every time;
 2. merge the integration branch into yours;
 3. **tell the builder in a few lines where you stand and whether you need anything from them**, usually nothing;
-4. carry on with your next task.
+4. work through your queue **without stopping between items**.
 
 Stop only for things only the builder can do.
 
+**Keeping lanes running (6 Dec, after the process review):**
+- the two Claude lanes run under **`/loop`** (self-paced), so each finished task leads straight to the next: `/loop Sprint: continue lane <A or B>; take the top unchecked item of docs/sprint/NEXT-<lane>.md`;
+- lane B runs in auto mode;
+- Codex is told to work through its whole queue;
+- lane A keeps the three `NEXT-*.md` queues current;
+- **a shared git hook** (`.git/hooks/commit-msg`, for every folder) refuses any commit whose message mentions an AI tool or a co-author, or whose author isn't the builder. If it refuses, reword the message; never bypass it with `--no-verify`.
+
 ## 3. The schedule (times are Central, approximate)
 
-| Block | Builder's part (minutes) | A: pipeline | B: app | C: viewer | Ends with |
+| Block | Builder's part | A: pipeline | B: app | C: viewer | Ends with |
 |---|---|---|---|---|---|
-| **Sun 6 Dec night** (now – 1 AM) | Done: "go" given. Start B and C with their wake prompts (10); can sleep while they run | A0 sprint docs; A1 contract + the made-up sample package; A2 the real room's grey package | B1 the fresh app: models, login, pages, demo loader | C1 viewer loads a package: orbit, walk, zoom | Each lane's first task committed on its branch |
-| **Mon 7 Dec morning** | Wake each lane (paste its prompt; reset limits if needed). **Take 3–5 new photos of the room and 1 of another room** (10 min; the held-out test set). Check Modal's usage page and remaining credit | A4 memories; **M0 smoke test about 11 AM**; A5a the Modal image and the room's feature cache | B2 JSON API; B3 job runner | C2 begins | The sample package renders inside the app |
-| **Mon 7 Dec afternoon** | **Checkpoint 1 (30):** look at each lane's "how to see it" | A5b the real `place_memory` job; **merge 1**: the skeleton end to end | B3 finished; B4 upload → job | C2 memories: markers, "step into it", hold to see today | The whole flow works once, on the real room |
-| **Mon 7 Dec evening** | **Checkpoint 2 (30):** use the app yourself | A3 painted walls; A6 the 18 Nov version (shared frame) | B4 finished; B5 the data feature (compare versions, filter, JSON export) | C3 versions: switch and compare; labels for stand-ins and fills | Upload a photo → the AI places it → you step into it |
-| **Mon 7 Dec night** | Run ultra review 1 when asked; **record a rough backup video** after checkpoint 2; can sleep | A7 evaluation runs (5+ tests, 2 failures, before → after); stretch A8s clutter splats or A8 furniture boxes | B6 README, README_AI, deployment doc (drafts); tests | C4 polish: first-minute fly-in, performance, no-WebGL message | **merge 2**; tag `sprint-cp2` |
-| **Tue 8 Dec morning** | Wake each lane. Create the free Render or PythonAnywhere account for B7. **About noon: approve the safety push** (task S) | Fixes; ultra review 2 | B7 hosted demo; B6a; B8 video script | C4 finishing | Something good is already on GitHub |
-| **Tue 8 Dec afternoon** | **Checkpoint 3 (45):** full walk-through; **look at every file going into `demo/`**; say whether `master` is updated tonight | **Feature freeze 3 PM.** **merge 3**; fresh-clone test; submission file review; video script | Fixes only; finish docs | Fixes only | Tag `sprint-final`; everything green |
-| **Tue 8 Dec evening** | Record the video (60–90; at most 3:00); upload it and put the link in the README; say "push" and "update master"; **check GitHub in a private window** (master shows the new README); **submit on Canvas** | Final doc pass (features, system map, limitations); push by **10 PM** | — | — | Pushed, `master` updated, 2 h of slack before 11:59 PM |
+| **Sun 6 Dec night (the builder is up all night)** | Start B and C (auto mode, full access, `/loop`); start lane A in a new chat; **take the new photos** (`docs/sprint/INPUTS.md`); re-wake any lane that stops | A1 sample packages → A2 the real room, grey → A4 memories → **M0 the smoke test**, as soon as B1 and C1 exist | B1 the fresh app → B2 the API with the merged `room.json` | C1 load and move → C2 stepping in | Ideally M0 passes overnight: the sample room in the app |
+| **Mon 7 Dec morning** | Re-wake lanes; check Modal's usage page and credit | A5a the Modal image and the room's feature cache (`--detach`); install `requirements-modal.txt` into the main `.venv` | B3 the job runner; B4 upload → job | C2 finished; C3 versions | The real room in the app |
+| **Mon 7 Dec afternoon** | **Checkpoint 1 (30 min)**; **ultra review 1 about 4 PM** (`places/`) | A5b the real `place_memory` job; **M1** | B4 finished; B5 the data feature | C3 finished | Log in → walk the grey room → step into a photo |
+| **Mon 7 Dec evening** | **Checkpoint 2 (30 min)**: use the app yourself; record a rough backup video if you like | A6 the 18 Nov version (shared shape, its own frames as memories); A7 evaluation (with your new photos) | B6 README, README_AI, deployment; B6a product scope | C4 finishing | Upload a photo → the AI places it → step into it; **M2**, tag `sprint-cp2` |
+| **Mon 7 Dec night** | Can sleep | **Stretch, in order:** A3 painted walls → A8 furniture boxes or A8s splats | B7 the hosted demo (or cut) | Help with stretch layers | A better-looking room, if the stretch works |
+| **Tue 8 Dec morning** | Re-wake lanes; **ultra review 2 about 9 AM** (everything); **about noon, approve the safety push** (task S) | Review fixes; the fresh-clone test (also Python 3.12) | Review fixes; docs | Review fixes | Something good is already on GitHub |
+| **Tue 8 Dec afternoon** | **Checkpoint 3 (45 min)**; look at every file going into `demo/` | **Freeze at 3 PM**; M3; the submission file review; final docs | Fixes only | Fixes only | Tag `sprint-final`; everything green |
+| **Tue 8 Dec evening** (the builder is available until 8 PM) | **Write and record the video (yours)**; upload it (at most 3:00) and add the link; say "push" and "update master"; check GitHub in a private window; submit on Canvas | Push; fast-forward `master`; check authors | — | — | Pushed well before 11:59 PM |
 
-What waits for after Tuesday (named as next steps in the video): textured things from close-ups, the live capture loop, old photos from other phones, clutter stand-ins (PB3), the builder's walk-throughs of every part.
+What waits for after Tuesday (named as next steps in the video): **painting the room with the photos (in progress; a stretch since 6 Dec)**, textured things from close-ups, the live capture loop, old photos from other phones, clutter stand-ins (PB3), the builder's walk-throughs of every part.
 
 ## 4. How the lanes talk to each other
 
@@ -73,17 +80,17 @@ git show shell-and-things:docs/sprint/CONTRACT.md    # read the current contract
 
 - **At the start of every session**, a lane follows the four steps in §2. Merging the integration branch (`git merge --no-edit shell-and-things`) picks up contract changes and other lanes' merged work.
 - **Contract changes:** only lane A changes [CONTRACT.md](CONTRACT.md). Each change bumps its version line and gets a "Changes" entry. B and C ask with a REQUEST line.
-- **The builder relays nothing.** At the start of each block they paste the lane's wake prompt (below) into each tool. Everything else is in the files.
+- **The builder relays nothing.** They start each tool with its wake prompt (below), and re-wake a lane only if it stops. Everything else is in the files.
 - **Local messages (optional):** if both Claude sessions run on this machine, lane A may also use SendMessage to nudge lane B. The status files stay the record.
 
 ### Wake prompts (the builder pastes these, one per tool)
 
-- **Lane B (Claude, account 2), in `C:\Users\revaa\AI Projects\memory-room-b`:**
-  > Read docs/sprint/README.md, then docs/sprint/lane-B.md, then the last entry of docs/sprint/status/B.md. You are lane B. Continue the plan without asking me unless the brief says to.
-- **Lane C (Codex), in `C:\Users\revaa\AI Projects\memory-room-c`:**
-  > Read docs/sprint/README.md, then docs/sprint/lane-C.md, then the last entry of docs/sprint/status/C.md. You are lane C. Continue the plan without asking me unless the brief says to.
-- **Lane A (this session):**
-  > Sprint: continue lane A.
+- **Lane B (Claude, account 2), in `C:\Users\revaa\AI Projects\memory-room-b`, auto mode on:**
+  > /loop Sprint: you are lane B. Follow CLAUDE.md's session start, then take the top unchecked item of docs/sprint/NEXT-B.md, and keep going.
+- **Lane C (Codex), in `C:\Users\revaa\AI Projects\memory-room-c`, full access:**
+  > You are lane C. Follow AGENTS.md's session start, then work through every unchecked item of docs/sprint/NEXT-C.md in order, without stopping between items, until the queue is empty or you are blocked.
+- **Lane A (this account, main folder):**
+  > /loop Sprint: continue lane A; take the top unchecked item of docs/sprint/NEXT-A.md
 
 ## 5. How work is checked and seen
 
@@ -101,26 +108,23 @@ No lane claims "done" without having run the command and read its output.
 | B | `"C:/Users/revaa/AI Projects/memory-room/.venv/Scripts/python.exe" manage.py test` (the main folder's `.venv`; worktrees have none; in PowerShell put `&` in front) | With that same python, one command at a time: `manage.py migrate`, `manage.py load_demo`, then `manage.py runserver 127.0.0.1:8000` in the background. Log in as the demo user. (Lane A checks integration on port **8002**, so the two never mix.) |
 | C | `node --test "static/roomviewer/tests/*.test.mjs"` (a glob; a bare folder name fails; more than 0 tests must run) | `python -m http.server 8801 --bind 127.0.0.1` from the repo root (in the background), then `http://127.0.0.1:8801/static/roomviewer/dev.html?pkg=/demo/sample-package/` |
 
-**Merging (lane A only), at the three merges and whenever a lane writes `READY TO MERGE`:**
+**Merging (lane A only), whenever a lane writes `READY TO MERGE`, within the same block** (not only at M1–M3):
 1. Check the lane's commits: `git log shell-and-things..sprint/<lane> --format="%h %an|%cn|[%(trailers)]"`. The builder's name must appear twice, with empty brackets. If not, don't merge: write a REQUEST to the lane, which fixes its own unpushed commits (amend or rebase in its own folder). A never checks out a lane's branch; it is live in that lane's folder.
-2. Merge into `shell-and-things` with **`git merge --no-ff --no-edit sprint/<lane>`**. `--no-ff` guarantees a merge commit whose first parent is the integration branch; a fast-forward would leave nothing safe to revert. Then run **all** the tests above, plus `manage.py check`, plus loading the real package in the app.
-3. If anything is red, revert the merge (`git revert -m 1 <merge>`) and write a REQUEST to the lane with the failing output **and the revert's hash**. **The integration branch is never left red.**
-   - **After a revert:** the lane's next `git merge --no-edit shell-and-things` removes its own reverted work from its branch.
-   - **To recover,** the lane runs `git revert --no-edit <revert hash>` on its branch, which restores the work, commits its fix on top, and writes READY TO MERGE.
-   - **Never just re-merge the branch.** Git treats the reverted commits as already merged, so only the fix would arrive, and files can vanish silently. (Tested 6 Dec in a scratch clone.)
+2. **Trial-merge, so nothing red is ever committed:** `git merge --no-ff --no-commit sprint/<lane>`. Then run **all** the tests above, plus `manage.py check`, plus loading the real package in the app (port 8002).
+3. **Green:** `git commit --no-edit`. **Red:** `git merge --abort`, and write a REQUEST to the lane with the failing output. The lane fixes it on its own branch and writes READY TO MERGE again. With nothing red committed, no merge ever needs reverting. (`git revert -m 1` stays only as an emergency for something found later; the lane then recovers with `git revert --no-edit <revert hash>` on its branch, never by re-merging.)
 4. Tag the green result: `sprint-cp1`, `sprint-cp2`, `sprint-final`.
 
-**The builder's checkpoints** are short. Lane A writes `docs/sprint/checkpoint-N.md`: what to open, what to click, what is real and what is a stand-in, and what is still a rough preview. Then the builder looks, and says "fine" or what's wrong.
+**The builder's checkpoints** are short. Lane A writes a "Checkpoint N" section in `status/A.md` (5–10 lines): what to open, what to click, what is real and what is a stand-in. Then the builder looks, and says "fine" or what's wrong.
 
 ## 5a. Ultra reviews (3 available)
 
-- **Who runs them:** lane A can't launch an ultra review; only the builder can.
-- **What gets reviewed:** for code a lane is unsure of, lane A freezes it on a branch `review/<n>-<topic>`, checks that branch out in the worktree `C:\Users\revaa\AI Projects\memory-room-review`, and writes the exact command into `status/A.md` and its next message to the builder. Name the folders to review, for example `/code-review ultra ai/roompack`, run in that folder. A bare `/code-review ultra` reviews the whole branch against `master`, which is the old app, so the diff would be the entire new project.
-- **What happens to findings:** they go into `docs/sprint/reviews/<n>-<topic>.md`. The owning lane fixes them; anything not fixed becomes a written limitation.
+- **Who runs them:** only the builder can, by typing the command **in lane A's own session** (the main folder, on `shell-and-things`), so lane A reads the findings directly. There is no separate review folder.
+- **What gets reviewed:** always name the folders, for example `/code-review ultra places/`. A bare `/code-review ultra` compares against `master`, the old app, which means the whole new project.
+- **What happens to findings:** lane A files them in `docs/sprint/reviews/<n>.md` and puts the fixes at the top of the owning lane's `NEXT-*.md`. Anything not fixed becomes a written limitation.
 - **Planned use:**
-  1. Mon evening: `ai/roompack/` (placement, pose and frame maths).
-  2. Mon night: `places/` (job runner, uploads, permissions, API).
-  3. Tue about 3 PM: the whole integration branch.
+  1. **Mon about 4 PM:** `places/` (permissions, uploads, the job runner; what graders see first).
+  2. **Tue about 9 AM:** the whole integration branch (`ai/roompack places static/roomviewer`).
+  3. **Kept in reserve** for whatever looks riskiest.
 
 ## 6. When things go wrong
 
@@ -128,23 +132,24 @@ No lane claims "done" without having run the command and read its output.
 |---|---|
 | A test fails in your own lane | Debug from the evidence: reproduce it, find the cause, then fix. **Cap: about 45 minutes.** Then mark the task BLOCKED, with what you tried and the error, and take the next task. Lane A decides what to do with blocked tasks. |
 | The contract doesn't fit what you need | Don't work around it in your code. Write a REQUEST to A and keep using the sample package. A answers within the block. |
-| A merge breaks the integration branch | A reverts the merge and sends the failing output back (§5). |
+| A merge would break the integration branch | The trial merge is aborted, and the failing output goes to the lane (§5). |
 | A layer comes out looking bad (for example, smeared paint) | Ship the previous level (grey instead of painted). The package's `shell.level` says which level it is, and the page labels it. Never pass off a rough preview as the final quality. |
 | Modal is down, or its queue is long | The app's demo backend replays stored results of the real job, labelled as such. The demo never waits on a GPU. |
-| An agent's session ends or runs out of context | The next session reads its status file's "Next" line. That is why a status entry follows every task. |
+| An agent's session ends, runs out of context, or hits its usage limit | The next session reads its queue and its status file's last entry. **Lane A makes a work-in-progress commit plus a DOING entry ("resume from: …") about every 45 minutes**, and starts long Modal jobs with `--detach`, so nothing is lost when a session stops. |
 | An agent edits files it doesn't own | A doesn't merge. It writes a REQUEST to the lane, which reverts those changes on its own branch. |
 | A secret, a room photo or an AI co-author line lands in a commit | Stop. Tell the builder. Fix it before anything is pushed (nothing is pushed without the builder's word). |
-| Time runs short | Cut in this order (by the grade): splats/furniture boxes → the opening fly-in → video-clip stepping → the 18 Nov compare (fall back to switching) → uploading a new *version* → painted walls (fall back to grey). **Never cut:** upload a photo → AI job → placement → step into it; at least one real Modal run started from Django; the JSON API; login and permissions; CRUD; tests; README, README_AI, `docs/deployment.md`, `docs/product-scope.md`; the evaluation table; the video script. |
-| A lane stalls (permissions, usage limit, a crash) | The builder re-wakes it at the next block. **If lane A has written nothing for more than 2 hours** during a block, lane B may run the merge procedure in §5 itself, following it exactly. **If lane C hasn't finished C2 by Monday noon,** lane B takes C2 over on C1's code (A reassigns it in B's status file). |
+| Time runs short | Cut in this order (by the grade): painted walls (a stretch since 6 Dec) and splats → furniture boxes → the opening fly-in → video-clip stepping → the 18 Nov compare (fall back to switching) → uploading a new *version* → the hosted demo (B7). **Never cut:** upload a photo → AI job → placement → step into it; at least one real Modal run started from Django; the JSON API; login and permissions; CRUD; tests; README, README_AI, `docs/deployment.md`, `docs/product-scope.md`; the evaluation table. |
+| A lane stalls (permissions, usage limit, a crash) | The builder re-wakes it. **If Codex can't commit** within 15 minutes of starting, it keeps editing files and lane A commits them on its behalf: `git -C ../memory-room-c add static/roomviewer docs/sprint/status/C.md`, then commit there. **If lane C hasn't finished C2 by Monday noon,** lane A moves C2 to `NEXT-B.md`. |
+| A stale server answers on your port | Before starting a server, stop whatever already listens on your own port (8000 B, 8002 A, 8800 A, 8801 C), so you never test old code. |
 
 ## 7. Documentation: so nothing is lost
 
 | What | Where | Who |
 |---|---|---|
 | Every finished task | A commit on the lane branch plus a status entry (§4) | Each lane |
-| Every choice made without the builder | `docs/sprint/CALLS.md`, for the builder to review and overrule | A, copied from the status files |
+| Every choice made without the builder | Lane A's in `docs/sprint/CALLS.md`; lanes B and C's in the "Calls I made" lines of their status entries | Each lane |
 | The hand-over format | `docs/sprint/CONTRACT.md` | A |
-| What the builder looks at, at each checkpoint | `docs/sprint/checkpoint-N.md` | A |
+| What the builder looks at, at each checkpoint | A "Checkpoint N" section in `status/A.md` | A |
 | The class documents | `README.md`, `README_AI.md`, `docs/deployment.md` (B); `docs/evaluation.md` (A) | B, A |
 | The product record | `docs/features.md` ("Planned for the final submission"), `docs/system-map.md` (rewritten for the new app at the freeze) | A |
 | Commit messages | Plain words: what changed and why. No AI co-author lines and no mention of AI tools (the builder's rule). | Each lane |

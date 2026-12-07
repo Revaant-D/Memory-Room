@@ -156,13 +156,15 @@ Each document must state real things only; mark anything planned as planned.
   - monitoring (the Modal dashboard, the error logs), key protection (`MODAL_TOKEN_*` only in the environment), error handling, privacy, and AI risks (a wrong placement shown as placed, guarded by the gates and the "pinned" status).
   - Optional, as a B7 stretch: a Render deployment with the demo backend.
 
-## Extra duties after the critical review (6 Dec)
+## Extra duties after the reviews (6 Dec)
 
-- **B7, the hosted demo (Tuesday morning, planned):** deploy demo mode with only the made-up sample package to Render or PythonAnywhere. The builder creates the free account; ask for it in your status file on Monday night. Link it in the README.
-- **B8, the video script** (`docs/sprint/video-script.md`): the four timed parts (0:00–0:30 the problem and users; 0:30–1:45 the main workflow; 1:45–2:30 the AI working inside Django, with one real Modal placement; 2:30–3:00 limits and next steps). Draft it from A's status and checkpoint notes by Tuesday noon; lane A checks it.
-- **README run instructions for any grader:** Windows **and** macOS/Linux commands, and a minimum Python version. Lane A also runs the fresh-clone test in a Python 3.12 venv.
-- **Backup integrator:** if lane A has written nothing in its status file for more than 2 hours during a block, you may run README §5's merge procedure yourself, exactly as written, and say so in your status.
-- **Backup for C:** if lane C hasn't finished C2 by Monday noon, lane A may reassign C2 to you, on C1's code.
+- **Your queue is `docs/sprint/NEXT-B.md`.** Lane A keeps it; take the top unchecked item, and keep going without stopping between items.
+- **Embedding the viewer:** paste `static/roomviewer/importmap.json` (written by lane C) word for word into the page's `<script type="importmap">`, and remove the old r170 import map from `base.html`.
+- **One URL for the room file:** serve the **merged** `room.json` at `/api/versions/<id>/package/room.json` (the same path the viewer uses for every package file), as well as at `/api/versions/<id>/room.json`.
+- **B7, the hosted demo (Monday night, after B5; cut if it isn't done by Tuesday 10 AM):** demo mode with only the made-up sample package, on Render or PythonAnywhere. The builder creates the free account; ask for it in your status file. If it is cut, `docs/deployment.md` argues for local plus Modal.
+- **The video script is the builder's own.** Don't write one.
+- **README run instructions for any grader:** Windows **and** macOS/Linux commands, and a minimum Python version. Lane A runs the fresh-clone test in a Python 3.12 venv too.
+- **At the freeze:** rewrite `docs/system-map.md` for the new app (it is about the app you built), with lane A checking it.
 
 ## Things to ask lane A about (REQUEST lines), never guess
 

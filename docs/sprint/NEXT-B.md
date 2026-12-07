@@ -1,0 +1,9 @@
+# Lane B: the next tasks (lane A may reorder this file; the top unchecked item is next)
+
+Details for each are in lane-B.md and PLAN.md. Tick an item off by editing it to `[x]` in your own status entry. Don't edit this file: A keeps it.
+
+- [ ] B1: the `places` app (models and migrations, CRUD pages, login), remove `rooms` and fix `base.html` in the same commit, `load_demo` (fixtures first if the sample isn't merged yet). Write READY TO MERGE.
+- [ ] B2: the JSON API, including the merged `room.json` at `/api/versions/<id>/package/room.json` (see CONTRACT). Embed C's viewer with `static/roomviewer/importmap.json` pasted word for word.
+- [ ] B3: the job runner (demo and modal backends, `no_stored_result`, the 429 limit, logging).
+- [ ] B4: upload a memory photo → job → placement → shown.
+- [ ] B5: the data feature (compare versions, filter, JSON export).

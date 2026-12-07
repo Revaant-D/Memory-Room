@@ -45,3 +45,18 @@ Lane A keeps this list. Each line gives the date, the call, why it was made, and
     - memory pictures are undistorted;
     - the viewer disables its controls while stepped in;
     - the 18 Nov version reuses the 29 Nov shape, painted from its own frames.
+24. **6 Dec, from the builder:**
+    - painting is the last stretch, so the submission is a grey 3D room with the memories inside it, and painting is "in progress";
+    - the video script is the builder's own;
+    - the builder is available until 8 PM on Tuesday and is up all night on Sunday;
+    - exact dimensions stay on the back burner (only the visual line-up fixes are kept).
+25. **6 Dec, after the process review:**
+    - lanes work from queue files (`NEXT-*.md`, kept by A), with the Claude lanes under `/loop`;
+    - merges are trial merges (`--no-commit`, then commit or abort), so nothing red is ever committed;
+    - a shared `commit-msg` hook enforces the authorship rule, and `gc.auto` is 0;
+    - the ultra reviews run in lane A's own session (Mon 4 PM `places/`, Tue 9 AM everything, one in reserve);
+    - lane A commits work in progress every ~45 minutes and starts Modal jobs with `--detach`;
+    - checkpoint notes live in `status/A.md`;
+    - lanes B and C put their calls in their status entries;
+    - the backup-integrator rule was dropped (it couldn't work: lane B can't check out `shell-and-things`);
+    - B7 moved to Monday night, or is cut.

@@ -71,3 +71,19 @@ Append-only. Newest entry at the bottom. Shape: see README §4. Only lane A writ
 - REQUEST to B: re-read lane-B.md, "Extra duties after the critical review", and the security and EXIF details.
 - REQUEST to C: disable the controls while stepped in; memory pictures arrive undistorted.
 - Next: a fresh lane-A chat does A1, then A2 (with the track refit), then A4.
+
+## 2026-12-06 23:43 · A0 · DONE (process review applied; the builder's new calls)
+- What:
+  - **Queues:** `NEXT-A/B/C.md`, with `/loop` wake prompts (README §4).
+  - **Merging:** trial merges; the commit-msg hook is installed and tested; `gc.auto` 0.
+  - **Ultra reviews:** in lane A's session.
+  - **Lane A safety:** work-in-progress commits every ~45 minutes.
+  - **From the builder:** painting moved to the last stretch, and the video script is the builder's own.
+  - **New file:** `INPUTS.md`, what the builder provides.
+  - **Schedule:** rewritten for tonight (the builder is up all night) and Tuesday until 8 PM.
+- Commit: this entry's commit.  Tests: the hook tested (it refused an AI co-author line and accepted a normal message).
+- How to see it: README §2–§6, NEXT-*.md, INPUTS.md.
+- Calls I made: CALLS items 24–25.
+- REQUEST to B: your queue is NEXT-B.md; serve the merged room.json at /api/versions/<id>/package/room.json too; paste C's importmap.json.
+- REQUEST to C: your queue is NEXT-C.md; write static/roomviewer/importmap.json in C1.
+- Next: the lane-A chat runs NEXT-A.md (A1 first).

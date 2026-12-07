@@ -12,6 +12,9 @@ You are lane C, Codex, working in the git worktree `C:\Users\revaa\AI Projects\m
 - **three.js r187 is already vendored** (by lane A, 6 Dec) in `static/roomviewer/vendor/three/`, with its MIT licence and `OrbitControls`, `PointerLockControls` and `GLTFLoader`. Its `README.md` gives the **import map** every page needs. Use it, and don't fetch another copy. Your sandbox may have no network.
   - **Why not the old viewer's copy:** `static/viewer/vendor/` holds r170, and Spark, the splat renderer we may add on Monday night, needs r180 or newer (report 26 §1).
   - If you need another addon, write a REQUEST to A, or copy it from the same version if you have network.
+- **Write `static/roomviewer/importmap.json`** in C1: the exact import map JSON (from `vendor/three/README.md`). Lane B pastes it word for word into its page, and `dev.html` uses the same.
+- **`dev.html` parameters:** `?pkg=<package base url>` (loads `room.json` from there), or `?room=<room.json url>&pkg=<base url>`.
+- **Your queue is `docs/sprint/NEXT-C.md`.** Work through it in order without stopping between items.
 - **Entry point:** `roomviewer.js` exports `mountRoomViewer(element, { roomJsonUrl, packageBaseUrl, onMemoryOpen })`. It returns an object with `openMemory(id)`, `setVersion(roomJsonUrl, packageBaseUrl)` and `dispose()`.
 - **The dev page,** `dev.html?pkg=<package base url>`, mounts it full screen. Lane A uses this page to look at real packages.
 
