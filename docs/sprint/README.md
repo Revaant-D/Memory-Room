@@ -20,15 +20,15 @@ A **walking skeleton** of the product in the [product brief](../design/2026-12-0
 | Lane | Who runs it | Owns | Branch | Folder (git worktree) |
 |---|---|---|---|---|
 | **A: pipeline + integration** | Claude, account 1 (the builder's main session) | `ai/` (including `ai/roompack/` and `ai/tests/test_roompack_*`), `demo/`, `docs/sprint/` (except other lanes' status files), `docs/evaluation.md`, `.gitignore`, `static/viewer/` (the old viewer, removed at the freeze), merging, the final checks | `shell-and-things` (also the integration branch; lane A tests before every commit) | `memory-room` (the main folder) |
-| **B: the web app + docs** | Claude, account 2 | `places/` (the new Django app), `rooms/` (to remove), `config/`, `templates/`, `accounts/`, `static/site/` and `static/css/` (the old app's files; replace or remove), `requirements*.txt`, `README.md`, `README_AI.md`, `docs/deployment.md` | `sprint/b-app` | `memory-room-b` |
+| **B: the web app + docs** | Claude, account 2 | `places/` (the new Django app), `rooms/` (to remove), `config/`, `templates/`, `accounts/`, `static/site/` and `static/css/` (the old app's files; replace or remove), `requirements*.txt`, `README.md`, `README_AI.md`, `docs/deployment.md`, `docs/product-scope.md` | `sprint/b-app` | `memory-room-b` |
 | **C: the 3D viewer** | Codex | `static/roomviewer/` and its tests (three.js r187 is pre-vendored there by A) | `sprint/c-viewer` | `memory-room-c` |
 
-**Rule of ownership:** a lane edits only the files it owns. If it needs a change elsewhere, it writes a `REQUEST to <lane>:` line in its status file (§4) and carries on with something else. This is what lets three agents work at once without merge conflicts.
+**Rule of ownership:** a lane edits only the files it owns. If it needs a change elsewhere, it writes a `REQUEST to <lane>:` line in its status file (§4) and carries on with something else. This is what lets three agents work at once without merge conflicts. **If the session-start merge conflicts in a file you don't own, run `git merge --abort`, write a BLOCKED entry with a `REQUEST to A`, and carry on with work that doesn't need the merge. Don't resolve it yourself.** `.gitignore` is lane A's alone: ask, don't edit (for example, `media/` is already ignored).
 
 **Each lane's brief:** [lane-A.md](lane-A.md) (this session), [lane-B.md](lane-B.md), [lane-C.md](lane-C.md). Each is self-contained.
 
 **Every lane, at the start of every session, without being asked:**
-1. read this file, your brief, your status file's last entry, and the other lanes' status files (for REQUEST lines to you);
+1. read this file, your brief, your status file's last entry, and **every entry the other lanes added since your own last entry** (for REQUEST lines to you and READY TO MERGE);
 2. merge the integration branch into yours;
 3. **tell the builder in a few lines where you stand and whether you need anything from them**, usually nothing;
 4. carry on with your next task.
@@ -96,13 +96,16 @@ No lane claims "done" without having run the command and read its output.
 | Lane | Tests | How to see it |
 |---|---|---|
 | A | From `ai/`: `~/MemoryRoom/venvs/ai/Scripts/python.exe -m unittest discover -s tests` (the package's tests are `ai/tests/test_roompack_*.py`), and `~/MemoryRoom/venvs/ai/Scripts/python.exe -m roompack.check <package folder>` | `python demo/serve.py` (written in A1) serves the repo root plus the real packages at `/packages/`; then open `http://127.0.0.1:8800/static/roomviewer/dev.html?pkg=/packages/<package_id>/` |
-| B | `"C:\Users\revaa\AI Projects\memory-room\.venv\Scripts\python.exe" manage.py test` (the main folder's `.venv`; worktrees have none) | `manage.py migrate && manage.py load_demo && manage.py runserver`, then log in as the demo user |
+| B | `"C:/Users/revaa/AI Projects/memory-room/.venv/Scripts/python.exe" manage.py test` (the main folder's `.venv`; worktrees have none; in PowerShell put `&` in front) | With that same python, one command at a time: `manage.py migrate`, `manage.py load_demo`, then `manage.py runserver 127.0.0.1:8000` in the background. Log in as the demo user. (Lane A checks integration on port **8002**, so the two never mix.) |
 | C | `node --test "static/roomviewer/tests/*.test.mjs"` (a glob; a bare folder name fails; more than 0 tests must run) | `python -m http.server 8801 --bind 127.0.0.1` from the repo root (in the background), then `http://127.0.0.1:8801/static/roomviewer/dev.html?pkg=/demo/sample-package/` |
 
 **Merging (lane A only), at the three merges and whenever a lane writes `READY TO MERGE`:**
-1. Check the lane's commits: `git log shell-and-things..sprint/<lane> --format="%h %an|%cn|[%(trailers)]"`. The builder's name must appear twice, with empty brackets. Fix before merging if not.
-2. Merge into `shell-and-things`, then run **all** the tests above, plus `manage.py check`, plus loading the real package in the app.
-3. If anything is red, revert the merge (`git revert -m 1 <merge>`) and write a REQUEST to the lane with the failing output. **The integration branch is never left red.**
+1. Check the lane's commits: `git log shell-and-things..sprint/<lane> --format="%h %an|%cn|[%(trailers)]"`. The builder's name must appear twice, with empty brackets. If not, don't merge: write a REQUEST to the lane, which fixes its own unpushed commits (amend or rebase in its own folder). A never checks out a lane's branch; it is live in that lane's folder.
+2. Merge into `shell-and-things` with **`git merge --no-ff --no-edit sprint/<lane>`**. `--no-ff` guarantees a merge commit whose first parent is the integration branch; a fast-forward would leave nothing safe to revert. Then run **all** the tests above, plus `manage.py check`, plus loading the real package in the app.
+3. If anything is red, revert the merge (`git revert -m 1 <merge>`) and write a REQUEST to the lane with the failing output **and the revert's hash**. **The integration branch is never left red.**
+   - **After a revert:** the lane's next `git merge --no-edit shell-and-things` removes its own reverted work from its branch.
+   - **To recover,** the lane runs `git revert --no-edit <revert hash>` on its branch, which restores the work, commits its fix on top, and writes READY TO MERGE.
+   - **Never just re-merge the branch.** Git treats the reverted commits as already merged, so only the fix would arrive, and files can vanish silently. (Tested 6 Dec in a scratch clone.)
 4. Tag the green result: `sprint-cp1`, `sprint-cp2`, `sprint-final`.
 
 **The builder's checkpoints** are short. Lane A writes `docs/sprint/checkpoint-N.md`: what to open, what to click, what is real and what is a stand-in, and what is still a rough preview. Then the builder looks, and says "fine" or what's wrong.
@@ -127,7 +130,7 @@ No lane claims "done" without having run the command and read its output.
 | A layer comes out looking bad (for example, smeared paint) | Ship the previous level (grey instead of painted). The package's `shell.level` says which level it is, and the page labels it. Never pass off a rough preview as the final quality. |
 | Modal is down, or its queue is long | The app's demo backend replays stored results of the real job, labelled as such. The demo never waits on a GPU. |
 | An agent's session ends or runs out of context | The next session reads its status file's "Next" line. That is why a status entry follows every task. |
-| An agent edits files it doesn't own | A reverts those commits on the lane branch and notes it in that lane's status file. |
+| An agent edits files it doesn't own | A doesn't merge. It writes a REQUEST to the lane, which reverts those changes on its own branch. |
 | A secret, a room photo or an AI co-author line lands in a commit | Stop. Tell the builder. Fix it before anything is pushed (nothing is pushed without the builder's word). |
 | Time runs short | Cut in this order: furniture boxes → video-clip playback → aligned version comparison (fall back to switching) → painted walls (fall back to grey). **Never cut:** upload → AI job → placement → viewer; the JSON API; login and permissions; tests; README and README_AI; the evaluation table. |
 

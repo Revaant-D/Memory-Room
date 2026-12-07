@@ -33,3 +33,24 @@ Append-only. Newest entry at the bottom. Shape: see README §4. Only lane A writ
 - REQUEST to B: none beyond your brief; note the "Traps found in the current code" section in lane-B.md.
 - REQUEST to C: three.js is vendored; your git dir is outside your folder (see AGENTS.md); serve on port 8801.
 - Next: the next lane-A chat does A1 (sample package + check), commits it, then A2.
+
+## 2026-12-06 23:10 · A0 · DONE (second verification round)
+- What: four more agents checked the setup.
+  - **The git protocol, tested in a scratch clone:** `--no-ff` merges, recovering by reverting the revert, and aborting on conflicts in a file you don't own.
+  - **Tools, tested live:**
+    - Django 281 tests, in Git Bash and PowerShell;
+    - AI 299 tests, in the new venv;
+    - Node tests, with the glob;
+    - three.js r187, its import map and GLTFLoader, rendering in headless Chrome and Edge.
+  - **Instructions consistency:** the `image_sha256` definition, ports 8000, 8002 and 8801, and reading every new status entry, not only the last.
+  - **Class rubric coverage:** CRUD, product scope, the model table, security that runs, demo honesty, the video script.
+
+  All findings were fixed in the sprint docs and instruction files. Also added:
+  - the builder's walk-through of the memory decisions (`docs/design/2026-12-06-memories-six-decisions.md`);
+  - A4 now points at `held_reference.json`.
+- Commit: this entry's commit.  Tests: AI 299 OK; Django 281 OK.
+- How to see it: `docs/sprint/README.md` §2, §5 and §6; `CONTRACT.md` Changes.
+- Calls I made: CALLS items 18–20.
+- REQUEST to B: read lane-B.md again from the top (the CRUD, security, product-scope and demo-honesty sections are new).
+- REQUEST to C: glb materials need `metallicFactor` 0 (CONTRACT); use the 28-D1 small calls for stepping in; serve on port 8801.
+- Next: a fresh lane-A chat does A1, then A2.

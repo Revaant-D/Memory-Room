@@ -14,8 +14,16 @@ Lane A keeps this list. Each line gives the date, the call, why it was made, and
 10. **6 Dec. Clutter-only splats are a Monday-night stretch (A8s),** tried only once checkpoint 2 is green, with furniture boxes as the fallback. The builder accepted this on 6 Dec ("looks alright"). Report 26's own recommendation is more cautious: photo-painted boxes or hulls, plus markers that open the real photo crop, with splats only after a capped comparison. That keeps PB3 open.
 11. **6 Dec. The new viewer vendors three.js r180 or newer** (not the old r170), so Spark (MIT) can be added without changing the viewer's core (report 26 §1).
 12. **6 Dec. Lane A works directly on `shell-and-things`,** testing before every commit, rather than on a separate pipeline branch. **Why:** one fewer folder and branch; lane A's code is self-contained in `ai/roompack/`.
-13. **6 Dec. The AI environment moved** from `%TEMP%\ai-venv`, which Windows had broken (numpy and pip emptied), to `~/MemoryRoom/venvs/ai`, rebuilt with uv: Python 3.14, `ai/requirements.txt`, plus trimesh (MIT) and scipy (BSD) for the package builder. All 302 AI tests pass in it.
+13. **6 Dec. The AI environment moved** from `%TEMP%\ai-venv`, which Windows had broken (numpy and pip emptied), to `~/MemoryRoom/venvs/ai`, rebuilt with uv: Python 3.14, `ai/requirements.txt`, plus trimesh (MIT) and scipy (BSD) for the package builder. All 302 AI tests passed in it (299 after the Colab rehearsal's tests were removed with the notebook).
 14. **6 Dec. The pipeline module is `ai/roompack/`** (not `ai/package/`), to avoid a generic top-level module name.
 15. **6 Dec. three.js r187 is vendored by lane A** into `static/roomviewer/vendor/three/`, because Codex's sandbox may have no network.
 16. **6 Dec. Package and memory files are served only through owner-checked views,** never as public media. **Why:** they show the inside of a person's room.
 17. **6 Dec. For Tuesday, memory uploads are photos only.** Video memories appear as pre-placed frames from packages (the 18 Nov video); uploading a video as a memory is a stretch.
+18. **6 Dec. Demo mode never fakes a verdict.** A photo with no stored real result gets `no_stored_result`, with an honest message. "Add a version" says it attaches a package built offline. The instructor's sample photos go in `demo/try-these/`, EXIF stripped.
+19. **6 Dec. Added for the class rubric:**
+    - `docs/product-scope.md` (Part 1, including how the product differs from alternatives);
+    - a model-choice table in README_AI;
+    - creating, renaming and deleting places, and editing and deleting memories (CRUD);
+    - security that actually runs: a per-user job limit (429), job logging, and GPS and EXIF removed from uploads;
+    - the video script file, at the freeze.
+20. **6 Dec. Lane merges use `--no-ff`; a reverted lane recovers by reverting the revert,** never by re-merging (README §5). Both were tested in a scratch clone. `core.autocrlf` is pinned to `true` in the repo's local config.

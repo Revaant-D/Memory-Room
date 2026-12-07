@@ -43,7 +43,7 @@ Lane A is the builder's main Claude session, in the main folder `C:\Users\revaa\
 - **`fixed/level_walls-walls.json`:** keys `units`, `walls` (7 walls, each with `normal_xy`, `offset`, `extent`, `n_points`), `record` (`R`, `floor_h` = −1.5219, `origin_xy` = 0), `sim3_pass2`, `thickness`, `layers` and `floor`.
   - There is **no ceiling height**.
   - `level_walls-room_after.npy` holds MapAnything's points. Don't use it for shapes.
-- **`first-room/fixed/walls.json`:** walls only, with no record and no cameras. The 18 Nov cameras are in `~/Downloads/room-20261118-1342-relevelled/` (`cameras.json`, `placements.json`).
+- **`~/MemoryRoom/step1/records/first-room/fixed/level_walls-walls.json`** (not under photos-60): walls only, with no record and no cameras. The 18 Nov cameras are in `~/Downloads/room-20261118-1342-relevelled/` (`cameras.json`, `placements.json`).
 
 **The frames:**
 - **The re-solve frame:** pass 1's MapAnything frame and units. Camera poses, tracks and report 28's placements (`c2w`) all live here, in OpenCV convention.
@@ -77,14 +77,14 @@ Choose a floor offset (about 0.08–0.10) and a ceiling (about 2.45). Write both
 
 **Memories (A4):**
 - **Use `~/MemoryRoom/research_notes/P5 memories/work/held_reference.json` for the 5 held-back photos.** It holds stage 1's full-resolution features (`g1/in/heldback_features.npz`), tied to the re-solve's tracks, then PnP. Each entry has `c2w` (the room's known lens), `inliers` and `median_px`, plus `free` (the lens-free answer: `vs_ref_cm` and `vs_ref_deg`, 0.3–1.2 cm and 0.1–0.4° for 4 of the 5).
-  - This is the recipe the sprint adopts (CALLS item 7; `design/2026-12-06-memories-six-decisions.md`, 28-D4 option A).
+  - **The lens, precisely:** the package uses the stored `c2w`, solved with the room's known lens (28-D4's option C, legitimate for these same-phone photos). `free.vs_ref_cm` and `free.vs_ref_deg` give how far the lens-free answer (option A) lands from it; `free` has no `c2w` of its own. A5's job runs lens free (option A, CALLS item 7) for any new photo.
   - Package them as 4 `placed` and **010630 as `unplaced`**: it fails every method (93 inliers; the free and fixed answers are 17 cm apart).
   - Record `placed_by: "ai"` and say in the quality notes that the pose uses the known lens, with the lens-free agreement given.
 - `work/held.json` is the **lighter CPU pass** (half resolution, re-extracted features): 1 placed, 3 pinned, 1 unplaced, 2.5–18 cm off. Don't use it for the package. It is a good **"before"** for the evaluation's before → after (CPU pass → full resolution).
 - `nov18_video.json`: 60 frames, 12 placed, 9 pinned, 39 unplaced (with a reason). Each has `f_px`, k1 and `wh` = 1080×1920.
 - `nov18.json`: the first pass (11 accepted). It is the "before" in the evaluation's before → after.
 - All their `c2w` are in the re-solve frame, OpenCV convention. The audit checked that `to_poster(c2w)` reproduces the stored `pos_poster` exactly.
-- The pictures are the originals: `~/MemoryRoom/step1/originals/` for the held-back photos, and `P5 memories/frames18/` for the video frames.
+- The pictures are the originals: `~/MemoryRoom/step1/originals/held/` for the held-back photos (the capture photos are in `originals/capture/`), and `P5 memories/frames18/` for the video frames.
 
 **A5 (`place_memory`):**
 - Report 28's `place.py` needs torch and LightGlue, which are **not** in `~/MemoryRoom/venvs/ai`. Run it on Modal (put them in the image) or add them to a separate venv.

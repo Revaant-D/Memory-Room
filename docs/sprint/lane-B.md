@@ -36,6 +36,20 @@ The AI runs on Modal (GPU and CPU functions). The app must call it from Django, 
 - **Validators:** copy what you need from `rooms/validators.py` into `places`.
 - **HEIC photos:** refuse them with a clear message. `pillow-heif` is excluded by licence.
 
+**Editing and deleting (the rubric's CRUD), all owner-only, with a confirmation for deletes:**
+- create a place (a form);
+- rename and delete a place;
+- edit a memory's title and date;
+- delete a memory and its files.
+
+Editing these details isn't the "editing" the product rule forbids, which is about fixing the room. Delete also serves privacy.
+
+**Security, implemented and not only described:**
+- a per-user limit on AI jobs (for example 20 an hour → HTTP 429, with a plain message);
+- a `LOGGING` config that records each job's start, end, backend, error code and latency;
+- uploads get their EXIF orientation applied, then GPS and other personal EXIF removed, keeping the focal-length fields the AI can use;
+- secrets only from environment variables.
+
 **Pages** (class- or function-based, templates inheriting `base.html`):
 - **Home (`/`, named `home`):** the public landing page when logged out; your places when logged in.
 - **Place:** its versions, newest first, and its memories.
@@ -64,8 +78,8 @@ The AI runs on Modal (GPU and CPU functions). The app must call it from Django, 
   - A job left "running" after a server restart is shown as failed, with a plain message.
 - **Tests mock `modal`**, which isn't installed in the `.venv`.
 - **The input sent to a backend** follows CONTRACT.md: the picture as `image_b64`, plus `image_sha256` and `package_id`.
-- **The demo backend** reads stored results from `demo/results/<package_id>/<image_sha256>.json`; lane A provides real ones. A picture it doesn't know gets `too_few_matches`. For your tests, put fixtures in `places/tests/fixtures/`, never in `demo/` (lane A's).
-- **The demo backend's `build_room`:** it doesn't run a build. It attaches the stored package that matches (the sample, or the real room's), marks the result "replayed", and says so on the page.
+- **The demo backend** reads stored results from `demo/results/<package_id>/<image_sha256>.json`; lane A provides real ones. **A picture it doesn't know gets `no_stored_result`**, shown honestly as "Demo mode only replays real results for the sample photos in `demo/try-these/`; set `AI_BACKEND=modal` to run the model". It is never shown as the AI's verdict. For your tests, put fixtures in `places/tests/fixtures/`, never in `demo/` (lane A's).
+- **The demo backend's `build_room`:** it doesn't run a build. It attaches a package built offline by `ai/stage1` and `ai/roompack`, labelled "replayed, built offline". The README and README_AI say under Limitations that uploading a new version doesn't build a room from the web yet.
 - **The modal backend** calls `modal.Function.from_name("memory-room-roompack", "place_memory")`. Import `modal` lazily, so the app runs without it.
 - Every result shows its backend on the page: "Placed by the AI (replayed result)" for demo.
 
@@ -78,6 +92,8 @@ The AI runs on Modal (GPU and CPU functions). The app must call it from Django, 
 **`manage.py load_demo`:**
 - reads packages from `demo/sample-package/` and from the folder in the environment variable `ROOM_PACKAGES_SOURCE` (default `demo/packages`; lane A points it at `~/MemoryRoom/sprint/packages` until Tuesday), and copies them into `MEDIA_ROOT/packages/` (see CONTRACT.md, "Where packages come from");
 - creates the demo user (credentials printed, and documented in the README);
+- expands `~` in `ROOM_PACKAGES_SOURCE` (`os.path.expanduser`);
+- if `demo/sample-package/` hasn't been merged yet, build and test `load_demo` against `places/tests/fixtures/`;
 - creates a place **"Sample room"**, with one version from the made-up `demo/sample-package/`;
 - creates a place **"My room"**, with one version per real package it finds (29 Nov photos, and 18 Nov video after A6), or none yet;
 - imports each package's memories and placements into the database (the database is then the source of truth; see CONTRACT.md).
@@ -97,7 +113,7 @@ Lane C's module is `static/roomviewer/roomviewer.js`. It exports `mountRoomViewe
   - permissions: another user gets 404;
   - forms: bad file type, too large, not an image;
   - every API endpoint;
-  - the job runner (demo backend: success, `not_this_room`, `backend_down`, a malformed result);
+  - the job runner (demo backend: success, `not_this_room`, `no_stored_result`, `backend_down`, a malformed result, the 429 limit);
   - `load_demo`.
 - Run them with the main folder's environment:
 
@@ -111,7 +127,16 @@ Lane C's module is `static/roomviewer/roomviewer.js`. It exports `mountRoomViewe
 
 Each document must state real things only; mark anything planned as planned.
 - **`README.md`:** the name and purpose, the features, install, dependencies, environment variables (`AI_BACKEND`, `MODAL_*`), database setup, how to run `load_demo`, how to reach the AI feature.
+- **`docs/product-scope.md` (task B6a; the rubric's Part 1):**
+  - the startup name, the problem, the target users and the value proposition;
+  - the 3 or more primary features;
+  - **how it differs from alternatives** (Matterport, Polycam, Google Photos, Apple Memories), and why a person would prefer it;
+  - the changes since P2-A2 and since the first draft (the Dollhouse and hand-placed pins → AI placement and stepping into a photo).
+
+  Source: the product brief (`docs/design/2026-12-05-product-brief.md`). Link it from the README.
 - **`README_AI.md`:**
+  - **a model-choice table:** one row per model (MapAnything Apache weights, ALIKED, LightGlue, pycolmap, PnP placement), with columns for capabilities, compute, latency, cost, accuracy, privacy and scalability. Latency and cost come from lane A's `docs/evaluation.md` logs, and the real Modal bills running about 3.3× the estimates is stated;
+  - preprocessing (EXIF orientation, resizing, removing GPS) and output handling (validation against the contract, the placed/pinned/unplaced statuses);
   - the models: stage 1 (MapAnything Apache weights, ALIKED, LightGlue, pycolmap), placement (ALIKED + LightGlue + PnP), painting by projection;
   - why each was chosen, and the workflow (input → Django view → job → Modal → validation → database → viewer);
   - limitations and safety: photos are private to their owner, jobs only on the owner's data, invalid inputs handled.
@@ -122,7 +147,9 @@ Each document must state real things only; mark anything planned as planned.
   - the resources needed;
   - 10,000 daily active users: the bottleneck (GPU builds), cost, and the architecture changes;
   - security: environment variables, validation, permissions, rate limiting, logging;
-  - why the graded deployment is local plus Modal (specialised GPU hardware).
+  - why the graded deployment is local plus Modal: the GPU work *is* deployed (Modal, serverless), while the web app runs locally because packages show the inside of a private room, and the demo must run from a clone with no accounts. The run commands are in the README;
+  - monitoring (the Modal dashboard, the error logs), key protection (`MODAL_TOKEN_*` only in the environment), error handling, privacy, and AI risks (a wrong placement shown as placed, guarded by the gates and the "pinned" status).
+  - Optional, as a B7 stretch: a Render deployment with the demo backend.
 
 ## Things to ask lane A about (REQUEST lines), never guess
 
@@ -135,6 +162,7 @@ Contract changes, new dependencies, AI facts and numbers, and the real packages.
 - Never push, never touch `master`, never `git add .`.
 - Never commit `CLAUDE.md`, keys, `.env` or room photos.
 - Never open a pull request. Never use a "finish the branch", "merge" or "create worktree" skill. Merging is lane A's.
-- `.gitignore` is lane A's file. To change it (for example, the stale `!rooms/demo_room/points.ply` line), write a REQUEST to A.
+- `.gitignore` is lane A's file (A removes the stale `!rooms/demo_room/points.ply` line). For any other change, write a REQUEST to A.
+- Commit the `places` migrations.
 - Start `runserver` in the background, because it never returns. In PowerShell, run the venv's python with `&` in front of the quoted path.
 - Real results only.

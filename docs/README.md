@@ -31,7 +31,7 @@ What each document is for, whether it is current, and where new things go. A new
 | A visual explainer | `design/*.html`, also published as a claude.ai page | A companion to a design. If the two disagree, the markdown design wins |
 | A build plan | `plans/YYYY-MM-DD-topic.md` | Moves to `archive/plans/` once built |
 | Research (papers, products, licences) | `reference/NN-topic.md`, numbered in order | Never rewritten. A note at the top says what was later superseded, and by what |
-| Research done in the builder's other chats (RB1–RB4 and later briefs) | The report in `reference/NN-topic-research.md` (from 24); its raw notes in `~/MemoryRoom/research_notes/<Brief name>/` (outside git) | A header note: which brief, the date, "researched elsewhere", what was spot-checked. Decisions go into `decisions.md` with ids `NN-D1…`; the brief it answers is marked "Answered" in `design/2026-12-05-research-briefs.md`. The full steps are in `CLAUDE.md`, "Filing research" |
+| Research done in the builder's other chats (RB1–RB4 and later briefs) | The report in `reference/NN-topic-research.md` (from 24); its raw notes in `~/MemoryRoom/research_notes/<Brief name>/` (outside git) | A header note: which brief, the date, "researched elsewhere", what was spot-checked. Decisions go into `decisions.md` with ids `NN-D1…`; the brief it answers is marked "Answered" in `design/2026-12-05-research-briefs.md`. The full steps are in `CLAUDE.md`, "Filing research" (during the 6–8 Dec sprint that section is archived in the local `docs/archive/claude-md-before-sprint-2026-12-06.md`, and restored after) |
 | Finished or superseded work | [`archive/`](archive/README.md) | Kept for history; not read by default |
 | Session state, rules, how the builder works | `CLAUDE.md` | Never committed |
 
@@ -108,7 +108,6 @@ What each document is for, whether it is current, and where new things go. A new
 | Document | What it is | Status |
 | --- | --- | --- |
 | `Clearance_Project_Idea_Description (older idea).pdf` | The P2-A2 submission (the earlier idea) | History, cited by `FIRST_DRAFT.md` and `features.md` |
-| [`../prebuilt/README.md`](../prebuilt/README.md) | Code kits built ahead of time | **Outdated:** every kit is applied. Removing `prebuilt/` is code, so it is the builder's call |
 | `../.superpowers/sdd/…` | The build ledger of the Dollhouse look | History |
 | [`archive/`](archive/README.md) | The finished first-draft plans and the site mockups | History |
 

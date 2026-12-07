@@ -49,7 +49,7 @@ You are lane C, Codex, working in the git worktree `C:\Users\revaa\AI Projects\m
 ## Data to work with
 
 - **Now:** lane A's made-up sample package, `demo/sample-package/`. It arrives on your branch when you run `git merge --no-edit shell-and-things`.
-- **If it isn't there yet:** make your own tiny fixture that follows CONTRACT.md. Write `static/roomviewer/tests/fixtures/make_fixture.mjs`, which writes a `.glb` by hand (a JSON chunk plus a BIN chunk, with no libraries), and open it with `?pkg=/static/roomviewer/tests/fixtures/<name>/`. Don't use `.gltf` plus a `.bin` file: `.gitignore` excludes `*.bin`, so it would be silently left out. Say in your status that you used your own fixture.
+- **If it isn't there yet:** make your own tiny fixture that follows CONTRACT.md. Write `static/roomviewer/tests/fixtures/make_fixture.mjs`, which writes a `.glb` by hand (a JSON chunk plus a BIN chunk, with no libraries; give every mesh normals and a material with `metallicFactor` 0, or it renders black), and open it with `?pkg=/static/roomviewer/tests/fixtures/<name>/`. Don't use `.gltf` plus a `.bin` file: `.gitignore` excludes `*.bin`, so it would be silently left out. Say in your status that you used your own fixture.
 - **Never commit pictures of the builder's room.**
 
 ## Tests
@@ -61,12 +61,13 @@ You are lane C, Codex, working in the git worktree `C:\Users\revaa\AI Projects\m
   - the label rules.
 - Keep the maths in its own module (`roommath.js`), with no three.js import, so it is testable. See `static/viewer/tests/roomgeom.test.mjs` for the existing style, but not its header's run command: a bare folder name fails, so use the glob.
 - **"Tests pass" means more than 0 tests ran.** A glob that matches nothing still exits 0.
+- **A test file must not import anything that imports `three`, even indirectly.** Node can't resolve the bare name and fails with `ERR_MODULE_NOT_FOUND`. Only `roommath.js`-style modules are testable in Node.
 
 ## Looking at it
 
 - Serve on **port 8801** (lane A uses 8800): `python -m http.server 8801 --bind 127.0.0.1`, from the repo root, started in the background (it never returns).
 - Then open `http://127.0.0.1:8801/static/roomviewer/dev.html?pkg=/demo/sample-package/`. The server sends no cache headers, so hard-reload after changes.
-- **Screenshots:** headless Chrome or Edge, with `--enable-unsafe-swiftshader` (WebGL without a GPU; likely needed, not checked) and `--virtual-time-budget=5000`, so the fly-in finishes first.
+- **Screenshots** (checked 6 Dec): headless Chrome or Edge with `--headless=new --enable-unsafe-swiftshader --use-angle=swiftshader --virtual-time-budget=5000 --screenshot=<file> --window-size=1280,800`. Pass a scratch `--user-data-dir` so it doesn't collide with an open browser. Without the SwiftShader flags it uses the laptop's AMD GPU, which also works. The vendored three.js r187, its import map, GLTFLoader and both controls were all checked to load and render this way.
 
 ## Rules (repeat of README §8)
 

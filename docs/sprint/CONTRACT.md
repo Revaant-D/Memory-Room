@@ -1,6 +1,6 @@
 # The room package: the hand-over format (contract)
 
-**Version: room-package/1 (6 Dec 2026).** Owned by lane A; only A changes it, and each change bumps the version and adds a line under "Changes". Lane B (the app) and lane C (the viewer) read packages; lane A's pipeline writes them. A better pipeline writes a better package in the same format, so the app and the viewer need no change.
+**Version: room-package/1 (6 Dec 2026; revised the same night, before any code used it, see Changes).** Owned by lane A; only A changes it, and each change bumps the version and adds a line under "Changes". Lane B (the app) and lane C (the viewer) read packages; lane A's pipeline writes them. A better pipeline writes a better package in the same format, so the app and the viewer need no change.
 
 ## A package is a folder
 
@@ -97,7 +97,7 @@ All paths inside `room.json` are relative to the package folder. **The app serve
 ## Field rules
 
 - **Paths:** resolve every relative path with `new URL(path, packageBaseUrl)`, where `packageBaseUrl` ends with `/` (add the slash if it is missing). Absolute URLs are used as they are.
-- **glb files** are plain glTF 2.0 binary, with no Draco, KTX2 or meshopt compression, because the viewer has no decoders. Each surface is its own node, named by `mesh_name`. Faces point into the room; the viewer may draw them double-sided.
+- **glb files** are plain glTF 2.0 binary, with no Draco, KTX2 or meshopt compression, because the viewer has no decoders. Each surface is its own node, named by `mesh_name`. Faces point into the room; the viewer may draw them double-sided. **Every mesh carries a material with `metallicFactor` 0, and has normals.** Without a material, glTF defaults to metallic 1, and three.js draws it pure black (checked 6 Dec in headless Chrome). In trimesh: `TextureVisuals(material=PBRMaterial(baseColorFactor=…, metallicFactor=0.0, roughnessFactor=0.9))`, then `scene.export(path, include_normals=True)`.
 - **`things_file`:** `null`, or the name of a glb with detailed things (for example `things.glb`).
 - **`shell.level`:** `grey` (shape only), `painted` (real photo pixels only; holes left visible) or `filled` (holes filled and labelled). The viewer shows the level in its corner, with exactly these labels: "Grey shape", "Painted (rough preview)" and "Filled (labelled)".
 - **`surfaces[].kind`:** `wall`, `floor`, `ceiling` or `opening`. In the overview the viewer hides the ceiling and fades the walls nearest the camera.
@@ -133,9 +133,13 @@ All paths inside `room.json` are relative to the package folder. **The app serve
 
 Django runs AI work as a `Job`. The runner calls one of two backends with the same input and output:
 - **`modal`:** the real job on Modal, from lane A's `ai/roompack/modal_app.py`;
-- **`demo`:** replays a stored result of the real job, for the demo and for tests. Its result carries `"backend": "demo"`, and the page says so. Stored results live at `demo/results/<package_id>/<image_sha256>.json`; lane A writes them from real runs. A picture with no stored result gets `too_few_matches`.
+- **`demo`:** replays a stored result of the real job, for the demo and for tests. Its result carries `"backend": "demo"`, and the page says so. Stored results live at `demo/results/<package_id>/<image_sha256>.json`; lane A writes them from real runs. **A picture with no stored result gets `no_stored_result`, never an AI verdict.** The page says: "Demo mode only replays real results for the sample photos in `demo/try-these/`. Set `AI_BACKEND=modal` to run the model."
 
 The picture travels as bytes (`image_b64`), because a Modal container can't read a path on this laptop.
+
+**`image_sha256` is the SHA-256 of the file's bytes exactly as uploaded, before any processing** (EXIF handling, resizing). `image_b64` carries the processed bytes. Lane A stores each demo result under the hash of the original in `~/MemoryRoom/step1/originals/held/` **and** under the hash of its EXIF-stripped copy in `demo/try-these/`, so both replay.
+
+**The real backend:** Modal app `memory-room-roompack`, function `place_memory` (and `build_room` later). Before the first real run from Django (Monday evening), lane A installs `requirements-modal.txt` into the main `.venv`.
 
 **`place_memory`:**
 - **input:**
@@ -151,7 +155,7 @@ The picture travels as bytes (`image_b64`), because a Modal container can't read
   ```
 - **on failure:**
   ```
-  { "ok": false, "backend": "...", "error_code": "not_this_room" | "too_few_matches" | "bad_image" | "backend_down",
+  { "ok": false, "backend": "...", "error_code": "not_this_room" | "too_few_matches" | "bad_image" | "backend_down" | "no_stored_result",
     "message": "<plain words for the person>" }
   ```
 
@@ -166,4 +170,6 @@ The picture travels as bytes (`image_b64`), because a Modal container can't read
   - the app's merged `room.json` replaces the memories list;
   - memory images may be absolute URLs;
   - pictures travel as `image_b64`, and demo results are keyed by package and sha256;
-  - added `things_file`, the surface kinds, path resolution, plain glb, the walk start, the yaw sign, the null fields when unplaced, the direction of `transform_to_reference`, and the level labels.
+  - added `things_file`, the surface kinds, path resolution, plain glb, the walk start, the yaw sign, the null fields when unplaced, the direction of `transform_to_reference`, and the level labels;
+  - required a material with `metallicFactor` 0, and normals, on every mesh;
+  - added the error code `no_stored_result`, the definition of `image_sha256` (the bytes as uploaded), and the Modal app and function names.

@@ -5,7 +5,7 @@
 **How to use it.**
 1. Start a new chat. Paste **"Shared context"** (below), then **one** brief. One brief per chat.
 2. Ask for the report as one markdown file, in the format in "What to send back".
-3. Bring the report back to this repo, with any notes or source lists the chat produced. The report becomes `docs/reference/24-…` onwards, numbered in the order they arrive; its raw notes go to `~/MemoryRoom/research_notes/<Brief name>/` (outside git); it gets indexed in `docs/README.md`; its decisions go into `docs/decisions.md` with ids `NN-D1…`; and the brief below is marked "Answered: report NN". The full steps are in `CLAUDE.md`, "Filing research".
+3. Bring the report back to this repo, with any notes or source lists the chat produced. The report becomes `docs/reference/24-…` onwards, numbered in the order they arrive; its raw notes go to `~/MemoryRoom/research_notes/<Brief name>/` (outside git); it gets indexed in `docs/README.md`; its decisions go into `docs/decisions.md` with ids `NN-D1…`; and the brief below is marked "Answered: report NN". The full steps are in `CLAUDE.md`, "Filing research" (during the 6–8 Dec sprint that section is archived in the local `docs/archive/claude-md-before-sprint-2026-12-06.md`, and restored after).
 
 **Research filed (6 Dec 2026).** The reports were spot-checked against primary sources. Proposed decisions and tests are in the [register](../decisions.md#research-recommendations-6-dec).
 
