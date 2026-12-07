@@ -25,7 +25,8 @@
     {% if version.package_dir %}
       <div id="room" class="room-view"
            data-room-json="{% url 'api_room_json' version.pk %}"
-           data-package-base="{% url 'api_package_base' version.pk %}">
+           data-package-base="{% url 'api_package_base' version.pk %}"
+           data-versions="{% url 'api_versions' place.pk %}">
         <noscript>The 3D room needs JavaScript.</noscript>
       </div>
       <script type="module">
@@ -34,6 +35,7 @@
         mountRoomViewer(element, {
           roomJsonUrl: element.dataset.roomJson,
           packageBaseUrl: element.dataset.packageBase,
+          versionsUrl: element.dataset.versions,
         });
       </script>
     {% else %}

@@ -179,3 +179,5 @@ class VersionPageViewerTests(TempMediaMixin, TestCase):
         self.assertContains(response, "roomviewer.js")
         self.assertContains(response, f"/api/versions/{version.pk}/room.json")
         self.assertContains(response, f"/api/versions/{version.pk}/package/")
+        self.assertContains(response, f'data-versions="/api/places/{version.place_id}/versions/"')
+        self.assertContains(response, "versionsUrl: element.dataset.versions")
