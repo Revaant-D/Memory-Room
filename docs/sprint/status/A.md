@@ -153,3 +153,12 @@ Append-only. Newest entry at the bottom. Shape: see README §4. Only lane A writ
 - REQUEST to P: see the top of NEXT-P.md (`resolve_to_package` exists; return `picture_b64`; `no_room_cache` is in CONTRACT; the package id is confirmed).
 - REQUEST to B: B4 stores the job's `picture_b64` as the memory picture (CONTRACT "The picture"). `load_demo` must be rerun to pick up the 26 memories.
 - Next: merge P when it is READY TO MERGE; then A6 (the 18 Nov version).
+
+## 2026-12-07 08:06 · A6 · DONE (data; switching waits on C3)
+- What: the 18 Nov version, `~/MemoryRoom/sprint/packages/builder-room-2026-11-18/` (written by `python -m roompack.addmemories`, after the 29 Nov memories). Same `frame.id` photos-60 and the same grey shape, labelled "Shape from 29 Nov, assumed unchanged"; its memories are the 23 kept 18 Nov video frames (12 placed, 9 pinned, 2 unplaced). `load_demo` now gives "My room" two versions (18 Nov · video, 29 Nov · 71 photos).
+- Commit: this entry's commit.  Tests: AI 343 OK; `roompack.check` OK on both packages.
+- How to see it: the app on 8002 after `load_demo` (with `ROOM_PACKAGES_SOURCE`): My room lists both versions.
+- Calls I made: none new (lane-A.md's A6 plan).
+- REQUEST to B: accept a date-only `taken_at` (top of NEXT-B.md).
+- REQUEST to C: none new; C3 switching is what's left for A6.
+- Next: merge P and C3 when they are ready; meanwhile the checkpoint 1 notes and the integration test on 8002.

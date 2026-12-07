@@ -150,6 +150,40 @@ def add_memories(package=PACKAGE):
     return room, crops
 
 
+NOV18_ID = "builder-room-2026-11-18"
+
+
+def nov18_version(package=PACKAGE, out=None):
+    """A6: the 18 Nov version. Its shape is the 29 Nov shape, assumed unchanged
+    (the 18 Nov first-draft cloud aligns poorly: scale 1.23, 35 cm median error);
+    its memories are the 18 Nov video frames, whose poses are in the photos-60
+    frame, so switching and comparing the two versions line up."""
+    import shutil
+    package = Path(package)
+    out = Path(out) if out else package.parent / NOV18_ID
+    room = json.loads((package / "room.json").read_text(encoding="utf-8"))
+    frames = [m for m in room["memories"] if m["id"].startswith("nov18-")]
+    if out.exists():
+        shutil.rmtree(out)
+    (out / "memories").mkdir(parents=True)
+    (out / "thumbs").mkdir()
+    shutil.copy2(package / "shell.glb", out / "shell.glb")
+    for m in frames:
+        shutil.copy2(package / m["image"], out / m["image"])
+        shutil.copy2(package / m["thumb"], out / m["thumb"])
+    room["package_id"] = NOV18_ID
+    room["version"] = {**room["version"], "id": "2026-11-18-video", "label": "18 Nov 2026 · video",
+                       "captured_at": "2026-11-18", "source": "video"}
+    room["shell"] = {**room["shell"], "note": ("Shape from 29 Nov, assumed unchanged: the 18 Nov video "
+                                               "was not rebuilt. " + room["shell"]["note"])}
+    room["memories"] = frames
+    room["notes"] = [n for n in room["notes"] if not n.startswith("Memories:")] + [
+        "Shape from 29 Nov, assumed unchanged.",
+        "Memories: the 18 Nov video's frames, placed in the 29 Nov room (report 28)."]
+    (out / "room.json").write_text(json.dumps(room, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+    return out, room
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description="Put the memories into the real room's package (A4).")
     ap.add_argument("--package", default=str(PACKAGE))
@@ -165,7 +199,10 @@ def main(argv=None):
         print(f"  {m['id']}: {m['placement']['status']} vfov {m['placement']['vfov_deg']} aspect {m['placement']['aspect']}")
     errors, _ = check_package(args.package)
     print("check:", "OK" if not errors else errors)
-    return 0 if not errors else 1
+    out, nov = nov18_version(args.package)
+    errors18, _ = check_package(out)
+    print(f"wrote {out}: {len(nov['memories'])} memories; check:", "OK" if not errors18 else errors18)
+    return 0 if not (errors or errors18) else 1
 
 
 if __name__ == "__main__":
