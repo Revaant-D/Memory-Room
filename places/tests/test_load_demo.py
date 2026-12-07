@@ -100,6 +100,34 @@ class LoadDemoTests(TempMediaMixin, TestCase):
         later = Memory.objects.get(place=sample, source_id="photo-later")
         self.assertEqual(later.placements.get().version.package_dir, "packages/sample-room-2026-12-01")
 
+    def test_a_date_only_taken_at_is_kept_as_a_date(self):
+        bad = self.media_root.parent / (self.media_root.name + "-dateonly")
+        shutil.copytree(FIXTURES / "packages", bad)
+        self.addCleanup(shutil.rmtree, bad, ignore_errors=True)
+        room_json = bad / "fixture-room-2026-11-29" / "room.json"
+        data = json.loads(room_json.read_text())
+        data["memories"][0]["taken_at"] = "2026-11-18"
+        room_json.write_text(json.dumps(data))
+        import warnings
+
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", RuntimeWarning)  # no naive-datetime warning
+            self.run_load_demo(packages=str(bad))
+        memory = Memory.objects.get(source_id="r1")
+        self.assertTrue(memory.taken_on_date_only)
+        from django.utils import timezone
+
+        local = timezone.localtime(memory.taken_at)
+        self.assertEqual((local.year, local.month, local.day, local.hour, local.minute), (2026, 11, 18, 0, 0))
+        # The merged room.json gives the date back as a date, with no invented time.
+        self.client.login(username="demo", password="memory-room-demo")
+        version = Version.objects.get(place__name="My room")
+        room = self.client.get(f"/api/versions/{version.pk}/room.json").json()
+        self.assertEqual(room["memories"][0]["taken_at"], "2026-11-18")
+        page = self.client.get(f"/places/{version.place_id}/")
+        self.assertContains(page, "18 Nov 2026")
+        self.assertNotContains(page, "18 Nov 2026, 00:00")
+
     def test_refuses_a_package_with_an_unsafe_id(self):
         bad = self.media_root.parent / (self.media_root.name + "-bad")
         shutil.copytree(FIXTURES / "packages", bad)

@@ -1,9 +1,10 @@
 """Forms for the places pages."""
 
 from django import forms
+from django.conf import settings
 
 from places.models import Memory, Place
-from places.validators import validate_photo
+from places.validators import validate_photo, validate_video
 
 
 class PlaceForm(forms.ModelForm):
@@ -35,3 +36,48 @@ class MemoryUploadForm(forms.Form):
     photo = forms.FileField(label="Photo", validators=[validate_photo],
                             help_text="A JPEG, PNG or WebP photo taken in this room.")
     title = forms.CharField(label="Title (optional)", max_length=200, required=False)
+
+
+class MultipleFileInput(forms.ClearableFileInput):
+    allow_multiple_selected = True
+
+
+class MultipleFileField(forms.FileField):
+    """A file field that accepts several files and checks each one."""
+
+    def __init__(self, *args, **kwargs):
+        kwargs.setdefault("widget", MultipleFileInput())
+        super().__init__(*args, **kwargs)
+
+    def clean(self, data, initial=None):
+        if not data:
+            return []
+        files = data if isinstance(data, (list, tuple)) else [data]
+        return [super(MultipleFileField, self).clean(item, initial) for item in files]
+
+
+class VersionUploadForm(forms.Form):
+    """Photos and/or a video of the room as it is now: a new version."""
+
+    label = forms.CharField(label="Name of this version", max_length=160,
+                            help_text="For example: 7 Dec 2026, after moving the desk.")
+    captured_at = forms.DateField(label="When you took them", required=False,
+                                  widget=forms.DateInput(attrs={"type": "date"}))
+    photos = MultipleFileField(label="Photos of the room", required=False,
+                               help_text="JPEG, PNG or WebP. About 60–80 photos all round the room work best.")
+    video = forms.FileField(label="Or a video of the room", required=False, validators=[validate_video],
+                            help_text="MP4 or MOV.")
+
+    def clean_photos(self):
+        photos = self.cleaned_data.get("photos") or []
+        if len(photos) > settings.MAX_PHOTOS_PER_UPLOAD:
+            raise forms.ValidationError(f"Add at most {settings.MAX_PHOTOS_PER_UPLOAD} photos at a time.")
+        for photo in photos:
+            validate_photo(photo)
+        return photos
+
+    def clean(self):
+        cleaned = super().clean()
+        if not self.errors and not cleaned.get("photos") and not cleaned.get("video"):
+            raise forms.ValidationError("Add photos or a video of the room.")
+        return cleaned

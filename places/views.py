@@ -10,13 +10,14 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.http import FileResponse, Http404, HttpResponseBadRequest
+from django.db import transaction
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_http_methods
 
 from places import jobs, stats
-from places.forms import MemoryDetailsForm, MemoryUploadForm, PlaceForm
+from places.forms import MemoryDetailsForm, MemoryUploadForm, PlaceForm, VersionUploadForm
 from places.memories import add_memory_photo
-from places.models import Job, Memory, Place, Version
+from places.models import CaptureFile, Job, Memory, Place, Placement, Version
 
 TRY_THESE_ENDINGS = (".jpg", ".jpeg", ".png", ".webp")
 
@@ -83,7 +84,41 @@ def place_delete(request, pk):
 @login_required
 def version_detail(request, pk):
     version = get_object_or_404(Version.objects.owned_by(request.user).select_related("place"), pk=pk)
-    return render(request, "places/version_detail.html", {"version": version, "place": version.place})
+    build = version.jobs.filter(kind="build_room", status="done").first()
+    replayed_from = (build.result or {}).get("source_label") if build else None
+    return render(request, "places/version_detail.html", {
+        "version": version, "place": version.place, "replayed_from": replayed_from,
+    })
+
+
+@login_required
+@require_http_methods(["GET", "POST"])
+def version_add(request, pk):
+    """Photos and/or a video of the room now → a new version and its build job."""
+    place = get_object_or_404(Place.objects.owned_by(request.user), pk=pk)
+    form = VersionUploadForm(request.POST or None, request.FILES or None)
+    if request.method == "POST" and form.is_valid():
+        try:
+            jobs.check_job_limit(request.user)
+        except jobs.JobLimitReached as limit:
+            return render(request, "places/version_form.html",
+                          {"place": place, "form": form, "limit_message": str(limit)}, status=429)
+        photos, video = form.cleaned_data["photos"], form.cleaned_data["video"]
+        with transaction.atomic():
+            version = Version.objects.create(
+                place=place,
+                label=form.cleaned_data["label"],
+                captured_at=form.cleaned_data["captured_at"],
+                source="mixed" if photos and video else ("video" if video else "photos"),
+            )
+            for photo in photos:
+                CaptureFile.objects.create(version=version, file=photo, kind="photo")
+            if video:
+                CaptureFile.objects.create(version=version, file=video, kind="video")
+            job = jobs.create_build_room_job(version)
+        jobs.start_job(job)
+        return redirect("job_detail", pk=job.pk)
+    return render(request, "places/version_form.html", {"place": place, "form": form})
 
 
 @login_required
@@ -92,6 +127,8 @@ def memory_edit(request, pk):
     memory = get_object_or_404(Memory.objects.owned_by(request.user).select_related("place"), pk=pk)
     form = MemoryDetailsForm(request.POST or None, instance=memory)
     if request.method == "POST" and form.is_valid():
+        if "taken_at" in form.changed_data:
+            form.instance.taken_on_date_only = False  # the person gave a time
         form.save()
         messages.success(request, "Saved.")
         return redirect(memory.place)
@@ -244,4 +281,45 @@ def place_data(request, pk):
         "rows": rows,
         "versions": versions,
         "comparison": comparison,
+    })
+
+
+# --- The fallback: placing a memory by hand --------------------------------------
+
+@login_required
+@require_http_methods(["GET", "POST"])
+def memory_place_by_hand(request, pk, version_pk):
+    """For a memory the AI couldn't place: "taken from the same spot as" a placed one.
+
+    Never the normal route (the AI places photos); offered only beside an
+    unplaced memory. The result is stored as pinned (rough), placed by a person.
+    """
+    memory = get_object_or_404(Memory.objects.owned_by(request.user), pk=pk)
+    version = get_object_or_404(Version.objects.owned_by(request.user), pk=version_pk, place=memory.place)
+    choices = (
+        Placement.objects.filter(version=version, status__in=["placed", "pinned"])
+        .exclude(memory=memory)
+        .select_related("memory")
+    )
+    if request.method == "POST":
+        same_as = request.POST.get("same_as", "")
+        chosen = choices.filter(memory_id=int(same_as)).first() if same_as.isdigit() else None
+        if chosen is None:
+            return HttpResponseBadRequest("Choose a photo that is already in this version of the room.")
+        Placement.objects.update_or_create(
+            memory=memory,
+            version=version,
+            defaults={
+                "status": "pinned",
+                "pose": chosen.pose,
+                "placed_by": "person",
+                "job": None,
+                "quality": {"method": f"by hand: same spot as memory {chosen.memory_id}", "note": None,
+                            "inliers": None, "reproj_px": None, "agreement_cm": None, "agreement_deg": None},
+            },
+        )
+        messages.success(request, f"Pinned roughly where {chosen.memory} was taken.")
+        return redirect(memory.place)
+    return render(request, "places/memory_place.html", {
+        "memory": memory, "version": version, "place": memory.place, "choices": choices,
     })

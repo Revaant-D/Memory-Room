@@ -207,3 +207,4 @@ h3 { font-family: var(--serif); font-weight: 400; font-size: 1.15rem; margin: 26
 .compare { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 0 24px; }
 .compare ul { list-style: none; margin: 0; padding: 0; }
 .compare li { padding: 6px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+.fallback { min-height: 32px; font-size: .88rem; color: var(--ink-soft); }

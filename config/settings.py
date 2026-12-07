@@ -8,6 +8,7 @@ import os
 import sys
 from pathlib import Path
 
+from config.paths import env_path
 from config.secret import load_secret_key
 
 # The project folder: the one that holds manage.py.
@@ -181,7 +182,9 @@ if AI_BACKEND not in ("demo", "modal"):
     AI_BACKEND = "demo"
 
 # Stored results for the demo backend: <package_id>/<image_sha256>.json.
-DEMO_RESULTS_DIR = BASE_DIR / "demo" / "results"
+# Until the submission review, results that embed a room photo live outside
+# git, and DEMO_RESULTS_DIR points there ("~" allowed).
+DEMO_RESULTS_DIR = env_path("DEMO_RESULTS_DIR", BASE_DIR / "demo" / "results")
 
 # The most AI jobs one person may start in an hour; more get HTTP 429.
 AI_JOBS_PER_HOUR = int(os.environ.get("AI_JOBS_PER_HOUR", "20"))
@@ -202,8 +205,9 @@ LOGGING = {
     "loggers": {"places.jobs": {"handlers": ["console"], "level": "INFO", "propagate": False}},
 }
 
-# The sample photos offered as one-click "Place this photo" tiles.
-TRY_THESE_DIR = BASE_DIR / "demo" / "try-these"
+# The sample photos offered as one-click "Place this photo" tiles. Until the
+# submission review they live outside git, and TRY_THESE_DIR points there.
+TRY_THESE_DIR = env_path("TRY_THESE_DIR", BASE_DIR / "demo" / "try-these")
 
 # The "Log in as the demo user" button (the user comes from load_demo).
 # A deployment that isn't a demo sets DEMO_LOGIN=0.

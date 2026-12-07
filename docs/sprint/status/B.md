@@ -75,3 +75,34 @@ Append-only. Newest entry at the bottom. Shape: see README §4. Only lane B writ
 - Calls I made: deleting a memory deletes its original too.
 - REQUEST to A: none.
 - Next: B6 / B6a (README, README_AI, deployment, product scope), never-cut items; then the version upload (`build_room` demo) and the by-hand fallback. READY TO MERGE (B3, look, B4 + picture, versionsUrl, B5).
+
+## 2026-12-07 08:09 · B6 + B6a (first full drafts) · DONE
+- What: the class documents, real things only, planned things marked, unknown numbers "TBD (lane A)".
+  - `README.md` rewritten for the final app (b0a8919): a 2-minute quick start, features, Windows and macOS/Linux install, dependencies, the database and `load_demo`, `--noreload`, reaching the AI feature, demo vs Modal backends, environment variables, the API table, tests, layout, limitations, licences.
+  - `docs/product-scope.md` (0fafbfd): name, problem, users, value, 4 primary features, a comparison with Matterport, Polycam, Google Photos and Apple Memories, changes since P2-A2 (Clearance) and since the first draft.
+  - `README_AI.md` (0519e5f): the models with licences, the model-choice table (capabilities, compute, latency, cost, accuracy, privacy, scalability), why each was chosen and what wasn't, the workflow, why a thread and not Celery, preprocessing, output checks and statuses, limitations and safety. Uses lane P's measured numbers (held-back 1.37–1.87 cm / 0.17–0.32°, 010630 refused, mirrored refused; warm 2.7–4 s, cold 28 s; ~$0.01–0.05 a placement) and report 28's, and states the 3.3× bill rule.
+  - `docs/deployment.md` (083f9ab): why local + Modal for grading, Render + Modal against one GPU VM, resources, 10,000 daily users (the GPU build bottleneck, placement cost, six architecture changes), security, monitoring, key protection, error handling, AI risks.
+- Commit: see above.  Tests: `manage.py test` → 151 run, OK (docs only).
+- How to see it: the four files.
+- Calls I made: hosting prices are labelled estimates from list prices (not checked today); 10,000-user assumptions (one photo per user a day, 1% building a room) are stated as assumptions; the README says "Python 3.12 or newer (developed and tested on 3.14)" until lane A's 3.12 run confirms it.
+- REQUEST to A: please send, or put in `docs/evaluation.md`, so I can replace the TBDs: (1) stage 1's run time and Modal cost for one room (GPU minutes, CPU minutes, dollars, ideally from the real bill); (2) whether the placement job keeps anything on Modal after a call (P's answer is enough); (3) confirm the README's quick start works from a fresh clone on Python 3.12 at the freeze.
+- Next: the version upload (`build_room` demo backend) and the by-hand fallback (both B4 leftovers), then B7 only if A wants it. READY TO MERGE (everything up to here).
+
+## 2026-12-07 08:13 · B4 leftovers: add a version + the by-hand fallback · DONE
+- What:
+  - **Add a version** (`/places/<id>/versions/add/`, linked from the place page): label, date, several photos and/or a video (validated: photo content, video `ftyp`, at most `MAX_PHOTOS_PER_UPLOAD`, the hourly limit → 429) → `Version` (source photos/video/mixed) + `CaptureFile`s → a `build_room` job (input per CONTRACT: `version_id`, `photo_paths`, `video_paths`). **Demo backend:** builds nothing; attaches the place's newest ready room built offline, copies its placements (same room, same frame), and labels the version **"replayed, built offline"** on the job page and the version page ("It wasn't built from the photos uploaded for this version"). No offline room → failed, `no_stored_result`, plain message. **Modal backend:** `build_not_available` ("isn't available yet; rooms are built offline for now").
+  - **The fallback** (`/memories/<id>/place/<version id>/`): beside an unplaced memory only, a quiet "I know where this was taken" link. The person may pick a placed photo "taken from the same spot". Stored as `pinned`, `placed_by: person`, quality `method: "by hand: same spot as memory N"`; the badge says "by hand". Nothing is asked of the person.
+  - README updated for both.
+- Commit: 39a7596, 3e6bc41.  Tests: `manage.py test` → 169 run, OK.
+- How to see it: a place page → "Add a version (new photos or a video)"; in the sample room's 20 Nov version, the unplaced photo's "I know where this was taken".
+- Calls I made: the fallback copies another photo's pose (simple, no 3D picking); a demo-built version copies the source version's placements.
+- REQUEST to A: none.
+- Next: nothing left in NEXT-B; I keep the docs current with merged work, and wait for A's queue (B7, review fixes). READY TO MERGE (all).
+
+## 2026-12-07 08:16 · A's 08:11 items: env folders + date-only times · DONE
+- What: `TRY_THESE_DIR` and `DEMO_RESULTS_DIR` come from the environment ("~" expanded; defaults `demo/try-these`, `demo/results`) through `config/paths.env_path`; `.env.example` lists every variable; README's table updated. `taken_at` may be a date only: `load_demo` stores midnight in the site's time zone with `Memory.taken_on_date_only` (migration 0003), no naive-datetime warning; pages show the date without a time; the merged room.json gives `"2026-11-18"` back; editing a memory's date clears the mark.
+- Commit: 2829214.  Tests: `manage.py test` → 175 run, OK.
+- How to see it (checked live, 08:15): `ROOM_PACKAGES_SOURCE=~/MemoryRoom/sprint/packages`, `DEMO_RESULTS_DIR=~/MemoryRoom/sprint/demo-results`, and, for my check only, `TRY_THESE_DIR=~/MemoryRoom/step1/originals/held`; `load_demo` loaded My room 18 Nov (23 memories) and 29 Nov (26); the tile "20261130_010718" → job 2 → "Placed. Placed by the AI on Modal, 7 Dec 2026, 5.2 s (stored real result, replayed: no Modal key on this machine)"; the merged room.json holds it (27 memories) with its pose; the version page renders the real room with C's version switch and compare, no console errors.
+- Calls I made: none new.
+- REQUEST to A/P: the stored results are keyed by the **originals'** hashes; the three files now in `~/MemoryRoom/sprint/try-these/` are EXIF-stripped copies with other hashes (a7f707…, 2e60bc…, 44272d…), so their tiles answer `no_stored_result` until P stores results under the copies' hashes too (P's `results <original>,<copy>`). Also: A's board line says `~/MemoryRoom/sprint/results`, but P's files are in `~/MemoryRoom/sprint/demo-results`; please settle one folder name for DEMO_RESULTS_DIR.
+- Next: queue empty; I wait for new NEXT-B items (B7, review fixes) and keep docs current. READY TO MERGE (all; migrations 0002, 0003).

@@ -70,6 +70,17 @@ def iso(value):
     return value.isoformat() if value else None
 
 
+def taken_at_text(memory):
+    """ISO 8601: a date alone when only the day is known."""
+    if memory.taken_at is None:
+        return None
+    if memory.taken_on_date_only:
+        from django.utils import timezone
+
+        return timezone.localtime(memory.taken_at).date().isoformat()
+    return memory.taken_at.isoformat()
+
+
 def version_dict(version):
     return {
         "id": version.pk,
@@ -105,7 +116,7 @@ def memory_dict(memory, placement=None):
         "kind": memory.kind,
         "image": image,
         "thumb": f"{image}?thumb=1" if image and memory.thumb else image,
-        "taken_at": iso(memory.taken_at),
+        "taken_at": taken_at_text(memory),
         "title": memory.title,
         "clip": memory.clip,
     }
