@@ -293,7 +293,7 @@ $env:ROOM_PACKAGES_SOURCE = "C:\Users\revaa\MemoryRoom\sprint\packages"
 - REQUEST to B: NEXT-B from B10. REQUEST to C: NEXT-C from C7. REQUEST to P: NEXT-P's two new items.
 - Next: file ultra review 1's findings when they arrive (they go to the top of NEXT-B); merge on READY TO MERGE.
 
-## 2026-12-07 15:32 · Ultra review 1 findings filed · DONE
+## 2026-12-07 15:27 · Ultra review 1 findings filed · DONE
 - What: the cloud review returned **10 findings, all in lane B's code (7 normal, 3 nits)**, filed with lane A's verdicts in `docs/sprint/reviews/ultra-1.md`. Spot-checked the cited lines; they hold. **9 to fix** (the most serious: deleting a place leaves its capture photos and videos on disk; the hourly AI-job limit resets when the person deletes what they uploaded; a demo "add a version" breaks later `load_demo` runs), **1 kept as a written limitation** (the shared demo user on a public site, already in README). The fixes are the top item of NEXT-B. Deleted the two local review branches.
 - Commit: this entry's commit.  Tests: no code changed.
 - Calls I made: U6, raise the photo limit to 80 (the real room used 71) rather than lowering the advice; U7's rule for a pinned photo's field of view (in the review file).

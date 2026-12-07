@@ -1,4 +1,4 @@
-# Ultra review 1 (Mon 7 Dec 2026, launched 15:10, findings 15:2x)
+# Ultra review 1 (Mon 7 Dec 2026, launched 15:10, findings about 15:25)
 
 **Scope:** `places/`, `accounts/`, `config/`, `templates/` (80 files, 5,493 lines) at the tree of `shell-and-things` `f1655da`, through the local branches `review/ultra-1-base` → `review/ultra-1` (CALLS 36). Free review 1 of 3, typed by the builder.
 
