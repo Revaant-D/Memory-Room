@@ -869,8 +869,14 @@ export function mountRoomViewer(element, {
         } finally {
             if (loading === request) loading = undefined;
         }
-        if (previous) onVersionChange?.({ ...next.urls, room: next.room });
-        else startIntro();
+        if (previous) {
+            onVersionChange?.({ ...next.urls, room: next.room });
+        } else {
+            const id = new URLSearchParams(window.location.search).get("memory");
+            const arrival = id && traces.find(id);
+            if (arrival) guideToMemory(arrival);
+            else startIntro();
+        }
         return true;
     }
 
