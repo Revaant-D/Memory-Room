@@ -1,6 +1,6 @@
 # Evaluation: placing a photo in the room (the AI job)
 
-**Status: 7 Dec 2026, 08:20 (updated 15:47).** Every planned test has run, including the builder's 3 new photos (test 11) and the builder's own photo of another room (test 12c). Every number below comes from a run of this repository's code, and the run's log is kept in `~/MemoryRoom/sprint/eval/` (named in each table).
+**Status: 7 Dec 2026, 08:20 (updated 16:41).** Every planned test has run, including the builder's 3 new photos (test 11) and the builder's own photo of another room (test 12c). Every number below comes from a run of this repository's code, and the run's log is kept in `~/MemoryRoom/sprint/eval/` (named in each table).
 
 ## 1. What is measured
 
@@ -54,6 +54,7 @@ Job version `2026-12-07.4` on an L4 GPU, unless noted. Version .5 (15:25, §4 C)
 | 12a | **Another real room, a CC0 stand-in, started from the website** (lane A, 10:55): a bedroom in Le Havre's Maison de l'Armateur, iPhone 12 Pro, 3024×4032, with EXIF ([Wikimedia Commons](https://commons.wikimedia.org/wiki/File:LeHavre_MaisonDel%27Armateur_Bedroom_1.jpg), SF-scio24, CC0 1.0) | `not_this_room` | **refused, `not_this_room`**: 5 inliers (the floor for "this room" is 30), 4 cells; its best pose is outside the room; split 712 cm, 116° | **10** | 12.9 s job (cold) / about 21 s from click to answer | `a-other-room-cc0-django-modal-run.json` |
 | 12b | The same photo's try-these copy (EXIF stripped, `7d00af12…`), stored as the demo's "this isn't your room" tile | `not_this_room` | **refused, `not_this_room`**: 4 inliers, 3 cells; split 377 cm, 90° | **10** | 14.1 s job / 22.0 s call (cold) | `20261207-110125-demo-results.json` |
 | 13 | **A video of this room, 11 days older than the capture:** the first draft's 18 Nov video (88.7 s, 1080×1920, 30 fps), all 60 of its stored frames, one every 1.5 s | placed where the room is unchanged | **18 placed** (131–1,369 inliers; agreement at most 3.3 cm / 0.8°), all `placed`, none `pinned`, in 4 stretches: 7–8 s, 23–31 s, 54–59 s, 74–79 s. **19 `too_few_matches`; 23 `not_this_room`** (4–24 inliers; F7) | placed frames **8** (estimated, as 11b; the weakest and strongest checked by overlay); the 23 **3** | 1.9–12.0 s job | `20261207-154037-video18-survey.json`, `…154242-video18-rest.json` |
+| 13b | **The video tile, through the website's own sampler:** the 18 Nov video's 50.5–80 s stretch as the try-these clip (H.264, 29.5 s). Lane B's `manage.py video_frames` picked 10 sharp frames, about one every 3 s, the same frames an upload gets | placed where the room is unchanged | **5 placed** (380–1,199 inliers; agreement at most 1.5 cm / 0.5°); 2 `too_few_matches` (131 and 98 inliers); 3 `not_this_room` (5 inliers each, F7) | placed **8** (estimated, as 13); the 3 `not_this_room` **3** (the website shows them as "not placed") | 3.8–12.4 s job (12.4 s cold) | `20261207-163904-demo-results.json` |
 | 12c | **The builder's own photo of another room** (15:16, WhatsApp, 1600×1200, no EXIF): a living room during a party, people in front, a projector's stars on the wall | `not_this_room` | **refused, `not_this_room`**: 5 inliers, 2 cells; lens 0.4 mm (impossible) | **10** | — / 3.4 s | `20261207-151900-other-room-builder.json` |
 
 **Cold start:** the first call after a deploy or a quiet spell took a 13.5 s job and a 19.7 s call (`20261207-080901-demo-results.json`). The very first run took a 19.5 s job and a 28.1 s call (`20261207-074558-first-run.json`). A container stays warm for 5 minutes.
@@ -72,7 +73,7 @@ Job version `2026-12-07.4` on an L4 GPU, unless noted. Version .5 (15:25, §4 C)
 
 **The real noise floor: the same photo, saved three ways.** 010718 as the original file, as its EXIF-stripped copy, and as the app re-saved it before sending gave 1,181, 1,143 and 1,152 inliers, and landed **1.72, 0.32 and 1.23 cm** from the reference. Re-saving a JPEG moves a few keypoints, and the lens-free solve follows. So about ±0.7 cm is the job's honest repeatability. Identical answers for identical bytes (above) are not.
 
-**Cost:** 135 logged job calls on 7 Dec (to 15:43), estimated under $1 in total (an L4 bills about $0.80 an hour, plus 5 minutes of warm time after each burst). Check Modal's Usage page for the exact figure.
+**Cost:** 147 logged job calls on 7 Dec (to 16:39), estimated under $1 in total (an L4 bills about $0.80 an hour, plus 5 minutes of warm time after each burst). Check Modal's Usage page for the exact figure.
 
 ## 3. Failures
 
@@ -137,7 +138,7 @@ The change was made after seeing 11a, so 11a can't show it works in general. It 
 ## 5. What was not tested
 
 - **Accuracy against measured truth:** no tape-measured camera positions exist (§1).
-- **A video uploaded through the website** (lane B's B11): test 13 ran the 18 Nov video's stored frames from the laptop. The try-these clip (the 50.5–80 s stretch, 9 of its 21 stored frames placed) runs through B11's own frame sampler once B11 is merged.
+- **A video uploaded through the website, end to end on Modal:** test 13b used the website's own sampler, but ran the frames from the laptop. The demo replays those real results by each frame's hash.
 - **Another room shot to look like this one** (the same furniture, the same paint): the mirrored photos (test 6) are the closest stand-in.
 
 ## 6. The room (lane A's numbers)
