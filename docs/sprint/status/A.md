@@ -252,3 +252,10 @@ $env:ROOM_PACKAGES_SOURCE = "C:\Users\revaa\MemoryRoom\sprint\packages"
 - REQUEST to C: bottom of NEXT-C (an e2e step for the other-room tile once P stores its result).
 - Checkpoint 2 now: **green** except the builder's items (the new photos for the evaluation's held-out test 11; the rough backup video). The upload → placed → step in, the real job from Django, versions, compare, export and the evaluation's ≥5 real tests were already done.
 - Next: merge lanes on READY TO MERGE; ultra review 1 at about 4 PM; the painting swap if the builder says yes.
+
+## 2026-12-07 11:08 · A fresh-clone dry run in Python 3.12 (early, for M3) · DONE
+- What: cloned `shell-and-things` (`b2e9e14`) into a scratch folder and followed README's "Install and set up" alone, in a plain `venv` on **Python 3.12.12** (uv-managed CPython). `pip install -r requirements.txt` → Django 5.2.19, Pillow 13.0.0, asgiref, sqlparse, tzdata; `migrate` OK; `load_demo` loads the sample room (2 versions); **`manage.py test` → 182 OK**. Ran the clone's app on a spare port and walked it as a grader in headless Chrome: "Log in as the demo user" → Your rooms → Sample room → a version → the 3D room renders (the sample shape, the bed stand-in labelled "Stand-in · needs a close-up", "Guessed surface" in the legend) → Add a photo form. **No console errors.**
+- As expected before Tuesday's file review (M3): "My room" shows 0 versions, and "Add a photo" has no try-these tiles, because `demo/packages/` and `demo/try-these/` are filled only at M3. README's quick start already promises the tiles ("press Add a photo to have the AI place one of the sample photos"), so M3 must fill them or the sentence changes.
+- Commit: this entry's commit.  Tests: Django 182 OK (fresh clone, 3.12).
+- Calls I made: none.
+- Next: merge lanes on READY TO MERGE; ultra review 1 at about 4 PM.
