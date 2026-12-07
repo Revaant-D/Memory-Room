@@ -213,8 +213,10 @@ class DemoJourney(BrowserJourney):
         page.wait_for_function("window.walkCameraReady")
         pose = photo["placement"]["world_from_cam_gl"]
         distant = pose.copy()
-        distant[3] += 1.5
+        distant[3] += pose[2] * 1.5
+        distant[11] += pose[10] * 1.5
         page.evaluate("pose => window.setWalkCamera(pose)", distant)
+        expect(viewer).to_have_attribute("data-memory-outlines", re.compile("[12]"))
         expect(viewer).not_to_have_attribute("data-memory-active", photo["id"])
         page.evaluate("pose => window.setWalkCamera(pose)", pose)
         expect(viewer).to_have_attribute("data-memory-active", photo["id"])

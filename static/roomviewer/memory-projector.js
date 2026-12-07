@@ -26,6 +26,10 @@ const fragmentShader = `
     uniform float facingMin;
     uniform float nearPlane;
     uniform float farPlane;
+    uniform float outlineWidth;
+    uniform float dashCount;
+    uniform float dashDuty;
+    uniform vec3 outlineColor;
     varying vec3 vWorld;
     varying vec3 vNormal;
     float distanceFromDepth(float depth) {
@@ -39,13 +43,21 @@ const fragmentShader = `
         float visibleDepth = texture2D(nearestDepth, uvz.xy).r;
         if (distanceFromDepth(uvz.z) > distanceFromDepth(visibleDepth) + bias) discard;
         vec2 edge = min(uvz.xy, 1.0 - uvz.xy);
-        float border = smoothstep(0.0, feather, min(edge.x, edge.y));
-        gl_FragColor = vec4(texture2D(picture, uvz.xy).rgb, border * alpha);
+        if (outlineWidth > 0.0) {
+            bool side = edge.x < edge.y;
+            float distance = min(edge.x, edge.y);
+            if (distance > outlineWidth) discard;
+            if (dashCount > 0.0 && fract((side ? uvz.y : uvz.x) * dashCount) > dashDuty) discard;
+            gl_FragColor = vec4(outlineColor, alpha);
+        } else {
+            float border = smoothstep(0.0, feather, min(edge.x, edge.y));
+            gl_FragColor = vec4(texture2D(picture, uvz.xy).rgb, border * alpha);
+        }
         #include <colorspace_fragment>
     }
 `;
 
-export function makeMemoryProjector(renderer, meshes, base, invalidate) {
+export function makeMemoryProjector(renderer, meshes, base, invalidate, outline = false) {
     const scene = new THREE.Scene();
     const shadowScene = new THREE.Scene();
     const shadowMaterial = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
@@ -61,6 +73,8 @@ export function makeMemoryProjector(renderer, meshes, base, invalidate) {
             projector: { value: new THREE.Matrix4() }, eye: { value: eye.position },
             alpha: { value: 0 }, feather: { value: config.feather }, facingMin: { value: config.facingMin },
             bias: { value: config.depthBias }, nearPlane: { value: eye.near }, farPlane: { value: eye.far },
+            outlineWidth: { value: outline ? config.outlineWidth : 0 }, dashCount: { value: 0 },
+            dashDuty: { value: config.outlineDashDuty }, outlineColor: { value: new THREE.Color(config.outlineColor) },
         },
     });
     for (const mesh of meshes) {
@@ -72,6 +86,7 @@ export function makeMemoryProjector(renderer, meshes, base, invalidate) {
             destination.add(copy);
         }
     }
+    shadowScene.updateMatrixWorld(true);
 
     const cache = new Map();
     const loader = new THREE.TextureLoader();
@@ -146,15 +161,25 @@ export function makeMemoryProjector(renderer, meshes, base, invalidate) {
     }
 
     function draw(camera, memory, opacity, allowLoad) {
-        const picture = textureFor(memory.item, allowLoad);
-        if (!picture) return false;
-        material.uniforms.picture.value = picture;
+        if (outline) {
+            material.uniforms.dashCount.value = memory.item.placement.status === "pinned" ? config.outlineDashes : 0;
+        } else {
+            const picture = textureFor(memory.item, allowLoad);
+            if (!picture) return false;
+            material.uniforms.picture.value = picture;
+        }
         material.uniforms.alpha.value = opacity;
         const autoClear = renderer.autoClear;
         renderer.autoClear = false;
         renderer.render(scene, camera);
         renderer.autoClear = autoClear;
         return true;
+    }
+
+    function lookTarget(memory) {
+        ray.set(new THREE.Vector3(...memory.position), new THREE.Vector3(...memory.direction));
+        ray.far = eye.far;
+        return ray.intersectObjects(shadowScene.children)[0]?.point;
     }
 
     function hitsPicture(camera, x, y) {
@@ -181,5 +206,5 @@ export function makeMemoryProjector(renderer, meshes, base, invalidate) {
         material.dispose();
     }
 
-    return { prepare, draw, hitsPicture, dispose };
+    return { prepare, draw, hitsPicture, lookTarget, dispose };
 }

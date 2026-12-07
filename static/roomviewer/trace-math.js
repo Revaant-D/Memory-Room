@@ -13,6 +13,7 @@ export const traceConfig = Object.freeze({
     releaseDistance: 1, releaseHeightMs: 300,
     outlineColor: "#ffcf7a", outlineAlpha: 0.5, outlineDistance: 3, outlineAngle: 40,
     outlineLimit: 2, outlineFadeMs: 300, outlineWidth: 0.012, outlineFadeStrength: 0.5,
+    outlineDashes: 16, outlineDashDuty: 0.55,
     clickSlop: 6, minPatchTarget: 28, maxPatchTarget: 84, patchNeighbourDiameter: 1.9,
 });
 
