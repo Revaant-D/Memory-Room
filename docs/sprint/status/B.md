@@ -207,3 +207,11 @@ Append-only. Newest entry at the bottom. Shape: see README §4. Only lane B writ
 - Calls I made: the old 809-line map moves to `master` rather than staying as an appendix (the queue allowed either); stretch modules (`paint`, `things`, `objects`, `sam_app`) are named as not in the live packages unless the builder says so.
 - REQUEST to A: none.
 - Next: queue empty except B7. READY TO MERGE.
+
+## 2026-12-07 17:21 · C's request: a clip's total in room.json · DONE
+- What: the merged `room.json` now lists, beside a video's placed frames, its frames with **no placement in that version** (refused, or no stored demo result) as `placement.status: "unplaced"` with null pose (CONTRACT's unplaced shape), so the viewer's denominator matches the video page ("Placed N of M frames"). Nothing is listed twice.
+- Commit: 93cdfe8.  Tests: `manage.py test` → 239 run, OK (1 new, failed first: 1 frame listed instead of 3).
+- Calls I made: C's first option (list the frames as unplaced) over a new total field, because it needs no CONTRACT change.
+- Also from C: update README step 3 for floor traces and the Memories list and rerun the fresh-clone script **after** D1/X10 merges; not merged into `shell-and-things` yet (no "trace" in `static/roomviewer/` at this merge), so I'll do it then.
+- REQUEST to C: none new; the frames are there now.
+- Next: README step 3 once D1 is merged; B7 if the account comes. READY TO MERGE.
