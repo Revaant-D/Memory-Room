@@ -240,3 +240,16 @@ Append-only. Newest entry at the bottom. Shape: see README §4. Only lane P writ
 - Calls I made: (P15) the reference list counts objects of about 25 cm or more; the closet's hanging clothes are left out (behind the wall plane).
 - REQUEST to A: rerun this table on your tuned version (I can do it: the scratch script takes A's functions as they are).
 - Next: the queue is empty.
+
+## 2026-12-07 17:23 · Test 14 rerun on lane A's tuned objects · DONE · READY TO MERGE
+- What:
+  - **A's 17:02/17:22 request:** scored `~/MemoryRoom/sprint/things/` (20 objects, 17:15, commit 2daf062) against the same 15-object list. `things-loose` was skipped, as A asked.
+    - Method this time: each object's glb mesh projected into its 2 best capture photos with their solved cameras. It doesn't depend on how A builds the objects.
+  - **Result:**
+    - 7 whole (was 5); 5 objects split into 10 pieces; 1 merged (the laptop screen with the bottle and cups).
+    - 3 missed (was 6): the chair, the ball, the lamp. 0 false, plus 3 real small extras.
+    - **New artefact:** things on furniture are carried to the floor as columns (`to_floor` 0.9 m against furniture tops at 0.6–0.8 m); under the desk this is in open view.
+  - **Evaluation:** §4 D (before → after), F8 updated. The counts went on the board and to lane A first.
+- Commit: 3131881 + this entry.  Tests: `cd ai && python -m unittest tests.test_roompack_place tests.test_roompack_place_app` → 44 ran, OK (no code changed).
+- How to see it: `~/MemoryRoom/sprint/eval/objects14/v2-default/test14-v2-objects-and-verdicts.jpg`, `verdict.json`, `desk-08-14.jpg`.
+- Next: the queue is empty; I can rescore after A's next tuning.
