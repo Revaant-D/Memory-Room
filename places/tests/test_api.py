@@ -149,6 +149,13 @@ class ApiReadTests(TempMediaMixin, TestCase):
         self.assertEqual(data["version_id"], self.version.pk)
         self.assertNotIn("input", data)  # the picture's bytes never go back out
 
+    def test_job_left_running_by_a_restart_reads_as_failed(self):
+        memory = Memory.objects.filter(place=self.place).first()
+        job = Job.objects.create(kind="place_memory", version=self.version, memory=memory, status="running")
+        data = self.client.get(f"/api/jobs/{job.pk}").json()
+        self.assertEqual(data["status"], "failed")
+        self.assertEqual(data["error_code"], "server_restarted")
+
     def test_export_json(self):
         response = self.client.get(f"/api/places/{self.place.pk}/export.json")
         self.assertEqual(response.status_code, 200)

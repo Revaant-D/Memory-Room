@@ -1,0 +1,4 @@
+# Optional: only needed with AI_BACKEND=modal, to run the real AI job on Modal.
+# The app runs without it (the demo backend replays stored real results).
+#   pip install -r requirements-modal.txt
+modal>=1.0

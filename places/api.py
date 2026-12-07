@@ -25,6 +25,7 @@ from django.urls import reverse
 from django.utils._os import safe_join
 from django.views.decorators.http import require_GET
 
+from places.jobs import fail_if_orphaned
 from places.models import Job, Place, Placement, Version
 
 PACKAGE_TYPES = {".glb": "model/gltf-binary", ".json": "application/json", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".mp4": "video/mp4"}
@@ -176,7 +177,7 @@ def package_file(request, pk, path=""):
 @require_GET
 @api_view
 def job_detail(request, pk):
-    job = owned(Job.objects, request.user, pk)
+    job = fail_if_orphaned(owned(Job.objects, request.user, pk))
     return private(JsonResponse(job_dict(job)))
 
 
