@@ -50,3 +50,12 @@ Append-only. Newest entry at the bottom. Shape: see README §4. Only lane B writ
 - Calls I made: uploads are stored at full size (the AI gets every pixel), re-encoded as JPEG quality 92; a memory whose job fails is kept (the page offers "Delete this photo"); a photo's default title is "Photo from <date>" (from EXIF) or "Photo"; EXIF times are taken as the server's time zone (America/Chicago); `demo/try-these/` tiles need login to view. Not done in B4: uploading a new *version* (`build_room`) and the by-hand fallback. Both are early in the README's cut order; I'll do them after B5 if time allows.
 - REQUEST to A: none.
 - Next: B5, the data feature. READY TO MERGE (B1–B4).
+
+## 2026-12-07 08:03 · C's request (versionsUrl) + a time correction · DONE
+- What: the version page now passes `versionsUrl` (`/api/places/<id>/versions/`) to `mountRoomViewer` (C's REQUEST on the board); C's viewer reads that API's `status`, `label`, `room_json` and `package_base` as they are. Merged `shell-and-things` (B1+B2, C1–C4 merged by A); 137 tests OK after the merge.
+- **Correction:** the times in my B1–B4 entries were wrong (estimates, not `date` output). The real commit times: B1 07:44, B2 07:49, B3 07:51, look 07:54, B4 08:00. From now on I take times from `date`.
+- Commit: see `git log -1 -- places/templates/places/version_detail.html`.  Tests: `manage.py test` → 137 run, OK.
+- How to see it: a version page of the sample room: C's version controls list both versions.
+- Calls I made: none.
+- REQUEST to A: none.
+- Next: B5, the data feature. READY TO MERGE (B3, the look, B4, this).
