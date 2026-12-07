@@ -282,3 +282,7 @@ $env:ROOM_PACKAGES_SOURCE = "C:\Users\revaa\MemoryRoom\sprint\packages"
 - Calls I made: none.
 - REQUEST to builder (whenever convenient, before Tue 3 PM): open the contact sheet and say yes, or name frames to drop or blur.
 - Next: ultra review 1 at about 4 PM; the builder's photos; the painting decision.
+
+## 2026-12-07 15:10 · Ultra review 1 launched · DOING
+- What: `/ultrareview` takes a branch, not a folder (`places/` was refused; with no argument the diff against `master` is 144,690 lines, over its 8,000-line limit). Lane A made `review/ultra-1-base` and `review/ultra-1` (CALLS 36); the builder ran `/ultrareview review/ultra-1-base` (free review 1 of 3): 80 files, 5,493 lines of `places/`, `accounts/`, `config/`, `templates/`, at the tree of `f1655da`. Back on `shell-and-things`.
+- Resume from: when the findings arrive, file them in `docs/sprint/reviews/ultra-1.md`, put the fixes at the top of NEXT-B (and others as owned), delete the two review branches. For ultra review 2 (Tue 9 AM), use the same trick with `ai/roompack`, `places`, `static/roomviewer` (without `vendor/`, which alone is 85,000 lines).
