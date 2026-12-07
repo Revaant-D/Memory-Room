@@ -197,3 +197,19 @@ Append-only. Newest entry at the bottom. Shape: see README §4. Only lane C writ
 - Calls I made: Retested after integration included the X10 fix.
 - REQUEST to A: Tick D3. Lane B can use these timings for the README check.
 - Next: No fresh-clone blocker.
+
+## 2026-12-07 17:45-06:00 · E2 phone and slower laptop · DONE
+- What: Verified the real room with furniture at 390×844 using touch, including patch tap, animated glide, pinch zoom, the date pill and the step-in controls. Reduced the render buffer during sustained slow walks and verified that full resolution returns when motion stops. READY TO MERGE.
+- Commit: 9f286a2. Chrome phone check passed with the real review package. Full Chrome suite 10 passed in 96.9 s. Viewer 23 and Django 239 passed. Final 60 s software walks at 1280×720 on the same path. Without objects: 984 frames, median 66.6 ms, p95 83.4 ms, Chrome private memory 490.40 to 470.31 MiB, JS heap 6.17 to 6.68 MiB. With 17 objects: 806 frames, median 66.7 ms, p95 133.3 ms, Chrome private memory 514.04 to 480.98 MiB, JS heap 6.47 to 7.16 MiB.
+- How to see it: Run the phone test with ROOM_PACKAGES_SOURCE=~/MemoryRoom/sprint/things and python tests/e2e/run.py -k test_phone_touch. The 60 s route used the dev page on 8801.
+- Calls I made: The comparison used the same grey shell and route, and the no-object pass omitted only the furniture in the browser's manifest response. Earlier full-resolution baselines were p95 133.4 ms without objects and 199.9 ms with 20 objects. The shared review copy changed from 20 to 17 objects before the repeated run, so the furniture figures cover different snapshots. The 0.65 framebuffer scale leaves the CSS controls and lens unchanged.
+- REQUEST to A: Merge E1 0272887 and E2 9f286a2 plus the C8 follow-up b28eb7a. No remaining E1 or E2 work.
+- Next: Awaiting the next queued viewer item or painting decision.
+
+## 2026-12-07 17:45-06:00 · C8 clip totals follow-up · DONE
+- What: Uses B's unplaced frame rows to match the video detail page. Chrome replayed the uploaded H.264 clip and verified 5 of 10 frames placed, playback and pause.
+- Commit: b28eb7a. The real clip check passed in 25.0 s. Viewer 23 passed.
+- How to see it: Demo video tile with the existing sprint video and stored results.
+- Calls I made: The timeline skips unplaced frames and counts them in the caption denominator.
+- REQUEST to A: The clip-count handoff from B is complete and ready to merge.
+- Next: none.
