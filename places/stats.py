@@ -1,6 +1,7 @@
 """The data feature: numbers about a place's memories and versions.
 
 - memories_by_date: the memories grouped by the day they were taken;
+- status_badges: where each memory stands in each version (refusals included);
 - filter_memories: by kind and by a date range;
 - version_stats: how many memories are placed, pinned and unplaced in a
   version, and the median placement quality;
@@ -51,6 +52,24 @@ def memories_by_date(memories):
     if None in groups:
         ordered.append({"date": None, "memories": groups[None]})
     return ordered
+
+
+def status_badges(memory):
+    """[{"status", "text"}, ...]: one per placement, and "Not placed in <version>"
+    for each version whose latest job for this memory was a refusal (the AI's
+    answer; a refusal stores no placement). Expects placements__version and
+    jobs__version prefetched."""
+    placements = list(memory.placements.all())
+    badges = [{"status": p.status, "text": f"{p.get_status_display()} in {p.version.label}"} for p in placements]
+    placed_in = {p.version_id for p in placements}
+    latest = {}
+    for job in memory.jobs.all():  # newest first
+        if job.kind == "place_memory":
+            latest.setdefault(job.version_id, job)
+    for version_id, job in latest.items():
+        if version_id not in placed_in and job.refused:
+            badges.append({"status": "unplaced", "text": f"Not placed in {job.version.label}"})
+    return badges
 
 
 def _median(values):
