@@ -27,7 +27,6 @@ function roomEdges(surfaces) {
 }
 
 export function memoryView(root, toolbar, listen, { open, close, toggleClip }) {
-    const markers = describe(root, "div", "rv-markers");
     const listToggle = button(toolbar, "", "Memories");
     listToggle.hidden = true;
     listToggle.setAttribute("aria-expanded", "false");
@@ -65,12 +64,10 @@ export function memoryView(root, toolbar, listen, { open, close, toggleClip }) {
     Object.assign(opacity, { type: "range", min: "0", max: "100", value: "100" });
 
     const controls = [dim, pictures, edgeCanvas, panel];
-    const world = new THREE.Vector3();
     const first = new THREE.Vector3();
     const second = new THREE.Vector3();
     const imageSources = new Map();
     let memories = [];
-    let entries = [];
     let edges = [];
     let base;
     let memory;
@@ -162,8 +159,6 @@ export function memoryView(root, toolbar, listen, { open, close, toggleClip }) {
         edges = roomEdges(room.surfaces);
         setList(false);
         list.replaceChildren();
-        markers.replaceChildren();
-        entries = [];
         const placed = describe(list, "section", "rv-list-group");
         const unplaced = describe(list, "section", "rv-list-group");
         describe(placed, "h2", "", "In the room");
@@ -180,17 +175,6 @@ export function memoryView(root, toolbar, listen, { open, close, toggleClip }) {
                 describe(info, "strong", "", name);
                 if (pinned) describe(info, "small", "", "Approximate placement");
                 action.onclick = () => open(item.id);
-                const marker = button(markers, "rv-marker", "");
-                marker.dataset.memoryId = item.id;
-                marker.classList.toggle("rv-marker-pinned", pinned);
-                marker.setAttribute("aria-label", "Step into " + name + (pinned ? " (approximate placement)" : ""));
-                const card = describe(marker, "span", "rv-marker-card");
-                thumbnail(card, item);
-                describe(card, "span", "", name);
-                if (pinned) describe(card, "small", "", "Approximate placement");
-                marker.onclick = () => open(item.id);
-                const pose = item.placement.world_from_cam_gl;
-                entries.push({ marker, position: new THREE.Vector3(pose[3], pose[7], pose[11]) });
             } else {
                 const row = describe(unplaced, "div", "rv-list-entry");
                 thumbnail(row, item);
@@ -209,7 +193,6 @@ export function memoryView(root, toolbar, listen, { open, close, toggleClip }) {
         loaded = false;
         release();
         for (const control of controls) control.hidden = true;
-        markers.hidden = false;
         setList(reopenList);
         reopenList = false;
         resetPictures();
@@ -223,7 +206,6 @@ export function memoryView(root, toolbar, listen, { open, close, toggleClip }) {
         opacity.value = "100";
         release();
         setList(false);
-        markers.hidden = true;
         for (const control of controls) control.hidden = true;
         resetPictures();
     }
@@ -418,19 +400,9 @@ export function memoryView(root, toolbar, listen, { open, close, toggleClip }) {
     }
 
     function draw(camera, width, height) {
-        if (memory) {
-            drawEdges(camera, width, height);
-            return;
-        }
-        for (const { marker, position } of entries) {
-            world.copy(position).project(camera);
-            marker.hidden = world.z < -1 || world.z > 1 || Math.abs(world.x) > 0.98 || Math.abs(world.y) > 0.98;
-            marker.style.left = (world.x + 1) * width / 2 + "px";
-            marker.style.top = (1 - world.y) * height / 2 + "px";
-        }
+        if (memory) drawEdges(camera, width, height);
     }
 
     return { setPackage, begin, show, hide, sizePhoto, draw, positionList, video, showClip, setClipPlaying, clearVideo,
-        closeList: () => setList(false),
-        hideMarkers: hidden => { markers.hidden = hidden; } };
+        closeList: () => setList(false) };
 }

@@ -9,6 +9,8 @@ import { roomAnnotations } from "./room-annotations.js";
 import { versionView } from "./version-view.js";
 import { button, describe } from "./viewer-dom.js";
 import { validateRoomPackage } from "./room-package.js";
+import { memoryTraces } from "./memory-traces.js";
+import { traceConfig } from "./trace-math.js";
 
 const walkKeys = new Map([
     ["w", [0, -1]], ["a", [-1, 0]], ["s", [0, 1]], ["d", [1, 0]],
@@ -121,7 +123,9 @@ async function loadPackage(urls, signal) {
         throw failure?.reason ?? signal.reason;
     }
     try {
-        return { room, model, surfaces: surfaceMeshes(model.children[0], room.surfaces), urls,
+        const baseMeshes = [];
+        model.traverse(object => { if (object.isMesh && object.geometry.attributes.normal) baseMeshes.push(object); });
+        return { room, model, baseMeshes, surfaces: surfaceMeshes(model.children[0], room.surfaces), urls,
             target: new THREE.Vector3(...room.start_view.target) };
     } catch (error) {
         disposeModel(model);
@@ -209,6 +213,10 @@ export function mountRoomViewer(element, {
     let intro;
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
     const memories = memoryView(root, toolbar, listen, { open: openMemory, close: closeMemory, toggleClip });
+    const traces = memoryTraces(root, renderer, listen, {
+        open: openMemory, arrive: memory => openMemory(memory.item.id), invalidate, reducedMotion,
+    });
+    let picturePress;
     const versions = versionView(toolbar, listen, { setVersion, compareVersion, closeComparison });
     versions.addVersions(versionOptions);
 
@@ -239,7 +247,7 @@ export function mountRoomViewer(element, {
         } else {
             previousTime = 0;
         }
-        renderViews();
+        renderViews(time);
     }
 
     function panes() {
@@ -265,10 +273,12 @@ export function mountRoomViewer(element, {
             stepped: Boolean(step) });
     }
 
-    function renderViews() {
+    function renderViews(time) {
         const [primary, secondary] = panes();
+        traces.prepare(camera, width, height, !step && !comparison, mode === "walk", time);
         if (!comparison) {
             renderPane(active, scene, camera, primary);
+            traces.draw(camera);
             memories.draw(camera, width, height);
             return;
         }
@@ -632,6 +642,9 @@ export function mountRoomViewer(element, {
     });
     listen(canvas, "pointerdown", event => {
         if (step) return;
+        if (mode === "walk" && !comparison && event.isPrimary && event.button === 0) {
+            picturePress = [event.pointerId, event.clientX, event.clientY];
+        }
         orbit.enablePan = event.pointerType === "touch";
         root.focus({ preventScroll: true });
         if (mode !== "walk" || event.button !== 0) return;
@@ -639,6 +652,10 @@ export function mountRoomViewer(element, {
         pointers.set(event.pointerId, [event.clientX, event.clientY]);
     }, { capture: true });
     listen(canvas, "pointermove", event => {
+        if (picturePress?.[0] === event.pointerId
+            && Math.hypot(event.clientX - picturePress[1], event.clientY - picturePress[2]) > traceConfig.clickSlop) {
+            picturePress = undefined;
+        }
         const point = pointers.get(event.pointerId);
         if (!point) return;
         const next = [event.clientX, event.clientY];
@@ -671,6 +688,14 @@ export function mountRoomViewer(element, {
         const units = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? height : 1;
         zoomWalk(event.deltaY * units * 0.001);
     }, { passive: false });
+    listen(canvas, "pointerup", event => {
+        if (picturePress?.[0] !== event.pointerId) return;
+        picturePress = undefined;
+        const rect = canvas.getBoundingClientRect();
+        traces.click(camera, 2 * (event.clientX - rect.left) / rect.width - 1,
+            1 - 2 * (event.clientY - rect.top) / rect.height);
+    });
+    listen(canvas, "pointercancel", () => { picturePress = undefined; });
 
     function zoomWalk(amount) {
         walkFov = clamp(walkFov * Math.exp(amount), 25, 100);
@@ -701,7 +726,6 @@ export function mountRoomViewer(element, {
         removePackage(comparison.pkg);
         comparison = undefined;
         delete root.dataset.comparing;
-        memories.hideMarkers(Boolean(step));
         versions.setComparing(false);
         lens();
     }
@@ -731,7 +755,6 @@ export function mountRoomViewer(element, {
             comparison = { pkg, scene: otherScene, mapping };
             root.dataset.comparing = "true";
             memories.closeList();
-            memories.hideMarkers(true);
             versions.setComparing(true);
             lens();
             return true;
@@ -763,10 +786,12 @@ export function mountRoomViewer(element, {
             previous = active;
             const mapping = previous && viewMapping(previous, next);
             next.annotations = roomAnnotations(root, next);
+            traces.clear();
             if (previous) removePackage(previous);
             scene.add(next.model);
             active = next;
             memories.setPackage(next.room, next.urls.packageBaseUrl);
+            traces.setPackage(next);
             versions.setActive(next);
             canvas.hidden = toolbar.hidden = false;
             message.hidden = true;
@@ -806,6 +831,7 @@ export function mountRoomViewer(element, {
         observer.disconnect();
         orbit.dispose();
         cancelAnimationFrame(frame);
+        traces.clear();
         if (active) removePackage(active);
         renderer.dispose();
         root.remove();

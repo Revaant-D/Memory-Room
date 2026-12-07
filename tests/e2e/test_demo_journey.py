@@ -178,6 +178,48 @@ class DemoJourney(BrowserJourney):
         self.assertTrue(placed, "My room has no placed photo to step into.")
         self.step_into(viewer, placed[0]["id"], "03-placed-photo.png")
 
+    def test_real_room_memory_traces_and_projection(self):
+        viewer = self.open_my_room()
+        room = self.manifest()
+        expect(viewer).to_have_attribute("data-memory-traces", "5")
+        photo = next(item for item in room["memories"]
+                     if item["kind"] == "photo" and item["placement"]["status"] == "placed")
+        page = self.page
+        page.evaluate("""async () => {
+            const { Camera, Matrix4 } = await import("three");
+            const update = Camera.prototype.updateMatrixWorld;
+            let view;
+            Camera.prototype.updateMatrixWorld = function (...args) {
+                if (this.isPerspectiveCamera && !view) {
+                    view = this;
+                    window.walkCameraReady = true;
+                }
+                return update.apply(this, args);
+            };
+            window.setWalkCamera = pose => {
+                const matrix = new Matrix4().set(...pose);
+                view.position.setFromMatrixPosition(matrix);
+                view.quaternion.setFromRotationMatrix(matrix);
+                document.querySelector(".rv-canvas").dispatchEvent(new WheelEvent("wheel"));
+            };
+        }""")
+        viewer.get_by_role("button", name="Walk", exact=True).click()
+        page.wait_for_function("window.walkCameraReady")
+        pose = photo["placement"]["world_from_cam_gl"]
+        distant = pose.copy()
+        distant[3] += 1.5
+        page.evaluate("pose => window.setWalkCamera(pose)", distant)
+        expect(viewer).not_to_have_attribute("data-memory-active", photo["id"])
+        page.evaluate("pose => window.setWalkCamera(pose)", pose)
+        expect(viewer).to_have_attribute("data-memory-active", photo["id"])
+        expect(viewer).to_have_attribute("data-memory-projection-opacity", "1.000")
+        pill = viewer.get_by_role("region", name="Nearby memory")
+        expect(pill.get_by_text(photo["title"], exact=True)).to_be_visible()
+        self.screenshot("07-wall-projection.png")
+        pill.get_by_role("button", name="Step in").click()
+        expect(viewer).to_have_attribute("data-memory", photo["id"])
+        expect(viewer.locator(".rv-memory-photo")).to_have_css("opacity", "1")
+
     def test_upload_replays_a_real_result_and_opens_the_new_photo(self):
         try_these = Path(settings.TRY_THESE_DIR)
         results = Path(settings.DEMO_RESULTS_DIR) / PACKAGE_ID
