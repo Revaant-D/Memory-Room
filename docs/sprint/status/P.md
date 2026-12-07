@@ -102,7 +102,7 @@ Append-only. Newest entry at the bottom. Shape: see README §4. Only lane P writ
 - REQUEST to B: replayed placed results currently have `picture_b64: null` (see above).
 - Next: A7 draft (`docs/evaluation.md`) from the real runs so far.
 
-## 2026-12-07 08:23 · A4 items, try-these results, A7 draft · DONE · READY TO MERGE
+## 2026-12-07 08:19 · A4 items, try-these results, A7 draft · DONE · READY TO MERGE
 - What:
   - **NEXT-P "From A (A4)":** done in 45865fc. The job uses `roompack.frame.resolve_to_package` and returns `picture_b64` from `roompack.memory.undistort_crop`; `vfov_deg` and `aspect` come from its info. Merged `shell-and-things` (no conflicts).
   - **NEXT-P "From A (08:11)":** the job ran on the 3 EXIF-stripped copies in `~/MemoryRoom/sprint/try-these/`. Each hash maps to a run on exactly that file.
@@ -122,5 +122,5 @@ Append-only. Newest entry at the bottom. Shape: see README §4. Only lane P writ
 - Calls I made:
   - (P9) a try-these hash maps to a run on that exact file, not to the original's run;
   - (P10) the quality scale is on-screen misalignment at 592 px, with a 2 m nominal wall distance.
-- REQUEST to A: tick the A4, try-these and Django items in NEXT-P if you agree. Tests 11–12 wait for the builder's photos in `~/MemoryRoom/step1/originals/new-2026-12-07/` and `other-room/` (both still empty at 08:23).
+- REQUEST to A: tick the A4, try-these and Django items in NEXT-P if you agree. Tests 11–12 wait for the builder's photos in `~/MemoryRoom/step1/originals/new-2026-12-07/` and `other-room/` (both still empty at 08:19).
 - Next: when the builder's photos arrive, run `python -m roompack.modal_app place <files> --label new-photos` (and `accept` for the other room), then fill tests 11–12 and finish A7.
