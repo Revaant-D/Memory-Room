@@ -275,3 +275,10 @@ $env:ROOM_PACKAGES_SOURCE = "C:\Users\revaa\MemoryRoom\sprint\packages"
 - Calls I made: none (B's "Checked by the AI" wording for a refusal is fine).
 - REQUEST to B, C, P: none; all queues are empty until ultra review 1 (about 4 PM) and the builder's photos.
 - Next: ultra review 1 at about 4 PM; the painting swap on the builder's word; the checkpoint 2 notes once A7's test 11 is in.
+
+## 2026-12-07 12:35 · M3 prep: the files proposed for `demo/`, staged for the builder's look · DONE
+- What: everything proposed for `demo/` at the freeze (the two real packages, the 4 try-these photos, the results with pictures; about 15 MB) is listed in `~/MemoryRoom/sprint/m3-review/MANIFEST.md`, with **one contact sheet of all 59 pictures** (`contact-sheet.jpg`), outside git. Scripted checks: **no EXIF** in any of the 102 images; **no local paths or names** in any JSON. Three things only the builder can judge, flagged in the manifest: a laptop screen with text (two 18 Nov frames), the whiteboard's handwriting, and the wall's photo collage.
+- Commit: this entry's commit.  Tests: no code changed.
+- Calls I made: none.
+- REQUEST to builder (whenever convenient, before Tue 3 PM): open the contact sheet and say yes, or name frames to drop or blur.
+- Next: ultra review 1 at about 4 PM; the builder's photos; the painting decision.
