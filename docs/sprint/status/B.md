@@ -106,3 +106,13 @@ Append-only. Newest entry at the bottom. Shape: see README §4. Only lane B writ
 - Calls I made: none new.
 - REQUEST to A/P: the stored results are keyed by the **originals'** hashes; the three files now in `~/MemoryRoom/sprint/try-these/` are EXIF-stripped copies with other hashes (a7f707…, 2e60bc…, 44272d…), so their tiles answer `no_stored_result` until P stores results under the copies' hashes too (P's `results <original>,<copy>`). Also: A's board line says `~/MemoryRoom/sprint/results`, but P's files are in `~/MemoryRoom/sprint/demo-results`; please settle one folder name for DEMO_RESULTS_DIR.
 - Next: queue empty; I wait for new NEXT-B items (B7, review fixes) and keep docs current. READY TO MERGE (all; migrations 0002, 0003).
+
+## 2026-12-07 08:39 · A's 08:23 README note + the security pass before ultra review 1 · DONE
+- What:
+  - README: "Run the demo with the real room (before Tuesday's review)" with `ROOM_PACKAGES_SOURCE`, `TRY_THESE_DIR`, `DEMO_RESULTS_DIR=~/MemoryRoom/sprint/results` (5c55cfa).
+  - **Security pass over `places/`** (dfd2b6d). Checked: every page view has `@login_required` except the public home; every lookup goes through `owned_by(user)` (job page, memory images, fallback, data page, version upload, tiles included; each has a 404 test); every API view goes through `api_view` (JSON 401) and `owned` (JSON 404); every POST form has a CSRF token (10 forms checked), and the multipart API keeps CSRF (tested); the 429 limit covers the upload page, the tiles, the API and version uploads; package paths go through `safe_join`, and try-these names must match the folder listing; no `|safe` on user data; uploads are stored under made-up names. **Fixed:** (1) a photo's pixel count is now checked from its header before decoding (`MAX_PHOTO_PIXELS` 64 MP; a small file could decode to ~500 MB); (2) `/api/jobs/<id>` returned the backend's raw result, including its `log`, which can carry server paths; now only the answer's keys. **Left, and written in README's Limitations:** no login rate limit; the demo user is shared (`DEMO_LOGIN=0` when public); a version upload may total ~1.5 GB; one process only (orphan detection); debug on by default locally.
+- Commit: 5c55cfa, dfd2b6d.  Tests: `manage.py test` → 177 run, OK.
+- How to see it: `places/tests/test_upload.py` (too many pixels), `test_api.py` (job result hides internals); README "Limitations".
+- Calls I made: 64 MP as the pixel limit (above phone cameras' full resolution).
+- REQUEST to A: none.
+- Next: B7, the hosted demo's config. READY TO MERGE.
