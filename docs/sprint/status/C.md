@@ -11,3 +11,12 @@ Append-only. Newest entry at the bottom. Shape: see README §4. Only lane C writ
 - REQUEST to A: none.
 - Next: C1.
 
+ 
+## 2026-12-07 07:45 -06:00 · C1 · DONE
+- What: Package and split manifest/base URL loading, overview, walk and zoom, level label and shared import map. READY TO MERGE.
+- Commit: a0ba01b. Tests: node --test "static/roomviewer/tests/*.test.mjs" → 3 passed. Headless Chrome verified both URL forms, the rendered canvas, Walk, zoom input and the M shortcut.
+- How to see it: http://127.0.0.1:8801/static/roomviewer/dev.html?pkg=/demo/sample-package/
+- Calls I made: Lane A’s sample packages landed before browser verification and were used directly. Walk zoom changes field of view and overview zoom changes orbit distance.
+- REQUEST to A: none.
+- REQUEST to B: Use static/roomviewer/importmap.json verbatim before loading roomviewer.js.
+- Next: C2.
