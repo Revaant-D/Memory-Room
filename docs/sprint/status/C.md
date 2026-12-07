@@ -125,3 +125,11 @@ Append-only. Newest entry at the bottom. Shape: see README §4. Only lane C writ
 - Calls I made: Measured 20 distinct step-ins in the real 29 Nov room with installed headless Chrome and SwiftShader. After garbage collection, Chrome private bytes summed across its processes went from 556683264 (530.89 MiB) to 701325312 (668.84 MiB). Viewer JS heap went from 5061288 (4.83 MiB) to 6241092 (5.95 MiB). After every exit, the viewer had zero active full-size image URLs. Chrome still retained memory in this run. Used revocable object URLs for same-origin images because the overlay uses HTML images. Kept desktop pan behavior and enabled touch pan.
 - REQUEST to A: Merge C9 and tick its queue item. Route the cross-review findings once they are queued.
 - Next: Check the current integration queue for review findings. Painting awaits the builder decision.
+
+## 2026-12-07 16:03-06:00 · Integrated viewer maintenance · BLOCKED
+- What: C7-C9 are merged at db758ce and the combined integration remains green. The viewer cross-review items have yet to be routed into NEXT-C.
+- Commit: c28dd8e. Viewer 14 passed, Django 208 passed and Chrome 5 passed in 64 seconds on the real sprint fixtures.
+- How to see it: http://127.0.0.1:8801/static/roomviewer/dev.html?pkg=/demo/sample-package/. Browser commands are in tests/e2e/README.md.
+- Calls I made: Kept the grey room for the current checks. The app-upload clip check still needs B11 and its replay fixtures.
+- REQUEST to A: C7-C9 are already merged. The lead can tick them and route the cross-review items.
+- Next: Work the next review item when it is queued.
