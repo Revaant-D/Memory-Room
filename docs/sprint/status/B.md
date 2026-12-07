@@ -126,3 +126,12 @@ Append-only. Newest entry at the bottom. Shape: see README §4. Only lane B writ
 - REQUEST to A: (1) approve the two deploy-only dependencies (gunicorn 23.0.0, whitenoise 6.9.0, both MIT) in `requirements-deploy.txt`; (2) Render deploys from GitHub, so it needs a pushed branch (the builder's word).
 - BLOCKED on the builder: a free Render account (render.com → sign up with GitHub), then New → Blueprint → this repository, once a branch with `render.yaml` is pushed. Cut by the plan if not live by Tue 10 AM.
 - Next: queue empty; fixes from ultra review 1 when they arrive. READY TO MERGE.
+
+## 2026-12-07 10:56 · A's 08:56 answers: README_AI and deployment TBDs · DONE
+- What: merged `shell-and-things` (fast-forward to 1609a92). Every TBD in `README_AI.md` and `docs/deployment.md` is replaced with A's numbers, each labelled: stage 1 for one room (71 photos, 30 Nov): 282 s of GPU on one L4 (MapAnything 101 + 84 s, matching 97 s) and about 175 s of CPU (re-solve 51 s, independent solve 15 s, levelling and walls 104 s, depth check 5 s, camera clue 1 s), queue waits of 10–30 min not included (measured); about $0.06 of L4 time, about $0.20 a room at the 3.3× bills ratio (estimate); the laptop steps (build seconds, addmemories ~35 s, paint ~3 min); 100 builds a day ≈ 7.8 GPU-hours, ~$6–20 a day (estimate). **What the placement job keeps on Modal:** nothing of the photo. I read it from P's code: `place.run_job` writes the prepared photo to a `tempfile.TemporaryDirectory` inside the container; the job only reads its Volumes `memory-room-step1` and `memory-room-weights`. The unused *TBD* label is gone from both legends.
+- Commit: 0a5a607.  Tests: `manage.py test` → 182 run, OK.
+- How to see it: README_AI "What the AI does" (item 1) and the model table's Latency, Cost and Privacy rows; deployment's cost/latency table and "10,000 daily active users".
+- Calls I made: answered the "keeps on Modal" question from P's code ("read from the code") rather than waiting for P; the per-room cost counts L4 time only, as A gave it.
+- NEXT-B: the 08:23 README note, the security pass and B7 config were done earlier (entries 08:39, 08:56); the 08:56 answers item is done here. Queue empty.
+- REQUEST to A: none new (the deploy dependencies and the push for B7 still stand).
+- Next: queue empty; fixes from ultra review 1 when they arrive. READY TO MERGE.
