@@ -29,7 +29,8 @@
       <div id="room" class="room-view"
            data-room-json="{% url 'api_room_json' version.pk %}"
            data-package-base="{% url 'api_package_base' version.pk %}"
-           data-versions="{% url 'api_versions' place.pk %}">
+           data-versions="{% url 'api_versions' place.pk %}"{% if arrive %}
+           data-memory="{{ arrive }}"{% endif %}>
         <noscript>The 3D room needs JavaScript.</noscript>
       </div>
       <script type="module">
@@ -39,6 +40,7 @@
           roomJsonUrl: element.dataset.roomJson,
           packageBaseUrl: element.dataset.packageBase,
           versionsUrl: element.dataset.versions,
+          memoryId: element.dataset.memory,  // ?memory=<id>: glide onto that memory (lane C's D1)
         });
       </script>
     {% else %}

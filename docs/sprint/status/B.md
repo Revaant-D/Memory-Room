@@ -192,3 +192,18 @@ Append-only. Newest entry at the bottom. Shape: see README §4. Only lane B writ
 - Calls I made: the clip id is the video memory's id (as C's viewer looks it up); sampling runs in the request (5.5 s for the 29.5 s clip); frames get no focal length (the job's lens-free solve guesses); the video page counts pinned frames as placed.
 - **REQUEST to A / P:** (1) **P:** run the app's frames on Modal: `manage.py video_frames ~/MemoryRoom/sprint/try-these/video-18nov-50s-to-80s.mp4 --out <folder>` writes the 10 frames (sha256s printed); store results under those hashes, then the tile replays. (2) **A:** that clip is MPEG-4 Part 2 (`FMP4`, OpenCV's `mp4v`), which **browsers can't play** (Chrome: media error 4); its frames are placed fine. To have it play, re-encode as H.264 with the index at the front (`ffmpeg -i in.mp4 -c:v libx264 -pix_fmt yuv420p -movflags +faststart -an out.mp4`) **before** P stores results, because re-encoding changes the frames' hashes.
 - Next: queue empty except B7 (Render account). READY TO MERGE (migration 0005, new requirements).
+
+## 2026-12-07 16:47 · B13: "See it in the room" lands on the new memory · DONE
+- What: the job page of a **placed or pinned** memory links "See it in the room" to `/versions/<id>/?memory=<memory id>`; the video page links to its first placed frame the same way. The version page checks the id (digits, and a placed or pinned placement **in this version**, so another person's or an unplaced memory gives nothing) and hands it to the viewer as `data-memory` on the room element and **`memoryId`** in `mountRoomViewer`'s options. Unplaced, refused, unknown or junk ids open the page as before. The viewer ignores the option until lane C's D1 step 3 reads it.
+- Commit: see below.  Tests: `manage.py test` → 238 run, OK (6 new in `places/tests/test_arrival.py`, 1 in `test_video.py`; the two link tests failed first).
+- Calls I made: the option is named `memoryId` (a string, like the viewer's other memory ids); the page only passes ids it has checked, so the viewer needn't guess.
+- REQUEST to C: read `memoryId` (or `element.dataset.memory`) in `mountRoomViewer` for D1 step 3.
+- Next: B14 (the system map). READY TO MERGE.
+
+## 2026-12-07 16:49 · B14: the system map for the submitted app · DONE
+- What: `docs/system-map.md` rewritten (809 → 121 lines) from the code: a table of the **seven pieces** (stage 1, `roompack`, the placement job, the package format, project and accounts, `places`, the viewer), and for each what it does, its files, what it hands to the next piece and how it is tested; **one Mermaid flow** (photos → stage 1 → package → Django → viewer; upload → job → placement → step in; demo replay noted). The first draft's map is a short **History** section pointing at `git show master:docs/system-map.md` and `docs/product-scope.md`.
+- Facts checked while writing: every file named exists; test counts are real (Django 238 run: config 20, accounts 29, places 189; viewer 14 run with `node --test`); the AI tests are named, not counted, since they need the AI environment; three.js is **r187** (not r180, which I first wrote); stage 1's step functions read from `ai/stage1/modal_app.py`; the job's thresholds from `ai/roompack/place.py`.
+- Commit: e33f5cf.  Tests: `manage.py test` → 238 run, OK (docs only).
+- Calls I made: the old 809-line map moves to `master` rather than staying as an appendix (the queue allowed either); stretch modules (`paint`, `things`, `objects`, `sam_app`) are named as not in the live packages unless the builder says so.
+- REQUEST to A: none.
+- Next: queue empty except B7. READY TO MERGE.

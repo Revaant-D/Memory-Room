@@ -110,6 +110,37 @@ class ObjectsTest(unittest.TestCase):
         self.assertAlmostEqual(y1, 0.5, delta=0.08)
         self.assertAlmostEqual(z1 - z0, 1.9, delta=0.15)
 
+    def test_pieces_of_one_desk_become_one_object_and_a_laptop_on_it_stays_separate(self):
+        from roompack.objects import join_parts
+        rng = np.random.default_rng(9)
+        def cloud(c, s, n=400):
+            return np.asarray(c) + rng.uniform(-0.5, 0.5, (n, 3)) * np.asarray(s)
+        top = cloud([2.0, 0.72, 2.0], [1.0, 0.04, 0.5])
+        body = cloud([2.0, 0.40, 2.0], [0.95, 0.6, 0.45])
+        laptop = cloud([2.0, 0.80, 2.0], [0.35, 0.1, 0.25])
+        out = join_parts({0: body, 1: top, 2: laptop}, 0.06, ObjectParams())
+        self.assertEqual(len(out), 2)
+        sizes = sorted(len(v) for v in out.values())
+        self.assertEqual(sizes[0], len(np.unique(laptop, axis=0)))
+
+    def test_two_halves_that_photos_see_as_one_become_one_object(self):
+        rng = np.random.default_rng(10)
+        half_a = ([1.5, 0.3, 2.0], [0.9, 0.6, 1.0])
+        half_b = ([1.5, 0.3, 3.05], [0.9, 0.6, 1.0])
+        # photos 0-3 see each half as its own mask; photos 4 and 5 see the whole bed as one mask
+        views = views_for([half_a, half_b], 4, rng) + views_for([half_a, half_b], 2, rng, joined_view=0)             + views_for([half_a, half_b], 2, rng, joined_view=0)
+        objs = build_objects(box_room(), views, ObjectParams())
+        self.assertEqual(len(objs), 1)
+
+    def test_a_long_bed_photographed_in_halves_becomes_one_object(self):
+        rng = np.random.default_rng(11)
+        half_a = ([1.5, 0.3, 1.5], [0.9, 0.6, 1.0])
+        half_b = ([1.5, 0.3, 2.55], [0.9, 0.6, 1.0])
+        # photos 0-3 see only half a, photos 4-7 only half b
+        views = views_for([half_a], 4, rng) + views_for([half_b], 4, rng)
+        objs = build_objects(box_room(), views, ObjectParams())
+        self.assertEqual(len(objs), 1)
+
     def test_something_seen_in_one_photo_only_is_dropped(self):
         rng = np.random.default_rng(4)
         objs = build_objects(box_room(), views_for([BED], 1, rng), ObjectParams())

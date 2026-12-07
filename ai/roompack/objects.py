@@ -60,6 +60,15 @@ class ObjectParams:
     to_floor: float = 0.9       # m: an object whose lowest seen point is below this stands on the floor
     gap: float = 0.03           # m: the gap left between neighbouring objects
     boxes: bool = False         # draw each object as its oriented box instead of its voxel shape
+    part_overlap: float = 0.6   # footprint share (of the smaller) for two pieces to be one object
+    join_views: int = 2         # photos whose single mask covers two objects, to join them
+    join_cover: float = 0.3     # the share of each object such a mask must cover
+    join_inside: float = 0.7    # and the share of the mask that lies on objects
+    touch_gap: float = 0.5      # m: how far apart two pieces of one thing may be (an unseen middle)
+    touch_cells: int = 3        # footprint cells within that reach
+    touch_top: float = 0.1      # m: their tops within this of each other
+    touch_min_voxels: int = 100 # only large pieces are joined this way
+    on_top: float = 0.07        # m: unless the smaller's bottom is within this of the larger's top (it stands on it)
     panel_thin: float = 0.18    # m: thinner than this and
     panel_tall: float = 0.8     # m: taller than this is a panel (door, board), left to the walls
     min_support: int = 2        # masks that must cover a voxel for it to count
@@ -102,8 +111,15 @@ def lift_masks(views, room, p):
         if L.shape[1] == 0:
             continue
         shell = shell_mask(X, room, p)
+        loose = v.get("loose")
         for j in range(L.shape[1]):
             inm = L[:, j]
+            if loose is not None and loose.any():
+                strict = inm & ~loose
+                # the confident points when there are enough; the loose ones only to rescue a mask
+                # that has too few (a chair's mesh back)
+                if int((strict & ~shell).sum()) >= p.min_mask_points:
+                    inm = strict
             n_all = int(inm.sum())
             if n_all == 0:
                 continue
@@ -155,6 +171,132 @@ def merge_masks(masks, lo, p):
             if t >= p.min_support:
                 table[int(key)] = int(b)
     return labels, table
+
+
+def join_parts(objects, vox, p):
+    """Join pieces of one piece of furniture: two objects whose footprints mostly overlap, where the
+    smaller one doesn't stand on top of the larger (a bed's top and its side; a desk's top and its
+    body are one object). Something standing on top of another (a laptop on a desk) stays separate."""
+    keys = list(objects)
+    def footprint(c):
+        # the cells under the object, grown by one cell: seen surfaces are sparse
+        g = np.floor(c[:, [0, 2]] / vox + 1e-6).astype(int)
+        return {(x + dx, z + dz) for x, z in map(tuple, g) for dx in (-1, 0, 1) for dz in (-1, 0, 1)}
+    foot = {k: footprint(objects[k]) for k in keys}
+    yr = {k: (objects[k][:, 1].min() - vox / 2, objects[k][:, 1].max() + vox / 2) for k in keys}
+    parent = {k: k for k in keys}
+
+    def find(k):
+        while parent[k] != k:
+            parent[k] = parent[parent[k]]
+            k = parent[k]
+        return k
+    for a in keys:
+        for b in keys:
+            if a >= b:
+                continue
+            small, big = (a, b) if len(foot[a]) <= len(foot[b]) else (b, a)
+            if len(foot[small] & foot[big]) < p.part_overlap * len(foot[small]):
+                continue
+            (s0, _), (_, b1) = yr[small], yr[big]
+            if s0 < b1 - p.on_top:                  # not standing on top of the other: one piece
+                parent[find(a)] = find(b)
+    out = {}
+    for k in keys:
+        out.setdefault(find(k), []).append(objects[k])
+    return {k: np.unique(np.concatenate(v), axis=0) for k, v in out.items()}
+
+
+def join_by_masks(masks, table, lo, p):
+    """Join objects that several photos see as one: a mask from at least p.join_views photos that
+    covers p.join_cover of each of two objects, and lies mostly on them, says they are one piece
+    (a bed's two halves, a desk's top and its rail). Rewrites the voxel table in place."""
+    sizes = {}
+    for o in table.values():
+        sizes[o] = sizes.get(o, 0) + 1
+    seen = {}
+    seen_by = {}
+    for v, X in masks:
+        keys = voxel_keys(X, lo, p.vox)
+        objs = [table.get(int(k)) for k in keys]
+        counts = {}
+        for o in objs:
+            if o is not None:
+                counts[o] = counts.get(o, 0) + 1
+        if sum(counts.values()) < p.join_inside * len(keys):
+            continue
+        big = sorted(o for o, c in counts.items() if c >= p.join_cover * sizes[o])
+        for o in big:
+            seen_by.setdefault(o, set()).add(v)
+        for i in range(len(big)):
+            for j in range(i + 1, len(big)):
+                seen.setdefault((big[i], big[j]), set()).add(v)
+    parent = {o: o for o in sizes}
+    # each object's height range and footprint, to keep what stands on top of another separate
+    ymin, ymax, foot = {}, {}, {}
+    for k, o in table.items():
+        gy = (k // 1_000) % 1_000
+        y = lo[1] + (gy + 0.5) * p.vox
+        ymin[o] = min(ymin.get(o, y), y)
+        ymax[o] = max(ymax.get(o, y), y)
+        foot.setdefault(o, set()).add((k // 1_000_000, k % 1_000))
+
+    def stands_on(a, b):
+        small, big = (a, b) if len(foot[a]) <= len(foot[b]) else (b, a)
+        return ymin[small] - p.vox / 2 >= ymax[big] + p.vox / 2 - p.on_top
+
+    def find(o):
+        while parent[o] != o:
+            parent[o] = parent[parent[o]]
+            o = parent[o]
+        return o
+    joined = 0
+    for (a, b), views in seen.items():
+        if len(views) >= p.join_views and find(a) != find(b) and not stands_on(a, b):
+            parent[find(a)] = find(b)
+            joined += 1
+    # nearby objects (within p.touch_gap) with tops at about the same height that no photo ever sees
+    # side by side (a long bed whose halves are photographed separately, with a pillow over the
+    # middle) are one piece too
+    reach = int(np.ceil(p.touch_gap / p.vox))
+
+    def grown(o):
+        r = range(-reach, reach + 1)
+        return {(x + dx, z + dz) for x, z in foot[o] for dx in r for dz in r}
+    groups = {}
+    for o in sizes:
+        groups.setdefault(find(o), []).append(o)
+    gsize = {r: sum(sizes[o] for o in m) for r, m in groups.items()}
+    objs = sorted(o for o in sizes if find(o) == o and gsize[o] >= p.touch_min_voxels)
+    allfoot = {r: set().union(*(foot[o] for o in groups[r])) for r in objs}
+    gtop = {r: max(ymax[o] for o in groups[r]) for r in objs}
+    gbot = {r: min(ymin[o] for o in groups[r]) for r in objs}
+    gseen = {r: set().union(*(seen_by.get(o, set()) for o in groups[r])) for r in objs}
+    g = {r: {(x + dx, z + dz) for x, z in allfoot[r] for dx in range(-reach, reach + 1)
+             for dz in range(-reach, reach + 1)} for r in objs}
+    pairs = []
+    for i, a in enumerate(objs):
+        for b in objs[i + 1:]:
+            if len(g[a] & allfoot[b]) < p.touch_cells or abs(gtop[a] - gtop[b]) > p.touch_top:
+                continue
+            if gseen[a] & gseen[b]:
+                continue                                  # a photo sees both, as separate masks
+            if len(allfoot[a] & allfoot[b]) > 0.3 * min(len(allfoot[a]), len(allfoot[b])):
+                continue                                  # stacked, not side by side: join_parts' job
+            # nearest first: the gap between their footprints, in cells
+            fa = np.array(sorted(allfoot[a])); fb = np.array(sorted(allfoot[b]))
+            gap = np.min(np.abs(fa[:, None, :] - fb[None, :, :]).max(-1))
+            pairs.append((gap, a, b))
+    used = set()
+    for gap, a, b in sorted(pairs):
+        if a in used or b in used:
+            continue                                      # one partner each: no chains
+        parent[find(a)] = find(b)
+        used |= {a, b}
+        joined += 1
+    for k in table:
+        table[k] = find(table[k])
+    return joined
 
 
 def object_voxels(table, lo, vox, min_voxels):
@@ -266,7 +408,9 @@ def build_objects(room, views, p):
     if not masks:
         return []
     labels, table = merge_masks(masks, lo, p)
-    vox = object_voxels(table, lo, p.vox, p.min_voxels)
+    joined = join_by_masks(masks, table, lo, p)
+    log(f"{joined} pairs joined because photos see them as one")
+    vox = join_parts(object_voxels(table, lo, p.vox, p.min_voxels), p.vox, p)
     log(f"{len(set(labels[labels >= 0]))} groups; {len(vox)} objects with enough voxels")
     out = []
     floor_y = float(room.get("floor_y", 0.0))
@@ -339,15 +483,33 @@ def write_objects(package, out, objects):
 
 # ---------------------------------------------------------------- the real data
 
-def stored_views(package_id, masks_dir):
-    """Stage 1's dense points per capture photo (package frame) with that photo's SAM masks."""
+DENSE = HOME / "step1" / "records" / "photos-60" / "pass2-dense.npz"
+
+
+def stored_views(package_id, masks_dir, loose=True):
+    """Stage 1's dense points per capture photo (package frame) with that photo's SAM masks.
+
+    With `loose`, the points stage 1's confidence cut left out (thin things such as a chair's mesh
+    back come out at MapAnything's lowest confidence) are added back from the raw pass-2 points,
+    brought into the levelled frame by a per-photo affine fit on the points both share. They only
+    help lift masks; an object still needs several photos to agree."""
     from .paint import levelled_from_package, load_views, project
     D = load_views()
     m = np.linalg.inv(levelled_from_package(package_id))
+    raw = np.load(DENSE) if loose and DENSE.exists() else None
     views = []
     for v, name in enumerate(D["names"]):
         f = Path(masks_dir) / (Path(name).stem + ".npz")
         Xl = D["points"][v][D["valid"][v]].astype(np.float64)
+        n_strict = len(Xl)
+        if raw is not None:
+            both = D["valid"][v] & raw["mask"][v]
+            P = np.c_[raw["points"][v][both].astype(np.float64), np.ones(int(both.sum()))]
+            T, *_ = np.linalg.lstsq(P, D["points"][v][both].astype(np.float64), rcond=None)
+            if np.abs(P @ T - D["points"][v][both]).max() < 0.05:   # the same photo, the same shape
+                extra = raw["mask"][v] & ~D["valid"][v]
+                Pe = np.c_[raw["points"][v][extra].astype(np.float64), np.ones(int(extra.sum()))]
+                Xl = np.concatenate([Xl, Pe @ T])
         X = Xl @ m[:3, :3].T + m[:3, 3]
         if not f.exists():
             views.append({"points": X, "labels": np.zeros((len(X), 0), bool)})
@@ -360,7 +522,8 @@ def stored_views(package_id, masks_dir):
         iu = np.clip(((u + 0.5) * ws / W).astype(int), 0, ws - 1)
         iv = np.clip(((vv + 0.5) * hs / H).astype(int), 0, hs - 1)
         labels = M[:, iv, iu].T                       # (N, masks)
-        views.append({"points": X, "labels": labels})
+        loose_pt = np.arange(len(X)) >= n_strict
+        views.append({"points": X, "labels": labels, "loose": loose_pt})
     return views
 
 
@@ -370,11 +533,14 @@ def main(argv=None):
     ap.add_argument("--masks", type=Path, default=MASKS)
     ap.add_argument("--out", type=Path, default=OUT)
     ap.add_argument("--boxes", action="store_true", help="each object as its oriented box")
+    ap.add_argument("--min-views", type=int, default=ObjectParams.min_views)
+    ap.add_argument("--strict-depth", action="store_true", help="only stage 1's confident points")
+    ap.add_argument("--min-voxels", type=int, default=ObjectParams.min_voxels)
     a = ap.parse_args(argv)
     room = json.loads((a.package / "room.json").read_text(encoding="utf-8"))
-    views = stored_views(room["package_id"], a.masks)
+    views = stored_views(room["package_id"], a.masks, loose=not a.strict_depth)
     log(f"{len(views)} photos, {sum(v['labels'].shape[1] for v in views)} masks")
-    objects = build_objects(room, views, ObjectParams(boxes=a.boxes))
+    objects = build_objects(room, views, ObjectParams(boxes=a.boxes, min_views=a.min_views, min_voxels=a.min_voxels))
     n = write_objects(a.package, a.out / a.package.name, objects)
     for oid, m, c in objects:
         b = oriented_box(c)
