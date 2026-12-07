@@ -29,6 +29,7 @@ What each document is for, whether it is current, and where new things go. A new
 | A visual explainer | `design/*.html`, also published as a claude.ai page | A companion to a design. If the two disagree, the markdown design wins |
 | A build plan | `plans/YYYY-MM-DD-topic.md` | Moves to `archive/plans/` once built |
 | Research (papers, products, licences) | `reference/NN-topic.md`, numbered in order | Never rewritten. A note at the top says what was later superseded, and by what |
+| Research done in the builder's other chats (RB1–RB4 and later briefs) | The report in `reference/NN-topic-research.md` (from 24); its raw notes in `~/MemoryRoom/research_notes/<Brief name>/` (outside git) | A header note: which brief, the date, "researched elsewhere", what was spot-checked. Decisions go into `decisions.md` with ids `NN-D1…`; the brief it answers is marked "Answered" in `design/2026-12-05-research-briefs.md`. The full steps are in `CLAUDE.md`, "Filing research" |
 | Finished or superseded work | [`archive/`](archive/README.md) | Kept for history; not read by default |
 | Session state, rules, how the builder works | `CLAUDE.md` | Never committed |
 
@@ -91,6 +92,11 @@ What each document is for, whether it is current, and where new things go. A new
 | [`21-viewer-app-memories-research.md`](reference/21-viewer-app-memories-research.md) | Areas F5, C6, D1, D2, D3 (3–4 Dec): placing memory photos with installed tools, refusing by default; the capture screen (the phone's camera app takes the photos); a drop solver instead of a physics engine; 2 mm KTX2/UASTC for the phone (S25 FE: Exynos 2400, Xclipse 940); a manifest plus GLBs with write-once builds. Decisions M1–M17 | Current. Nothing decided; its decisions are the builder's. Notes in `~/MemoryRoom/research_notes/Shell and things agenda/` |
 | [`22-licences-patents-precedents-research.md`](reference/22-licences-patents-precedents-research.md) | Areas E1, E2 (3–4 Dec): one licence table and one patent table for the whole stack (SAM terms; SAM 3D and TripoSG only after stripping; pycolmap's GPL SuiteSparse parts; PatchMatch claim by claim, to 9 Apr 2031); rules the code must never break; questions for a lawyer; positioning (Polycam Scenes; what is unclaimed); proposed new licence lines for `CLAUDE.md`. Decisions R1–R17 | Current. Nothing decided; its decisions are the builder's. Notes in `~/MemoryRoom/research_notes/Shell and things agenda/` |
 | [`23-decision-audit-of-reports-17-22.md`](reference/23-decision-audit-of-reports-17-22.md) | An audit (5 Dec), at the builder's request, of whether each decision in reports 17–22 stands on its evidence: holds, rests on an estimate (with the test), weaker than stated, or contradicted; the conflicts and duplicates between reports; the summaries that misstated them; checks against the records and code; nine licences and patents re-read on the web | Current. The basis of `decisions.md`'s "Check" column |
+| [24 · Integrated memories and versions](reference/24-integrated-memories-and-versions-research.md) | RB1 research, options, open decisions and proposed tests | Filed and spot-checked 6 Dec. Tests pending. |
+| [25 · Guided capture](reference/25-guided-capture-research.md) | RB2 research, options, open decisions and proposed tests | Filed and spot-checked 6 Dec. Tests pending. |
+| [26 · Clutter stand-ins](reference/26-clutter-stand-ins-research.md) | RB3 research, options, open decisions and proposed tests | Filed and spot-checked 6 Dec. Tests pending. |
+| [27 · Video capture](reference/27-video-capture-research.md) | RB4 research, options, open decisions and proposed tests | Filed and spot-checked 6 Dec. Tests pending. |
+| [28 · Photos and videos in the room, measured](reference/28-photos-and-videos-in-the-room-measured.md) | P.5 / RB1 researched in this repo's own session (6 Dec, the builder's exception) and measured on the builder's room: placing held-back photos and 18 Nov video frames with the lens free; one lens per clip; impostors; how far a painted photo holds; a guessed depth scaled to the room; a prototype viewer with three ways of showing a memory; desk research and licences. Decisions 28-D1–D6 | Current. Nothing decided. Scripts, results and screenshots in `~/MemoryRoom/research_notes/P5 memories/` |
 | `T0-…pdf`, `T5-…pdf` | Earlier technical research, as PDFs | Background |
 | [`stage1.py`](reference/stage1.py), `reconstruct_colab.ipynb` | The first reconstruction code, only ever run on synthetic rooms. `ai/` replaced it | Background; code comments point here |
 
@@ -104,6 +110,14 @@ What each document is for, whether it is current, and where new things go. A new
 | [`archive/`](archive/README.md) | The finished first-draft plans and the site mockups | History |
 
 ## Research index: which section answers what
+
+| Product research question | Report |
+|---|---|
+| How should memories be shown inside a room, and how should room versions compare? | [24](reference/24-integrated-memories-and-versions-research.md); measured on the builder's room in [28](reference/28-photos-and-videos-in-the-room-measured.md) |
+| How accurately can a memory photo or video frame be placed, and how far from its spot does a painted photo hold? | [28 §3–4](reference/28-photos-and-videos-in-the-room-measured.md) |
+| When should capture ask for close-ups and how should it pick them? | [25](reference/25-guided-capture-research.md) |
+| What should stand in for clutter before a close-up exists? | [26](reference/26-clutter-stand-ins-research.md) |
+| When can video supply geometry or texture, and how should frames be selected? | [27](reference/27-video-capture-research.md) |
 
 Read only the section you need.
 

@@ -53,6 +53,8 @@ It's about **memory**, and the person should have to give **as little input as p
 
 ## 3a. From capture to the first proper build: the guided capture loop
 
+> **6 Dec research.** [Report 25](../reference/25-guided-capture-research.md) proposes a capped same-visit pilot. [Report 27](../reference/27-video-capture-research.md) compares video, stills and mixed inputs. [Report 26](../reference/26-clutter-stand-ins-research.md) gives the clutter stand-in comparison for the first build.
+
 *(builder, 5 Dec, "an idea in my head that you can potentially explore and critically evaluate")*
 1. The person photographs, or films, the room.
 2. **Before full processing**, a quick pass looks at how small each object is in the photos and how well it was covered from different angles, and finds the things that need more attention.
@@ -86,6 +88,10 @@ Who picks the things: **both** *(builder, 5 Dec)*. The system suggests what it s
 **"The first proper build"**, defined *(proposal)*: the shell and big furniture, painted; every requested close-up built and in its place; everything else as its stand-in (PB3); every surface labelled seen, recovered, filled or stand-in.
 
 ## 4. Photos and videos in the room: integrated, not standalone (research needed)
+
+> **6 Dec research.** [Report 24](../reference/24-integrated-memories-and-versions-research.md) compares experiences for memories and room versions and proposes a first interaction to test.
+>
+> **6 Dec, measured.** [Report 28](../reference/28-photos-and-videos-in-the-room-measured.md) tests it on the builder's room. With full-resolution features and the lens left free, 4 of the 5 held-back photos place within 1.2 cm and 0.4°. One lens per clip places 21 of the 60 frames from the 18 Nov video. All 45 photos of other rooms are refused. A photo painted onto the room holds near its spot and smears with distance, and things no longer in the room become stickers. A prototype viewer shows three ways of opening a memory. The report recommends stepping into the aligned original, with today's room around it.
 
 *(builder, 5 Dec)* The person can look at different photos, and maybe videos, **in** the room. They must be **integrated properly**, not standalone things floating in a gallery. **We don't have a proper design for this yet. It needs proper research before we design it, so that the result is worthwhile.**
 

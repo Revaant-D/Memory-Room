@@ -1,0 +1,80 @@
+# RB4 — Video as capture input
+
+> 6 Dec 2026. Answers RB4. Codex research, spot-checked during filing. Verified the [Galaxy S22 comparison](https://link.springer.com/article/10.1007/s00414-026-03921-y), [FFmpeg build terms](https://ffmpeg.org/legal.html), and [browser capture controls](https://www.w3.org/TR/image-capture/). The study recorded 1080p at 60 Hz and extracted three frames per second. Handheld 4K [reinforcement-cage capture](https://new.scielo.br/j/ac/a/ZbTtFHh5HKKKJfdZ8XjLjGN/?ilang=es&lang=en) adds feasibility evidence for video-only geometry. It leaves the target-phone stills comparison open. Project tests and deployment dependency audits are pending.
+
+First-pass research, 5 Dec 2026. Answers [RB4](../design/2026-12-05-research-briefs.md#rb4-video-as-a-capture-input-the-room-and-the-things). Product choices and proposed test thresholds are open.
+
+## Short answer
+
+**Inference.** Accept both photos and video. Keep the still-photo solve as the reference for the first room comparison. Use selected video frames to recover missing viewpoints and good texture patches, and run a video-only arm against the same checks. Try a short, two-height object orbit in parallel. If either video path passes, people can choose it without routinely taking both kinds of capture. Ask for a short pass over a missing area only when the system can point to a meaningful gap.
+
+**Published.** Same-phone comparisons exist. In a marker-assisted Galaxy S22 face study, both modes gave broadly similar landmark distances, while video yielded the least detailed meshes. An iPhone 16 Pro Max vehicle study found similar capture times and useful geometry from video, with stills preferable for fine detail. These results establish feasibility in some settings. How much usable detail survives a casual indoor sweep on the S25 FE is still open. [Coelho et al.](https://link.springer.com/article/10.1007/s00414-026-03921-y) · [Vehicle comparison](https://doi.org/10.3390/vehicles8080197)
+
+## 1. What same-phone studies tell us
+
+- **Measured, published.** The Galaxy S22 face comparison used 15 subjects, coded markers, three heights, at least 45 stills at 4000 × 3000 and a 1920 × 1080 clip sampled at 3 frames/s. It compared landmark distances with a structured-light scan. Fine geometric detail favored stills. The markers, near-field target and landmark metric limit transfer to unmarked rooms, objects and texture quality. [Coelho et al., methods and results](https://link.springer.com/article/10.1007/s00414-026-03921-y)
+- **Measured, published.** The iPhone vehicle comparison used the same handset for both workflows, with different processing applications. Video acquisition took 98–112 seconds and photos about two minutes in three single trials. Large targets, different software and trial counts limit the comparison. ScanNet++ remains useful for identifying failure modes on rooms, with its DSLR versus phone comparison confounded by capture device and resolution. [Vehicle comparison, Table 11](https://doi.org/10.3390/vehicles8080197) · [ScanNet++ paper](https://openaccess.thecvf.com/content/ICCV2023/papers/Yeshwanth_ScanNet_A_High-Fidelity_Dataset_of_3D_Indoor_Scenes_ICCV_2023_paper.pdf)
+- **Measured, published.** An iPhone 12 Pro test reconstructed a small owl from 29 selected 4K24 frames, using a turntable and calibration pattern. The stills and 1080p video came from a Canon camera. The result supports trying a sparse selection of 4K frames for objects. It leaves open whether a handheld video matches stills from the same phone. [Štech et al., Tables III–IV](https://doi.org/10.1109/ELEKTRO53996.2022.9803813)
+- **Unverified.** No controlled same-phone indoor 4K sweep versus stills comparison was confirmed in this pass. Begin with rear main lens at 1×, diffuse steady light, 4K30 SDR where supported, slow continuous translation at two heights, and slower turns. Test 60 fps only if the first trial still has motion issues under good light. **Inference.** Frame rate alone gives no shutter-speed guarantee. At 4K and about 74° horizontal field of view, 30°/s angular motion with a 1/60 s exposure smears a feature near image center by about 22 px (estimate: focal length about 2,550 px × 0.0087 radians). Slow movement and well-lit captures matter even when uploading only sharp frames.
+
+## 2. Frame selection
+
+**Published.** A mobile reconstruction system selected images for both sharpness and new content. COLMAP documents sequential matching with optional loop detection. **Inference.** Implement a baseline using FFmpeg timestamps and OpenCV. Sample low-resolution candidates at 2–4 Hz, reject severely clipped or blurred candidates using regional gradient energy at a common scale, then keep sharp frames with tracked overlap and enough translation or appearance change. Check that selected views cover distinct sides and heights. Rotation in place can look different with little triangulation baseline. Reserve a few nonadjacent links to close loops and join stills. Decode full resolution for retained frames and preserve camera and color metadata. Start with roughly 60–90 selected room frames or 30–60 object frames, then compare at matched counts. These are test settings. [Mobile frame-selection paper](https://isprs-archives.copernicus.org/articles/XLII-2-W8/187/2017/) · [COLMAP tutorial](https://colmap.github.io/tutorial.html#feature-matching-and-geometric-verification)
+
+## 3. Mixing stills and video
+
+**Inference.** Solve stills first when available. Register video frames against those 3D tracks and group intrinsics by capture source, lens and crop. Score geometry and painting separately. A frame can add parallax while being soft or color-shifted enough to make a bad texture. For painting, normalize stream range, color primaries and transfer to a common working space. Compare corresponding clean, static patches in the overlap and fit robust per-channel corrections, then rank texture donors by coverage, local sharpness and viewing angle. Preserve a provenance record per patch. Reject saturated patches and unresolved seams. A video-led solve with still texture donors is a meaningful second hybrid arm when there are too few stills for geometry. [Memory Room painting research, §2](19-painting-removal-fills-light-research.md) · [Existing video evidence, §5](15-what-the-person-can-do-research.md)
+
+## 4. Objects
+
+**Inference.** Try a 20–40 s orbit for a rigid, textured object first. One ring tests the time claim. A second height tests top and shoulder coverage. Neither recovers an unseen underside. If the object has to move, capture two or three wider, distinct in-place views with stationary room context before moving it. Check placement confidence separately from mesh quality. For an inaccessible side or failed tracking, request a short sweep of the missing side or a few close stills. Compare the jar and a textured book with tiny text and sharp corners. Evaluate both geometry and photo fidelity at zoom. Existing studies measure close-range geometry, while useful fine texture at this duration is unverified. [Things research](20-things-research.md) · [Coelho et al.](https://link.springer.com/article/10.1007/s00414-026-03921-y)
+
+## 5. Phone controls and failure modes
+
+- **Published.** Samsung lists 4K60 video capture and optical stabilization for the S25 FE in its device spec. Android Camera2 exposes stabilization modes in native APIs. Electronic stabilization can change crop or warp over time, which can violate a fixed camera calibration. Start the controlled comparison with enhanced electronic stabilization off where the native camera exposes a switch. Compare ordinary default stabilization in a separate pass, and log the actual setting. Rolling shutter remains possible even with electronic stabilization off. [Samsung device spec](https://images.samsung.com/is/content/samsung/assets/us/business/mobile/phones/galaxy-s25/10102025/S25_Series_B2B_spec_sheet_update_c.pdf) · [Android Camera2 request reference](https://developer.android.com/reference/android/hardware/camera2/CaptureRequest)
+- **Published.** Browser media APIs let a page request dimensions and frame rate. The image-capture spec defines optional focus, exposure and white-balance controls. Query the selected rear camera track's capabilities, apply supported controls, read settings back, and measure delivered frames. **Unverified.** Manual exposure, focus lock, UHD capture, stabilization toggles and HDR control on the target Chrome/device combination remain unconfirmed. Keep native-camera uploads as an input path. Test SDR first and inspect uploaded clip metadata for HDR and variable frame timing. **Inference.** Slow movement addresses smear and rolling shutter. Focus changes, dynamic tone mapping and field-of-view changes need frame-level checks or rejection. [W3C Media Capture](https://www.w3.org/TR/mediacapture-streams/) · [W3C Image Capture](https://www.w3.org/TR/image-capture/) · [Rolling-shutter and blur research](https://arxiv.org/abs/2403.13327)
+
+## 6. Effort
+
+**Measured, published.** A residual-limb workflow reported approximately two minutes for video versus five to ten minutes for photos. The vehicle comparison found much closer capture times. Neither measures whether casual users finish a room capture or return to add another object. **Inference.** Time from first instruction to accepted capture, including retries and upload, matters more than clip duration. For example a 120 s clip at 35 Mb/s is about 525 MB and takes about 7 min over a 10 Mb/s uplink before overhead (estimate). A quick-pass workflow should consider starting transfer while capture is underway or sending a small set of candidate frames first. [Residual-limb workflow](https://pmc.ncbi.nlm.nih.gov/articles/PMC12944613/) · [Vehicle comparison](https://doi.org/10.3390/vehicles8080197)
+
+## Options
+
+| Input | What it gives | Cost and effort | Main risk | Licence |
+|---|---|---|---|---|
+| Stills | Existing reference solve and high-detail texture | 5–6 min for 70 photos (prior estimate) | Gaps between deliberate shots | Existing stack |
+| Video only | Dense choices along a path and a simpler capture action | 2–4 min room sweep (prior estimate), plus upload and frame selection | Blur, wrong baseline, thin coverage, texture loss | FFmpeg and OpenCV |
+| Stills plus targeted video | Still anchors and extra views where needed | Incremental upload and selection, with time depending on gap | Mixed color and calibration, a second ask | Existing stack and video tools |
+| Video plus targeted stills | An approachable sweep followed by crisp detail or a bridge | Incremental stills for the pieces that need them | Video solve needs enough usable baseline first | Same |
+
+**Recommendation and evidence against it.** Test still-led mixed capture first for rooms and video-first for a simple object. A pure video sweep may already supply enough coverage and save a capture step. Shorter nominal capture may also be offset by upload and retries. Same-phone anatomy results and vehicle observations give reason to test a video-only path early. [Existing effort estimates](15-what-the-person-can-do-research.md#5-capture-modes-stills-stay-more-heights-help-the-look-and-video-360-and-ultra-wide-wait)
+
+## Decisions for the builder
+
+1. **Room input.** Compare stills, video and mixed input in one session. Decide the default using quality and time to accepted capture.
+2. **Object input.** Offer a short orbit experimentally, then ask for targeted stills or a second height only where coverage or detail fails.
+3. **In-page recording.** Keep upload usable first and gate the browser recording path on the target device probe and end-to-end latency.
+4. **Shared frame selection with RB2.** Use small candidate frames for the same-visit check, and retain the original high-resolution recording for the final build where practical.
+
+## Cheap tests
+
+Proposed pass marks are starting points for a paired pilot. Use identical held-out test images and fixed renders for all arms, and inspect actual geometry in addition to reprojection error.
+
+| Test | Method | Proposed pass mark | Cost estimate |
+|---|---|---|---|
+| Device probe | Record short native and Chrome clips. Read track settings, dimensions, timestamps, color tags and crop. Include one pan and one focus transition. | Determine the actual resolution, frame rate, color path and controls. Browser capture advances if the probe produces stable usable output at the tested resolution. | $0 local, about 15 min |
+| Same-visit preview | Time native MP4 import and in-page capture on the S25 FE in Chrome. Include decode, orientation, timestamps, candidate transfer, queue and scoring. Run on the target uplink with a full-length clip. | Deliver a credible request within 180 s of capture ending for at least 9 of 10 replays. On late or unsupported input, continue the build without a system-selected close-up request. | $0 for local probe. For server replay, reuse the RB2 test and log actual billed time. |
+| Room sweep | Extend existing T8 with same-visit stills and video, then solve stills, matched-count video and mixed arms. Compare blind renders and align to the stills solve using stable room structure. Record capture/upload time. | ≥90% of selected frames registered, every target surface represented, aligned wall p90 offset ≤3 cm from stills, and no clear texture regression in a majority of the fixed views. Video-only should also cut time to accepted capture by ≥25%. The stills solve is a comparator, with shared blind spots possible. | Local CPU stage first. Prior T8 was $0.10–0.20 for a single video solve, or $0.33–0.66 at the observed 3.3× billing multiplier. Log added arms separately. |
+| Object orbit | Take separate 30–60 still and 20–40 s orbit inputs for jar and book, with independent held-out stills. Compare single and two-height paths if useful. Test automatic placement as part of the evaluation. | ≥90% of the reference visibly captured surface, no larger new holes on the main visible faces, ≥4/5 blind views judged comparable at intended zoom, and ≥25% less time to accepted capture. | $0 for local frame/pose check. Dense reconstruction budget provisional at $0.15–0.75 for 12–60 min of L4 time at the brief's $0.74/h assumption, before billing variability. |
+| Effort and willingness | Counterbalance capture order for 3–5 invited users. Log time including retries, completion and which mode each chooses for the next task. | At least 3 of 5 prefer and complete the proposed default, paired with the room or object quality gate. Treat a smaller pilot as descriptive. | $0 incremental compute if paired with the above captures. |
+
+## Licence and dependency checks
+
+| Tool | Primary source and status |
+|---|---|
+| FFmpeg / ffprobe | [Project licence terms](https://ffmpeg.org/legal.html). Default LGPL 2.1 or later. Audit the actual build flags and linked libraries. Codec patent questions are separate from the code licence. |
+| OpenCV | [Project licence](https://opencv.org/license/). Apache-2.0 for 4.5 and later. Check the packaged video backend if using a binary wheel. |
+| COLMAP / pycolmap | [Upstream licence](https://github.com/colmap/colmap/blob/main/LICENSE) is BSD-3-Clause. Keep the current CPU route for the initial comparison. The bundled dependencies of CPU and CUDA builds differ. [Memory Room dependency audit](22-licences-patents-precedents-research.md) |
+| Chrome, Samsung Camera, Android Camera2 | Capture surface and platform APIs. The proposal uploads files or uses the browser APIs and does not bundle their implementations. [W3C Media Capture](https://www.w3.org/TR/mediacapture-streams/) · [Android Camera2](https://developer.android.com/reference/android/hardware/camera2/CaptureRequest) |
+| Modal | Optional hosted runtime for the pilot. Use existing project terms and measured billing for the selected job. [Pricing](https://modal.com/pricing) |
+| Metashape and other study applications | Study evidence only. The proposed hosted pipeline uses the project stack. [Project licensing review](22-licences-patents-precedents-research.md) |

@@ -5,7 +5,14 @@
 **How to use it.**
 1. Start a new chat. Paste **"Shared context"** (below), then **one** brief. One brief per chat.
 2. Ask for the report as one markdown file, in the format in "What to send back".
-3. Bring the report back to this repo. It becomes `docs/reference/24-…` onwards (RB1 → 24, RB2 → 25, RB3 → 26, RB4 → 27, or in the order they arrive), gets indexed in `docs/README.md`, and its decisions go into `docs/decisions.md`.
+3. Bring the report back to this repo, with any notes or source lists the chat produced. The report becomes `docs/reference/24-…` onwards, numbered in the order they arrive; its raw notes go to `~/MemoryRoom/research_notes/<Brief name>/` (outside git); it gets indexed in `docs/README.md`; its decisions go into `docs/decisions.md` with ids `NN-D1…`; and the brief below is marked "Answered: report NN". The full steps are in `CLAUDE.md`, "Filing research".
+
+**Research filed (6 Dec 2026).** The reports were spot-checked against primary sources. Proposed decisions and tests are in the [register](../decisions.md#research-recommendations-6-dec).
+
+- **RB1 answered** in [report 24 · Integrated memories and versions](../reference/24-integrated-memories-and-versions-research.md) (6 Dec). **Also measured** on the builder's room in [report 28 · Photos and videos in the room, measured](../reference/28-photos-and-videos-in-the-room-measured.md) (6 Dec, researched in the builder's own session at their request).
+- **RB2 answered** in [report 25 · Guided capture](../reference/25-guided-capture-research.md) (6 Dec).
+- **RB3 answered** in [report 26 · Clutter stand-ins](../reference/26-clutter-stand-ins-research.md) (6 Dec).
+- **RB4 answered** in [report 27 · Video capture](../reference/27-video-capture-research.md) (6 Dec).
 
 **What not to paste:** photos of the room, the technology guide's PDF, anything personal. The briefs don't need them.
 

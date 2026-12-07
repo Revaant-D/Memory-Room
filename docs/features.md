@@ -130,6 +130,11 @@ Running the AI costs GPU time only. The models are free and open; there is no pa
 
 ## Planned for the final submission (8 Dec)
 
+> **6 Dec 2026, the builder's decisions for the final submission (read before submitting):**
+> - **The deadline is Tuesday 8 Dec, 11:59 PM:** the final GitHub push and the 3-minute video. Only what is pushed counts. The 8 Dec work is now the new project's work (the builder chose plan C on 6 Dec: work down the shell-and-things pipeline as far as time allows, with what isn't reached, such as textured things, named as the next priority), no longer a separate track on `first-draft`.
+> - **Demo mode with the builder's real room (approved 6 Dec).** So the instructor can run the app from a fresh clone without a Modal account, the repo will include the builder's own built room (its files and cameras) and the few photos the demo needs, plus a stand-in for the GPU job. **These show the inside of the builder's room and become public on GitHub.** The builder approved this on 6 Dec, as with the technology guide's PDF on 5 Dec. At submission time, look again at exactly which files are included, keep it to what the demo needs, and keep the originals folder, the poster and the guide's pictures out.
+> - **`master`:** the instructor grades the repo, and GitHub opens `master`. It is brought up to `shell-and-things` only when the builder says so, in time for Tuesday night.
+
 The class requires these whatever the product. Points are out of 100 for the final.
 
 On 26 Nov the builder set 8 Dec aside while designing the measured room, and on 27 Nov made it a separate track on branch `first-draft`, to be looked at when needed. How much of the newer work, if any, goes into 8 Dec is an open question (below).

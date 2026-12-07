@@ -23,6 +23,37 @@ The [product brief](design/2026-12-05-product-brief.md) (draft, 5 Dec) sits abov
 | **PB6** | Approve the brief as a whole (sections 2, 3, 3a, 6, 7) | — | — | — | Open |
 | **PB7** | The guided capture loop (brief §3a): a quick pass while the person is still in the room asks for close-ups, ranked and capped, while the shell builds | Yes, with a capped list and a quality check on each close-up set (Claude, brief §3a) | **inference** (no product does it; the gains from extra views are modest, [16 §4](reference/16-identify-then-build-vision-research.md)) | **RB2** | Open. The builder's idea, 5 Dec |
 
+### Research recommendations (6 Dec)
+
+Reports [24](reference/24-integrated-memories-and-versions-research.md)–[27](reference/27-video-capture-research.md) are filed. The proposed gates and recommendations are open. Existing PB and S rows carry the main decisions, with the linked report IDs identifying their research recommendations.
+
+| id | Question | Recommendation | Needs first | Status |
+|---|---|---|---|---|
+| [24-D1](reference/24-integrated-memories-and-versions-research.md#decisions-for-the-builder) | Which memory interaction comes first? | Pilot an aligned dated original with press-to-compare and return to the walk. | 24-T1–T2 | Open |
+| [24-D2](reference/24-integrated-memories-and-versions-research.md#decisions-for-the-builder) | What evidence permits a memory to be shown in a room? | Use separate gates for view alignment, approximate region, object identity and surface projection. Keep uncertain events unlocated. | 24-T1 | Open |
+| [24-D3](reference/24-integrated-memories-and-versions-research.md#decisions-for-the-builder) | How should people and moving videos be displayed? | Preserve original frames. Show a clip route only on verified segments. | 24-T1, 24-T4 | Open |
+| [24-D4](reference/24-integrated-memories-and-versions-research.md#decisions-for-the-builder) | How should versions and incomplete history be shown? | Compare dated versions from the same view. Mark partial observations and unknown coverage. | 24-T3 | Open |
+| [24-D5](reference/24-integrated-memories-and-versions-research.md#decisions-for-the-builder) | When should a new memory matcher replace the existing stack? | Start with the existing map and matcher, variable lens handling and refusal. Compare useful acceptance, false placements and paid cost. | 24-T1, 24-T5 | Open |
+| **PB7 / 25-D1** | Should the guided capture pilot run during the same visit? | Progressive hints, one optional system suggestion, immediate finish path. | See 25-T1–T6. | Open |
+| [25-D2](reference/25-guided-capture-research.md#decisions-for-the-builder) | What latency enables automatic close-up suggestions? | Target 120 s median and 180 s for 90% of fresh captures. Keep an immediate finish path. | 25-T1, 27-T2 | Open |
+| [25-D3](reference/25-guided-capture-research.md#decisions-for-the-builder) | How many close-ups and retries should the pilot offer? | One system suggestion plus one personal pick with priority. Allow one short correction when useful. | 25-T3, 25-T5 | Open |
+| [25-D4](reference/25-guided-capture-research.md#decisions-for-the-builder) | How should the server rank a capture gap? | Start with detail, sharpness and distinct angles, with identity and reachability checks. | 25-T2 | Open |
+| [25-D5](reference/25-guided-capture-research.md#decisions-for-the-builder) | When may the person move an item for capture? | Start in place. For a moved rigid item, capture original context and verify placement independently. | 25-T4 | Open |
+| [25-D6](reference/25-guided-capture-research.md#decisions-for-the-builder) | Which quick-pass tools should be compared? | Compare warm Apache MapAnything on a subset with progressive CPU mapping and sampled masks. Probe WebXR separately. | 25-T1, 25-T6 | Open |
+| **PB3 / 26-D1–D2** | What stands in for clutter, and when are splats worth using? | Compare labelled painted proxies and crop-backed markers with clutter-only splats on the phone. | See 26-T1–T3. | Open |
+| **S7 / 26-D3** | Should splats be converted to an opaque stand-in mesh? | Keep the existing mesh baseline. Consider conversion after a visible win and with a cleared stack. | See 26-T4. | Open |
+| [26-D4](reference/26-clutter-stand-ins-research.md#6-decisions-for-the-builder) | Should generated shapes be a clutter fallback? | Defer pending the observed proxies comparison and an audit of the exact generator stack. | 26-T1–T2 | Open |
+| [27-D1](reference/27-video-capture-research.md#decisions-for-the-builder) | What should the default room capture mode be? | Compare stills, video and mixed input using quality and time to accepted capture. | 27-T3, 27-T5 | Open |
+| [27-D2](reference/27-video-capture-research.md#decisions-for-the-builder) | When is an object video orbit sufficient? | Pilot a short orbit with targeted stills or a second height on measured gaps. | 25-T4, 27-T4 | Open |
+| [27-D3](reference/27-video-capture-research.md#decisions-for-the-builder) | When should the product record video in the browser? | Keep upload available and gate recording on diagnostics for target-device controls and latency. | 27-T1–T2 | Open |
+| [27-D4](reference/27-video-capture-research.md#decisions-for-the-builder) | What media should the guided pass process? | Try small candidate frames for the check and retain high-resolution originals for the final build. | 25-T1, 27-T2 | Open |
+| **24-D1 / 28-D1** | How does a memory open? | [Report 28](reference/28-photos-and-videos-in-the-room-measured.md#7-decisions-for-the-builder) (measured on the builder's room, 6 Dec) agrees with 24-D1: step into the aligned original, today's room continuing around it, "hold to see today", back to the walk. | 24-T2 | Open |
+| [28-D2](reference/28-photos-and-videos-in-the-room-measured.md#7-decisions-for-the-builder) | Should a memory be painted onto the room? | Only on static room surfaces, near the photo's spot (fade by about 0.5 m), never things not in today's room; after step 2 and a change mask. Measured: 0.90 of edges line up within 15 cm, 0.65 at 30–60 cm, 0.47 beyond 1 m (rough room) | 28-T3 | Open |
+| [28-D3](reference/28-photos-and-videos-in-the-room-measured.md#7-decisions-for-the-builder) | Should placed memories hang as frames in the room? | No: in the prototype they read as a gallery in front of the wall they show | — | Open |
+| **24-D5 / M1 / [28-D4](reference/28-photos-and-videos-in-the-room-measured.md#7-decisions-for-the-builder)** | How is a memory photo placed? | Full-resolution features matched against the room's stored keypoints; lens free; one lens per video clip. Measured: 4 of 5 held-back photos within 1.2 cm and 0.4° with the lens free; 18 Nov video 11 → 21 of 60 accepted with one lens per clip | 28-T2, 28-T6 | Open |
+| **M2 / [28-D5](reference/28-photos-and-videos-in-the-room-measured.md#7-decisions-for-the-builder)** | What is the second answer for "placed"? | Split check (two halves of the room photos) plus render-and-compare; never the solver's own uncertainty (measured 4–22× too small); "pinned" passed one photo at 17.6 cm | 28-T2 | Open |
+| **24-D3 / [28-D6](reference/28-photos-and-videos-in-the-room-measured.md#7-decisions-for-the-builder)** | People and moved things beyond the untouched original? | A depth card scaled to the room, as a labelled experiment after release 1. Measured: a guessed depth fitted to the walls is 4.8% off on furniture and clutter, against 34% for painting them flat | 28-T4 | Open |
+
 ## The strategy (decide before the step order is fixed)
 
 | id | Question | Recommendation (source) | Check | Needs first | Status |
@@ -226,6 +257,39 @@ Reports 14–16 (3 Dec) asked their own decisions before the direction changed. 
 
 ## Tests
 
+### Product brief research tests
+
+Each linked report gives the setup, proposed pass mark and estimated cost. No tests in this table have been run.
+
+| id | Test | Status |
+|---|---|---|
+| [24-T1](reference/24-integrated-memories-and-versions-research.md#cheap-tests-and-proposed-pass-marks) | Cross-camera and cross-year truth set | Proposed |
+| [24-T2](reference/24-integrated-memories-and-versions-research.md#cheap-tests-and-proposed-pass-marks) | Meaningfulness of the aligned original | Proposed |
+| [24-T3](reference/24-integrated-memories-and-versions-research.md#cheap-tests-and-proposed-pass-marks) | Comparing versions with incomplete history | Proposed |
+| [24-T4](reference/24-integrated-memories-and-versions-research.md#cheap-tests-and-proposed-pass-marks) | Phone playback and browsing 500 memories | Proposed |
+| [24-T5](reference/24-integrated-memories-and-versions-research.md#cheap-tests-and-proposed-pass-marks) | Cost per useful placement | Proposed |
+| [25-T1](reference/25-guided-capture-research.md#cheap-tests-and-pass-marks) | Fresh-input latency replay | Proposed |
+| [25-T2](reference/25-guided-capture-research.md#cheap-tests-and-pass-marks) | Coverage score and object identity | Proposed |
+| [25-T3](reference/25-guided-capture-research.md#cheap-tests-and-pass-marks) | Capture effort and prompt wording | Proposed |
+| [25-T4](reference/25-guided-capture-research.md#cheap-tests-and-pass-marks) | In-place and moved object capture | Proposed |
+| [25-T5](reference/25-guided-capture-research.md#cheap-tests-and-pass-marks) | Per-set checks and retry stop | Proposed |
+| [25-T6](reference/25-guided-capture-research.md#cheap-tests-and-pass-marks) | WebXR phone capability | Proposed |
+| [26-T1](reference/26-clutter-stand-ins-research.md#7-cheap-tests-and-proposed-pass-marks) | Baseline and labelling comparison | Proposed |
+| [26-T2](reference/26-clutter-stand-ins-research.md#7-cheap-tests-and-proposed-pass-marks) | Clutter-only splat quality | Proposed |
+| [26-T3](reference/26-clutter-stand-ins-research.md#7-cheap-tests-and-proposed-pass-marks) | Phone composition and stand-in replacement | Proposed |
+| [26-T4](reference/26-clutter-stand-ins-research.md#7-cheap-tests-and-proposed-pass-marks) | Opaque mesh export, conditional on splat appearance | Proposed |
+| [27-T1](reference/27-video-capture-research.md#cheap-tests) | Native and browser device probe | Proposed |
+| [27-T2](reference/27-video-capture-research.md#cheap-tests) | Same-visit video preview, also covered by 25-T1 | Proposed |
+| [27-T3](reference/27-video-capture-research.md#cheap-tests) | Paired room sweep, extends report 15 T8 | Proposed |
+| [27-T4](reference/27-video-capture-research.md#cheap-tests) | Paired object orbit | Proposed |
+| [27-T5](reference/27-video-capture-research.md#cheap-tests) | Capture effort and willingness | Proposed |
+| [28-T1](reference/28-photos-and-videos-in-the-room-measured.md#35-wrong-rooms-impostors) | Impostors (other rooms, mirrored photos) against the gates; also part of 24-T1 | **Run 6 Dec**: 0 of 110 accepted (45 other rooms, 65 mirrored); relaxed video gates and look-alike rooms still to run |
+| [28-T2](reference/28-photos-and-videos-in-the-room-measured.md#8-tests-and-open-questions) | Full-resolution placement on the GPU, held-back and 18 Nov | Proposed |
+| [28-T3](reference/28-photos-and-videos-in-the-room-measured.md#8-tests-and-open-questions) | Painting with the painted shell; the edge measure's floor; restate 24-T1's 4 px bar | Proposed; after step 2 |
+| [28-T4](reference/28-photos-and-videos-in-the-room-measured.md#8-tests-and-open-questions) | The depth card on the builder's photos with people | Proposed |
+| [28-T5](reference/28-photos-and-videos-in-the-room-measured.md#8-tests-and-open-questions) | The projector at 60 fps on the S25 FE (with 24-T4) | Proposed |
+| [28-T6](reference/28-photos-and-videos-in-the-room-measured.md#8-tests-and-open-questions) | Separate the shared lens from the relaxed gates in the video pass, and run the relaxed gates on impostors | Proposed; free |
+
 Every test the reports propose, by step, once (duplicates merged). **Who:** C = Claude, B = the builder. Costs as the reports give them (billed costs include the unexplained 3.3×). Report 22 §9's checks are folded into the tests they repeat.
 
 ### Step 0 and the size track
@@ -333,6 +397,16 @@ Every test the reports propose, by step, once (duplicates merged). **Who:** C = 
 | **E2-C, E2-D** (21) | Invited users: capture completion; dated prompts, half and half | step 9 | M7/R15, S10 | Not run |
 
 ## Open questions
+
+### Product brief research questions
+
+| id | Question | Evidence needed |
+|---|---|---|
+| [24-Q1](reference/24-integrated-memories-and-versions-research.md) | How often can older or altered-room memories be placed with confidence, and which interaction feels worthwhile when coverage is partial? | 24-T1–T5 |
+| [25-Q1](reference/25-guided-capture-research.md) | Can a fresh upload produce a credible suggestion within the visit, and will people complete a useful request? | 25-T1–T6 |
+| [26-Q1](reference/26-clutter-stand-ins-research.md) | Which stand-ins hold up away from capture positions and under zoom on the target WebGL2 phone? | 26-T1–T4 |
+| [27-Q1](reference/27-video-capture-research.md) | When does same-phone video match stills for usable geometry and texture, including time to upload and accepted capture? | 27-T1–T5 |
+| [28-Q1–Q3](reference/28-photos-and-videos-in-the-room-measured.md#8-tests-and-open-questions) | Dim or tint the room around a night photo? Fade painting at 0.3 or 0.6 m? Can a room render alone find what changed? | 24-T2, 28-T3 |
 
 What the reports couldn't find out, by the decision it bears on. Questions that bear on no decision are listed last.
 
