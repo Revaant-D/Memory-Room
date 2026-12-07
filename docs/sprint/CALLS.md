@@ -78,3 +78,9 @@ Lane A keeps this list. Each line gives the date, the call, why it was made, and
     - `.gitignore`: added the SQLite `-wal` and `-shm` files and removed the stale `!rooms/demo_room/points.ply` line (the file stays tracked until lane B removes `rooms/`).
     **Undo:** easy; rerun `demo/make_sample_package.py` after changing it.
 31. **7 Dec, A2. The real room's outline:** the order of its sides (which walls meet, the alcove's left side, the step) is listed in `ai/roompack/build.py` (`PHOTOS60_SIDES`), read off the track picture, never the drawing; every value is then fitted to the triangulated points. An inferred connector (the step behind the bed) sits at the outer edge of the seen points, so the room never cuts off something seen, and it is never called `seen`. Closing an outline automatically, for any room, is a next step. **Undo:** easy; edit the list and rerun `python -m roompack.build`.
+32. **7 Dec, A4. Memories:**
+    - the two held-back photos in the package are 010558 and 010609; **010718 and 010825 are kept out** for the upload demo (both have over 500 inliers, so the live demo is the safer one);
+    - memory pictures are cropped to the largest same-aspect rectangle with no black corners (checked at the corner, so slightly more than the brief's "7 and 16 px": 19 and 25 px);
+    - the placement job (lane P) undistorts the pictures it places and returns them (`picture_b64`), so the app needs no image library beyond Pillow and every memory picture follows one rule;
+    - 2 of the 39 unplaced 18 Nov frames are kept, spread through the clip.
+    **Undo:** easy; change the lists in `ai/roompack/addmemories.py` and rerun it.

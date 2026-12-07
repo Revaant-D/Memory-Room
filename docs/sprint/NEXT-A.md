@@ -6,7 +6,7 @@ Make a work-in-progress commit plus a DOING status entry about every 45 minutes 
 
 - [x] A1: sample packages, `roompack.check`, `demo/serve.py`. Commit, so B and C can merge it.
 - [x] A2: the real room, grey (re-level, refit the walls to the tracks, close the outline, ceiling about 2.31).
-- [ ] A4: memories (2 held-back placed, 010630 unplaced, the 18 Nov frames; undistorted and cropped, vfov recomputed; see external-1 H2).
+- [x] A4: memories (2 held-back placed, 010630 unplaced, the 18 Nov frames; undistorted and cropped, vfov recomputed; see external-1 H2).
 - [x] M0: as soon as B1 and C1 exist, trial-merge both and load the sample through B's API in C's viewer (port 8002).
 - [x] .gitignore: add `db.sqlite3-wal` and `db.sqlite3-shm`; remove the stale `!rooms/demo_room/points.ply` line.
 - [ ] Merge lane P's job as soon as it is READY TO MERGE; then A6 (the 18 Nov version).

@@ -5,5 +5,5 @@ Details for each are in lane-B.md and PLAN.md. Tick an item off by editing it to
 - [x] B1: the `places` app (models and migrations, CRUD pages, login), remove `rooms` and fix `base.html` in the same commit, `load_demo` (fixtures first if the sample isn't merged yet). Write READY TO MERGE.
 - [x] B2: the JSON API, including the merged `room.json` at `/api/versions/<id>/package/room.json` (see CONTRACT). Embed C's viewer with `static/roomviewer/importmap.json` pasted word for word.
 - [ ] B3: the job runner (demo and modal backends, `no_stored_result`, the 429 limit, logging).
-- [ ] B4: upload a memory photo → job → placement → shown, plus one-click "Place this photo" tiles for `demo/try-these/` and a demo-login button (external-1 H6).
+- [ ] B4: upload a memory photo → job → placement → shown (store the job's `picture_b64` as the memory's image and thumbnail, keep the upload as the original; CONTRACT "The picture"), plus one-click "Place this photo" tiles for `demo/try-these/` and a demo-login button (external-1 H6).
 - [ ] B5: the data feature (compare versions, filter, JSON export).

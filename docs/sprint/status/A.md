@@ -140,3 +140,16 @@ Append-only. Newest entry at the bottom. Shape: see README §4. Only lane A writ
 - REQUEST to B: none new (the demo-login button is in B4).
 - REQUEST to C: the stand-in bed (`things[].box`) is not drawn yet; it is in C3.
 - Next: A4, the memories.
+
+## 2026-12-07 08:03 · A4 · DONE
+- What: the memories in the real package (`python -m roompack.addmemories`): 26 memories.
+  - **Held-back photos:** held-010558 and held-010609 `placed` (report 28's known-lens poses; the lens-free answer agrees within 1.17 cm / 0.18°), held-010630 `unplaced` (93 inliers; the two answers 17 cm apart). 010718 and 010825 are **kept out** for the upload demo.
+  - **18 Nov video frames:** 12 placed, 9 pinned, 2 unplaced kept (clip `nov18`, t from 29.99 fps).
+  - Every picture undistorted with its own k1 and cropped symmetrically with no black corners (prepared photos: 19 px each side, 25 px top and bottom; vfov 71.50° → 70.16°), at most 1280 px. New: `roompack/memory.py` (numpy + Pillow) and `roompack/frame.py` (`resolve_to_package`, for lane P).
+  - **Checked by looking:** the room's own triangulated points, projected through each held photo's package pose onto its stored picture, land on the framed photos, the vent, the blinds and the LED strip. The model's edges match held-010609's corners. In held-010558 the alcove-mouth corner is about 40 px off at the ceiling (about 3–8 cm of wall geometry, not the pose).
+- Commit: this entry's commit.  Tests: AI 342 OK (10 new in `test_roompack_memories.py`); `roompack.check` OK on the real package.
+- How to see it: `python demo/serve.py`, then `http://127.0.0.1:8800/static/roomviewer/dev.html?pkg=/packages/builder-room-2026-11-29/`, click "Photo from 01:05…".
+- Calls I made: CALLS item 32.
+- REQUEST to P: see the top of NEXT-P.md (`resolve_to_package` exists; return `picture_b64`; `no_room_cache` is in CONTRACT; the package id is confirmed).
+- REQUEST to B: B4 stores the job's `picture_b64` as the memory picture (CONTRACT "The picture"). `load_demo` must be rerun to pick up the 26 memories.
+- Next: merge P when it is READY TO MERGE; then A6 (the 18 Nov version).
