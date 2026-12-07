@@ -286,3 +286,9 @@ $env:ROOM_PACKAGES_SOURCE = "C:\Users\revaa\MemoryRoom\sprint\packages"
 ## 2026-12-07 15:10 · Ultra review 1 launched · DOING
 - What: `/ultrareview` takes a branch, not a folder (`places/` was refused; with no argument the diff against `master` is 144,690 lines, over its 8,000-line limit). Lane A made `review/ultra-1-base` and `review/ultra-1` (CALLS 36); the builder ran `/ultrareview review/ultra-1-base` (free review 1 of 3): 80 files, 5,493 lines of `places/`, `accounts/`, `config/`, `templates/`, at the tree of `f1655da`. Back on `shell-and-things`.
 - Resume from: when the findings arrive, file them in `docs/sprint/reviews/ultra-1.md`, put the fixes at the top of NEXT-B (and others as owned), delete the two review branches. For ultra review 2 (Tue 9 AM), use the same trick with `ai/roompack`, `places`, `static/roomviewer` (without `vendor/`, which alone is 85,000 lines).
+
+## 2026-12-07 15:30 · More work queued for B and C while ultra review 1 runs · DONE
+- What: the builder asked that B and C take more (both were idle until the review). Queued **B10** a read-only cross-review of the viewer and the placement job (`reviews/cross-B.md`), **B11** a video as a memory (capped 3 h, behind a setting if not green), **B12** the README's 5-minute start checked on a fresh clone; **C7** e2e for privacy, versions, upload by form and logout, **C8** play a video memory in place through its placed frames (capped 3 h, behind a flag), **C9** a lighter viewer (pictures on step-in, touch, help). P: the builder's photos arrived at 15:16 (WhatsApp copies, no EXIF) → tests 11 and 12c; later, the real run on a sample video for B11. Ticked NEXT-B's 08:56 item (done at 0a5a607).
+- Calls I made: 37.
+- REQUEST to B: NEXT-B from B10. REQUEST to C: NEXT-C from C7. REQUEST to P: NEXT-P's two new items.
+- Next: file ultra review 1's findings when they arrive (they go to the top of NEXT-B); merge on READY TO MERGE.
