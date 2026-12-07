@@ -85,3 +85,19 @@ Append-only. Newest entry at the bottom. Shape: see README §4. Only lane C writ
 - Calls I made: The browser runner uses a temporary file-backed SQLite database, temporary media and installed Chrome. The test runs the demo job inline and uses the recorded real result. It leaves the app database and media alone.
 - REQUEST to A: C5 and the viewer follow-ups are ready to merge. Update NEXT-C; browser command and environment are in tests/e2e/README.md.
 - Next: Queue complete through C5.
+
+## 2026-12-07 11:01-06:00 · Viewer maintenance · BLOCKED
+- What: The sample dev page rendered in installed Chrome and the existing real-room login and upload journeys passed. The ultra review findings are pending. The painted-package check awaits the builder's decision.
+- Commit: this status entry. Tests: Viewer 11 passed. Django 182 passed. Chrome baseline 2 passed.
+- How to see it: http://127.0.0.1:8801/static/roomviewer/dev.html?pkg=/demo/sample-package/.
+- Calls I made: Used the current grey package for browser verification while painting is pending.
+- REQUEST to A: Queue any viewer findings from the ultra review.
+- Next: Check the painted package if approved and work through review findings as they arrive.
+
+## 2026-12-07 11:01-06:00 · Other-room Chrome replay · DONE
+- What: Added the fourth try-these tile check. It verifies the Not placed heading and the other-room explanation when the tile's stored replay is present. READY TO MERGE. Full refusal replay awaits P's matching result.
+- Commit: 94e3e85. Tests: python tests/e2e/run.py -v 2 produced 2 passes and 1 explained skip with sprint fixtures, then 1 pass and 2 explained skips with no tile or result folders. Django 182 passed. Viewer 11 passed.
+- How to see it: tests/e2e/README.md. A successful refusal run saves 06-other-room-refused.png in ~/MemoryRoom/sprint/e2e/.
+- Calls I made: Used a separate test so a missing SHA-256-matched result skips only the other-room assertion. Used the wording in lane A's recorded refusal.
+- REQUEST to A: Merge 94e3e85. Run the refusal check again when P's matching result is in DEMO_RESULTS_DIR.
+- Next: Verify the refusal replay against the released tile after P stores the result.
