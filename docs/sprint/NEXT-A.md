@@ -10,5 +10,8 @@ Make a work-in-progress commit plus a DOING status entry about every 45 minutes 
 - [x] M0: as soon as B1 and C1 exist, trial-merge both and load the sample through B's API in C's viewer (port 8002).
 - [x] .gitignore: add `db.sqlite3-wal` and `db.sqlite3-shm`; remove the stale `!rooms/demo_room/points.ply` line.
 - [x] A6 (the 18 Nov version): data done; switching waits on C3.
-- [ ] Merge lane P's job as soon as it is READY TO MERGE; merge C3 when ready and check switching keeps the camera.
-- [ ] M1, the checkpoint 1 notes, then the stretch: A3 painting → A8 boxes or A8s splats.
+- [x] Merged P, B3–B5, C3–C4; switching and compare checked in the app (08:11).
+- [x] M1 and the checkpoint 1 notes; tag `sprint-cp1`.
+- [x] Install `requirements-modal.txt` into the main `.venv`; **the first real run from Django** (`AI_BACKEND=modal`): upload a kept-out held-back photo through the form, check it is placed and steps in; log it in `~/MemoryRoom/sprint/eval/`.
+- [ ] Merge each lane on READY TO MERGE; the checkpoint 2 notes (Mon ~10 PM); tag `sprint-cp2`. Ask the builder for ultra review 1 at about 4 PM (`/code-review ultra places/`).
+- [ ] Stretch, only once checkpoint 2 is green: A3 painting → A8 boxes or A8s splats.

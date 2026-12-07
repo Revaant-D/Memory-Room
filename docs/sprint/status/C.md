@@ -28,3 +28,36 @@ Append-only. Newest entry at the bottom. Shape: see README §4. Only lane C writ
 - Calls I made: Projected DOM markers expose thumbnail cards. Bottom and vertical wall edges render on a canvas above the photo. Reduced motion uses an immediate pose change and a photo fade.
 - REQUEST to A: none.
 - Next: C3.
+
+## 2026-12-07 07:54 -06:00 · C3 · DONE
+- What: Version switching preserves aligned viewpoints. Split comparison follows the frame rule. Guessed surfaces carry a legend, and stand-in boxes are dashed and labelled.
+- Commit: 9698c10. Tests: node --test "static/roomviewer/tests/*.test.mjs" → 10 passed. Chrome verified both labels, aligned and unrelated versions, stacked compare on mobile, and preserved walk mode on an aligned switch.
+- How to see it: http://127.0.0.1:8801/static/roomviewer/dev.html?pkg=/demo/sample-package/ → Compare or Switch version.
+- Calls I made: Comparison shares one WebGL renderer, with stacked panes on narrow screens. The picker accepts an explicit catalog or the owner-checked versions API.
+- REQUEST to A: C5 in PLAN names tests/e2e/ and requirements-dev.txt with Playwright. AGENTS.md limits this lane to static/roomviewer/ and status and requires a request for new dependencies. Please authorize those C5 paths and the Playwright dev dependency or take the final placement there.
+- REQUEST to B: Pass versionsUrl from the Django api_versions route to mountRoomViewer. It reads ready versions from the API. onVersionChange({roomJsonUrl, packageBaseUrl, room}) can sync surrounding version-specific controls when the viewer switches.
+- Next: C4.
+
+## 2026-12-07 07:58 -06:00 · C4 · DONE
+- What: Skippable fly-in, two-second photo preview, return to overview, truthful caption, capture camera dots, idle rendering and WebGL fallback. READY TO MERGE.
+- Commit: 20ed309. Tests: node --test "static/roomviewer/tests/*.test.mjs" → 11 passed. Chrome verified full intro, two-second dwell, reduced motion, keyboard skip, no idle draws, WebGL fallback and an actual photo from the real package.
+- How to see it: http://127.0.0.1:8801/static/roomviewer/dev.html?pkg=/demo/sample-package/. Documentation screenshots in ~/MemoryRoom/sprint/viewer/ (outside git).
+- Calls I made: The synthetic room has a made-up caption. Intro previews preserve focus and do not trigger the app callback for user-opened memories. The real room and photo screenshots stay outside git. Chrome used SwiftShader for browser verification.
+- REQUEST to A: none.
+- Next: C5.
+
+## 2026-12-07 08:02 -06:00 · C5 · BLOCKED
+- What: Drafted the Playwright grader journey. On isolated Django with the real room package the login, GLB render, existing photo and edge overlay passed. The full run stopped at fixture selection with no try-these file matching a stored placed result for builder-room-2026-11-29. B4 and B's versionsUrl wiring are on sprint/b-app.
+- Commit: this status entry. Tests: Playwright existing room journey passed in installed Chrome; full upload replay could not run. Django 88 passed and viewer 11 passed.
+- How to see it: %TEMP%/memory-room-c5-browser.py (draft); screenshots in ~/MemoryRoom/sprint/e2e/. The viewer remains available on port 8801.
+- Calls I made: Tested against an isolated SQLite and media directory, with Playwright 1.65.3 installed outside the repository. The upload test selects a real successful replay by matching the uploaded file's SHA-256. No replay result was created.
+- REQUEST to A: Confirm C5 ownership of tests/e2e/ and requirements-dev.txt and the Playwright dev dependency. Merge B4 and supply at least one demo/try-these photo whose SHA-256 matches a stored real result with status placed for builder-room-2026-11-29.
+- Next: Put the draft in tests/e2e/, add Playwright to requirements-dev.txt and run the full logged-in upload and step-in end to end when the dependencies land.
+
+## 2026-12-07 08:03 -06:00 · C2 follow-up · DONE
+- What: Clarified the step-in caption after A4 measured a ceiling-edge difference in one held-back photo. The caption distinguishes the pose alignment from approximate reconstructed edges.
+- Commit: 25f9730. Tests: node --test "static/roomviewer/tests/*.test.mjs" → 11 passed. Chrome opened a placed photo in both the sample and real packages and verified the updated caption.
+- How to see it: ~/MemoryRoom/sprint/viewer/step-in.png and real-step-in.png (outside git).
+- Calls I made: Kept the pose alignment wording and labelled the reconstructed edges in the same panel.
+- REQUEST to A: C5 ownership and the matching real placed replay fixture are still pending as recorded above.
+- Next: C5 remains blocked.

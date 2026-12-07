@@ -162,3 +162,47 @@ Append-only. Newest entry at the bottom. Shape: see README §4. Only lane A writ
 - REQUEST to B: accept a date-only `taken_at` (top of NEXT-B.md).
 - REQUEST to C: none new; C3 switching is what's left for A6.
 - Next: merge P and C3 when they are ready; meanwhile the checkpoint 1 notes and the integration test on 8002.
+
+## 2026-12-07 08:11 · Merges (P, B3–B5, C3–C4) · DONE
+- What: trial-merged and committed, one at a time, each green:
+  - **P** (A5a, A5b, acceptance, picture-free demo results for the 5 held-back originals), `2748e93`. P's package poses equal `resolve_to_package(resolve_c2w)` exactly (max difference 0.0).
+  - **B** (B3 job runner, B4 upload + picture, B5 data feature), `1114380`; migration `places.0002` applied; `load_demo` reloaded (My room: 18 Nov · 23 memories, 29 Nov · 26 memories).
+  - **C** (C3 versions and compare, C4 fly-in etc.), `99858b4`. In the app, Compare shows 29 Nov and 18 Nov side by side from the same viewpoint.
+- Tests: AI 382 OK; Django 151 OK; viewer 11 OK.
+- Found: a browser that had the page open before the merge kept the old `roomviewer.js` from its HTTP cache (no version picker) until the cache was cleared. A fresh clone isn't affected; hard-reload after updates.
+- Made: EXIF-stripped try-these copies of 010718, 010825 and 010630 in `~/MemoryRoom/sprint/try-these/` (outside git).
+- Calls I made: CALLS item 33.
+- REQUEST to B: top of NEXT-B (`TRY_THESE_DIR`, `DEMO_RESULTS_DIR`).
+- REQUEST to C: top of NEXT-C (C5 ownership confirmed; try-these location; show "assumed unchanged").
+- REQUEST to P: top of NEXT-P (run the try-these copies; picture-bearing results outside git).
+- Next: the Checkpoint 1 notes and tag `sprint-cp1`.
+
+## Checkpoint 1 (ready Mon 7 Dec, 08:12; the plan said about 3 PM)
+**What to open:** in the main folder, in PowerShell:
+```
+$env:ROOM_PACKAGES_SOURCE = "C:\Users\revaa\MemoryRoom\sprint\packages"
+.venv\Scripts\python.exe manage.py runserver 127.0.0.1:8002 --noreload
+```
+(It is already running on 8002 if lane A left it up.) Open http://127.0.0.1:8002/ and log in as **demo / memory-room-demo**. If the page looks old, press Ctrl+Shift+R once.
+
+**What to click:**
+1. **My room** → **29 Nov 2026 · 71 photos**: your room as a grey 3D model, labelled "Shape from 71 photos · painting in progress". Drag to turn, scroll to zoom, **Walk** to walk.
+2. The markers are your memories. Click **"Photo from 01:05…"** or **"Photo from 01:06…"** (two held-back photos) to step in. The photo lines up with the room's edges drawn over it. Hold the "today's room" button to see the grey room behind it. **Unplaced (3)** lists 010630 (not placed) and 2 video frames.
+3. The **18 Nov video** frames are markers too (dashed = approximate).
+4. In the version picker, choose **18 Nov 2026 · video** → **Compare**: both versions side by side, from one viewpoint.
+
+**What is real and what is a stand-in:**
+- **Real:** the room's shape (fitted to the triangulated points of your 71 photos; walls within 3 cm of them); every pose; the pictures (undistorted and cropped).
+- **Rough:** the walls are flat and square, there's no furniture yet, and nothing is painted. The step behind the bed is closed by rule (guessed). Corners can be off by 3–8 cm (about 40 px in one photo).
+- **Borrowed:** the 18 Nov version reuses the 29 Nov shape ("assumed unchanged"); only its memories are from 18 Nov.
+- **Not yet in the app:** the upload demo with the real AI (checkpoint 2). The two kept-out held-back photos (010718, 010825) are waiting for it.
+
+## 2026-12-07 08:14 · The first real AI run from Django · DONE
+- What: installed `modal==1.6.4` (the version the AI venv uses; `requirements-modal.txt` asks for ≥1.0) into the main `.venv`, restarted the app on 8002 with `AI_BACKEND=modal`, and uploaded `held-010718.jpg` (a kept-out held-back photo, EXIF stripped) through "Add a photo" on My room · 29 Nov. **Placed by the AI on Modal in 5.0 s** (about 10 s from click to result): 1152 inliers, 1.32 px, split check 0.19 cm / 0.07°. Against report 28's reference pose: **1.23 cm, 0.15°** (self-consistency, not ground truth). Stepping into it in the app lines up: the photo's ceiling line sits on the room's ceiling edge.
+- Log: `~/MemoryRoom/sprint/eval/a-first-django-modal-run.json` (for lane P's evaluation).
+- Commit: this entry's commit.  Tests: no code changed.
+- How to see it: the app on 8002, My room · 29 Nov, the marker "Uploaded 010718 (first real run from Django)".
+- Calls I made: none.
+- REQUEST to P: use the log above in `docs/evaluation.md` (a real run started from Django, with its latency).
+- REQUEST to B: none (the picture is the upload as sent until P's job returns `picture_b64`; it already lines up within a few pixels).
+- Next: merge lanes on READY TO MERGE; checkpoint 2 notes; the stretch prep.

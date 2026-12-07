@@ -26,3 +26,52 @@ Append-only. Newest entry at the bottom. Shape: see README §4. Only lane B writ
 - Calls I made: `POST /api/versions/<id>/memories/` comes with B4 (it needs the job runner from B3); in the merged room.json, a memory's `id` is its database id as a string, and `image`/`thumb` are the owner-checked `/memories/<id>/image/` URLs; only memories with a placement in that version are merged; the job API never returns the job's `input` (the picture's bytes).
 - REQUEST to A: none. M0 should pass once B2 and C1 are both merged.
 - Next: B3, the job runner. READY TO MERGE (B1 + B2).
+
+## 2026-12-07 09:30 · B3 · DONE
+- What: `places/jobs.py`: `create_place_memory_job`, `start_job` (background thread; inline when `AI_JOBS_INLINE`, on in tests), `run_job` (never raises), the `demo` backend (replays `demo/results/<package_id>/<image_sha256>.json`, marks the result `"backend": "demo"`; unknown picture → `no_stored_result` with the contract's wording), the `modal` backend (`modal.Function.from_name("memory-room-roompack", "place_memory").remote(...)`, imported lazily; missing module or any error → `backend_down`), a strict result check (placement status, 16 finite numbers, rigid pose with det ≈ +1, vfov 1–179, aspect > 0, known error codes; anything else → `bad_result`), `check_job_limit` (`AI_JOBS_PER_HOUR`, default 20; the 429 itself is in B4's views), `LOGGING` for `places.jobs` (start, end, backend, error code, seconds), SQLite `timeout` 20 + `IMMEDIATE` + WAL, and jobs left running by a restart shown as failed (`server_restarted`, also through `/api/jobs/<id>`). `requirements-modal.txt` added. [x] B3
+- Commit: ed7c9de.  Tests: `manage.py test` → 109 run, OK (modal mocked).
+- How to see it: `places/tests/test_jobs.py`; the page path arrives with B4.
+- Calls I made: the picture's bytes are never stored in `Job.input` (added only when calling the backend); error codes of my own beyond the contract's: `bad_result`, `no_package`, `server_restarted`; the backend's own `message` is shown for not_this_room / too_few_matches / bad_image, mine when it has none; `build_room` is not run yet (B4 attaches an offline-built package for the demo).
+- REQUEST to P: please put `"ran_at": "<ISO time of the real run>"` in each stored result in `demo/results/`, so the page can say "Placed by the AI on Modal, <date>, <seconds> s (stored real result, replayed)". Without it the page leaves the date out.
+- Next: the builder asked (09:20) for the previous site's look back, so I restore it now, then B4.
+
+## 2026-12-07 09:55 · builder request: the previous look · DONE
+- What: the builder asked (Mon ~09:20) for the site to look like the previous one. `static/css/site.css` is the 18 Nov Dollhouse stylesheet again (slate field, Gloock + Onest from Google Fonts, the pink "memory" accent, pill buttons, toasts), without the rules for the removed old viewer (backdrop, pins, strip, hand placing), plus a section in the same style for the new pages: places as dashed "plots", lists for versions and memories, placed/pinned/unplaced badges (pink = placed), the 3D room panel, a notice style. The landing page is the old "Keep the room." one, with the new product's words.
+- Commit: 0bdb94f.  Tests: `manage.py test` → 109 run, OK.
+- How to see it: runserver on 8000, `/` logged out and in, a place page, a version page. Checked in a browser with C's current viewer files copied in temporarily (C2's memory markers show, fed by the merged room.json; no console errors once all of C's modules were present).
+- Calls I made: this overrides the brief's "dark-on-light" line, by the builder's word; fonts load from Google Fonts as before (system fonts are the fallback offline).
+- REQUEST to A: none. Note for M0: C's viewer now needs `memory-view.js` and `viewer-dom.js` too; merge all of `static/roomviewer/`.
+- Next: B4. READY TO MERGE (B1–B3 + the look).
+
+## 2026-12-07 10:25 · B4 · DONE
+- What: adding a memory photo. `/versions/<id>/memories/add/` (upload form, plus one-click "Place this photo" tiles for every picture in `demo/try-these/`, same job path) → `places/memories.add_memory_photo` → `/jobs/<id>/` (refreshes every 2 s while running; then "Placed" / "Placed roughly" / "Not placed" / "Demo mode can't run this one", with the message). `POST /api/versions/<id>/memories/` → 202 `{job_id, status_url}`, 400 with form errors, 401, 404, 429; CSRF on. `places/photos.py`: sha256 of the bytes as uploaded, `DateTimeOriginal` and `FocalLengthIn35mmFilm` read first, `exif_transpose`, re-saved as JPEG whose EXIF keeps only 0xA405 (GPS, make, MakerNote, Orientation gone), a 320 px thumbnail; `focal_35mm` goes in the job input. HEIC refused with a clear message (`places/validators.py`, from `rooms`). Hourly limit → HTTP 429 page. Replay wording: "Placed by the AI on Modal, <date>, <s> s (stored real result, replayed: no Modal key on this machine)"; results marked `research script (report 28)` are labelled so. "Log in as the demo user" button on the landing page (`POST /accounts/demo-login/`; tells you to run load_demo if there's no demo user; `DEMO_LOGIN=0` turns it off). `no_room_cache` accepted as an error code (P's). [x] B4
+- Commit: 973dd7c.  Tests: `manage.py test` → 137 run, OK.
+- How to see it: `manage.py load_demo`; runserver `--noreload` on 8000; `/` → "Log in as the demo user" → a version → "Add a photo". Checked live in a browser in thread mode: the job ran in its background thread, the server log shows `job 1 start … backend=demo` / `job 1 end status=failed backend=demo error=no_stored_result seconds=0.02`, and the page showed the honest demo message.
+- Calls I made: uploads are stored at full size (the AI gets every pixel), re-encoded as JPEG quality 92; a memory whose job fails is kept (the page offers "Delete this photo"); a photo's default title is "Photo from <date>" (from EXIF) or "Photo"; EXIF times are taken as the server's time zone (America/Chicago); `demo/try-these/` tiles need login to view. Not done in B4: uploading a new *version* (`build_room`) and the by-hand fallback. Both are early in the README's cut order; I'll do them after B5 if time allows.
+- REQUEST to A: none.
+- Next: B5, the data feature. READY TO MERGE (B1–B4).
+
+## 2026-12-07 08:03 · C's request (versionsUrl) + a time correction · DONE
+- What: the version page now passes `versionsUrl` (`/api/places/<id>/versions/`) to `mountRoomViewer` (C's REQUEST on the board); C's viewer reads that API's `status`, `label`, `room_json` and `package_base` as they are. Merged `shell-and-things` (B1+B2, C1–C4 merged by A); 137 tests OK after the merge.
+- **Correction:** the times in my B1–B4 entries were wrong (estimates, not `date` output). The real commit times: B1 07:44, B2 07:49, B3 07:51, look 07:54, B4 08:00. From now on I take times from `date`.
+- Commit: see `git log -1 -- places/templates/places/version_detail.html`.  Tests: `manage.py test` → 137 run, OK.
+- How to see it: a version page of the sample room: C's version controls list both versions.
+- Calls I made: none.
+- REQUEST to A: none.
+- Next: B5, the data feature. READY TO MERGE (B3, the look, B4, this).
+
+## 2026-12-07 08:03 · B5 · DONE
+- What: the data feature at `/places/<id>/data/` (linked from the place page as "Memories and versions in numbers"), leading with **memories by date** (grouped by day, undated last), filtered by kind and a from/to date; a table per version: placed, pinned, not placed, median matches (inliers) and median reprojection error over placed + pinned, naming the method(s); **compare two versions** (default: the newest against the one before): only in A, in both, only in B, the counts, and whether they share a frame (compare from one spot) or only switch. The JSON export (`/api/places/<id>/export.json`) now carries each version's statistics. Logic in `places/stats.py`. [x] B5
+- Commit: 581f3fe.  Tests: `manage.py test` → 147 run, OK.
+- How to see it: log in as demo → Sample room → "Memories and versions in numbers". Checked in a browser: 20 Nov: 3 placed, 2 pinned, 1 not placed; 1 Dec: 1 placed; same frame.
+- Calls I made: unknown filter values filter nothing (no error page); a comparison only offers versions of the same place, so another person's version id in the query is ignored; medians mix methods only as named under the table.
+- REQUEST to A: none.
+- Next: the queue is empty. I'll take the B4 leftovers (new version upload → `build_room` demo job; the by-hand fallback), then B6 (README, README_AI, deployment) and B6a (product scope) from PLAN.md, unless A's queue says otherwise. READY TO MERGE (B3, look, B4, versionsUrl, B5).
+
+## 2026-12-07 08:05 · B4 addition: the job's picture (CONTRACT "The picture") · DONE
+- What: NEXT-B's B4 now asks to store the job's `picture_b64`. `Memory.original` (new field, migration 0002) keeps the upload (upright, EXIF cleaned) and is what the job is sent; when a placed or pinned result carries `picture_b64`, it is checked to be a picture, stored as the memory's image with a new thumbnail, and left out of `Job.result`. No picture (or an unplaced result) → the upload is shown. A `picture_b64` that isn't a picture → `bad_result`, nothing stored. The image view, the merged room.json and the lists use `Memory.shown_file`.
+- Commit: a33fae2.  Tests: `manage.py test` → 151 run, OK.
+- How to see it: `places/tests/test_jobs.py` `PictureTests`; live once P's stored results carry `picture_b64`.
+- Calls I made: deleting a memory deletes its original too.
+- REQUEST to A: none.
+- Next: B6 / B6a (README, README_AI, deployment, product scope), never-cut items; then the version upload (`build_room` demo) and the by-hand fallback. READY TO MERGE (B3, look, B4 + picture, versionsUrl, B5).

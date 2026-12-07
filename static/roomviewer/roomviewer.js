@@ -1,9 +1,11 @@
 ﻿import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-import { clamp, fovTangent, levelLabel, packageUrls, photoLayout, poseFromRowMajor,
+import { clamp, fovTangent, frameMapping, introCaption, packageUrls, photoLayout, poseFromRowMajor,
     tangentFov, walkStart } from "./roommath.js";
 import { canStepInto, memoryView } from "./memory-view.js";
+import { roomAnnotations } from "./room-annotations.js";
+import { versionView } from "./version-view.js";
 import { button, describe } from "./viewer-dom.js";
 
 const walkKeys = new Map([
@@ -35,15 +37,18 @@ function surfaceMeshes(shell, surfaces) {
         const name = object.userData.name || object.name;
         if (name && !nodes.has(name)) nodes.set(name, object);
     });
-    return surfaces.flatMap(surface => {
+    const originals = new Set();
+    const records = surfaces.flatMap(surface => {
         const node = nodes.get(surface.mesh_name);
         if (!node) return [];
         const materials = [];
         node.traverse(mesh => {
             if (!mesh.isMesh) return;
             const ownMaterial = original => {
+                originals.add(original);
                 const material = original.clone();
                 material.side = THREE.DoubleSide;
+                if (surface.status === "guessed") material.color?.lerp(new THREE.Color("#bc8a55"), 0.85);
                 materials.push({ material, opacity: material.opacity,
                     transparent: material.transparent, depthWrite: material.depthWrite });
                 return material;
@@ -56,6 +61,44 @@ function surfaceMeshes(shell, surfaces) {
         const plane = a && b && c ? new THREE.Plane().setFromCoplanarPoints(a, b, c) : null;
         return [{ surface, node, materials, plane }];
     });
+    shell.traverse(object => {
+        for (const material of [object.material].flat()) originals.delete(material);
+    });
+    for (const material of originals) material.dispose();
+    return records;
+}
+
+function createScene() {
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color("#222b37");
+    scene.add(new THREE.HemisphereLight(0xf1f6ff, 0x909096, 2.4));
+    const light = new THREE.DirectionalLight(0xfff4e3, 2);
+    light.position.set(-3, 7, 4);
+    scene.add(light);
+    return scene;
+}
+
+function updateSurfaces(pkg, camera, overview) {
+    for (const { surface, node, materials, plane } of pkg.surfaces) {
+        node.visible = !overview || surface.kind !== "ceiling";
+        const nearWall = overview && surface.kind === "wall" && plane
+            && plane.distanceToPoint(pkg.target) * plane.distanceToPoint(camera.position) < -0.0001;
+        for (const state of materials) {
+            state.material.opacity = nearWall ? state.opacity * 0.15 : state.opacity;
+            state.material.transparent = Boolean(nearWall || state.transparent);
+            state.material.depthWrite = !nearWall && state.depthWrite;
+        }
+    }
+}
+
+function viewMapping(from, to) {
+    const mapping = frameMapping(from.room.frame, to.room.frame);
+    if (!mapping) return null;
+    const matrix = new THREE.Matrix4().set(...mapping);
+    const rotation = new THREE.Quaternion();
+    const scale = new THREE.Vector3();
+    matrix.decompose(new THREE.Vector3(), rotation, scale);
+    return { matrix, rotation, scale: scale.x };
 }
 
 async function loadPackage(urls, signal) {
@@ -76,10 +119,14 @@ async function loadPackage(urls, signal) {
         disposeModel(model);
         throw failure?.reason ?? signal.reason;
     }
-    return { room, model, surfaces: surfaceMeshes(model.children[0], room.surfaces), urls };
+    return { room, model, surfaces: surfaceMeshes(model.children[0], room.surfaces), urls,
+        target: new THREE.Vector3(...room.start_view.target) };
 }
 
-export function mountRoomViewer(element, { roomJsonUrl, packageBaseUrl, onMemoryOpen } = {}) {
+export function mountRoomViewer(element, {
+    roomJsonUrl, packageBaseUrl, onMemoryOpen, onVersionChange, versionsUrl, versions: versionOptions = [],
+    playIntro = true,
+} = {}) {
     if (!Array.from(document.styleSheets).some(sheet => sheet.href === cssUrl)
         && !document.querySelector('link[data-room-viewer]')) {
         const link = document.createElement("link");
@@ -104,23 +151,23 @@ export function mountRoomViewer(element, { roomJsonUrl, packageBaseUrl, onMemory
         renderer = new THREE.WebGLRenderer({ canvas, context, antialias: true });
     } catch {
         message.textContent = "The 3D room needs WebGL 2. Try a browser or device with 3D graphics enabled.";
-        return { openMemory: () => false, setVersion: async () => false, dispose: () => root.remove() };
+        root.dataset.state = "no-webgl";
+        return { ready: Promise.resolve(false), openMemory: () => false, setVersion: async () => false,
+            compareVersion: async () => false, closeComparison: () => {}, dispose: () => root.remove() };
     }
 
-    const level = describe(root, "p", "rv-level", "");
     const help = describe(root, "p", "rv-help", "WASD or arrows to move · Drag to look · Scroll or pinch to zoom");
     const toolbar = describe(root, "div", "rv-toolbar", "");
     const modeButton = button(toolbar, "", "Walk");
-    level.hidden = help.hidden = toolbar.hidden = true;
+    const introPanel = describe(root, "div", "rv-intro");
+    const caption = describe(introPanel, "p", "");
+    const skipButton = button(introPanel, "", "Skip intro");
+    help.hidden = toolbar.hidden = introPanel.hidden = true;
 
-    const scene = new THREE.Scene();
-    scene.background = new THREE.Color("#222b37");
-    scene.add(new THREE.HemisphereLight(0xf1f6ff, 0x909096, 2.4));
-    const light = new THREE.DirectionalLight(0xfff4e3, 2);
-    light.position.set(-3, 7, 4);
-    scene.add(light);
+    const scene = createScene();
 
     const camera = new THREE.PerspectiveCamera(47, 1, 0.025, 200);
+    const comparisonCamera = camera.clone();
     const orbit = new OrbitControls(camera, canvas);
     orbit.enabled = false;
     orbit.enablePan = false;
@@ -133,9 +180,10 @@ export function mountRoomViewer(element, { roomJsonUrl, packageBaseUrl, onMemory
     const pointers = new Map();
     const angles = new THREE.Euler(0, 0, 0, "YXZ");
     const direction = new THREE.Vector3();
-    const target = new THREE.Vector3();
     let active;
     let loading;
+    let comparison;
+    let comparisonLoading;
     let mode = "overview";
     let walkFov = 62;
     let width = 1;
@@ -145,8 +193,11 @@ export function mountRoomViewer(element, { roomJsonUrl, packageBaseUrl, onMemory
     let disposed = false;
     let step;
     let savedView;
+    let intro;
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
     const memories = memoryView(root, toolbar, listen, { open: openMemory, close: closeMemory });
+    const versions = versionView(toolbar, listen, { setVersion, compareVersion, closeComparison });
+    versions.addVersions(versionOptions);
 
     function invalidate() {
         if (!frame && !disposed) frame = requestAnimationFrame(draw);
@@ -159,6 +210,8 @@ export function mountRoomViewer(element, { roomJsonUrl, packageBaseUrl, onMemory
         if (!active) return;
         if (step) {
             animateStep(time);
+        } else if (intro) {
+            animateIntro(time);
         } else if (mode === "walk" && keys.size) {
             direction.set(0, 0, 0);
             for (const key of keys) {
@@ -175,34 +228,63 @@ export function mountRoomViewer(element, { roomJsonUrl, packageBaseUrl, onMemory
         } else {
             previousTime = 0;
         }
-        updateSurfaces();
-        renderer.render(scene, camera);
-        memories.draw(camera, width, height);
+        renderViews();
     }
 
-    function updateSurfaces() {
-        for (const { surface, node, materials, plane } of active.surfaces) {
-            const overview = mode === "overview" && !step;
-            node.visible = !overview || surface.kind !== "ceiling";
-            const nearWall = overview && surface.kind === "wall" && plane
-                && plane.distanceToPoint(target) * plane.distanceToPoint(camera.position) < -0.0001;
-            for (const state of materials) {
-                state.material.opacity = nearWall ? state.opacity * 0.15 : state.opacity;
-                state.material.transparent = Boolean(nearWall || state.transparent);
-                state.material.depthWrite = !nearWall && state.depthWrite;
-            }
+    function panes() {
+        if (!comparison) return [{ x: 0, y: 0, width, height }];
+        if (width < 620) {
+            const half = Math.floor(height / 2);
+            return [{ x: 0, y: 0, width, height: half }, { x: 0, y: half, width, height: height - half }];
         }
+        const half = Math.floor(width / 2);
+        return [{ x: 0, y: 0, width: half, height }, { x: half, y: 0, width: width - half, height }];
+    }
+
+    function renderPane(pkg, roomScene, view, pane, second = false) {
+        const { x, y, width: paneWidth, height: paneHeight } = pane;
+        if (comparison) {
+            renderer.setViewport(x, height - y - paneHeight, paneWidth, paneHeight);
+            renderer.setScissor(x, height - y - paneHeight, paneWidth, paneHeight);
+        }
+        updateSurfaces(pkg, view, mode === "overview" && !step);
+        pkg.annotations.prepare(Boolean(step));
+        renderer.render(roomScene, view);
+        pkg.annotations.draw(view, pane, { compared: Boolean(comparison), second, stacked: y > 0,
+            stepped: Boolean(step) });
+    }
+
+    function renderViews() {
+        const [primary, secondary] = panes();
+        if (!comparison) {
+            renderPane(active, scene, camera, primary);
+            memories.draw(camera, width, height);
+            return;
+        }
+        const { pkg, scene: otherScene, mapping } = comparison;
+        comparisonCamera.copy(camera);
+        comparisonCamera.position.applyMatrix4(mapping.matrix);
+        comparisonCamera.quaternion.premultiply(mapping.rotation);
+        comparisonCamera.near *= mapping.scale;
+        comparisonCamera.far *= mapping.scale;
+        comparisonCamera.updateProjectionMatrix();
+        renderer.setScissorTest(true);
+        renderPane(active, scene, camera, primary);
+        renderPane(pkg, otherScene, comparisonCamera, secondary, true);
+        renderer.setScissorTest(false);
+        renderer.setViewport(0, 0, width, height);
     }
 
     function lens() {
-        camera.aspect = width / height;
+        const [pane] = panes();
+        camera.aspect = pane.width / pane.height;
         if (step) {
             step.layout = photoLayout(step.item.placement.vfov_deg, step.item.placement.aspect, width, height);
             memories.sizePhoto(step.layout);
             camera.fov = tangentFov(THREE.MathUtils.lerp(step.startTangent, step.layout.tangent, step.progress));
         } else {
-            const factor = Math.max(1, 1 / camera.aspect);
-            camera.fov = mode === "walk" ? walkFov : tangentFov(fovTangent(47) * factor);
+            const overviewTangent = Math.max(fovTangent(47), fovTangent(56) / camera.aspect);
+            camera.fov = mode === "walk" ? walkFov : tangentFov(overviewTangent);
         }
         camera.updateProjectionMatrix();
         invalidate();
@@ -212,7 +294,8 @@ export function mountRoomViewer(element, { roomJsonUrl, packageBaseUrl, onMemory
         const rect = root.getBoundingClientRect();
         width = Math.max(rect.width, 1);
         height = Math.max(rect.height, 1);
-        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+        if (renderer.getPixelRatio() !== pixelRatio) renderer.setPixelRatio(pixelRatio);
         renderer.setSize(width, height, false);
         lens();
     }
@@ -223,11 +306,13 @@ export function mountRoomViewer(element, { roomJsonUrl, packageBaseUrl, onMemory
         keys.clear();
         pointers.clear();
         const room = active.room;
-        target.fromArray(room.start_view.target);
         orbit.enabled = mode === "overview";
+        camera.near = 0.025;
+        camera.far = 200;
+        camera.zoom = 1;
         if (mode === "overview") {
             camera.position.fromArray(room.start_view.position);
-            orbit.target.copy(target);
+            orbit.target.copy(active.target);
             orbit.update();
         } else {
             walkFov = 62;
@@ -244,7 +329,83 @@ export function mountRoomViewer(element, { roomJsonUrl, packageBaseUrl, onMemory
         lens();
     }
 
-    function openMemory(id) {
+    function startIntro() {
+        if (!playIntro || reducedMotion.matches) return;
+        const item = active.room.memories.find(memory => memory.kind === "photo" && canStepInto(memory)
+            && memory.placement.status === "placed");
+        const position = camera.position.clone();
+        const rotation = camera.quaternion.clone();
+        const high = position.clone().sub(active.target).multiplyScalar(1.35).add(active.target);
+        high.y += Math.max(0.6, position.distanceTo(active.target) * 0.2);
+        camera.position.copy(high);
+        camera.lookAt(active.target);
+        intro = { stage: "fly-in", item, start: performance.now(), duration: 2000,
+            from: high, fromQ: camera.quaternion.clone(), to: position, toQ: rotation };
+        orbit.enabled = false;
+        root.dataset.intro = intro.stage;
+        caption.textContent = introCaption(active.room, Boolean(item));
+        introPanel.hidden = false;
+        invalidate();
+    }
+
+    function stopIntro() {
+        if (!intro) return;
+        const current = intro;
+        intro = undefined;
+        clearTimeout(current.timer);
+        introPanel.hidden = true;
+        delete root.dataset.intro;
+        if (current.stage === "photo") {
+            closeMemory({ restoreFocus: false });
+        } else {
+            camera.position.copy(current.to);
+            camera.quaternion.copy(current.toQ);
+            orbit.enabled = mode === "overview";
+            lens();
+        }
+    }
+
+    function animateIntro(time) {
+        const t = clamp((time - intro.start) / intro.duration, 0, 1);
+        const ease = t * t * (3 - 2 * t);
+        camera.position.lerpVectors(intro.from, intro.to, ease);
+        camera.quaternion.slerpQuaternions(intro.fromQ, intro.toQ, ease);
+        if (intro.stage === "return") {
+            camera.fov = tangentFov(THREE.MathUtils.lerp(intro.fromTangent, intro.toTangent, ease));
+            camera.updateProjectionMatrix();
+        }
+        if (t < 1) {
+            invalidate();
+            return;
+        }
+        if (intro.stage !== "fly-in" || !intro.item) {
+            stopIntro();
+            return;
+        }
+        if (!openMemory(intro.item.id, { preview: true })) {
+            stopIntro();
+            return;
+        }
+        intro.stage = "photo";
+        root.dataset.intro = intro.stage;
+    }
+
+    function backFromPreview() {
+        const from = camera.position.clone();
+        const fromQ = camera.quaternion.clone();
+        const fromTangent = fovTangent(camera.fov);
+        closeMemory({ restoreFocus: false });
+        intro = { stage: "return", start: performance.now(), duration: 700, from, fromQ, fromTangent,
+            to: camera.position.clone(), toQ: camera.quaternion.clone(), toTangent: fovTangent(camera.fov) };
+        root.dataset.intro = intro.stage;
+        orbit.enabled = false;
+        camera.position.copy(from);
+        camera.quaternion.copy(fromQ);
+        invalidate();
+    }
+
+    function openMemory(id, { preview = false } = {}) {
+        if (!preview) stopIntro();
         const item = active?.room.memories.find(memory => memory.id === id);
         if (!item || !canStepInto(item)) return false;
         if (step?.item === item) return true;
@@ -256,12 +417,13 @@ export function mountRoomViewer(element, { roomJsonUrl, packageBaseUrl, onMemory
             message.hidden = false;
             return false;
         }
+        closeComparison();
         if (!step) {
             savedView = { position: camera.position.clone(), quaternion: camera.quaternion.clone(),
                 zoom: camera.zoom, focus: document.activeElement };
         }
         step = {
-            item, from: camera.position.clone(), rotation: camera.quaternion.clone(),
+            item, preview, from: camera.position.clone(), rotation: camera.quaternion.clone(),
             position: new THREE.Vector3(...pose.position), quaternion: new THREE.Quaternion(...pose.quaternion),
             startTangent: fovTangent(camera.fov) / camera.zoom,
             start: performance.now(), duration: reducedMotion.matches ? 0 : 1000, progress: 0,
@@ -273,7 +435,7 @@ export function mountRoomViewer(element, { roomJsonUrl, packageBaseUrl, onMemory
         help.hidden = toolbar.hidden = true;
         message.hidden = true;
         root.dataset.memory = "opening";
-        root.focus({ preventScroll: true });
+        if (!preview) root.focus({ preventScroll: true });
         memories.begin(item);
         lens();
         return true;
@@ -291,9 +453,21 @@ export function mountRoomViewer(element, { roomJsonUrl, packageBaseUrl, onMemory
             invalidate();
             return;
         }
-        root.dataset.memory = step.item.id;
-        memories.show(step.item, step.layout, root.contains(document.activeElement));
-        onMemoryOpen?.(step.item.id);
+        const arrived = step;
+        root.dataset.memory = arrived.item.id;
+        const photo = memories.show(arrived.item, arrived.layout,
+            !arrived.preview && root.contains(document.activeElement), arrived.preview);
+        if (!arrived.preview) {
+            onMemoryOpen?.(arrived.item.id);
+            return;
+        }
+        const opening = intro;
+        opening.timer = setTimeout(backFromPreview, 5000);
+        photo.then(loaded => {
+            if (intro !== opening) return;
+            clearTimeout(opening.timer);
+            opening.timer = setTimeout(backFromPreview, loaded ? 2000 : 0);
+        });
     }
 
     function closeMemory({ restoreFocus = true } = {}) {
@@ -316,6 +490,7 @@ export function mountRoomViewer(element, { roomJsonUrl, packageBaseUrl, onMemory
     }
 
     function toggleMode() {
+        stopIntro();
         selectMode(mode === "overview" ? "walk" : "overview");
     }
 
@@ -324,6 +499,11 @@ export function mountRoomViewer(element, { roomJsonUrl, packageBaseUrl, onMemory
     }
 
     listen(modeButton, "click", toggleMode);
+    listen(skipButton, "click", stopIntro);
+    for (const type of ["pointerdown", "wheel", "keydown"]) {
+        listen(window, type, stopIntro, { capture: true, passive: true });
+    }
+    listen(reducedMotion, "change", event => { if (event.matches) stopIntro(); });
     listen(root, "keydown", event => {
         if (event.altKey || event.ctrlKey || event.metaKey) return;
         const key = event.key.toLowerCase();
@@ -334,6 +514,7 @@ export function mountRoomViewer(element, { roomJsonUrl, packageBaseUrl, onMemory
             }
             return;
         }
+        if (event.target.matches?.("input, select, textarea, [contenteditable]")) return;
         if (key === "m" && !event.repeat) toggleMode();
         if (mode !== "walk" || !walkKeys.has(key)) return;
         event.preventDefault();
@@ -391,51 +572,139 @@ export function mountRoomViewer(element, { roomJsonUrl, packageBaseUrl, onMemory
     const observer = new ResizeObserver(resize);
     observer.observe(root);
 
+    function removePackage(pkg) {
+        pkg.model.removeFromParent();
+        pkg.annotations?.dispose();
+        disposeModel(pkg.model);
+    }
+
+    function closeComparison() {
+        comparisonLoading?.abort();
+        comparisonLoading = undefined;
+        if (!comparison) return;
+        removePackage(comparison.pkg);
+        comparison = undefined;
+        delete root.dataset.comparing;
+        memories.hideMarkers(Boolean(step));
+        versions.setComparing(false);
+        lens();
+    }
+
+    async function compareVersion(nextRoom, nextBase) {
+        if (!active || disposed || loading) return false;
+        stopIntro();
+        closeComparison();
+        const request = new AbortController();
+        comparisonLoading = request;
+        message.hidden = true;
+        try {
+            const urls = packageUrls(document.baseURI, nextBase, nextRoom);
+            if (urls.roomJsonUrl === active.urls.roomJsonUrl) return false;
+            const pkg = await loadPackage(urls, request.signal);
+            const mapping = viewMapping(active, pkg);
+            if (!mapping) {
+                removePackage(pkg);
+                message.textContent = "These versions aren't lined up yet; switching only";
+                message.hidden = false;
+                return false;
+            }
+            closeMemory({ restoreFocus: false });
+            const otherScene = createScene();
+            otherScene.add(pkg.model);
+            pkg.annotations = roomAnnotations(root, pkg);
+            comparison = { pkg, scene: otherScene, mapping };
+            root.dataset.comparing = "true";
+            memories.hideMarkers(true);
+            versions.setComparing(true);
+            lens();
+            return true;
+        } catch (error) {
+            if (request.signal.aborted) return false;
+            message.textContent = "This version could not be loaded. " + error.message;
+            message.hidden = false;
+            return false;
+        } finally {
+            if (comparisonLoading === request) comparisonLoading = undefined;
+        }
+    }
+
     async function setVersion(nextRoom, nextBase) {
         if (disposed) return false;
+        stopIntro();
+        closeComparison();
         loading?.abort();
         const request = new AbortController();
         loading = request;
         if (!active) message.textContent = "Loading room…";
         message.hidden = Boolean(active);
+        let next;
+        let previous;
         try {
             const urls = packageUrls(document.baseURI, nextBase, nextRoom);
-            const next = await loadPackage(urls, request.signal);
+            next = await loadPackage(urls, request.signal);
             closeMemory({ restoreFocus: false });
-            if (active) {
-                scene.remove(active.model);
-                disposeModel(active.model);
-            }
+            previous = active;
+            const mapping = previous && viewMapping(previous, next);
+            next.annotations = roomAnnotations(root, next);
+            if (previous) removePackage(previous);
             scene.add(next.model);
             active = next;
             memories.setPackage(next.room, next.urls.packageBaseUrl);
-            canvas.hidden = level.hidden = toolbar.hidden = false;
+            versions.setActive(next);
+            canvas.hidden = toolbar.hidden = false;
             message.hidden = true;
-            level.textContent = levelLabel(next.room.shell.level, next.room.cameras);
-            selectMode("overview");
+            if (mapping) {
+                camera.position.applyMatrix4(mapping.matrix);
+                camera.quaternion.premultiply(mapping.rotation);
+                camera.near *= mapping.scale;
+                camera.far *= mapping.scale;
+                orbit.target.applyMatrix4(mapping.matrix);
+                angles.setFromQuaternion(camera.quaternion);
+                lens();
+            } else {
+                selectMode("overview");
+            }
             root.dataset.state = "ready";
-            return true;
         } catch (error) {
             if (request.signal.aborted) return false;
             message.textContent = "This room could not be loaded. " + error.message;
             message.hidden = false;
             if (!active) root.dataset.state = "error";
             return false;
+        } finally {
+            if (loading === request) loading = undefined;
         }
+        if (previous) onVersionChange?.({ ...next.urls, room: next.room });
+        else startIntro();
+        return true;
     }
 
     function dispose() {
         disposed = true;
         loading?.abort();
+        stopIntro();
+        closeComparison();
         lifetime.abort();
         observer.disconnect();
         orbit.dispose();
         cancelAnimationFrame(frame);
-        if (active) disposeModel(active.model);
+        if (active) removePackage(active);
         renderer.dispose();
         root.remove();
     }
 
     const ready = setVersion(roomJsonUrl, packageBaseUrl);
-    return { ready, openMemory, setVersion, dispose };
+    if (versionsUrl) {
+        fetch(versionsUrl, { signal: lifetime.signal })
+            .then(response => {
+                if (!response.ok) throw new Error("HTTP " + response.status);
+                return response.json();
+            })
+            .then(data => versions.addVersions(data.versions.filter(entry => entry.status === "ready")
+                .map(entry => ({ label: entry.label, roomJsonUrl: entry.room_json, packageBaseUrl: entry.package_base }))))
+            .catch(error => {
+                if (!lifetime.signal.aborted) console.warn("Room versions could not be listed:", error);
+            });
+    }
+    return { ready, openMemory, setVersion, compareVersion, closeComparison, dispose };
 }

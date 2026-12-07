@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+
+{% block title %}{% if waiting %}Placing…{% else %}{{ job.get_status_display }}{% endif %} · Memory Room{% endblock %}
+
+{% block head %}
+  {# While the job runs, the page asks again every 2 seconds. #}
+  {% if waiting %}<meta http-equiv="refresh" content="2">{% endif %}
+{% endblock %}
+
+{% block content %}
+  <a class="back" href="{{ place.get_absolute_url }}">{{ place.name }}</a>
+  {% if job.memory and job.memory.thumb %}
+    <img class="photo-large" src="{% url 'memory_image' job.memory.pk %}" alt="">
+  {% endif %}
+
+  {% if waiting %}
+    <h1>Finding where you took it…</h1>
+    <p class="status" role="status">The AI is matching this photo against {{ version.label }}.</p>
+  {% elif placement and placement.status != "unplaced" %}
+    <h1>{% if placement.status == "placed" %}Placed{% else %}Placed roughly{% endif %}</h1>
+    <p class="meta">{{ provenance }}</p>
+    {% if placement.status == "pinned" %}
+      <p class="notice">The AI is less sure of this one (within about 15 cm and 5°), so it's shown as pinned, not placed.</p>
+    {% endif %}
+    <p class="actions">
+      <a class="act" href="{{ version.get_absolute_url }}">See it in the room</a>
+      <a class="quiet" href="{% url 'memory_add' version.pk %}">Add another</a>
+    </p>
+  {% elif placement %}
+    <h1>Not placed</h1>
+    <p>The AI couldn't find where this photo was taken. It's kept in the list of photos not in the room.</p>
+    <p class="meta">{{ provenance }}</p>
+    <p class="actions"><a class="act" href="{% url 'memory_add' version.pk %}">Try another photo</a></p>
+  {% else %}
+    <h1>{% if job.error_code == "no_stored_result" %}Demo mode can't run this one{% else %}Not placed{% endif %}</h1>
+    <p>{{ job.message }}</p>
+    <p class="actions">
+      <a class="act" href="{% url 'memory_add' version.pk %}">Try another photo</a>
+      {% if job.memory %}<a class="quiet danger" href="{% url 'memory_delete' job.memory.pk %}">Delete this photo</a>{% endif %}
+    </p>
+  {% endif %}
+{% endblock %}

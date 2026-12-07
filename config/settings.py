@@ -85,6 +85,15 @@ DATABASES = {
     "default": {
         "ENGINE": "django.db.backends.sqlite3",
         "NAME": BASE_DIR / "db.sqlite3",
+        # AI jobs write from a background thread while pages read. WAL lets
+        # readers and one writer work at once; IMMEDIATE takes the write lock
+        # at the start of a transaction, and the timeout waits for it instead
+        # of failing with "database is locked".
+        "OPTIONS": {
+            "timeout": 20,
+            "transaction_mode": "IMMEDIATE",
+            "init_command": "PRAGMA journal_mode=WAL;",
+        },
     }
 }
 
@@ -160,3 +169,42 @@ DEMO_SAMPLE_PACKAGES = [BASE_DIR / "demo" / "sample-package", BASE_DIR / "demo" 
 
 # Where load_demo looks for the real room's packages. "~" is expanded.
 ROOM_PACKAGES_SOURCE = os.environ.get("ROOM_PACKAGES_SOURCE", str(BASE_DIR / "demo" / "packages"))
+
+
+# --- The AI jobs (places/jobs.py) -------------------------------------------
+
+# "demo" replays stored results of real runs (no account needed); "modal" runs
+# the real job on Modal (needs `pip install -r requirements-modal.txt` and the
+# MODAL_TOKEN_ID / MODAL_TOKEN_SECRET environment variables).
+AI_BACKEND = os.environ.get("AI_BACKEND", "demo").strip().lower()
+if AI_BACKEND not in ("demo", "modal"):
+    AI_BACKEND = "demo"
+
+# Stored results for the demo backend: <package_id>/<image_sha256>.json.
+DEMO_RESULTS_DIR = BASE_DIR / "demo" / "results"
+
+# The most AI jobs one person may start in an hour; more get HTTP 429.
+AI_JOBS_PER_HOUR = int(os.environ.get("AI_JOBS_PER_HOUR", "20"))
+
+# Jobs run in a background thread. In tests they run inside the request,
+# because a thread can't see a TestCase's uncommitted rows.
+AI_JOBS_INLINE = "test" in sys.argv[1:2]
+
+
+# --- Logging --------------------------------------------------------------
+
+# Each AI job's start and end (backend, error code, seconds) go to the console.
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "formatters": {"plain": {"format": "{asctime} {levelname} {name}: {message}", "style": "{"}},
+    "handlers": {"console": {"class": "logging.StreamHandler", "formatter": "plain"}},
+    "loggers": {"places.jobs": {"handlers": ["console"], "level": "INFO", "propagate": False}},
+}
+
+# The sample photos offered as one-click "Place this photo" tiles.
+TRY_THESE_DIR = BASE_DIR / "demo" / "try-these"
+
+# The "Log in as the demo user" button (the user comes from load_demo).
+# A deployment that isn't a demo sets DEMO_LOGIN=0.
+DEMO_LOGIN = os.environ.get("DEMO_LOGIN", "1") == "1"
