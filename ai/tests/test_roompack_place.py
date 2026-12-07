@@ -133,6 +133,20 @@ class PreparePhoto(unittest.TestCase):
         with self.assertRaises(place.BadImage):
             place.prepare_photo(b"not a jpeg at all")
 
+    def test_a_decompression_bomb_is_a_bad_image(self):
+        # Cross-review X6: Pillow refuses a picture over twice MAX_IMAGE_PIXELS (about 179 MP) with
+        # DecompressionBombError, which is no OSError. Shrink the limit so a small picture trips it.
+        from PIL import Image as PILImage
+
+        data = jpeg_bytes(400, 300)
+        old = PILImage.MAX_IMAGE_PIXELS
+        PILImage.MAX_IMAGE_PIXELS = 1000
+        try:
+            with self.assertRaises(place.BadImage):
+                place.prepare_photo(data)
+        finally:
+            PILImage.MAX_IMAGE_PIXELS = old
+
 
 class TieTo3D(unittest.TestCase):
     def test_keeps_only_triangulated_keypoints_by_index(self):
@@ -350,8 +364,12 @@ class RunJob(unittest.TestCase):
 
     def test_a_package_with_no_room_cache(self):
         out = self.run_job(a_job(jpeg_bytes(), package_id="sample-room-2026-11-20"))
-        self.assertEqual(out, {"ok": False, "backend": "modal", "error_code": "no_room_cache", "message": out["message"]})
-        self.assertIn("sample-room-2026-11-20", out["message"])
+        self.assertEqual(set(out), {"ok", "backend", "error_code", "message", "log"})
+        self.assertEqual((out["ok"], out["backend"], out["error_code"]), (False, "modal", "no_room_cache"))
+        # Cross-review X5: the person's message names no room, neither theirs nor another person's.
+        self.assertEqual(out["message"], place.MESSAGES["no_room_cache"])
+        self.assertIn("sample-room-2026-11-20", out["log"])
+        self.assertNotIn(place.REAL_PACKAGE, out["log"])
 
     def test_bad_image(self):
         job = a_job(jpeg_bytes())
@@ -394,7 +412,9 @@ class CallRemote(unittest.TestCase):
             out = place.call_remote({"job": "place_memory"}, lookup=lookup)
             self.assertEqual(out["error_code"], "backend_down", problem)
             self.assertFalse(out["ok"])
-            self.assertIn(type(problem).__name__, out["message"])
+            # Cross-review X7: the person sees the fixed message; the error's own text goes to the log.
+            self.assertEqual(out["message"], place.MESSAGES["backend_down"])
+            self.assertIn(type(problem).__name__, out["log"])
 
     def test_passes_the_answer_through(self):
         class Fn:
