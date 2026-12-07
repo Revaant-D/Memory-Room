@@ -78,6 +78,10 @@ class App(unittest.TestCase):
                 self.assertEqual(modal_app.against_reference("a.jpg", out), {"cm": 3.0, "deg": 0.0})
                 self.assertIsNone(modal_app.against_reference("b.jpg", out))
                 self.assertIsNone(modal_app.against_reference("a.jpg", {"ok": False}))
+                ref.write_text(json.dumps({"20261130_010718.jpg": {"c2w": c2w.tolist()}}))
+                # the EXIF-stripped try-these copies are named by the photo's time
+                self.assertEqual(modal_app.against_reference("held-010718.jpg", out), {"cm": 3.0, "deg": 0.0})
+                self.assertIsNone(modal_app.against_reference("held-010719.jpg", out))
             finally:
                 modal_app.HELD_REFERENCE = saved
 

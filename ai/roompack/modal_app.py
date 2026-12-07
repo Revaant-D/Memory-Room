@@ -127,7 +127,11 @@ def against_reference(name: str, out: dict) -> dict | None:
     """How far the job's pose is from report 28's known-lens reference (self-consistency, not truth)."""
     import numpy as np
 
-    ref = json.loads(HELD_REFERENCE.read_text()).get(name) if HELD_REFERENCE.exists() else None
+    refs = json.loads(HELD_REFERENCE.read_text()) if HELD_REFERENCE.exists() else {}
+    ref = refs.get(name)
+    if ref is None:  # a renamed copy (demo/try-these: held-010718.jpg): match the photo's time, HHMMSS
+        same = [v for k, v in refs.items() if f"-{Path(k).stem[-6:]}" in f"-{Path(name).stem}"]
+        ref = same[0] if len(same) == 1 else None
     if not ref or not out.get("ok"):
         return None
     a = np.asarray(out["placement"]["resolve_c2w"], float).reshape(4, 4)
@@ -136,7 +140,7 @@ def against_reference(name: str, out: dict) -> dict | None:
 
 
 REPO = Path(__file__).resolve().parents[2]
-FULL_RESULTS = Path.home() / "MemoryRoom" / "sprint" / "demo-results"  # outside git, with the pictures
+FULL_RESULTS = Path.home() / "MemoryRoom" / "sprint" / "results"  # outside git, with the pictures (lane A, 7 Dec)
 STORABLE_REFUSALS = {"not_this_room", "too_few_matches", "bad_image"}
 
 
