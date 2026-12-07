@@ -1,0 +1,23 @@
+{
+ "ok": false,
+ "backend": "modal",
+ "error_code": "not_this_room",
+ "message": "This photo doesn't seem to be of this room: too little of it matches the room's photos.",
+ "checks": {
+  "inliers": 5,
+  "cells": 3,
+  "f35": 1410.7,
+  "inside": false,
+  "split_cm": 486.30075660700527,
+  "split_deg": 9.252490440727682
+ },
+ "seconds": 3.61,
+ "log": "   0.0 s  job 2026-12-07.6; photo 1080x1920; room builder-room-2026-11-29: 71 photos\n   0.1 s  1972 keypoints\n   1.8 s  matched against 71 room photos: 1683 matches\n   1.8 s  344 keypoints tied to the room's 3D points\n   3.6 s  pose: 5 inliers, 0.00 px, f 71819.8 px (1410.7 mm), k1 9.3936; 3 cells; inside False; split 486.3 cm, 9.25 deg\n   3.6 s  verdict: refused (not_this_room)",
+ "ran_at": "2026-12-07T16:39:40-06:00",
+ "recorded": {
+  "from": "a real run of place_memory on Modal",
+  "file": "video-18nov-50s-to-80s-h264-frame06-020.11s.jpg",
+  "at": "2026-12-07T16:39:56-06:00",
+  "run_log": "20261207-163904-demo-results.json"
+ }
+}
