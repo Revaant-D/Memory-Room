@@ -111,8 +111,15 @@ def lift_masks(views, room, p):
         if L.shape[1] == 0:
             continue
         shell = shell_mask(X, room, p)
+        loose = v.get("loose")
         for j in range(L.shape[1]):
             inm = L[:, j]
+            if loose is not None and loose.any():
+                strict = inm & ~loose
+                # the confident points when there are enough; the loose ones only to rescue a mask
+                # that has too few (a chair's mesh back)
+                if int((strict & ~shell).sum()) >= p.min_mask_points:
+                    inm = strict
             n_all = int(inm.sum())
             if n_all == 0:
                 continue
@@ -476,15 +483,33 @@ def write_objects(package, out, objects):
 
 # ---------------------------------------------------------------- the real data
 
-def stored_views(package_id, masks_dir):
-    """Stage 1's dense points per capture photo (package frame) with that photo's SAM masks."""
+DENSE = HOME / "step1" / "records" / "photos-60" / "pass2-dense.npz"
+
+
+def stored_views(package_id, masks_dir, loose=True):
+    """Stage 1's dense points per capture photo (package frame) with that photo's SAM masks.
+
+    With `loose`, the points stage 1's confidence cut left out (thin things such as a chair's mesh
+    back come out at MapAnything's lowest confidence) are added back from the raw pass-2 points,
+    brought into the levelled frame by a per-photo affine fit on the points both share. They only
+    help lift masks; an object still needs several photos to agree."""
     from .paint import levelled_from_package, load_views, project
     D = load_views()
     m = np.linalg.inv(levelled_from_package(package_id))
+    raw = np.load(DENSE) if loose and DENSE.exists() else None
     views = []
     for v, name in enumerate(D["names"]):
         f = Path(masks_dir) / (Path(name).stem + ".npz")
         Xl = D["points"][v][D["valid"][v]].astype(np.float64)
+        n_strict = len(Xl)
+        if raw is not None:
+            both = D["valid"][v] & raw["mask"][v]
+            P = np.c_[raw["points"][v][both].astype(np.float64), np.ones(int(both.sum()))]
+            T, *_ = np.linalg.lstsq(P, D["points"][v][both].astype(np.float64), rcond=None)
+            if np.abs(P @ T - D["points"][v][both]).max() < 0.05:   # the same photo, the same shape
+                extra = raw["mask"][v] & ~D["valid"][v]
+                Pe = np.c_[raw["points"][v][extra].astype(np.float64), np.ones(int(extra.sum()))]
+                Xl = np.concatenate([Xl, Pe @ T])
         X = Xl @ m[:3, :3].T + m[:3, 3]
         if not f.exists():
             views.append({"points": X, "labels": np.zeros((len(X), 0), bool)})
@@ -497,7 +522,8 @@ def stored_views(package_id, masks_dir):
         iu = np.clip(((u + 0.5) * ws / W).astype(int), 0, ws - 1)
         iv = np.clip(((vv + 0.5) * hs / H).astype(int), 0, hs - 1)
         labels = M[:, iv, iu].T                       # (N, masks)
-        views.append({"points": X, "labels": labels})
+        loose_pt = np.arange(len(X)) >= n_strict
+        views.append({"points": X, "labels": labels, "loose": loose_pt})
     return views
 
 
@@ -508,10 +534,11 @@ def main(argv=None):
     ap.add_argument("--out", type=Path, default=OUT)
     ap.add_argument("--boxes", action="store_true", help="each object as its oriented box")
     ap.add_argument("--min-views", type=int, default=ObjectParams.min_views)
+    ap.add_argument("--strict-depth", action="store_true", help="only stage 1's confident points")
     ap.add_argument("--min-voxels", type=int, default=ObjectParams.min_voxels)
     a = ap.parse_args(argv)
     room = json.loads((a.package / "room.json").read_text(encoding="utf-8"))
-    views = stored_views(room["package_id"], a.masks)
+    views = stored_views(room["package_id"], a.masks, loose=not a.strict_depth)
     log(f"{len(views)} photos, {sum(v['labels'].shape[1] for v in views)} masks")
     objects = build_objects(room, views, ObjectParams(boxes=a.boxes, min_views=a.min_views, min_voxels=a.min_voxels))
     n = write_objects(a.package, a.out / a.package.name, objects)
