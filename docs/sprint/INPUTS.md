@@ -12,7 +12,7 @@ Everything else already exists. It's all on this laptop, so every lane can reach
 
 ## Needed from the builder
 
-**1. New photos: tonight, or Monday morning at the latest (about 10 minutes). This is the most useful thing you can give.**
+**1. New photos: tonight, or Monday morning at the latest (about 10 minutes). This is the most useful thing you can give.** The folders already exist. **Light:** take about 3 in your room's ordinary light, as in the 29 Nov photos, and 1–2 in different light (lamps only, or daylight), so the test shows how lighting affects placement.
 - **3–5 new photos of the room,** on the same phone, as ordinary snapshots, like memories you'd keep:
   - stand somewhere different from where you took the 29 Nov photos;
   - keep the camera upright at 1× zoom, and don't use ultra-wide;
@@ -27,7 +27,12 @@ Everything else already exists. It's all on this laptop, so every lane can reach
 - **What they're for:** a fair test set for the evaluation, because the placement method was tuned on the 5 held-back photos; the "try these" photos for the instructor's demo; and the refusal test.
 - **Privacy:** some of them will become public in the repo's demo folder. You look at every file before the final push (checkpoint 3), and location data is stripped.
 
-**2. Monday morning: Modal.** Open Modal's Usage page and tell lane A the remaining credit. The real AI job and any stretch spend from it.
+**2. Modal: answered on 6 Dec.** $30 of credit is left, and another $30 can be added if needed. **The budget:**
+- A5a and A5b (the image, the room's feature cache, test placements): expect about $1–3;
+- the A8s splat stretch: at most $5;
+- **stop and ask the builder before total spend passes $15.**
+
+Real bills have run about 3.3× the estimates, so check Modal's Usage page after each new kind of job.
 
 **3. Monday or Tuesday: a free hosting account (only if task B7 goes ahead).** Lane B asks in its status file; create a free Render or PythonAnywhere account when it does.
 

@@ -31,7 +31,8 @@ All paths inside `room.json` are relative to the package folder. **The app serve
   - It takes points from the camera's frame to the room's.
   - The camera follows the OpenGL/three.js convention: it looks down its own −z, with +y up in the picture and +x to the right.
   - In three.js: `m = new Matrix4().fromArray(a).transpose(); m.decompose(camera.position, camera.quaternion, new Vector3());`. Decompose rather than setting `matrixAutoUpdate = false`, which fights the orbit and walk controls.
-  - When the window's aspect differs from the photo's, letterbox the photo, and widen the camera's field of view if the window is narrower than the photo, so the whole photo stays lined up.
+  - **Stepping in (corrected 7 Dec, review external-1 C2): scale the tangent, never the angle.** `t = tan(vfov/2)`; `a_p` = the photo's aspect; `a_c` = the viewer element's aspect (from its `getBoundingClientRect()`, not the window); `T = s·t·max(1, a_p/a_c)`; camera `fov = 2·atan(T)` in degrees. The overlay's height is `H_c·t/T`, its width is that height × `a_p`, and it is centred. `s` = 1.35 by default (a little room around the photo, 28-D1); `s` = 1 to fill. Keep `camera.zoom = 1`. Six numeric test cases are in `reviews/external-1.md` (T1–T6).
+  - Building the pose: `new Matrix4().set(...a)` (row-major) is equivalent to `fromArray(a).transpose()`. Assert the determinant is +1 before `decompose`.
 - **`vfov_deg`** is the vertical field of view of the picture, and **`aspect`** is width ÷ height. A portrait photo has an aspect below 1.
 
 ## room.json
@@ -99,7 +100,7 @@ All paths inside `room.json` are relative to the package folder. **The app serve
 - **Paths:** resolve every relative path with `new URL(path, packageBaseUrl)`, where `packageBaseUrl` ends with `/` (add the slash if it is missing). Absolute URLs are used as they are.
 - **glb files** are plain glTF 2.0 binary, with no Draco, KTX2 or meshopt compression, because the viewer has no decoders. Each surface is its own node, named by `mesh_name`. Faces point into the room; the viewer may draw them double-sided. **Every mesh carries a material with `metallicFactor` 0, and has normals.** Without a material, glTF defaults to metallic 1, and three.js draws it pure black (checked 6 Dec in headless Chrome). In trimesh: `TextureVisuals(material=PBRMaterial(baseColorFactor=…, metallicFactor=0.0, roughnessFactor=0.9))`, then `scene.export(path, include_normals=True)`.
 - **`things_file`:** `null`, or the name of a glb with detailed things (for example `things.glb`).
-- **`shell.level`:** `grey` (shape only), `painted` (real photo pixels only; holes left visible) or `filled` (holes filled and labelled). The viewer shows the level in its corner, with exactly these labels: "Grey shape", "Painted (rough preview)" and "Filled (labelled)".
+- **`shell.level`:** `grey` (shape only), `painted` (real photo pixels only; holes left visible) or `filled` (holes filled and labelled). The viewer shows the level in its corner, with exactly these labels: "Shape from 71 photos · painting in progress" for `grey` (the count comes from `cameras`), "Painted (rough preview)" and "Filled (labelled)".
 - **`surfaces[].kind`:** `wall`, `floor`, `ceiling` or `opening`. In the overview the viewer hides the ceiling and fades the walls nearest the camera.
 - **`start_view`** is the overview camera and may lie outside `bounds`. **Walk mode** starts at `start_view.target`'s x and z, at `eye_height`, kept inside `bounds`.
 - **`things[].box.yaw_deg`:** rotation about +y, counter-clockwise seen from above (+y looking down).
@@ -148,7 +149,7 @@ The picture travels as bytes (`image_b64`), because a Modal container can't read
 - **input:**
   ```
   { "job": "place_memory", "package_id": "...", "memory_id": "...",
-    "image_b64": "<the picture's bytes, base64>", "image_sha256": "<hex>",
+    "image_b64": "<the picture's bytes, base64>", "image_sha256": "<hex>", "focal_35mm": null | <number from EXIF, read before stripping>,
     "kind": "photo" | "video_frame", "clip": null | {...} }
   ```
 - **output:**
@@ -176,4 +177,5 @@ The picture travels as bytes (`image_b64`), because a Modal container can't read
   - added `things_file`, the surface kinds, path resolution, plain glb, the walk start, the yaw sign, the null fields when unplaced, the direction of `transform_to_reference`, and the level labels;
   - required a material with `metallicFactor` 0, and normals, on every mesh;
   - added `surfaces[].shape`, undistorted memory pictures, the definition of `placement.quality`, and the rule that demo results come only from real job runs;
+  - 7 Dec: the step-in field-of-view formula (scale the tangent), the new `grey` label, `focal_35mm` in the job input;
   - added the error code `no_stored_result`, the definition of `image_sha256` (the bytes as uploaded), and the Modal app and function names.

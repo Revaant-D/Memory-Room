@@ -65,7 +65,7 @@ package_pose = M3 · Yaw(θ_walls) · [tilt_turn(n_t) | −h_t] · L_record · c
 - `diag(1, −1, −1, 1)` turns an OpenCV camera into an OpenGL one, on the right-hand side.
 - Walls, poses and `held_reference` all share the re-solve/levelled frame (checked in `level_walls_step` and `ref_held2.py`).
 - **The field of view:** `vfov = 2·atan(h / 2f)`, with h and f in the same pixels.
-  - The held-back photos' `f_px` (about 1422) is at **1536×2048, the prepared size**, giving vfov ≈ 71.6°. Using 3000×4000 would give a wrong 110°. Package them from `~/MemoryRoom/step1/prepared/held/`.
+  - The held-back photos' `f_px` (about 1422) is at **1536×2048, the prepared size**, giving vfov 71.50° uncropped (after undistorting and cropping by about 7 px top and 16 px side, recompute it from the cropped height). Using 3000×4000 would give a wrong 110°. Package them from `~/MemoryRoom/step1/prepared/held/`.
   - The video frames: f 1680 at 1080×1920 gives 59.5°.
 - **Undistort** the memory pictures (k1 = 0.0324 moves a corner about 34 px at 1536×2048), so the viewer can use a plain pinhole camera (CONTRACT).
 
@@ -100,14 +100,14 @@ Afterwards, compare the outline with the builder's B6 drawing (`~/MemoryRoom/ste
 - All their `c2w` are in the re-solve frame, OpenCV convention. The audit checked that `to_poster(c2w)` reproduces the stored `pos_poster` exactly.
 - The pictures are the originals: `~/MemoryRoom/step1/originals/held/` for the held-back photos (the capture photos are in `originals/capture/`), and `P5 memories/frames18/` for the video frames.
 
-**A5 (`place_memory`), split into A5a and A5b:**
-- **There are no room-side descriptors for new photos.** `g1/in/database.db` has 71 keypoint rows and **0 descriptors**. `heldback_features.npz` covers only the 5 held-back photos. `room_feats.pt` (1024 px, 2048 keypoints) is the less accurate recipe.
-- **A5a:** extract ALIKED once on Modal (4096 keypoints, long side 2048) from the 71 **prepared** room photos, tie the features to the tracks with a KD-tree on `uv{i}` (as report 28's `place.py` does), and store them on a Modal Volume (about 75–150 MB).
-  - Bake torch (CPU wheels from `download.pytorch.org/whl/cpu`), LightGlue at report 28's pinned commit, ALIKED, and their weights into the image.
-  - Estimates: the image build about 5 min; the extraction 3–6 min on CPU; 25–60 s per placement on CPU.
-- **A5b:** the job itself: lens free, report 21's gates, and the "inside the room" gate on the package's own outline (not the poster's drawing-derived `outline.json`).
-  - **Acceptance:** 4 of 5 held-back photos within 5 cm and 1° of `held_reference`. Report 28's 0.3–1.2 cm came from stage 1's own matches with the lens known, a different recipe.
-- **Licences:** note ALIKED's and LightGlue's code and weight licences in README_AI (ask B with a REQUEST); re-read them before the image is built.
+**A5 (`place_memory`): corrected 7 Dec by review external-1 (C1, H1); full recipe in `docs/sprint/reviews/external-1.md`.**
+- **The room's descriptors already exist.** Stage 1's `match_step` stored `features.npz`, `descriptors.npz` (float16, 62 MB) and `sizes.json` on the Modal Volume `memory-room-step1` at `/solves/photos-60/match/`. `kp[idx{k}] == uv{k}` holds exactly. The "0 descriptors" fact was only about `g1/in/database.db`.
+- **The settings:** `aliked-n16` through LightGlue 5a650c4's wrapper, 4096 keypoints, `resize=2048`, on the prepared 1536×2048 photos. Keypoints are stored in COLMAP convention (+0.5). The weights are on `memory-room-weights`.
+- **A5a:** a slim L4 image with both Volumes mounted. **Never re-extract the room** (it can reorder keypoints).
+- **A5b:** prepare → extract the query → match against all 71 → tie by `idx` → lens-free PnP on COLMAP-convention pixels (`place.py` has a 0.5 px bias) → gates plus an inlier floor of about 120. About 3 s of matching, 30–60 s cold and 10 s warm, about $0.01–0.05 a placement.
+- **Acceptance is self-consistency**, not ground truth (both solves use the same keypoints). Word `docs/evaluation.md` that way.
+- **Running it on the sample package,** or any package without a room cache, fails with a clear error code.
+- **Licences:** note ALIKED's and LightGlue's code and weight licences in README_AI (via B); re-read them before deploying.
 
 **A3 (painting):**
 - The poster's `c_build.view_samples` blocks texels using MapAnything depth (`aligned_room.npz`, 185 MB). Its `load()` applies the drawing's Rz and a floor at 0.13. Its `surfaces()` needs an axis-aligned, clockwise outline (hence `Yaw(θ_walls)`). And `f_polish` adds hand-entered furniture boxes as occluders.

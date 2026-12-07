@@ -22,11 +22,11 @@ The AI runs on Modal (GPU and CPU functions). The app must call it from Django, 
 
 **Models** (all owned through `Place.owner`; every view checks ownership; 404 for other people's objects):
 - `Place`: owner, name, created.
-- `Version`: place, label, captured_at, source (`photos` | `video` | `mixed`), status (`uploaded` | `building` | `ready` | `failed`), `package_dir` (a path under `MEDIA_ROOT/packages/`), `frame_id`, created.
+- `Version`: place, label, captured_at, source (`photos` | `video` | `mixed`), status (`uploaded` | `building` | `ready` | `failed`), `package_dir` (relative to `MEDIA_ROOT`, with forward slashes; never an absolute Windows path), `frame_id`, created.
 - `CaptureFile`: version, file, kind (`photo` | `video`).
-- `Memory`: place, file, kind (`photo` | `video_frame` | `video`), `clip` (JSON, optional, as in CONTRACT.md), taken_at (optional), title, created.
-- `Placement`: memory, version, status (`placed` | `pinned` | `unplaced`), `pose` (JSON: `world_from_cam_gl`, `vfov_deg`, `aspect`), quality (JSON), placed_by (`ai` | `person`), job (nullable: rows that `load_demo` imports have no job).
-- `Job`: kind (`build_room` | `place_memory`), version, memory (optional), status (`queued` | `running` | `done` | `failed`), backend (`demo` | `modal`), input (JSON), result (JSON), error_code, message, started, finished.
+- `Memory` (with `image_sha256` of the bytes as uploaded; `taken_at` read from `DateTimeOriginal` **before** stripping the EXIF): place, file, kind (`photo` | `video_frame` | `video`), `clip` (JSON, optional, as in CONTRACT.md), taken_at (optional), title, created.
+- `Placement` (a **UniqueConstraint on memory and version**; use `update_or_create` in the job and in `load_demo`, so they stay idempotent): memory, version, status (`placed` | `pinned` | `unplaced`), `pose` (JSON: `world_from_cam_gl`, `vfov_deg`, `aspect`), quality (JSON), placed_by (`ai` | `person`), job (nullable: rows that `load_demo` imports have no job).
+- `Job` (with `created`, for the hourly 429 window, filtered by `version__place__owner`): kind (`build_room` | `place_memory`), version, memory (optional), status (`queued` | `running` | `done` | `failed`), backend (`demo` | `modal`), input (JSON), result (JSON), error_code, message, started, finished.
 
 **Traps found in the current code (6 Dec), handle them in B1:**
 - **`templates/base.html` depends on `rooms`.** Line 1 loads the `backdrop` template tag, and line 22 calls `backdrop_url`. Removing `rooms` breaks every page, including login and sign-up, so rewrite `base.html` in the same commit.
@@ -165,6 +165,21 @@ Each document must state real things only; mark anything planned as planned.
 - **The video script is the builder's own.** Don't write one.
 - **README run instructions for any grader:** Windows **and** macOS/Linux commands, and a minimum Python version. Lane A runs the fresh-clone test in a Python 3.12 venv too.
 - **At the freeze:** rewrite `docs/system-map.md` for the new app (it is about the app you built), with lane A checking it.
+
+## From review external-1 (7 Dec; full text in `docs/sprint/reviews/external-1.md`)
+
+- **The grader's first 30 seconds (H6):**
+  - a "Log in as the demo user" button on the landing page; `load_demo` prints exactly the next three commands;
+  - "My room" opens first, and the other place is labelled "Sample room (made-up test data)";
+  - **the add-memory page shows the `demo/try-these/` photos as one-click "Place this photo" tiles**, running the same job path (a file dialog loses graders);
+  - replay wording: "Placed by the AI on Modal, <date>, <seconds> s (stored real result, replayed: no Modal key on this machine)".
+- **Versions:** the 18 Nov version reuses the 29 Nov shape. Label it so, and make the data feature lead with the memories by date.
+- **EXIF:** a new `Exif` keeping only `0xA405` (FocalLengthIn35mmFilm) in IFD 0x8769, after `exif_transpose`, drops GPS and Orientation (tested with Pillow 13). Pass `focal_35mm` in the job input (CONTRACT).
+- **Windows:**
+  - close every `FileResponse` in tests (`response.close()`), or WinError 32 locks files;
+  - the autoreloader kills job threads, so demo and record with `runserver --noreload`.
+- **B7 on Render** needs WhiteNoise (MIT; ask A to add the dependency), `STATIC_ROOT` plus `collectstatic`, `DEBUG=0`, `ALLOWED_HOSTS`, `CSRF_TRUSTED_ORIGINS`, and `migrate` plus `load_demo` at start (the disk is ephemeral). Decide on Monday whether it stays or is cut.
+- `place_memory` on the sample package fails with a clear error code. The sample has no room cache.
 
 ## Things to ask lane A about (REQUEST lines), never guess
 

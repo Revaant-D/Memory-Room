@@ -28,6 +28,13 @@ You are lane C, Codex, working in the git worktree `C:\Users\revaa\AI Projects\m
 
 **C2: memories**
 - **A marker at each placed memory's pose:** a small camera wedge or a dot with a thumbnail on hover. `pinned` ones get a softer marker. `unplaced` ones go in a side list instead.
+- **The step-in maths is in CONTRACT.md "Coordinates and poses"** (scale the tangent, never the angle; the review found the prototype's `fov × 1.35` was 40 px out). **Encode the six test cases T1–T6 from `docs/sprint/reviews/external-1.md` as Node tests in `roommath`.** Size everything from the viewer element, not the window; recompute both the fov and the overlay on resize; interpolate the fov through `tan` during the fly; restore the saved camera on Esc.
+- **The grader's first 30 seconds** (review H6):
+  - the opening fly-in ends by stepping into one placed photo for about 2 s, then backs out, with the caption "Built by AI from 71 phone photos. Your photos sit where they were taken: click one to step in.";
+  - show the capture cameras as faint dots;
+  - **while stepped in, draw the room's edges** (the wall–floor and wall–wall lines) over the photo: in a grey room, that is the visible proof it lines up;
+  - label hold-to-see as "Hold: today's room (shape only)";
+  - say "lined up to within a few pixels", never "exact".
 - **While stepped in, disable the orbit and walk controls.** `OrbitControls.update()` re-applies `lookAt` and removes roll; the photos have 0.4–6.7° of roll, about 20 px at the corners. Memory pictures arrive undistorted, so a plain pinhole camera matches them (CONTRACT).
 - **Click to step into it.** Use the small calls from `docs/design/2026-12-06-memories-six-decisions.md`, 28-D1: today's room dimmed to about 40% around the photo, the view about 35% wider than the photo, and a move of about 1 second, with a fade instead of a move when the system asks for reduced motion. The steps:
   1. animate the camera to the memory's exact pose and set the field of view to `vfov_deg`;

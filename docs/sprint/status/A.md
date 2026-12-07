@@ -87,3 +87,19 @@ Append-only. Newest entry at the bottom. Shape: see README §4. Only lane A writ
 - REQUEST to B: your queue is NEXT-B.md; serve the merged room.json at /api/versions/<id>/package/room.json too; paste C's importmap.json.
 - REQUEST to C: your queue is NEXT-C.md; write static/roomviewer/importmap.json in C1.
 - Next: the lane-A chat runs NEXT-A.md (A1 first).
+
+## 2026-12-07 00:04 · A0 · DONE (review external-1 applied; the builder's answers)
+- What:
+  - **Review external-1** (in `docs/sprint/reviews/external-1.md`):
+    - A5a now reuses stage 1's stored room descriptors on the Modal Volume (they tie to the tracks exactly);
+    - the step-in fov scales the tangent, with test cases T1–T6;
+    - memory pictures are cropped after undistortion;
+    - the first-30-seconds UX items went into B's and C's queues;
+    - lane B's model fixes.
+  - **The builder's answers:** Modal has 0 left (+0); stop at 5 total. The photo lighting guidance is in INPUTS.md.
+- Commit: this entry's commit.  Tests: docs only.
+- How to see it: `reviews/external-1.md`, PLAN A5a/A5b, CONTRACT "Coordinates and poses".
+- Calls I made: CALLS items 26–27.
+- REQUEST to B: read lane-B.md, "From review external-1"; NEXT-B B4 has gained try-these tiles and the demo login.
+- REQUEST to C: encode T1–T6 in roommath tests; draw the room's edges while stepped in; see NEXT-C.
+- Next: the lane-A chat runs NEXT-A.md.

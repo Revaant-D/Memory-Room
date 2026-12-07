@@ -60,3 +60,12 @@ Lane A keeps this list. Each line gives the date, the call, why it was made, and
     - lanes B and C put their calls in their status entries;
     - the backup-integrator rule was dropped (it couldn't work: lane B can't check out `shell-and-things`);
     - B7 moved to Monday night, or is cut.
+26. **7 Dec, review external-1:**
+    - **A5a reuses** stage 1's stored room descriptors (`memory-room-step1:/solves/photos-60/match/`; they tie to the tracks exactly) and never re-extracts; A5b follows the exact recipe in H1, with an inlier floor of about 120;
+    - **step-in maths:** the field of view scales the tangent, with six numeric tests;
+    - **memory pictures** are cropped after undistortion;
+    - **the grey label** reads "Shape from 71 photos · painting in progress";
+    - **the first 30 seconds:** the fly-in ends in a step-in, room edges are drawn over the photo, a one-click demo login, and try-these tiles;
+    - **lane B's models:** a unique placement, `image_sha256`, `Job.created`, and relative paths;
+    - **CALLS item 7 correction:** the room features exist on the Modal Volume, not only in `g1`.
+27. **7 Dec. Modal budget:** $30 left (plus $30 available); stop and ask the builder before total spend passes $15.
