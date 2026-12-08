@@ -125,3 +125,9 @@
 - Q11's fallback bed and dresser, cut from it and textured from the 71 photos, are in `~/MemoryRoom/sprint/things-scan/` (`bed.glb` 7.25 MB, `dresser.glb` 0.4 MB, each with a `.json` note) and are marked **NOT USABLE**: the bed's cut is walls plus one bedding fragment; the dresser is only its top (70% filled). Picture: `~/MemoryRoom/sprint/closeup/20261208-bed-dresser-from-room-scan.jpg`. Why: spread photos see each surface from few views and plain surfaces give stereo nothing to match; the desk worked from a 160-view walk round it. **The bed and the dresser need the builder's close-ups (Q9).**
 - Code: `start_room` (Q10), and a flat-topped thing is first cut to its own box (a whole-room mesh holds other flat tops). Commits 2c8dcc9, 6275515. Tests 63 OK.
 - Q9 is ready and still waits for footage (folders empty at 05:43); latest useful start for 10 AM about 07:30.
+
+## 2026-12-08 13:08 · Q9 · CUT (the lead, 13:00: no footage from the builder)
+- What: the bed and the dresser stay labelled close-up stand-ins on the painted room for the submission; no new Modal runs from lane Q. Q9's tooling stays ready (`closeup_clean::start --thing bed`, 80 frames by default; `closeup_texture::go` and `store`) should footage come after the sprint.
+- All of lane Q's work is merged into `shell-and-things` (latest `d724d2b`). The desk tile's stored result is the 166-frame textured stereo desk (7.9 MB glb, labelled TEST). Nothing of lane Q's is running on Modal.
+- Lane Q's billed Modal (8 Dec UTC, Modal's report at 04:12): about $11.54 across its apps, plus a share of `memory-room-roompack`; nothing since but the room scan (about $1.5–2, to be read off the bill) and two texture runs (cents).
+- Open: Q6 (frame roles, needs a CONTRACT field from the lead; low priority); any ultra-review-2 fixes the lead files into NEXT-Q.
