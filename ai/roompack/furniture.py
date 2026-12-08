@@ -110,11 +110,76 @@ def live_furniture(package, objects_json, borrowed_from=None):
     return [t["id"] for t in things if t["id"] in mine]
 
 
+def _top_name(graph, node):
+    """The node's ancestor just under the scene's root (a thing's own node in things.glb)."""
+    parents = graph.transforms.parents
+    while parents.get(node) not in (None, graph.base_frame):
+        node = parents[node]
+    return node
+
+
+def put_scanned(package, scans, note):
+    """Put scanned things (thing id -> a glb in the package's frame, such as lane Q's bed and dresser cut
+    from the whole-room scan) into the package's things.glb, each under one node named by its id, and
+    make their entries `kind: mesh`, `status: seen` (they come from the room's photos, not from
+    close-ups, so not "built"), with their box from the scan's bounds; their close-up requests are
+    dropped. Other things and other nodes in things.glb are kept. Textures are written as JPEG."""
+    from .paint import jpeg_textures
+    package = Path(package)
+    room = json.loads((package / "room.json").read_text(encoding="utf-8"))
+    out = trimesh.Scene()
+    old = package / "things.glb"
+    if room.get("things_file") == "things.glb" and old.is_file():
+        prev = trimesh.load(old, force="scene")
+        for node in prev.graph.nodes_geometry:
+            if _top_name(prev.graph, node) in scans:
+                continue
+            T, geom = prev.graph[node]
+            out.add_geometry(prev.geometry[geom], node_name=node, geom_name=geom, transform=T)
+    boxes = {}
+    for tid, path in scans.items():
+        scan = trimesh.load(path, force="scene")
+        out.graph.update(frame_from=out.graph.base_frame, frame_to=tid)          # the thing's own node
+        parts = scan.dump(concatenate=False)                                      # meshes in the scan's frame
+        for k, mesh in enumerate(parts):
+            out.add_geometry(mesh, node_name=f"{tid}-part-{k}", geom_name=f"{tid}-part-{k}", parent_node_name=tid)
+        lo = np.min([m.bounds[0] for m in parts], axis=0)
+        hi = np.max([m.bounds[1] for m in parts], axis=0)
+        boxes[tid] = {"center": [round(float(v), 4) for v in (lo + hi) / 2],
+                      "size": [round(float(v), 4) for v in hi - lo], "yaw_deg": 0.0}
+    (package / "things.glb").write_bytes(jpeg_textures(out.export(file_type="glb", include_normals=True)))
+    room["things_file"] = "things.glb"
+    things = []
+    for t in room.get("things", []):
+        if t.get("id") in scans:
+            t = {"id": t["id"], "label": t.get("label") or t["id"], "kind": "mesh", "status": "seen",
+                 "box": boxes[t["id"]], "file": "things.glb", "needs_closeup": False}
+        things.append(t)
+    for tid in scans:
+        if not any(t.get("id") == tid for t in things):
+            things.append({"id": tid, "label": tid, "kind": "mesh", "status": "seen", "box": boxes[tid],
+                           "file": "things.glb", "needs_closeup": False})
+    room["things"] = things
+    room["capture_requests"] = [q for q in room.get("capture_requests", [])
+                                if q.get("target") not in {f"thing:{tid}" for tid in scans}]
+    room["notes"] = [n for n in room.get("notes", []) if n != note] + [note]
+    (package / "room.json").write_text(json.dumps(room, indent=1), encoding="utf-8")
+    return boxes
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--objects", type=Path, default=OBJECTS)
     ap.add_argument("--packages", type=Path, default=PACKAGES)
+    ap.add_argument("--put-scanned", nargs="*", metavar="ID=GLB",
+                    help="instead: put scanned things into the 29 Nov package as seen meshes (see put_scanned)")
+    ap.add_argument("--note", default="Bed and dresser: cut from the whole-room scan of the capture photos "
+                                      "(COLMAP stereo, built from source); not from close-ups.")
     a = ap.parse_args(argv)
+    if a.put_scanned:
+        scans = dict(kv.split("=", 1) for kv in a.put_scanned)
+        print("29 Nov:", put_scanned(a.packages / "builder-room-2026-11-29", scans, a.note))
+        return
     print("29 Nov:", live_furniture(a.packages / "builder-room-2026-11-29", a.objects))
     print("18 Nov:", live_furniture(a.packages / "builder-room-2026-11-18", a.objects, borrowed_from="29 Nov"))
 

@@ -5,8 +5,14 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from roompack.check import check_package
-from roompack.furniture import LABEL, REQUESTS, live_furniture
+import numpy as np
+import trimesh
+from PIL import Image
+from trimesh.visual.material import PBRMaterial
+from trimesh.visual.texture import TextureVisuals
+
+from roompack.check import check_package, read_glb_json
+from roompack.furniture import LABEL, REQUESTS, live_furniture, put_scanned
 
 SAMPLE = Path(__file__).resolve().parents[2] / "demo" / "sample-package"
 
@@ -79,6 +85,69 @@ class LiveFurnitureTest(unittest.TestCase):
     def test_borrowed_version_says_so(self):
         r = self.run_it(borrowed_from="29 Nov")
         self.assertTrue(any("borrowed from the 29 Nov photos" in n for n in r["notes"]))
+
+
+def scan_glb(path, center, size, parts=1):
+    """A small textured scan, in the package frame, its meshes named anything (as a scan's are)."""
+    scene = trimesh.Scene()
+    for k in range(parts):
+        m = trimesh.creation.box(extents=size)
+        m.vertices += np.asarray(center) + [0, k * 0.01, 0]
+        uv = np.random.default_rng(k).random((len(m.vertices), 2))
+        pic = Image.fromarray(np.random.default_rng(k).integers(0, 255, (32, 32, 3), dtype=np.uint8))
+        m.visual = TextureVisuals(uv=uv, material=PBRMaterial(baseColorTexture=pic, metallicFactor=0.0))
+        scene.add_geometry(m, node_name=f"mesh-{k}", geom_name=f"mesh-{k}")
+    Path(path).write_bytes(scene.export(file_type="glb"))
+
+
+class PutScannedTest(unittest.TestCase):
+    """If the builder picks them: the bed and the dresser cut from lane Q's whole-room scan go into
+    the package as seen meshes in things.glb (not "built": they come from the room photos, not close-ups)."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.pkg = Path(self.tmp.name) / "pkg"
+        shutil.copytree(SAMPLE, self.pkg)
+        room = json.loads((self.pkg / "room.json").read_text(encoding="utf-8"))
+        objects = Path(self.tmp.name) / "objects.json"
+        lo = room["bounds"]["min"]
+        objects.write_text(json.dumps(objects_room(lo)), encoding="utf-8")
+        live_furniture(self.pkg, objects)
+        self.bed = Path(self.tmp.name) / "bed.glb"
+        self.dresser = Path(self.tmp.name) / "dresser.glb"
+        scan_glb(self.bed, [lo[0] + 1.0, 0.3, lo[2] + 1.2], [0.9, 0.6, 1.9], parts=2)
+        scan_glb(self.dresser, [lo[0] + 3.2, 0.4, lo[2] + 3.0], [0.7, 0.8, 0.3])
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_scans_replace_the_stand_ins_as_seen_meshes(self):
+        put_scanned(self.pkg, {"bed": self.bed, "dresser": self.dresser}, note="Bed and dresser: from the scan.")
+        r = json.loads((self.pkg / "room.json").read_text(encoding="utf-8"))
+        self.assertEqual(check_package(self.pkg)[0], [])
+        by = {t["id"]: t for t in r["things"]}
+        for tid in ("bed", "dresser"):
+            self.assertEqual((by[tid]["kind"], by[tid]["status"], by[tid]["file"]), ("mesh", "seen", "things.glb"))
+            self.assertFalse(by[tid]["needs_closeup"])
+            self.assertNotIn(f"req-{tid}", [q["id"] for q in r["capture_requests"]])
+        self.assertEqual(by["desk"]["status"], "stand_in")                 # untouched
+        self.assertIn("req-desk", [q["id"] for q in r["capture_requests"]])
+        self.assertAlmostEqual(by["dresser"]["box"]["size"][1], 0.8, places=2)  # the scan's own bounds
+        self.assertEqual(r["things_file"], "things.glb")
+        g = read_glb_json(self.pkg / "things.glb")
+        names = {n.get("name") for n in g["nodes"]}
+        self.assertTrue({"bed", "dresser"} <= names)
+        self.assertEqual({im["mimeType"] for im in g["images"]}, {"image/jpeg"})
+        self.assertIn("Bed and dresser: from the scan.", r["notes"])
+        loaded = trimesh.load(self.pkg / "things.glb")
+        self.assertEqual(len(loaded.geometry), 3)                          # both bed parts kept
+
+    def test_twice_gives_the_same_room(self):
+        put_scanned(self.pkg, {"bed": self.bed}, note="n")
+        a = json.loads((self.pkg / "room.json").read_text(encoding="utf-8"))
+        put_scanned(self.pkg, {"bed": self.bed}, note="n")
+        b = json.loads((self.pkg / "room.json").read_text(encoding="utf-8"))
+        self.assertEqual(a, b)
 
 
 if __name__ == "__main__":
