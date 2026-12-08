@@ -237,3 +237,27 @@ Append-only. Newest entry at the bottom. Shape: see README §4. Only lane C writ
 - Calls I made: Used a transient Django server because the lead manages port 8002. For shot 04 the recording server supplied the original 01:05-06:00 timestamp after checking that it belonged to the same imported memory and instant. The live API fix is B19. The desk shot is selectable with --shots 11 once the room has the approved built desk result.
 - REQUEST to A: Merge 0df7fd2. Please notify C when B19 and Q's real desk replay are available.
 - Next: Verify and re-record 04 against B19's unmodified API, and record 11 when the real desk result lands.
+
+## 2026-12-07 22:56-06:00 · F1 cross-review · READY TO MERGE
+- What: Reviewed Django permissions, settings, job and upload behavior, demo replay, migrations and the room-package pipeline. Logged eight ranked findings with owner and regression case.
+- Commit: 6480d09. 94 targeted Django tests passed, with three additional benign, isolated input checks.
+- How to see it: Read docs/sprint/reviews/cross-C.md.
+- Calls I made: Reviewed integration 09f5043. Kept all findings and suggested changes in the review file.
+- REQUEST to A: Merge the review and route findings to A, B and Q.
+- Next: F2 fresh clone.
+
+## 2026-12-07 22:58-06:00 · F2 fresh clone · DONE
+- What: Ran tests/e2e/fresh_clone.py from the current integration commit 09f5043 with Python 3.12.12. No README setup step failed. Django passed 294 tests. Chrome signed in, stepped into a sample memory and compared room versions.
+- Commit: No code change needed. Clone 5.99 s, virtual environment 14.25 s, install 43.48 s, migrate 2.51 s, load_demo 2.16 s, Django suite 16.70 s, server startup 1.36 s, Chrome startup 0.40 s, sign-in 2.21 s, Sample room journey 4.08 s.
+- How to see it: Run tests/e2e/fresh_clone.py from the browser test environment.
+- Calls I made: Used only repository sample data. Real-room steps depend on external fixtures and are separate from this fresh-clone check.
+- REQUEST to A: None. B: setup steps 1 to 3 were green.
+- Next: F3 now. Repeat F2 Tuesday after the morning merge and just before the noon push.
+
+## 2026-12-07 23:00-06:00 · F3 real desk browser journey · READY TO MERGE
+- What: Added the real desk tile journey. Chrome opened the stand-in's Add close-ups link, replayed 45 of 46 close-ups, followed See it in the room, loaded the owner-served GLB, and verified the stand-in and open request were replaced.
+- Commit: b477fd1. Real Chrome test passed in 44.02 s, including 25.07 s in the demo job. Viewer 26 passed. A separate run with the replay directory absent skipped with the specific missing-fixture message.
+- How to see it: With the real sprint fixture paths set, run python tests/e2e/run.py -k test_real_desk_closeups_replay_and_reveal.
+- Calls I made: Used the existing real 19:32 stored replay, an isolated SQLite database and temporary media. The developer's app on 8002 was untouched.
+- REQUEST to A: Merge b477fd1. Please notify C when the lead has selected the final desk for F4.
+- Next: F4 is blocked on that selection while Q compares the clean stereo run. F5 follows F4. F2 still needs the two Tuesday reruns.
