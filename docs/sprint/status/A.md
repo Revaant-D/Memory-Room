@@ -507,3 +507,10 @@ $env:ROOM_PACKAGES_SOURCE = "C:\Users\revaa\MemoryRoom\sprint\packages"
 - Tests: **AI 489, Django 300, e2e 13 OK** (BROWSER RUN on the board).
 - Next: A12, when lane Q stores the bed and the dresser; merges meanwhile.
 - Commit: this one.
+
+## 2026-12-08 04:25 · A10b (sharper walls): the live shell at 2.5 mm texels; the new-photo path ready, waiting for the photos · DOING
+- **Live now: the same painting at finer texels** (walls 2.5 mm, floor and ceiling 3 mm; were 4 and 5 mm): 9.4 M texels, 8 min on the laptop, glb 0.9 MB. Visibly sharper from the same 70 photos (the carpet's grain, the poster, the door handle, the printed papers): `~/MemoryRoom/sprint/painted/20261208-a10-texels-4mm-vs-2.5mm.jpg`. Swapped into the 29 Nov package (only `shell.glb` and `room.json`'s `shell`/`surfaces`); backup `~/MemoryRoom/sprint/packages-backup-1208-0415/`; `load_demo` re-run; `roompack.check` OK. These are now `paint.py`'s defaults (texel arrays in float32 to fit the laptop's memory).
+- **New photos (`b3e3077`):** `paint.py --extra-photos <folders>` adds photos placed by lane P's `place_memory` beside the 70: each stored result's `resolve_c2w` moved to the levelled frame, its own lens on `place.prepare_photo`'s 2048 px copy, the same occluders; with no depth map, an extra photo's colour is used only where the 70 saw the texel and agree within 40 (of 255), so what stands in front of a wall stays out. Tried on the three placed held-back photos (over 300 inliers): their colour gains came out 0.97–1.17, so the placements line up; they changed 0–6% of texels (taken from as far away as the capture). **Waiting for the builder's `room-photos-1208/` and `room-details-1208/` (empty at 04:25);** then: place them (`modal_app.job_for` + `place_all`, about 5 s each), store, repaint, compare, swap only if better.
+- Tests: **AI 492 OK; e2e 13 OK** with the sharper shell live (BROWSER RUN on the board).
+- Resume from: when the new photos exist, place them, then `python -m roompack.paint --out ~/MemoryRoom/sprint/painted/a10b --extra-photos <the two folders>`.
+- Commit: this one (with the finer defaults).
