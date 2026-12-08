@@ -497,3 +497,13 @@ $env:ROOM_PACKAGES_SOURCE = "C:\Users\revaa\MemoryRoom\sprint\packages"
 - Tests: **AI 488 OK** (A10, with 6 new occluder tests); **viewer 26, Django 300, e2e 13 OK** on the C merge with the painted package live (BROWSER RUN on the board); Django 300 on B.
 - Next: A11 (the bed and dresser become close-up stand-ins).
 - Commit: a3108f8, da9efbd, e6b188f, and this entry.
+
+## 2026-12-08 03:35 · A11 (the bed and the dresser become stand-ins asking for close-ups) · DONE
+- What: `roompack.furniture` now writes the bed, the dresser and the desk as stand-ins: `kind: box`, `status: stand_in`, `needs_closeup: true`, `file: null`, at their measured place and size (unchanged boxes), **ids unchanged** (`bed`, `dresser`, `desk`), so lane Q's `build_thing` results replace them; one open request each (`req-bed`, `req-dresser`: "Seen only as a block from across the room. Close-ups let the AI build it properly."; `req-desk` unchanged). The old grey boxes are no longer shown: `things.glb` is removed from the packages and `things_file` is null. Label: "Furniture: stand-in blocks at each piece's measured place and size, until close-ups let the AI build it." Applied to both live packages (18 Nov borrowed, as before; CALLS 49).
+- Backups: the old boxes in `~/MemoryRoom/sprint/packages-backup-1208-0319/` (painted, with `things.glb`); the grey room in `…-1208-0306/`.
+- Also: `paint.py` drops the "Grey shape only: painting is in progress." note when it paints (removed from the live 29 Nov package too).
+- `roompack.check` OK on both packages; `load_demo` re-run (the app's copy updated; the built desk stays in the database).
+- Picture: `~/MemoryRoom/sprint/painted/20261208-a11-painted-with-three-stand-ins.jpg` (the dev viewer: the painted room, three dashed stand-ins with their labels and requests).
+- Tests: **AI 489, Django 300, e2e 13 OK** (BROWSER RUN on the board).
+- Next: A12, when lane Q stores the bed and the dresser; merges meanwhile.
+- Commit: this one.

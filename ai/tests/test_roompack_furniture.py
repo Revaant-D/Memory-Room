@@ -1,12 +1,12 @@
-"""The live furniture: big pieces as grey boxes, the desk as a stand-in with a close-up request."""
+"""The live furniture: the bed, the dresser and the desk as stand-ins, each with a close-up request (A11)."""
 import json
 import shutil
 import tempfile
 import unittest
 from pathlib import Path
 
-from roompack.check import check_package, read_glb_json
-from roompack.furniture import LABEL, live_furniture
+from roompack.check import check_package
+from roompack.furniture import LABEL, REQUESTS, live_furniture
 
 SAMPLE = Path(__file__).resolve().parents[2] / "demo" / "sample-package"
 
@@ -38,24 +38,33 @@ class LiveFurnitureTest(unittest.TestCase):
         live_furniture(self.pkg, self.objects, **kw)
         return json.loads((self.pkg / "room.json").read_text(encoding="utf-8"))
 
-    def test_boxes_seen_desk_stand_in_and_no_small_things(self):
+    def test_all_three_are_stand_ins_asking_for_close_ups_and_no_small_things(self):
         r = self.run_it()
         errors, _ = check_package(self.pkg)
         self.assertEqual(errors, [])
         by = {t["id"]: t for t in r["things"]}
-        self.assertEqual(by["bed"]["kind"], "mesh")             # its own node in things.glb
-        self.assertEqual(by["bed"]["status"], "seen")
-        self.assertEqual(by["desk"]["status"], "stand_in")
-        self.assertTrue(by["desk"]["needs_closeup"])
+        for tid in ("bed", "dresser", "desk"):                 # ids unchanged: build_thing replaces them
+            self.assertEqual(by[tid]["kind"], "box")           # drawn by the viewer, not in a glb
+            self.assertEqual(by[tid]["status"], "stand_in")
+            self.assertTrue(by[tid]["needs_closeup"])
+            self.assertIsNone(by[tid]["file"])
+            self.assertIn({"id": f"req-{tid}", "target": f"thing:{tid}", "reason": REQUESTS[tid],
+                           "status": "open"}, r["capture_requests"])
         self.assertNotIn("object-04", by)
-        g = read_glb_json(self.pkg / "things.glb")
-        nodes = {n.get("name") for n in g["nodes"]}
-        self.assertIn("bed", nodes)
-        self.assertNotIn("desk", nodes)                    # stand-ins are drawn by the viewer
-        self.assertIn({"id": "req-desk", "target": "thing:desk",
-                       "reason": "Seen only from across the room. Close-ups let the AI build it properly.",
-                       "status": "open"}, r["capture_requests"])
+        self.assertEqual(REQUESTS["desk"], "Seen only from across the room. Close-ups let the AI build it properly.")
+        self.assertIsNone(r["things_file"])
+        self.assertFalse((self.pkg / "things.glb").exists())   # the old grey boxes are not shown
         self.assertIn(LABEL, r["notes"])
+
+    def test_a_package_with_old_seen_boxes_loses_them(self):
+        (self.pkg / "things.glb").write_bytes((SAMPLE / "shell.glb").read_bytes())
+        room = json.loads((self.pkg / "room.json").read_text(encoding="utf-8"))
+        room["things_file"] = "things.glb"
+        (self.pkg / "room.json").write_text(json.dumps(room), encoding="utf-8")
+        r = self.run_it()
+        self.assertIsNone(r["things_file"])
+        self.assertFalse((self.pkg / "things.glb").exists())
+        self.assertEqual(check_package(self.pkg)[0], [])
 
     def test_boxes_stand_on_the_floor(self):
         r = self.run_it()

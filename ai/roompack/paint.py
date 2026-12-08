@@ -326,6 +326,7 @@ def paint(package=PACKAGE, out=OUT, thin=1, things=None, top_only=None, on_top=N
                               "no photo saw the surface. " + room["shell"]["note"])}
     for s in room["surfaces"]:
         s["coverage"] = coverage.get(s["id"], s.get("coverage"))
+    room["notes"] = [n for n in room.get("notes", []) if not n.startswith("Grey shape only")]
     (folder / "room.json").write_text(json.dumps(room, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
     log(f"wrote {folder} ({len(data) / 1e6:.1f} MB); coverage {coverage}")
     return folder, coverage

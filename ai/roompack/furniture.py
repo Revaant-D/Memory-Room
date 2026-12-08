@@ -1,17 +1,19 @@
-"""The live packages' furniture: big pieces as simple grey boxes (the builder's choice, 7 Dec 18:04).
+"""The live packages' furniture: the bed, the dresser and the desk as stand-ins asking for close-ups.
 
     <ai venv python> -m roompack.furniture [--objects ~/MemoryRoom/sprint/things/builder-room-2026-11-29/room.json]
                                            [--packages ~/MemoryRoom/sprint/packages]
 
-The builder looked at the four styles for the separate objects (rough, smooth, hull, box) and chose
-"Box, grey, no small things". So, in each live package:
+On 7 Dec (18:04) the builder chose "Box, grey, no small things" from the four styles, and the bed
+and the dresser were drawn as seen grey boxes in `things.glb`. On 8 Dec (03:00, call 48) the builder
+wanted one polished room: the grey boxes won't be presented, and each piece is to be scanned from
+close-ups like the desk. So now (A11), in each live package:
 
-- **the bed and the dresser** become boxes at their measured place and size (`roompack.objects`'
-  oriented boxes, carried down to the floor), `kind: mesh`, `status: seen`, drawn in `things.glb`
-  in the shell's own grey, each as a node named by its id (CONTRACT);
-- **the desk** stays a stand-in box (`status: stand_in`, `needs_closeup: true`, drawn by the viewer,
-  not in the glb) with the close-up request `req-desk`, so the close-up job (`build_thing`, lane Q)
-  can replace it;
+- **the bed, the dresser and the desk** are stand-in boxes at their measured place and size
+  (`roompack.objects`' oriented boxes, carried down to the floor), `kind: box`, `status: stand_in`,
+  `needs_closeup: true`, drawn by the viewer, ids unchanged, so the close-up job (`build_thing`,
+  lane Q) replaces each; each has its close-up request `req-<id>`;
+- **no `things.glb`**: the old grey boxes are removed from the package (back the package up first)
+  and `things_file` is null;
 - **no small things** (the pillow, the bag, the laptop and so on are left out);
 - the notes carry the label line "Furniture: simple blocks …"; a borrowed version says where its
   furniture comes from.
@@ -29,12 +31,15 @@ from trimesh.visual.material import PBRMaterial
 HOME = Path.home() / "MemoryRoom"
 OBJECTS = HOME / "sprint" / "things" / "builder-room-2026-11-29" / "room.json"
 PACKAGES = HOME / "sprint" / "packages"
-LABEL = "Furniture: simple blocks at each object's measured place and size; shapes come from close-ups."
-REQUEST = {"id": "req-desk", "target": "thing:desk",
-           "reason": "Seen only from across the room. Close-ups let the AI build it properly.",
-           "status": "open"}
-SEEN = ("bed", "dresser")
-STAND_IN = ("desk",)
+LABEL = ("Furniture: stand-in blocks at each piece's measured place and size, until close-ups "
+         "let the AI build it.")
+REQUESTS = {
+    "desk": "Seen only from across the room. Close-ups let the AI build it properly.",
+    "bed": "Seen only as a block from across the room. Close-ups let the AI build it properly.",
+    "dresser": "Seen only as a block from across the room. Close-ups let the AI build it properly.",
+}
+SEEN = ()
+STAND_IN = ("bed", "dresser", "desk")
 VOX = 0.06      # roompack.objects' voxel size: a box spans its voxels' centres, so add one voxel
 GAP = 0.03      # the gap between neighbouring pieces
 SHELL_GREY = [0.8196078431372549, 0.8196078431372549, 0.8, 1.0]   # the shell's own surface grey
@@ -86,9 +91,15 @@ def live_furniture(package, objects_json, borrowed_from=None):
     if scene.geometry:
         (package / "things.glb").write_bytes(scene.export(file_type="glb", include_normals=True))
         room["things_file"] = "things.glb"
-    reqs = [r for r in room.get("capture_requests", []) if r.get("id") != REQUEST["id"]]
-    if any(t["id"] == "desk" for t in things):
-        reqs.append(dict(REQUEST))
+    elif room.get("things_file") == "things.glb":
+        (package / "things.glb").unlink(missing_ok=True)       # the old seen boxes: not shown any more
+        room["things_file"] = None
+    ids = {f"req-{tid}" for tid in REQUESTS}
+    reqs = [r for r in room.get("capture_requests", []) if r.get("id") not in ids]
+    for t in things:
+        if t["id"] in STAND_IN and t["id"] in REQUESTS:
+            reqs.append({"id": f"req-{t['id']}", "target": f"thing:{t['id']}", "reason": REQUESTS[t["id"]],
+                         "status": "open"})
     room["capture_requests"] = reqs
     notes = [n for n in room.get("notes", []) if not n.startswith("Furniture")]
     notes.append(LABEL)
