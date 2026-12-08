@@ -454,3 +454,7 @@ $env:ROOM_PACKAGES_SOURCE = "C:\Users\revaa\MemoryRoom\sprint\packages"
 - What: merged B up to `ae47639` (`7b52949`: a close-up job carries the close-ups' date, from a video's header or a photo's EXIF, never invented). Django 289 OK, no missing migrations; the close-up runner's tests 20 OK. **CONTRACT → room-package/1.2** (`00a06ff`): `build_thing`'s input gains `taken_at` (ISO date or null), echoed in `thing.built_from.taken_at`; no existing field changes. NEXT-A: the objects and A8 items ticked (the boxes are live).
 - Not merged: Q (`73aeeca`, work in progress: COLMAP dense stereo for the desk).
 - Next: merges as lanes get ready; M3 prep (Tue).
+
+## 2026-12-07 20:21 · Merge B20 (a truthful replay note) · DONE
+- What: merged B up to `91c2432` (`27b0dd5`: the replay note gives the true reason, demo mode, and mentions a missing Modal key only when that is the reason). Django 294 OK; **e2e 12 OK** (BROWSER RUN on the board).
+- Added to NEXT-A (the lead, 20:20, the builder's licence rules): never merge Q code using the official COLMAP Docker image, SiftGPU, LSD or CGAL's Delaunay mesher; grep each Q merge for them first.
