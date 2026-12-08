@@ -526,3 +526,8 @@ $env:ROOM_PACKAGES_SOURCE = "C:\Users\revaa\MemoryRoom\sprint\packages"
 - **`--put-scanned` is not run** (the lead, 05:59): the bed and the dresser stay close-up stand-ins until the builder's footage arrives (Q9; latest useful start about 07:30). The helper stays for later.
 - Tests: **AI 495, Django 300 OK** (Q's changes are its Modal-side close-up modules only; no app or viewer file changed, so no browser run).
 - Correction: the previous entry's time was written as 06:05 before checking the clock; it was 05:55.
+
+## 2026-12-08 08:30 · M3 prep: the demo/ review refreshed (nothing in git changed) · DONE
+- What: while waiting for the builder's captures (A10b, A12: all folders still empty at 08:19), refreshed the builder's `demo/` review: `~/MemoryRoom/sprint/m3-review/MANIFEST-2.md` (the current files and sizes; the 7 Dec `MANIFEST.md` kept) and `contact-sheet-2.jpg` (what is new: the painted shell's textures, the stored desk's texture, the desk close-up photos).
+- Found: (1) **a local path with the Windows user name** in the stored desk result's `recorded.backup`: to strip when copying into `demo/`; (2) **`closeup-desk.mp4` is 83 MB**: too heavy for the repo as it is (options in the manifest); (3) **the painted shell shows the whiteboard's handwriting, the photo collage and the papers on the floor**: the builder's call (blur those patches, or present grey). No EXIF anywhere.
+- → Lead (for the builder): these three are in `MANIFEST-2.md`'s last section for the file review before the push.
