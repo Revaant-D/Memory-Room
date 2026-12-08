@@ -150,6 +150,29 @@ class ObjectsTest(unittest.TestCase):
         small = min(objs, key=lambda o: o[1].volume if o[1].is_watertight else len(o[2]))[1]
         self.assertGreater(small.bounds[0][1], 0.6)        # its bottom is on the desk, not the floor
 
+    def test_every_style_draws_the_same_objects(self):
+        rng = np.random.default_rng(13)
+        views = views_for([BED, DESK], 4, rng)
+        counts = {s: len(build_objects(box_room(), views, ObjectParams(style=s, big_voxels=20)))
+                  for s in ("rough", "smooth", "hull", "box")}
+        self.assertEqual(set(counts.values()), {2}, counts)
+
+    def test_smooth_fills_a_dresser_with_a_hole(self):
+        from roompack.objects import blockify
+        occ = np.zeros((20, 20, 20), bool)
+        occ[2:18, 0:15, 2:12] = True
+        occ[6:14, 4:10, 2:7] = False                         # a hole open at the front
+        self.assertTrue(blockify(occ)[8, 6, 3])
+
+    def test_a_named_spot_gives_the_object_there_a_stable_id(self):
+        from roompack.objects import name_objects
+        rng = np.random.default_rng(14)
+        objs = build_objects(box_room(), views_for([BED, DESK], 4, rng), ObjectParams())
+        named = name_objects(objs, {"desk": [3.0, 1.0], "lamp": [0.5, 3.5]})
+        ids = sorted(i for i, *_ in named)
+        self.assertIn("desk", ids)
+        self.assertNotIn("lamp", ids)                         # nothing stands there
+
     def test_something_seen_in_one_photo_only_is_dropped(self):
         rng = np.random.default_rng(4)
         objs = build_objects(box_room(), views_for([BED], 1, rng), ObjectParams())
