@@ -273,3 +273,11 @@ Append-only. Newest entry at the bottom. Shape: see README §4. Only lane B writ
 - Calls I made: protect rather than `DEMO_LOGIN=0` (the grader keeps the one-click login); uploads still allowed on the demo (they answer "no stored result").
 - REQUEST to lead (for the builder, after the noon push): the steps in `docs/deployment.md` "The hosted demo"; then tell me the address and I'll put it in README and deployment.
 - Next: B17 (the grader's checklist), then B18. READY TO MERGE.
+
+## 2026-12-07 19:08 · B17: the grader's checklist · DONE
+- What: **`docs/sprint/reviews/rubric-check.md`**: every requirement and "Evaluation Focus" line of Parts 1–6 of the assignment (read from `First-draft.md`, not committed), each with where we meet it (opened and checked), status and fix. **Result: all met except 5.1** (the hosted demo is "being deployed": partly until it is live; the local deployment and its justification are written). **Fixed by lane B now:** (1) 2.1 "delete where relevant": **a version can be deleted on its own** (`/versions/<id>/delete/`, asks first; its uploads, close-ups, built things, placements and jobs go, the package folder only if no other version uses it; the room's memories stay; protected on the public demo; `Place.delete_files` now reuses `Version.delete_files`); (2) 6.2/5.5: **README's settings table** gains `DEMO_PROTECTED` and the three `MAX_*_BYTES`; `.env.example` too; (3) 6.4: **two duplications removed**: one `jobs.call_modal(app, function, payload)` for both Modal jobs, and `sample_uploaded` uses `with_path`.
+- Commit: 50186b6.  Tests: `manage.py test` → 281 run, OK (5 new in `test_version_delete.py`, red first).
+- Calls I made: the memories stay when their version is deleted (they belong to the room, and other versions may hold them).
+- REQUEST to A: add `CLAUDE.md`, `AGENTS.md` and `First-draft.md` to `.gitignore` (untracked today, but must never be committed).
+- REQUEST to lead (for the builder): 5.1 is the only gap: the hosted demo after the noon push (steps in `docs/deployment.md`).
+- Next: B18 (security pass over B16). READY TO MERGE.
