@@ -141,7 +141,7 @@ def cam_file(R, t, w, h, fx, fy, cx, cy) -> str:
     return f"{ext}\n{fx / max(w, h):.10g} 0 0 {fy / fx:.10g} {cx / w:.10g} {cy / h:.10g}\n"
 
 
-def clean_thing(mesh, rect, target_faces: int = TARGET_FACES):
+def clean_thing(mesh, rect, target_faces: int = TARGET_FACES, kind: str = "flat_top"):
     """The clean-up before texturing (package frame): the thing itself (closeup_geom.desk_only), faces reaching
     outside its top's rectangle by more than 3 cm dropped (stray bits), the flat top snapped to its plane where
     the surface faces up and lies within 1.2 cm of it, then decimated (fast-simplification). Returns
@@ -152,6 +152,18 @@ def clean_thing(mesh, rect, target_faces: int = TARGET_FACES):
 
     from roompack import closeup, closeup_geom
 
+    if kind == "whole":  # a bed as it is: no cut above its top, no snapping
+        d, info = closeup_geom.whole_thing(mesh, rect)
+        n = len(d.faces)
+        V = np.asarray(d.vertices)
+        if n > target_faces:
+            pts, tris = fast_simplification.simplify(V.astype(np.float32), np.asarray(d.faces, np.int32),
+                                                     target_reduction=1 - target_faces / n)
+        else:
+            pts, tris = V, np.asarray(d.faces)
+        out = trimesh.Trimesh(pts, tris, process=True)
+        info.update({"faces_cleaned": int(n), "faces_final": int(len(out.faces)), "h_top": None, "top_rect": None})
+        return out, info
     d, info = closeup_geom.desk_only(mesh, rect)
     V = np.asarray(d.vertices)
     top_pts = V[np.abs(V[:, 1] - info["h_top"]) < 0.015]
@@ -176,7 +188,7 @@ def clean_thing(mesh, rect, target_faces: int = TARGET_FACES):
 
 
 @app.function(image=image, cpu=16.0, memory=64 * 1024, timeout=2 * 60 * 60, volumes={"/work": work})
-def texture(run: str, box: dict, thing_id: str = "desk") -> dict:
+def texture(run: str, box: dict, thing_id: str = "desk", kind: str = "flat_top") -> dict:
     """The clean-up, the texture from COLMAP's undistorted frames, and the glb in the package (with the top's
     unseen holes as a flat, labelled part). Results also land on the volume in /work/<run>/textured/."""
     import base64
@@ -198,7 +210,7 @@ def texture(run: str, box: dict, thing_id: str = "desk") -> dict:
     rect = (box["center"], box["size"], box["yaw_deg"])
     mesh = trimesh.load(base / "out" / "thing-meshed-poisson.ply", process=False)
     mesh.metadata = {}
-    clean, info = clean_thing(mesh, rect)
+    clean, info = clean_thing(mesh, rect, kind=kind)
     del mesh
     log.append(f"{time.time() - t0:6.1f} s  clean: {info}")
     # into COLMAP's frame: p_c = R^T (p - t) / s
@@ -226,17 +238,19 @@ def texture(run: str, box: dict, thing_id: str = "desk") -> dict:
         textured = textured.dump(concatenate=True)
     textured.apply_transform(M)
     # the top's unseen holes: a flat part in the top's own colour, from the texture
-    coloured = textured.copy()
-    coloured.visual = coloured.visual.to_color()
-    top_rect = info["top_rect"]
-    filled, share = closeup_geom.fill_top_holes(coloured, (top_rect[0], top_rect[1], top_rect[2]), info["h_top"])
-    patch = filled.submesh([np.arange(len(coloured.faces), len(filled.faces))], append=True) if share else None
+    patch, share = None, 0.0
+    if info.get("top_rect"):  # a flat top: its unseen holes filled flat, a separate labelled part
+        coloured = textured.copy()
+        coloured.visual = coloured.visual.to_color()
+        top_rect = info["top_rect"]
+        filled, share = closeup_geom.fill_top_holes(coloured, (top_rect[0], top_rect[1], top_rect[2]), info["h_top"])
+        patch = filled.submesh([np.arange(len(coloured.faces), len(filled.faces))], append=True) if share else None
     sc = trimesh.Scene()
     sc.add_geometry(textured, node_name=thing_id, geom_name=thing_id)
     if patch is not None:
         sc.add_geometry(patch, node_name=f"{thing_id}-top-filled", geom_name=f"{thing_id}-top-filled",
                         parent_node_name=thing_id)
-    glb = closeup_geom.glb_non_metallic(sc.export(file_type="glb", include_normals=True))
+    glb = closeup_geom.glb_recompress_images(closeup_geom.glb_non_metallic(sc.export(file_type="glb", include_normals=True)))
     out_dir = base / "textured"
     out_dir.mkdir(exist_ok=True)
     (out_dir / f"{thing_id}.glb").write_bytes(glb)
@@ -250,16 +264,61 @@ def texture(run: str, box: dict, thing_id: str = "desk") -> dict:
 
 
 @app.local_entrypoint()
-def go(run: str = "desk-clean-3"):
+def go(run: str = "desk-clean-3", thing: str = "desk"):
+    """Texture a finished clean run; the thing's box from the live package (the desk: its stored 19:32 box, as
+    before). Saves <thing>-textured.glb (4096 px JPEG) and its numbers beside the run's outputs."""
     import base64
     import json
 
+    from roompack import closeup_geom
+
     home = Path.home() / "MemoryRoom" / "sprint"
-    box = json.loads((home / "closeup" / "stored-demo-result-before-stereo-2346.json").read_text())["thing"]["box"]
-    r = texture.remote(run, box)
+    if thing == "desk":
+        box = json.loads((home / "closeup" / "stored-demo-result-before-stereo-2346.json").read_text())["thing"]["box"]
+    else:
+        room = json.loads((home / "packages" / "builder-room-2026-11-29" / "room.json").read_text())
+        box = next(t["box"] for t in room["things"] if t["id"] == thing)
+    r = texture.remote(run, box, thing, closeup_geom.THING_KINDS.get(thing, "flat_top"))
     print("\n".join(r.get("log", [])) if r.get("ok") else r)
     if r.get("ok"):
-        out = home / "closeup" / "mvs" / run / "desk-textured.glb"
+        out = home / "closeup" / "mvs" / run / f"{thing}-textured.glb"
+        out.parent.mkdir(parents=True, exist_ok=True)
         out.write_bytes(base64.b64decode(r["glb_b64"]))
         (out.with_suffix(".json")).write_text(json.dumps({k: v for k, v in r.items() if k != "glb_b64"}, indent=1, default=str))
-        print("saved", out)
+        print("saved", out, round(out.stat().st_size / 1e6, 2), "MB")
+
+
+def store_thing(thing: str, run: str) -> Path:
+    """<thing>-textured.glb stored as the thing tile's demo result: under the sha256 of try-these/closeup-<thing>.mp4,
+    with the app's own frames' sha256s (lane B's sampler on the try-these files, as the tile sends them)."""
+    import hashlib
+    import json
+
+    from roompack import closeup_app, closeup_geom
+
+    home = Path.home() / "MemoryRoom" / "sprint"
+    tiles = home / "try-these"
+    video = tiles / f"closeup-{thing}.mp4"
+    job = closeup_app.job_for([video] + sorted(tiles.glob(f"closeup-{thing}-wide-*.jpg")), thing_id=thing)
+    stats = json.loads((closeup_geom.OUT / run / f"{thing}-textured.json").read_text())
+    kind = closeup_geom.THING_KINDS.get(thing, "flat_top")
+    keep = ("its mattress, bedding and pillows as they are; loose things on it are kept"
+            if kind == "whole" else "the thing itself; what stands on it removed")
+    sparse = stats.get("clean") or {}
+    guessed = (f"{round(100 * stats['filled_share'])}% of its top was hidden under things standing on it and is filled "
+               f"in flat in its own colour (a separate part, '{thing}-top-filled')." if stats.get("filled_share")
+               else "Nothing is filled in: parts the close-ups didn't see are missing.")
+    note = (f"TEST (the lead's Q9, Tue): COLMAP stereo from the close-ups (built from source without SiftGPU, LSD or "
+            f"CGAL), textured from the full-resolution frames by mvs-texturing (BSD-3), a 4096 px JPEG; {keep}; "
+            f"{sparse.get('faces_final', '')} triangles.")
+    assert job["source_sha256"] == hashlib.sha256(video.read_bytes()).hexdigest()
+    return closeup_geom.store_stereo_test(run, glb_file=f"{thing}-textured.glb", note=note, guessed=guessed,
+                                          thing_id=thing, source_sha=job["source_sha256"],
+                                          frame_sha256s=job["frame_sha256s"], taken_at="2026-12-08")
+
+
+if __name__ == "__main__":
+    import sys
+
+    if sys.argv[1] == "store":
+        print(store_thing(sys.argv[2], sys.argv[3]))

@@ -224,12 +224,12 @@ def dense_clean(run: str, model: str, stereo_side: int = 2000) -> dict:
 
 
 @app.function(image=image, cpu=8.0, memory=64 * 1024, timeout=60 * 60, volumes={"/work": work})
-def cut_clean(run: str, model: str, box: dict) -> dict:
+def cut_clean(run: str, model: str, box: dict, above: float = 0.015) -> dict:
     """The alignment and cut (wide photos placed by lane P's job, Umeyama, the thing's box), run in this clean
     image (roompack.closeup_geom: plain Python, no image of its own)."""
     from roompack import closeup_geom
     work.reload()
-    return closeup_geom.align_and_cut(ROOT / run, model, box)
+    return closeup_geom.align_and_cut(ROOT / run, model, box, above=above)
 
 
 @app.local_entrypoint()
@@ -257,14 +257,15 @@ def test(src_run: str = "desk-4k-1", run: str = "desk-clean-1", stereo_side: int
 
 
 @app.function(image=image, cpu=1.0, memory=4 * 1024, timeout=6 * 60 * 60, volumes={"/work": work})
-def pipeline(src_run: str, run: str, box: dict, stereo_side: int = 2000, keep_frames: int = 0) -> dict:
+def pipeline(src_run: str, run: str, box: dict, stereo_side: int = 2000, keep_frames: int = 0,
+             above: float = 0.015) -> dict:
     """The whole clean run on Modal, so nothing on the laptop has to stay up (its background processes get
     stopped when memory is short): sparse, dense, cut; the cut meshes and the fit land on the volume in
     /work/<run>/out/, to be fetched with `modal volume get`."""
     import json
     s = sparse_clean.remote(src_run, run, keep_frames=keep_frames)
     d = dense_clean.remote(run, s["model"], stereo_side)
-    r = cut_clean.remote(run, s["model"], box)
+    r = cut_clean.remote(run, s["model"], box, above)
     work.reload()
     out = ROOT / run / "out"
     out.mkdir(parents=True, exist_ok=True)
@@ -303,3 +304,31 @@ def undistorted_txt(run: str) -> dict:
 @app.local_entrypoint()
 def to_txt(run: str = "desk-clean-3"):
     print(undistorted_txt.remote(run))
+
+
+@app.local_entrypoint()
+def start(thing: str, run: str = "", per_second: float = 2.0, most: int = 220, stereo_side: int = 2000):
+    """A thing's close-ups, from its originals folder (~/MemoryRoom/step1/originals/closeups/<thing>/: one video,
+    and wide photos in it or in wide/): sampled by lane B's own sampler (every usable frame, up to `most`), the
+    photos turned upright, uploaded to the volume as <thing>-src, and the whole clean pipeline spawned on
+    Modal with the thing's stand-in box from the live package (so no laptop process has to stay up)."""
+    import json
+
+    from roompack import closeup_geom
+
+    run = run or f"{thing}-clean-1"
+    src = HOME / "step1" / "originals" / "closeups" / thing
+    videos = sorted(p for p in src.iterdir() if p.suffix.lower() in (".mp4", ".mov"))
+    photos = sorted(p for p in list(src.glob("*.jpg")) + list((src / "wide").glob("*.jpg")))
+    if not videos:
+        raise SystemExit(f"no video in {src}")
+    local = HOME / "sprint" / "closeup" / "mvs" / f"{thing}-src" / "images"
+    n = closeup_geom.prepare_frames(videos[0], photos, local, per_second, most)
+    print(f"{thing}: {n}", flush=True)
+    with work.batch_upload(force=True) as up:
+        up.put_directory(str(local), f"/{thing}-src/images")
+    room = json.loads((HOME / "sprint" / "packages" / "builder-room-2026-11-29" / "room.json").read_text())
+    box = next(t["box"] for t in room["things"] if t["id"] == thing)
+    above = closeup_geom.THING_ABOVE.get(thing, 0.015)
+    call = pipeline.spawn(f"{thing}-src", run, box, stereo_side, 0, above)
+    print(f"{thing}: pipeline started {call.object_id} as {run}; box {box}; above {above}", flush=True)
