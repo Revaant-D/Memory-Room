@@ -55,12 +55,12 @@ CV_TO_GL = np.diag([1.0, -1.0, -1.0, 1.0])
 GREY = [205, 205, 205, 255]
 
 # Lane A's stand-in boxes, by package and thing id (no room data travels to Modal but these
-# numbers). The desk is object-02 of lane A's things as individual objects
-# (~/MemoryRoom/sprint/things/builder-room-2026-11-29/room.json, named in objects/names.json);
+# numbers). The desk is lane A's "desk" (first object-02) of its things as individual objects
+# (~/MemoryRoom/sprint/things/builder-room-2026-11-29/room.json and things.glb, named in objects/names.json);
 # test_roompack_closeup checks the numbers against that file when it is on the laptop.
 STAND_INS = {
     "builder-room-2026-11-29": {
-        "desk": {"label": "desk", "source": "object-02",
+        "desk": {"label": "desk", "source": "desk",
                  "box": {"center": [1.1506684747744749, 0.35, -0.287740176607424],
                          "size": [1.0319352839702476, 0.6000000000000001, 0.7227302362295184],
                          "yaw_deg": -13.62925285168591}},
@@ -72,8 +72,8 @@ ROOMS = {  # the package's bounds and floor (its room.json)
 }
 
 MESSAGES = {
-    "too_few_views": "There weren't enough clear close-ups of the {label}. Walk all the way round it slowly, "
-                     "keeping it in the middle of the picture, and add the close-ups again.",
+    "too_few_views": "There weren't enough clear close-ups of the {label}. Walk all the way round the {label}, "
+                     "slowly, keeping it in the middle of the picture, and add the close-ups again.",
     "thing_not_found": "We couldn't find the {label} in these close-ups. Keep it in the middle of the picture, "
                        "with a little floor around it, and walk all the way round it.",
     "not_this_room": "These close-ups don't seem to be of this room. Start each close-up a step back, so a "
@@ -736,7 +736,6 @@ def build_from_views(views, c2w, masks=None, *, thing_id="desk", package_id="bui
              "file": f"things/{thing_id}.glb", "needs_closeup": False,
              "built_from": {"frames": int(n_sent), "used": views_with}}
     return {"ok": True, "thing": thing, "glb": thing_glb(vp, faces, thing_id), "fit": fit,
-            "solid": {k: v for k, v in info.items() if k != "grid_lo"},
             "_debug": {"occupancy": occupancy, "grid_lo": info["grid_lo"], "Rg": Rg, "og": og,
                        "package_from_gravity": M, "vertices_g": vg, "faces": faces}}
 
