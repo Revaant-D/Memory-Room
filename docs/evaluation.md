@@ -1,6 +1,6 @@
 # Evaluation: placing a photo in the room (the AI job)
 
-**Status: 7 Dec 2026, 08:20 (updated 17:45).** Every planned test has run, including the builder's 3 new photos (test 11) and the builder's own photo of another room (test 12c). Every number below comes from a run of this repository's code, and the run's log is kept in `~/MemoryRoom/sprint/eval/` (named in each table).
+**Status: 7 Dec 2026, 08:20 (updated 17:45; test 15's stereo desk added 8 Dec, 02:45).** Every planned test has run, including the builder's 3 new photos (test 11) and the builder's own photo of another room (test 12c). Every number below comes from a run of this repository's code, and the run's log is kept in `~/MemoryRoom/sprint/eval/` (named in each table).
 
 ## 1. What is measured
 
@@ -139,11 +139,17 @@ Score: no 1–10 score, since the scale in §1 is for placing photos. In plain t
 | First demo run (before 19:13) | 46 / – | – | – | **the clutter on the desk, built as the desk** (the object the video keeps in its middle) | – | – |
 | Demo, after the geometry fix (19:13) | 46 / 45 | 5 of 9 tried / 6.2 cm | 6.6 cm | top 0.94 × 0.61 m at 0.74 m; 2 of 4 legs seen | top 38% | 159 s / 187 s |
 | 4K original (19:23) | 46 / 45 | 5 of 9 / 7.6 cm | 14.7 cm | top 0.78 × 0.62 m; **0 of 4 legs seen** | top 50% | 138 s / 282 s |
-| **Demo, stored result (19:32)** | **46 / 45** | **5 frames / 6.2 cm** (scale 0.926) | **8.6 cm** | **1.00 × 0.74 m top, 0.61 m high; all 4 legs seen** | **top 31%** | 261 s (cold) / 360 s |
+| Demo, stored result (19:32) | 46 / 45 | 5 frames / 6.2 cm (scale 0.926) | 8.6 cm | 1.00 × 0.74 m top, 0.61 m high; all 4 legs seen | top 31% | 261 s (cold) / 360 s |
+| Dense stereo, 60 frames (`desk-clean-2`, 23:01) | 66 / 56 registered | 5 photos / 3.37 cm | – | real where filmed; legs only their top 20–25 cm; a floor patch; what stands on it included | – | 1,423 s of stereo on an L40S |
+| **Dense stereo, 166 pictures, textured (`desk-clean-3`; the stored result since 8 Dec, 01:56, marked TEST)** | **166 / 160 registered** | **5 photos / 3.23 cm** | **7.1 cm** (box centres) | **box 0.97 × 0.58 m, 0.64 m tall; all 4 legs to the floor; wood grain, metal frame, side panel; 200,000 triangles, coloured from the frames** | **top 29%** | **6,093 s** on Modal (stereo 5,304 s on an L40S) |
 
 The 5 placed frames are 5 of the 6 wide photos; none of the 3 widest video frames placed (close-ups see too little of the room, as F7).
 
-**Quality (1–10): 5** (our judgement). It is the desk, in the right place (8.6 cm from where the room had it), the right size by eye (about 1.1 × 0.55 m, top about 0.75 m), with its legs, and nothing standing on it built into it. But the shape is rough, the hidden third of the top is guessed (labelled), and the builder called an earlier run's result "pretty bad". Repeatability: the same desk from two encodings of the same video differed by 16 cm in the top's length and 8 cm in position (F10).
+The first four rows are the website's `build_thing` route (MapAnything and SAM 2.1, on the 1080p copy). The stereo rows are lane Q's dense-stereo pipeline (COLMAP 4.2.1 built from source, README_AI "The desk the demo shows") on frames of the **4K original** (the 166-picture run: 160 frames at 1.5 a second + the 6 wide photos), run from the laptop on Modal; the builder chose its result for the demo (8 Dec, 01:25 and 01:45). It is stored as the desk tile's result and labelled TEST, because it isn't a `build_thing` run on the tile's exact 46 frames.
+
+**Quality (1–10), the 19:32 desk: 5** (our judgement). It is the desk, in the right place (8.6 cm from where the room had it), the right size by eye (about 1.1 × 0.55 m, top about 0.75 m), with its legs, and nothing standing on it built into it. But the shape is rough, the hidden third of the top is guessed (labelled), and the builder called an earlier run's result "pretty bad". Repeatability: the same desk from two encodings of the same video differed by 16 cm in the top's length and 8 cm in position (F10).
+
+**Quality (1–10), the stereo desk: 7** (our judgement, from lane Q's pictures `~/MemoryRoom/sprint/closeup/20261208-desk-textured.jpg` and `…-desk-166-frames-compare.jpg`). It looks like the real desk: its own wood grain and colours, the thin metal frame, all four legs down to the floor, the side panel, and the flat papers on its top; placed more tightly (3.23 cm against 6.2 cm). Against it: the top's edges are ragged where things standing on it were cut away, the filled parts (29%) are plain flat patches, parts of the band under the top are missing, a real cable hangs under it and a small stray piece remains; and one run takes about 1.7 hours.
 
 **Not measured:** a tape-measured desk (sizes are against an estimate by eye); a thing other than the desk; the job started from the website on Modal (the demo replays the stored real result; lane Q ran it from the laptop with the app's own frames).
 
@@ -178,7 +184,7 @@ The 5 placed frames are 5 of the 6 wide photos; none of the 3 widest video frame
 
 **F9. The first close-up run built the clutter as the desk (test 15; genuine, fixed).** The first demo run took the object the video keeps in its middle, which was the clutter standing on the desk, and built that as the desk. **Why:** the thing was chosen as "the object the frames hold in their middle", and SAM's masks follow what is on top. **Impact:** a wrong thing in the room, labelled as built. **Fix:** a flat-topped thing is now found by its geometry (the strongest horizontal layer near the focus, then what holds it up), and what stands on it is left out by rule (see §4 E).
 
-**F10. The same desk comes out differently from the same video (test 15; genuine, open).** The 1080p copy and the 4K original of one recording gave tops 0.94 and 0.78 m long and positions 8 cm apart; the 4K run saw none of the legs. **Why:** MapAnything sees each frame at 294 × 518 px, the top's points spread about 9.6 cm, and the voxel vote and smoothing turn that into a lumpy top; thin legs are 0.04% of the points (lane Q's diagnosis). **Impact:** sizes are good to about ±10–15 cm, not centimetres. **Could be improved:** dense stereo at full resolution (being tried tonight with a clean COLMAP 4.2.1 build; not yet the result).
+**F10. The same desk comes out differently from the same video (test 15; genuine, open).** The 1080p copy and the 4K original of one recording gave tops 0.94 and 0.78 m long and positions 8 cm apart; the 4K run saw none of the legs. **Why:** MapAnything sees each frame at 294 × 518 px, the top's points spread about 9.6 cm, and the voxel vote and smoothing turn that into a lumpy top; thin legs are 0.04% of the points (lane Q's diagnosis). **Impact:** sizes are good to about ±10–15 cm, not centimetres. **Improved (8 Dec):** dense stereo at full resolution with a clean COLMAP 4.2.1 build, on 166 pictures: all four legs, the real surface, placed at 3.23 cm (test 15, §4 E). Still open for the website's own job, which runs the first route; and the stereo run's repeatability isn't measured (one run).
 
 **F5. A stale container answered after a deploy (process failure, fixed).** Twice, right after `modal deploy`, the first call was answered by a warm container still running the old code (`20261207-080221-accept-held.json`, the first row). Every log now starts with the job's version, and old containers are stopped after a deploy.
 
@@ -242,15 +248,16 @@ The latest column is lane A's `things/` at 17:39, 17 objects, built from code no
 
 **E. Close-ups: finding the desk by its geometry, then tuning the top** (test 15; F9). Before: the first demo run built the clutter on the desk. Change 1 (lane Q, 19:13): find a flat-topped thing by its geometry and leave what stands on it out. Change 2 (19:34): the top's vote cut-off tuned on the three real runs' saved outputs (free, on the laptop): at 0.5 of the best-voted cells the three tops were 0.94, 0.78 and 1.04 m long; at **0.35 they agree at 1.02, 0.89 and 1.04 m** (0.25 overshot to 1.18).
 
-| | Before (first run) | After change 1 (19:13) | After change 2 (19:32, stored) |
-|---|---|---|---|
-| What was built | the clutter on the desk | the desk | the desk |
-| Top | – | 0.94 × 0.61 m | 1.00 × 0.74 m |
-| Legs seen | – | 2 of 4 | **4 of 4** |
-| Top guessed (labelled) | – | 38% | **31%** |
-| From the 29 Nov stand-in | – | 6.6 cm | 8.6 cm |
+| | Before (first run) | After change 1 (19:13) | After change 2 (19:32) | After change 3 (8 Dec, 01:56, stored) |
+|---|---|---|---|---|
+| What was built | the clutter on the desk | the desk | the desk | the desk itself, coloured from the frames |
+| Size | – | top 0.94 × 0.61 m | top 1.00 × 0.74 m | box 0.97 × 0.58 m, 0.64 m tall |
+| Legs seen | – | 2 of 4 | 4 of 4 (drawn about 2 cm thick) | **4 of 4, to the floor** |
+| Top guessed (labelled) | – | 38% | 31% | **29%** |
+| Placed (rms) | – | 6.2 cm | 6.2 cm | **3.23 cm** |
+| From the 29 Nov stand-in | – | 6.6 cm | 8.6 cm | 7.1 cm |
 
-It worked for what was built and its completeness; the shape is still rough (F10).
+Changes 1 and 2 worked for what was built and its completeness, but the shape stayed rough (F10). **Change 3** (lane Q, 7–8 Dec; the builder asked for things "how they actually are"): the desk rebuilt by dense stereo from 166 pictures, cut above its top, cleaned and textured (README_AI "The desk the demo shows"). It worked: the shape and surface are the real desk's (quality 5 → 7, our judgement), at the price of about 1.7 hours a run instead of 3–4 minutes.
 
 ## 5. What was not tested
 
