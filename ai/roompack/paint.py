@@ -44,8 +44,8 @@ OUT = HOME / "sprint" / "painted"
 ALIGNED = HOME / "poster" / "work" / "aligned_room.npz"
 PHOTOS = HOME / "step1" / "prepared" / "capture"
 
-WALL_STEP = 0.004      # texel size on walls (model units)
-FLAT_STEP = 0.005      # texel size on floor and ceiling
+WALL_STEP = 0.0025     # texel size on walls (model units); 4 mm until 8 Dec, visibly softer than the photos
+FLAT_STEP = 0.003      # texel size on floor and ceiling (5 mm until 8 Dec); 9.4 M texels, about 8 min
 SHARPEN = 8            # weight exponent: higher favours the single best photo more
 EDGE_PX = 120          # weight falls off within this many pixels of a photo's edge
 MAX_TEX = 2048
@@ -371,7 +371,7 @@ def paint(package=PACKAGE, out=OUT, thin=1, things=None, top_only=None, on_top=N
     for s in room["surfaces"]:
         X, poly, faces, uv, mask, n = surface_grid(s)
         h, w = X.shape[:2]
-        Xl = B.apply(M, X.reshape(-1, 3))
+        Xl = B.apply(M, X.reshape(-1, 3)).astype(np.float32)
         surfs.append(dict(s=s, shape=(h, w), Xl=Xl, Xp=X.reshape(-1, 3).astype(np.float32), nl=M[:3, :3] @ n,
                           poly=poly, faces=faces, uv=uv, mask=mask))
     log(f"{sum(np.prod(x['shape']) for x in surfs) / 1e6:.1f} M texels on {len(surfs)} surfaces")
@@ -480,6 +480,11 @@ def id_numbers(text):
     return {k.strip(): float(v) for k, v in (kv.split("=") for kv in (text or "").split(",") if kv.strip())}
 
 
+def set_steps(wall, flat):
+    global WALL_STEP, FLAT_STEP
+    WALL_STEP, FLAT_STEP = wall, flat
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description="Paint the grey shell from the capture photos (A3, A10).")
     ap.add_argument("--package", default=str(PACKAGE))
@@ -495,7 +500,10 @@ def main(argv=None):
                     help="folders of extra photos placed by place_memory (A10b); their stored results are read "
                          "from --results/<package_id>/")
     ap.add_argument("--min-inliers", type=int, default=300)
+    ap.add_argument("--wall-step", type=float, default=WALL_STEP, help="texel size on walls (m)")
+    ap.add_argument("--flat-step", type=float, default=FLAT_STEP, help="texel size on floor and ceiling (m)")
     args = ap.parse_args(argv)
+    set_steps(args.wall_step, args.flat_step)
     room = json.loads((Path(args.package) / "room.json").read_text(encoding="utf-8"))
     things = things_with_built_boxes(room, Path(args.results) / room["package_id"] / "things")
     extras = []
