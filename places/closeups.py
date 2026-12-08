@@ -33,7 +33,7 @@ from django.urls import reverse
 
 from places import jobs
 from places.models import BuiltThing, CloseupFile, Job
-from places.videos import BadVideo, sample_uploaded
+from places.videos import BadVideo, probe_seconds, sample_frames, with_path
 
 log = logging.getLogger("places.jobs")
 
@@ -116,38 +116,40 @@ def built_glb(version, path):
 
 # --- Adding close-ups ------------------------------------------------------------
 
-def _frames_from(uploaded_video, photos):
-    """[(jpeg bytes, sha256), ...] and the source sha256 (the video's, or the first photo's)."""
-    if uploaded_video is not None:
-        uploaded_video.seek(0)
-        source = hashlib.sha256(uploaded_video.read()).hexdigest()
-        uploaded_video.seek(0)
-        try:
-            frames = sample_uploaded(uploaded_video, per_second=settings.CLOSEUP_FRAMES_PER_SECOND,
-                                     max_frames=settings.CLOSEUP_FRAMES_MAX,
-                                     max_seconds=settings.MAX_CLOSEUP_VIDEO_SECONDS)
-        except BadVideo as problem:
-            raise BadCloseups(str(problem)) from None
-        return [(f.jpeg, f.sha256) for f in frames], source
-    data = []
-    for photo in photos:
-        photo.seek(0)
-        data.append(photo.read())
-        photo.seek(0)
-    shas = [hashlib.sha256(d).hexdigest() for d in data]
-    return list(zip(data, shas)), shas[0]
+def _sha256(uploaded):
+    digest = hashlib.sha256()
+    uploaded.seek(0)
+    for chunk in uploaded.chunks():
+        digest.update(chunk)
+    uploaded.seek(0)
+    return digest.hexdigest()
 
 
 def add_closeups(user, version, thing_id, video=None, photos=()):
     """Store the close-ups and start the build_thing job. Raises jobs.JobLimitReached or
-    BadCloseups; then nothing is stored. Returns the job."""
+    BadCloseups; then nothing is stored. Returns the job.
+
+    A video's length is checked here from its header; its frames are sampled by the job
+    (a phone's 4K close-up takes a while to decode), followed by any photos as they are.
+    """
     jobs.check_job_limit(user)
-    frames, source = _frames_from(video, list(photos))
+    photos = list(photos)
+    if video is not None:
+        try:
+            seconds = with_path(video, probe_seconds)
+        except BadVideo as problem:
+            raise BadCloseups(str(problem)) from None
+        if seconds > settings.MAX_CLOSEUP_VIDEO_SECONDS + 0.5:
+            raise BadCloseups(f"This video is {seconds:.0f} seconds long. "
+                              f"The limit is {settings.MAX_CLOSEUP_VIDEO_SECONDS} seconds.")
+        source = _sha256(video)
+    else:
+        source = _sha256(photos[0])
     with transaction.atomic():
         job = Job.objects.create(
             kind="build_thing", version=version, backend=settings.AI_BACKEND,
             input={"job": "build_thing", "package_id": jobs.package_id_of(version), "thing_id": thing_id,
-                   "frame_sha256s": [sha for _, sha in frames], "source_sha256": source, "focal_35mm": None},
+                   "frame_sha256s": [], "source_sha256": source, "focal_35mm": None},
         )
         jobs.JobStart.objects.create(owner=version.place.owner, kind="build_thing")
         if video is not None:
@@ -156,14 +158,34 @@ def add_closeups(user, version, thing_id, video=None, photos=()):
             CloseupFile(version=version, job=job, kind="video", sha256=source).file.save(
                 "closeup" + ending, video, save=True)
         for i, photo in enumerate(photos):
-            photo.seek(0)
-            CloseupFile(version=version, job=job, kind="photo", index=i,
-                        sha256=hashlib.sha256(photo.read()).hexdigest()).file.save("photo.jpg", photo, save=True)
-        for i, (data, sha) in enumerate(frames):
-            CloseupFile(version=version, job=job, kind="frame", index=i, sha256=sha).file.save(
-                "frame.jpg", ContentFile(data), save=True)
+            CloseupFile(version=version, job=job, kind="photo", index=i, sha256=_sha256(photo)).file.save(
+                "photo.jpg", photo, save=True)
     jobs.start_job(job)
     return job
+
+
+def prepare_frames(job):
+    """The frames sent to the job: the video's (about 2 sharp a second, at most 40), then the
+    photos as uploaded. Stored as CloseupFile frames; their hashes go into the input."""
+    if job.closeups.filter(kind="frame").exists():
+        return
+    frames = []
+    video = job.closeups.filter(kind="video").first()
+    if video is not None:
+        sampled = sample_frames(video.file.path, per_second=settings.CLOSEUP_FRAMES_PER_SECOND,
+                                max_frames=settings.CLOSEUP_FRAMES_MAX,
+                                max_seconds=settings.MAX_CLOSEUP_VIDEO_SECONDS)
+        frames += [(f.jpeg, f.sha256) for f in sampled]
+    for photo in job.closeups.filter(kind="photo").order_by("index"):
+        with photo.file.open("rb") as handle:
+            data = handle.read()
+        frames.append((data, hashlib.sha256(data).hexdigest()))
+    with transaction.atomic():
+        for i, (data, sha) in enumerate(frames):
+            CloseupFile(version=job.version, job=job, kind="frame", index=i, sha256=sha).file.save(
+                "frame.jpg", ContentFile(data), save=True)
+        job.input = {**job.input, "frame_sha256s": [sha for _, sha in frames]}
+        job.save(update_fields=["input"])
 
 
 # --- Running the job ---------------------------------------------------------------
@@ -228,6 +250,11 @@ def run_build_thing(job):
     """Run a build_thing job and store its answer. Called by jobs.run_job."""
     if not job.input.get("package_id"):
         jobs._finish(job, "failed", error_code="no_package")
+        return
+    try:
+        prepare_frames(job)
+    except BadVideo:
+        jobs._finish(job, "failed", error_code="bad_image", message=MESSAGES["bad_image"])
         return
     result = call_backend(job)
     try:

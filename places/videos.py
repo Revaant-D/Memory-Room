@@ -134,6 +134,38 @@ def sample_frames(path, per_second=1.0, max_frames=None, max_seconds=None):
     return frames
 
 
+def probe_seconds(path):
+    """The video's length in seconds, from its header (nothing decoded). Raises BadVideo."""
+    import cv2
+
+    capture = cv2.VideoCapture(str(path))
+    try:
+        fps = capture.get(cv2.CAP_PROP_FPS) or 0 if capture.isOpened() else 0
+        count = capture.get(cv2.CAP_PROP_FRAME_COUNT) or 0 if capture.isOpened() else 0
+    finally:
+        capture.release()
+    if not 0 < fps < 1000 or count <= 0:
+        raise BadVideo("This video couldn't be read. Upload an MP4 or MOV video from a phone or camera.")
+    return count / fps
+
+
+def with_path(uploaded, function):
+    """function(path) for an uploaded file, writing it to a temporary file if it isn't on disk."""
+    if hasattr(uploaded, "temporary_file_path"):
+        return function(uploaded.temporary_file_path())
+    suffix = Path(uploaded.name or "").suffix.lower() if Path(uploaded.name or "").suffix.lower() in (".mp4", ".mov") else ".mp4"
+    handle, name = tempfile.mkstemp(suffix=suffix)
+    try:
+        with os.fdopen(handle, "wb") as out:
+            uploaded.seek(0)
+            for chunk in uploaded.chunks():
+                out.write(chunk)
+        return function(name)
+    finally:
+        uploaded.seek(0)
+        os.unlink(name)
+
+
 def sample_uploaded(uploaded, **options):
     """sample_frames for an uploaded file (OpenCV needs a path on disk)."""
     if hasattr(uploaded, "temporary_file_path"):

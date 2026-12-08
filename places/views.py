@@ -321,7 +321,11 @@ def closeup_add(request, pk, thing_id):
         if "try_this" in request.POST:
             if request.POST["try_this"] not in tiles:
                 return HttpResponseBadRequest("Those sample close-ups don't exist.")
-            video = SimpleUploadedFile(tile, (Path(settings.TRY_THESE_DIR) / tile).read_bytes())
+            folder = Path(settings.TRY_THESE_DIR)
+            video = SimpleUploadedFile(tile, (folder / tile).read_bytes())
+            # The wide shots that anchor it in the room: closeup-<thing>-wide-*.jpg, in name order.
+            photos = [SimpleUploadedFile(p.name, p.read_bytes())
+                      for p in sorted(folder.glob(f"closeup-{thing_id}-wide-*.jpg"))][:settings.CLOSEUP_WIDE_PHOTOS_MAX]
         else:
             form = context["form"] = CloseupForm(request.POST, request.FILES)
             if form.is_valid():

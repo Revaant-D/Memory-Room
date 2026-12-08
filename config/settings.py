@@ -173,10 +173,14 @@ MAX_MEMORY_VIDEO_SECONDS = 30
 VIDEO_FRAMES_MAX = 10
 
 # Close-ups of one thing, to build it (CONTRACT build_thing): one video of at most
-# MAX_CLOSEUP_VIDEO_SECONDS, sampled at CLOSEUP_FRAMES_PER_SECOND (at most CLOSEUP_FRAMES_MAX
-# frames), or CLOSEUP_PHOTOS_MIN to CLOSEUP_PHOTOS_MAX photos. One upload for the job limit.
-MAX_CLOSEUP_VIDEO_SECONDS = 60
-MAX_CLOSEUP_VIDEO_BYTES = 200 * 1024 * 1024
+# MAX_CLOSEUP_VIDEO_SECONDS (any codec OpenCV reads, HEVC included: it is only sampled),
+# sampled at CLOSEUP_FRAMES_PER_SECOND (at most CLOSEUP_FRAMES_MAX frames), with up to
+# CLOSEUP_WIDE_PHOTOS_MAX wide photos; or CLOSEUP_PHOTOS_MIN to CLOSEUP_PHOTOS_MAX photos.
+# One upload for the job limit. The person is never asked to trim: a phone's 110 s 4K
+# close-up (835 MB) fits.
+MAX_CLOSEUP_VIDEO_SECONDS = 180
+MAX_CLOSEUP_VIDEO_BYTES = 1024 * 1024 * 1024
+CLOSEUP_WIDE_PHOTOS_MAX = 10
 CLOSEUP_FRAMES_PER_SECOND = 2
 CLOSEUP_FRAMES_MAX = 40
 CLOSEUP_PHOTOS_MIN = 5
