@@ -19,7 +19,7 @@ Two jobs, both on [Modal](https://modal.com) (serverless GPU/CPU), both outside 
 | **ALIKED** keypoints | BSD-3-Clause | Stage 1 and placement: finding distinctive points in each photo at full resolution |
 | **LightGlue** (commit `5a650c4`) | Apache-2.0 (code and weights) | Stage 1 and placement: matching ALIKED points between photos, and between a memory photo and the room's stored points |
 | **pycolmap** (COLMAP) | BSD-3-Clause | Stage 1: the bundle adjustment that refines all cameras and points together; placement: the lens-free PnP solve |
-| **SAM 2.1** (Meta, 2024; `hiera-large`) | Apache-2.0 (code and weights) | The room's things as separate objects (a review copy, not in the live rooms): automatic masks on every capture photo, on Modal (`ai/roompack/sam_app.py`, app `memory-room-sam`) |
+| **SAM 2.1** (Meta, 2024; `hiera-large`) | Apache-2.0 (code and weights) | The room's things as separate objects (a review copy, not in the live rooms): automatic masks on every capture photo, on Modal (`ai/roompack/sam_app.py`, app `memory-room-sam`); and the close-ups of a thing (`build_thing`, app `memory-room-closeup`) |
 | **Frame sampling for video memories** (not a model: OpenCV `opencv-python-headless` 5.1.0.95, with FFmpeg inside) | Apache-2.0 (OpenCV); LGPL-2.1 (the bundled FFmpeg, used as a library, unchanged) | The web app: about one frame a second from a memory video (the sharpest frame of each second by the variance of the Laplacian; blurred seconds skipped; at most 10), each placed by `place_memory` like a photo (`places/videos.py`) |
 | **PnP placement** (RANSAC, lens left free, then checks) | our code (MIT), on pycolmap | Placement: from 2D–3D matches to the camera pose and lens, then the gates that accept, pin or refuse |
 
@@ -47,6 +47,27 @@ The live rooms show furniture as labelled stand-in boxes. Lane A's object step m
 Sizes of the big ones, pieces joined, against an estimate by eye: the desk's footprint within 20 cm and its top about 7 cm low; the dresser within 10 cm; the bed about 25 cm short. In plain terms: nothing invented and nothing joined to its neighbour, but the big things came in pieces and small floor things were missed. Lane A has tuned it since (by 17:19: the bed and the desk come out whole, 20 objects, thin things such as the chair rescued from depth the confidence cut dropped); that version is **not scored yet**.
 
 **Cost:** about 600 GPU-seconds of L4 over two runs, about **$0.10** at list price, about $0.35 at the 3.3× our bills have run (estimate; Modal's Usage page is the real figure).
+
+## Close-ups build a thing
+
+A thing the room only saw from across the room (the real room's desk) is a labelled stand-in box until the person adds close-ups. The `build_thing` job (lane Q; `ai/roompack/closeup.py` and `closeup_app.py`, Modal app `memory-room-closeup`, two L4 functions) rebuilds it as a grey solid in its place. The app's side (the page, sampling, the job runner, the merged room) is in `places/closeups.py`.
+
+**The pipeline:**
+1. **Frames:** the app samples the close-up video at about 2 sharp frames a second (at most 40) and appends the wide photos as they are (the desk: 40 + 6 = 46 frames).
+2. **Depth and cameras for the close-ups:** **MapAnything** with the Apache weights only (`facebook/map-anything-apache`, through stage 1's own `infer_views`), on an L4.
+3. **Masks:** **SAM 2.1** (Apache-2.0, code and checkpoint) automatic masks on every frame, in a second L4 function running beside MapAnything.
+4. **Finding the thing:** a flat-topped thing is found by its geometry: the top's height (the strongest horizontal layer near where the frames look), its outline (where SAM's masks agree), what holds it up, and its legs (columns of points, or the top's corners when unseen). What stands on it (the laptop, a bottle) is left out: **the thing itself is built, never the clutter on it.**
+5. **Placing it in the room:** the widest frames go through the deployed `place_memory` job (the same as a memory photo). The placed ones give a similarity fit (turn, position, scale) into the room's frame, set level on the floor.
+6. **The stand-in check:** if the placed frames put the thing more than 20 cm from its stand-in, the placement is treated as wrong (the builder: the desk hasn't moved, only the things on it), and the thing is fitted to the stand-in box instead (`fit.method: "stand_in_box"`). With no frame placed, the same fallback applies.
+7. **Labelled guesses:** the part of the top hidden under things on it is filled flat, and unseen legs are drawn at the corners; both are written in `fit.guessed`, never hidden.
+
+**The real numbers** (the builder's desk, 7 Dec; lane Q's runs, evaluation test 15):
+- **Built from 45 of 46 frames** (taken 2026-12-07).
+- **Placed by 5 frames** (the wide photos), **rms 6.2 cm**, scale 0.926; **8.6 cm from the 29 Nov stand-in box**. None of the 3 widest video frames placed: close-ups see too little of the room.
+- **The desk:** 1.00 × 0.74 m top, 0.61 m high; all 4 legs seen; **31% of the top hidden under clutter and filled flat (labelled).**
+- **Time:** the job 159–261 s on the L4s (the longest with cold containers); the call up to 360 s.
+
+**Limits seen:** the shape is rough (the builder: "pretty bad" for an earlier run); the same desk from two encodings of one video differed by 16 cm in the top's length and 8 cm in position; a run on the 4K original saw none of the legs; thin legs render about 2 cm thick. A sharper version from dense stereo (COLMAP 4.2.1, built from source with SiftGPU, LSD and CGAL left out) is being tried tonight and **is not the result**.
 
 ## The model-choice table
 
