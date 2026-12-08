@@ -237,3 +237,11 @@ Append-only. Newest entry at the bottom. Shape: see README §4. Only lane C writ
 - Calls I made: Used a transient Django server because the lead manages port 8002. For shot 04 the recording server supplied the original 01:05-06:00 timestamp after checking that it belonged to the same imported memory and instant. The live API fix is B19. The desk shot is selectable with --shots 11 once the room has the approved built desk result.
 - REQUEST to A: Merge 0df7fd2. Please notify C when B19 and Q's real desk replay are available.
 - Next: Verify and re-record 04 against B19's unmodified API, and record 11 when the real desk result lands.
+
+## 2026-12-07 22:56-06:00 · F1 cross-review · READY TO MERGE
+- What: Reviewed Django permissions, settings, job and upload behavior, demo replay, migrations and the room-package pipeline. Logged eight ranked findings with owner and regression case.
+- Commit: 6480d09. 94 targeted Django tests passed, with three additional benign, isolated input checks.
+- How to see it: Read docs/sprint/reviews/cross-C.md.
+- Calls I made: Reviewed integration 09f5043. Kept all findings and suggested changes in the review file.
+- REQUEST to A: Merge the review and route findings to A, B and Q.
+- Next: F2 fresh clone.
