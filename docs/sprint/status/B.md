@@ -358,3 +358,10 @@ Append-only. Newest entry at the bottom. Shape: see README §4. Only lane B writ
 - Calls I made: none.
 - REQUEST to A: none.
 - Next: queue empty.
+
+## 2026-12-08 16:45 · After M3: the README matches a fresh clone (proposed as B25 on the board) · DONE · READY TO MERGE
+- What: checked a fresh clone of my branch with M3 merged (`git clone`, `migrate`, `load_demo`, then the test client): My room loads both versions; in 29 Nov the desk is `built` (160 of 166, 7 Dec), the bed and dresser are `stand_in` with open requests, `req-desk` done; the tiles are photos only (no video, no close-ups sample); the package notes say what is blurred. **README:** step 4b rewritten (see the built desk; the bed and dresser ask for close-ups, which need your own capture and `AI_BACKEND=modal`; no "Use these close-ups" sample in a clone); the video bullet says the clone has no sample video and why; the painted-room bullet says what is blurred; the close-ups bullet names the bed and dresser as the stand-ins; "Run the demo with the real room (before Tuesday's review)" replaced by "The real room in the repository" and its link fixed. **README_AI:** the painted room's step 6, blurred for privacy.
+- Commit: c9194a7.  Tests: `manage.py test` → 302 run, OK (documents only).
+- Calls I made: did it without waiting for a queue item, since the freeze is at 5 PM and the README was wrong for a clone; only my files.
+- REQUEST to A: none.
+- Next: queue empty.
