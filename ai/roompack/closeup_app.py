@@ -444,7 +444,7 @@ def _main(argv):
         return 2
     cmd, rest = argv[0], argv[1:]
     if cmd == "run":
-        thing, package, label, files = "desk", "builder-room-2026-11-29", None, []
+        thing, package, label, files, taken = "desk", "builder-room-2026-11-29", None, [], None
         it = iter(rest)
         for a in it:
             if a == "--thing":
@@ -453,9 +453,13 @@ def _main(argv):
                 package = next(it)
             elif a == "--label":
                 label = next(it)
+            elif a == "--taken-at":  # the close-ups' date, as the app would send it (YYYY-MM-DD)
+                taken = next(it)
             else:
                 files.append(a)
         job = job_for(files, thing, package)
+        if taken:
+            job["taken_at"] = taken
         print(f"{len(job['frames_b64'])} frames; source {job['source_sha256'][:12]}; focal {job['focal_35mm']}",
               flush=True)
         t0 = time.time()

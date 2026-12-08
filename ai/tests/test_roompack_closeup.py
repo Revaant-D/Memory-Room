@@ -260,6 +260,22 @@ class Geometry(unittest.TestCase):
         fit = cu.similarity_fit(np.stack([a, b]), np.stack([a, b]))
         self.assertEqual(fit["s"], 1.0)
 
+    def test_find_legs_sees_columns_and_guesses_the_rest(self):
+        rng = np.random.default_rng(5)
+        rect = ([1.0, 0.75, 0.0], [1.0, 0.0, 0.6], 0.0)
+        cols = []
+        for x, z in [(0.53, -0.27), (1.47, -0.27)]:  # two thin legs seen, at the back corners
+            cols.append(np.c_[x + rng.normal(0, 0.005, 300), rng.uniform(0.1, 0.6, 300), z + rng.normal(0, 0.005, 300)])
+        stray = np.c_[rng.uniform(0.6, 1.4, 40), rng.uniform(0.1, 0.6, 40), rng.uniform(-0.2, 0.2, 40)]
+        legs, guessed = cu.find_legs(np.concatenate(cols + [stray]), rect, 0.75)
+        self.assertEqual(guessed, 2)
+        self.assertEqual(len(legs), 4)
+        seen = sorted(legs[:2])
+        self.assertAlmostEqual(seen[0][0], 0.53, delta=0.03)
+        self.assertAlmostEqual(seen[1][0], 1.47, delta=0.03)
+        front = sorted(legs[2:])
+        self.assertGreater(front[0][1], 0.2)  # the guessed ones at the front corners
+
     def test_level_on_floor_keeps_turn_position_and_scale(self):
         A = cu.rot_y(math.radians(30))
         A[:3, :3] *= 1.1

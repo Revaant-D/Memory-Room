@@ -46,6 +46,8 @@ ABOVE_FLOOR = 0.015       # m: a thing's point is at least this far above the fl
 WALL_TOL = 0.025          # m
 VOXEL = 0.02              # m: the solid's voxel
 REGION_VOXEL = 0.03       # m: the voxel of the thing's rough region
+TOP_THICKNESS = 0.03      # m: a flat top's board, when filled
+LEG_HALF = 0.025          # m: half a drawn leg's width (5 cm legs read as legs after smoothing)
 CARRY_DOWN = 0.08         # m: a column that ends this close to the floor is carried down to it
 WIDEST = 5                # frames sent to place_memory when there are no anchor photos
 WIDEST_WITH_ANCHORS = 3   # video frames placed beside the anchor photos
@@ -299,11 +301,43 @@ def wall_points(points, height, up, rng=None, most=3, tries=8):
         run = P[inl] @ along
         if (np.percentile(hs, 95) >= 0.95 and np.percentile(hs, 95) - np.percentile(hs, 5) >= 0.6
                 and np.percentile(run, 98) - np.percentile(run, 2) >= 1.2):
-            on_wall[~on_wall & (np.abs(P @ n + d) < WALL_TOL)] = True  # down to the floor too
+            on_wall[plane_patch(P, height, n, d, up, ~on_wall)] = True
             found += 1
         else:
             set_aside[inl] = True
     return on_wall
+
+
+def plane_patch(P, height, n, d, up, free, cell=0.05, min_area=0.3):
+    """The points of a wall plane that are really wall: those near the plane (down to the floor) in the
+    large connected patches of it (at least min_area m^2 on a 5 cm grid) whose columns rise at least 0.6 m,
+    not a thin strip of a desk that the plane's infinite extension happens to cross."""
+    from scipy import ndimage
+
+    near = free & (np.abs(P @ n + d) < WALL_TOL)
+    idx = np.flatnonzero(near)
+    out = np.zeros(len(P), bool)
+    if len(idx) == 0:
+        return out
+    along = np.cross(up, n)
+    uv = np.c_[P[idx] @ along, height[idx]]
+    lo = uv.min(0)
+    ij = np.floor((uv - lo) / cell).astype(int)
+    grid = np.zeros(ij.max(0) + 1, bool)
+    grid[tuple(ij.T)] = True
+    labels, k = ndimage.label(ndimage.binary_closing(grid, iterations=1) | grid, structure=np.ones((3, 3), bool))
+    if k == 0:
+        return out
+    areas = np.bincount(labels.ravel()) * cell * cell
+    big = np.flatnonzero(areas >= min_area)
+    big = big[big > 0]
+    keep = np.isin(labels, big)
+    # a wall rises: each column of its patch spans at least 0.6 m (a desk the plane crosses is a few cm tall)
+    rows = np.arange(grid.shape[1])
+    span = np.where(keep.any(1), (keep * rows).max(1) - np.where(keep, rows, 10 ** 6).min(1), 0) * cell
+    keep &= (span >= 0.6)[:, None]
+    out[idx[keep[tuple(ij.T)]]] = True
+    return out
 
 
 def gravity_frame(up, floor_d, focus, c2w):
@@ -478,6 +512,158 @@ def thing_from_masks(Pg, shell, view_index, masks_per_view, focus_g, vox=0.04, m
     return out
 
 
+def in_rect(P, rect, grow=0.0):
+    """Which points lie over a y-up rectangle (center, size, yaw_deg as min_area_box), grown by grow."""
+    c, size, yaw = rect
+    loc = (np.asarray(P, float) - np.asarray(c, float)) @ rot_y(math.radians(yaw))[:3, :3]
+    return (np.abs(loc[:, 0]) <= size[0] / 2 + grow) & (np.abs(loc[:, 2]) <= size[2] / 2 + grow)
+
+
+def flat_top(Pg, shell, view_index, masks, focus_g, reach=1.2, cell=0.02):
+    """A thing with a flat top (a desk, a table), found by its geometry first, since the close-ups keep what
+    stands on it in the middle of the picture:
+    1. the top's height: the strongest horizontal layer of points 0.3 to 1.3 m up near the focus;
+    2. the top: the connected flat region at that height nearest the focus, closed and filled; its
+       smallest rectangle is the top (the share actually seen is kept, the rest is a guess);
+    3. what holds it up: the points under the top and over the rectangle that lie in SAM masks reaching up
+       to the top (legs, frame, drawers), not what stands on the floor under it; every such point when
+       there are no masks.
+    Nothing above the top (the laptop, the lamp) is the thing's. Returns a dict (points: per point True
+    for the thing's frame and top, h_top, rect, seen) or None when there is no such top."""
+    from scipy import ndimage
+
+    near = ~shell & (np.hypot(Pg[:, 0] - focus_g[0], Pg[:, 2] - focus_g[2]) < reach)
+    y = Pg[near, 1]
+    band = y[(y > 0.3) & (y < 1.3)]
+    if len(band) < 2000:
+        return None
+    hist, edges = np.histogram(band, bins=np.arange(0.3, 1.3001, 0.01))
+    smooth = np.convolve(hist, np.ones(3), "same")
+    k = int(np.argmax(smooth))
+    if smooth[k] < 0.08 * len(band):
+        return None
+    layer = near & (np.abs(Pg[:, 1] - (edges[k] + 0.005)) < 0.03)
+    h_top = float(np.median(Pg[layer, 1]))
+    slab = near & (np.abs(Pg[:, 1] - h_top) < 0.025)
+    xz = Pg[slab][:, [0, 2]]
+    lo = xz.min(0) - 5 * cell
+    ij = np.floor((xz - lo) / cell).astype(int)
+    shape = ij.max(0) + 6
+    count = np.zeros(shape, int)
+    np.add.at(count, tuple(ij.T), 1)
+    grid = count >= 2
+    if masks is not None:  # the top is what SAM sees as one surface around the focus, voted cell by cell
+        cell_of = np.full(len(Pg), -1)
+        flat = np.ravel_multi_index(ij.T, shape)
+        cell_of[np.flatnonzero(slab)] = flat
+        seen_in = np.zeros(int(np.prod(shape)), int)
+        voted = np.zeros(int(np.prod(shape)), int)
+        f_xz = focus_g[[0, 2]]
+        for index, ms in zip(view_index, masks):
+            if ms is None:
+                continue
+            valid = index >= 0
+            here = cell_of[index[valid]]
+            here = np.unique(here[here >= 0])
+            seen_in[here] += 1
+            best, best_n = None, 0
+            for m in ms:
+                idx = index[m & valid]
+                if len(idx) < 50:
+                    continue
+                on = slab[idx]
+                if on.mean() < 0.6:
+                    continue
+                X = Pg[idx[on]]
+                if np.hypot(X[:, 0] - f_xz[0], X[:, 2] - f_xz[1]).min() > 0.2:
+                    continue
+                cells = np.unique(cell_of[idx[on]])
+                if len(cells) > best_n:
+                    best, best_n = cells, len(cells)
+            if best is not None:
+                voted[best[best >= 0]] += 1
+        share = np.where(seen_in > 0, voted / np.maximum(seen_in, 1), 0).reshape(shape)
+        strong = share >= 0.5 * np.percentile(share[share > 0], 95) if (share > 0).any() else share > 1
+        if strong.sum() * cell * cell >= 0.05:  # voted at least half as often as the most-voted cells
+            grid = grid & strong
+    disk = np.hypot(*np.mgrid[-2:3, -2:3]) <= 2.0
+    grid = ndimage.binary_fill_holes(ndimage.binary_closing(grid, structure=disk))
+    labels, n = ndimage.label(grid, structure=np.ones((3, 3), bool))
+    if n == 0:
+        return None
+    filled = np.argwhere(labels > 0)
+    f = np.floor((focus_g[[0, 2]] - lo) / cell).astype(int)
+    nearest = filled[np.argmin(np.hypot(*(filled - f).T))]
+    cells = np.argwhere(labels == labels[tuple(nearest)])
+    if len(cells) * cell * cell < 0.05:
+        return None
+    corners = np.concatenate([lo + (cells + d) * cell for d in ((0, 0), (1, 0), (0, 1), (1, 1))])
+    c, size, yaw = min_area_box(np.c_[corners[:, 0], np.full(len(corners), h_top), corners[:, 1]])
+    rect = ([c[0], h_top, c[2]], size, yaw)
+    seen = float(min(1.0, len(cells) * cell * cell / max(size[0] * size[2], 1e-9)))
+    under = ~shell & in_rect(Pg, rect, 0.03) & (Pg[:, 1] < h_top - 0.015)
+    if masks is not None:
+        holds = np.zeros(len(Pg), bool)
+        for index, ms in zip(view_index, masks):
+            if ms is None:
+                continue
+            valid = index >= 0
+            for m in ms:
+                idx = index[m & valid]
+                if len(idx) < 20:
+                    continue
+                X = Pg[idx]
+                if in_rect(X, rect, 0.05).mean() < 0.7:
+                    continue
+                if np.percentile(X[:, 1], 90) < h_top - 0.12 or np.percentile(X[:, 1], 50) > h_top + 0.02:
+                    continue  # standing under it on the floor, or standing on it
+                holds[idx] = True
+        frame = under & holds
+    else:
+        frame = under
+    top = slab & in_rect(Pg, rect, 0.0)
+    legs, guessed = find_legs(Pg[~shell & in_rect(Pg, rect, -0.01)], rect, h_top)  # under the top, not beside it
+    return {"points": frame | top, "h_top": h_top, "rect": rect, "seen": seen, "frame_points": int(frame.sum()),
+            "legs": legs, "legs_guessed": guessed}
+
+
+def find_legs(P, rect, h_top, cell=0.04, corner_reach=0.25, leg=0.04):
+    """The legs under a flat top. Thin legs give the close-ups' depth few points, so a leg is a column of
+    them: a 4 cm cell over the top holding points across at least 3 of the 10 cm bands between 8 cm and
+    15 cm below the top. A corner of the top with no leg found within corner_reach gets a guessed corner
+    leg (it is counted, and the output says so). Returns ([(x, z), ...], how many were guessed)."""
+    from scipy import ndimage
+
+    low = P[(P[:, 1] > 0.08) & (P[:, 1] < h_top - 0.15)]
+    found = []
+    if len(low):
+        lo = low[:, [0, 2]].min(0)
+        ij = np.floor((low[:, [0, 2]] - lo) / cell).astype(int)
+        band = np.floor((low[:, 1] - 0.08) / 0.1).astype(int)
+        shape = ij.max(0) + 1
+        count = np.zeros(shape, int)
+        np.add.at(count, tuple(ij.T), 1)
+        bands = np.zeros(tuple(shape) + (band.max() + 1,), bool)
+        bands[ij[:, 0], ij[:, 1], band] = True
+        is_leg = (bands.sum(-1) >= 3) & (count >= 20)
+        labels, n = ndimage.label(is_leg, structure=np.ones((3, 3), bool))
+        for k in range(1, n + 1):
+            cells = np.argwhere(labels == k)
+            w = count[tuple(cells.T)]
+            found.append(tuple(lo + (np.average(cells, axis=0, weights=w) + 0.5) * cell))
+    c, size, yaw = rect
+    R = rot_y(math.radians(yaw))[:3, :3]
+    guessed = 0
+    legs = list(found)
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            corner = np.asarray(c, float) + R @ [sx * (size[0] / 2 - leg / 2 - 0.01), 0, sz * (size[2] / 2 - leg / 2 - 0.01)]
+            if not any(math.hypot(corner[0] - x, corner[2] - z) <= corner_reach for x, z in found):
+                legs.append((float(corner[0]), float(corner[2])))
+                guessed += 1
+    return [(float(x), float(z)) for x, z in legs], guessed
+
+
 def vote_points(Pg, in_mask, near_region, vox=VOXEL, min_in=3, min_frac=0.5):
     """A voxel vote across frames: a point is the thing's when its voxel's points are mostly inside the
     thing's masks (at least min_in of them, at least min_frac) and the voxel is near the region."""
@@ -494,10 +680,11 @@ def vote_points(Pg, in_mask, near_region, vox=VOXEL, min_in=3, min_frac=0.5):
 
 # ---------------------------------------------------------------- 4. the solid
 
-def solid_from_points(Pg, vox=VOXEL, min_count=2, sigma=0.8):
+def solid_from_points(Pg, vox=VOXEL, min_count=2, sigma=0.8, slab=None):
     """A closed grey solid from the thing's points (gravity frame, floor at y 0): voxel occupancy, closing,
     hole filling, small pieces dropped, columns ending near the floor carried down to it, a gentle blur,
-    marching cubes, Taubin smoothing. Returns (vertices, faces, info) or None."""
+    marching cubes, Taubin smoothing. slab: (rect, y0, y1), a flat top filled whole over its rectangle
+    (flat_top); without it, fill_flat_top guesses one. Returns (vertices, faces, info) or None."""
     import trimesh
     from scipy import ndimage
     from skimage.measure import marching_cubes
@@ -533,7 +720,19 @@ def solid_from_points(Pg, vox=VOXEL, min_count=2, sigma=0.8):
     occ[:, :pad, :] = False
     if occ.sum() < 20:
         return None
-    top_filled = fill_flat_top(occ, vox)
+    if slab is not None:
+        rect, y0, y1 = slab[:3]
+        X, Y, Z = np.meshgrid(*(np.arange(n) for n in occ.shape), indexing="ij")
+        centres = lo + (np.stack([X, Y, Z], -1) + 0.5) * vox
+        inside = in_rect(centres.reshape(-1, 3), rect).reshape(occ.shape)
+        rows = (centres[..., 1] >= y0 - vox / 2) & (centres[..., 1] <= y1 + vox / 2)
+        occ |= inside & rows
+        for x, z in (slab[3] if len(slab) > 3 else []):  # legs, from the floor up to the top
+            column = (np.abs(centres[..., 0] - x) <= LEG_HALF) & (np.abs(centres[..., 2] - z) <= LEG_HALF)
+            occ |= column & (centres[..., 1] >= 0) & (centres[..., 1] <= y1)
+        top_filled = 0.0
+    else:
+        top_filled = fill_flat_top(occ, vox)
     field = ndimage.gaussian_filter(occ.astype(np.float32), sigma)
     if field.max() < 0.5:
         return None
@@ -842,9 +1041,16 @@ def build_from_views(views, c2w, masks=None, *, thing_id="desk", package_id="bui
     if region.sum() < 500:
         return failure("thing_not_found", label)
 
-    mine = None
-    if masks is not None:
-        shell = walls | (Pg[:, 1] <= ABOVE_FLOOR) | (Pg[:, 1] > 2.2)
+    mine, top = None, None
+    shell = walls | (Pg[:, 1] <= ABOVE_FLOOR) | (Pg[:, 1] > 2.2)
+    top = flat_top(Pg, shell, view_index, masks, focus_g)
+    if top is not None and top["points"].sum() >= 500:
+        mine = top["points"]
+        c, size, yaw = top["rect"]
+        log(f"a flat top at {top['h_top']:.2f} m, {size[0]:.2f} x {size[2]:.2f} m ({100 * top['seen']:.0f}% seen); "
+            f"{top['frame_points']} points of what holds it up")
+    elif masks is not None:
+        top = None
         mine = thing_from_masks(Pg, shell, view_index, masks, focus_g)
         if mine is not None and mine.sum() >= 500:
             log(f"SAM: masks merged across frames; the thing has {int(mine.sum())} points")
@@ -852,6 +1058,7 @@ def build_from_views(views, c2w, masks=None, *, thing_id="desk", package_id="bui
             log("SAM: no object found by merging masks; voting masks over the region instead")
             mine = None
     if mine is None and masks is not None:
+        mine = None
         picked = pick_masks(view_index, region, masks)
         in_mask = np.zeros(len(P), bool)
         for vi, m in zip(view_index, picked):
@@ -871,7 +1078,12 @@ def build_from_views(views, c2w, masks=None, *, thing_id="desk", package_id="bui
     if views_with < MIN_VIEWS_WITH_THING:
         return failure("too_few_views", label)
 
-    built = solid_from_points(Pg[mine])
+    slab = None
+    if top is not None:
+        c, size, yaw = top["rect"]
+        slab = (top["rect"], top["h_top"] - TOP_THICKNESS, top["h_top"], top["legs"])
+        log(f"legs: {len(top['legs'])}, {top['legs_guessed']} of them guessed at the top's corners")
+    built = solid_from_points(Pg[mine], slab=slab)
     if built is None:
         return failure("thing_not_found", label)
     vg, faces, info = built
@@ -923,7 +1135,16 @@ def build_from_views(views, c2w, masks=None, *, thing_id="desk", package_id="bui
                "note": "Placed by fitting lane A's rough box for this thing; size from the close-ups (metric)."}
         log(f"fallback: fitted to the stand-in box {stand['source']}: corners rms {rms:.1f} cm; "
             f"{score[0]} of {len(cam_g)} cameras inside the room")
-    if info["top_filled"] > 0:
+    if top is not None and (top["seen"] < 0.97 or top["legs_guessed"]):
+        parts = []
+        if top["seen"] < 0.97:
+            parts.append(f"{round(100 * (1 - top['seen']))}% of the {label}'s top was hidden (under things standing "
+                         "on it) and is filled in flat")
+        if top["legs_guessed"]:
+            parts.append(f"{top['legs_guessed']} of its {len(top['legs'])} legs weren't seen and are drawn at the "
+                         "top's corners")
+        fit["guessed"] = "; ".join(parts) + "."
+    elif info["top_filled"] > 0:
         fit["guessed"] = (f"{round(100 * info['top_filled'])}% of the {label}'s top was not seen (under things "
                           "standing on it) and is filled in flat.")
     vp = vg @ M[:3, :3].T + M[:3, 3]
