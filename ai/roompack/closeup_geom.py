@@ -246,7 +246,8 @@ def stereo_thing_glb(ply: Path, thing_id: str = "desk") -> tuple:
     return glb_non_metallic(scene.export(file_type="glb", include_normals=True)), mesh.vertices
 
 
-def store_stereo_test(run: str, results_dir: Path | None = None) -> Path:
+def store_stereo_test(run: str, results_dir: Path | None = None, mesh_file: str = "thing-meshed-poisson.ply",
+                      note: str | None = None, guessed: str | None = None) -> Path:
     """The stereo desk as the stored demo result for the desk tile, as a TEST on the builder's word (23:4x),
     labelled so in fit and recorded; the stored result it replaces is copied aside first."""
     import base64
@@ -263,20 +264,22 @@ def store_stereo_test(run: str, results_dir: Path | None = None) -> Path:
     shutil.copy2(target, backup)
     fit_src = json.loads((OUT / run / "fit.json").read_text())
     f = fit_src.get("fit", fit_src)
-    glb, V = stereo_thing_glb(OUT / run / "thing-meshed-poisson.ply")
+    glb, V = stereo_thing_glb(OUT / run / mesh_file)
     center, size, yaw = closeup.min_area_box(V)
     sparse = fit_src.get("sparse") or {}
     thing = {"id": "desk", "label": "desk", "kind": "mesh", "status": "built",
              "box": {"center": [round(c, 4) for c in center], "size": [round(s, 4) for s in size], "yaw_deg": round(yaw, 3)},
              "file": "things/desk.glb", "needs_closeup": False,
-             "built_from": {"frames": 66, "used": int(next(iter((sparse.get("registered") or {"0": 56}).values()))),
+             "built_from": {"frames": int(str(sparse.get("log", ["frames: 66"])[0]).split("of")[-1].split("(")[0] or 66)
+                            if str((sparse.get("log") or [""])[0]).startswith("frames:") else 66,
+                            "used": int(next(iter((sparse.get("registered") or {"0": 56}).values()))),
                             "taken_at": "2026-12-07"}}
     out = {"ok": True, "backend": "modal", "thing": thing, "glb_b64": base64.b64encode(glb).decode(),
            "fit": {"method": "placed_frames", "frames_placed": f.get("kept", f.get("photos_placed")),
                    "rms_cm": f.get("rms_cm"), "scale": f.get("scale"),
-                   "note": "TEST (the builder, 23:4x): COLMAP stereo, built from source without SiftGPU, LSD or CGAL; "
-                           "in its own colours; legs only where seen; what stands on the desk is included.",
-                   "guessed": "Nothing is filled in: parts the close-ups didn't see are missing (most of the legs)."},
+                   "note": note or ("TEST (the builder, 23:4x): COLMAP stereo, built from source without SiftGPU, LSD or CGAL; "
+                                    "in its own colours; legs only where seen; what stands on the desk is included."),
+                   "guessed": guessed or "Nothing is filled in: parts the close-ups didn't see are missing (most of the legs)."},
            "seconds": round(float((fit_src.get("dense") or {}).get("seconds", 0)) + float(sparse.get("seconds", 0)), 1),
            "log": f"clean COLMAP stereo run `{run}` on Modal (memory-room-closeup-clean); see fit.json",
            "recorded": {"from": f"a real run of the clean COLMAP stereo pipeline on Modal (`{run}`), stored as a TEST "
