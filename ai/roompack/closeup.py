@@ -362,8 +362,8 @@ def thing_from_masks(Pg, shell, view_index, masks_per_view, focus_g, vox=0.04, m
     """The thing from SAM's masks, the MaskClustering way (lane A's roompack.objects.merge_masks, imported):
     each mask's non-shell points become voxels; masks from different frames that share most of their
     voxels both ways are one object. The thing is the object nearest the focus point, joined with the
-    objects whose footprint lies mostly within its own and that don't stand on top of it (a desk's legs
-    and drawers, not the laptop on it or the chair in front). Returns per point True for the thing's,
+    objects whose footprint box (grown 8 cm) holds most of it, or that lie mostly within its own, and reach its top (a desk's frame, legs
+    and drawers; not the laptop on it, nor the chair in front or under it). Returns per point True for the thing's,
     or None when no object is found."""
     from roompack.objects import ObjectParams, merge_masks
 
@@ -391,17 +391,28 @@ def thing_from_masks(Pg, shell, view_index, masks_per_view, focus_g, vox=0.04, m
     g = np.stack([keys // 1_000_000, (keys // 1_000) % 1_000, keys % 1_000], 1)
     centres = lo + (g + 0.5) * vox
     near = objs[np.argmin(np.linalg.norm(centres - focus_g, axis=1))]
-    foot = {o: set(map(tuple, g[objs == o][:, [0, 2]])) for o in np.unique(objs)}
-    grown = {(x + dx, z + dz) for x, z in foot[near] for dx in (-1, 0, 1) for dz in (-1, 0, 1)}
-    top = centres[objs == near][:, 1].max()
     chosen = {near}
-    for o in foot:
-        if o == near:
-            continue
-        inside = len(foot[o] & grown) / len(foot[o])
-        bottom = centres[objs == o][:, 1].min()
-        if inside >= 0.6 and bottom < top - 0.07:  # under or beside its top, not standing on it
-            chosen.add(o)
+
+    def share_inside(pts, box_pts, grow=0.08):
+        c, size, yaw = min_area_box(box_pts)
+        loc = (pts - c) @ rot_y(math.radians(yaw))[:3, :3]
+        return float(((np.abs(loc[:, 0]) <= size[0] / 2 + grow) & (np.abs(loc[:, 2]) <= size[2] / 2 + grow)).mean())
+
+    for _ in range(3):  # join the thing's parts: one inside the other's footprint box, their tops level
+        mine = centres[np.isin(objs, list(chosen))]
+        top = mine[:, 1].max()
+        added = False
+        for o in np.unique(objs):
+            if o in chosen:
+                continue
+            co = centres[objs == o]
+            if len(co) < 3 or abs(co[:, 1].max() - top) > 0.08 + vox:
+                continue
+            if max(share_inside(co, mine), share_inside(mine, co)) >= 0.6:
+                chosen.add(o)
+                added = True
+        if not added:
+            break
     keep_keys = set(keys[np.isin(objs, list(chosen))].tolist())
     gp = np.floor((Pg - lo) / vox).astype(np.int64)
     pk = gp[:, 0] * 1_000_000 + gp[:, 1] * 1_000 + gp[:, 2]
@@ -466,6 +477,7 @@ def solid_from_points(Pg, vox=VOXEL, min_count=2, sigma=0.8):
     occ[:, :pad, :] = False
     if occ.sum() < 20:
         return None
+    top_filled = fill_flat_top(occ, vox)
     field = ndimage.gaussian_filter(occ.astype(np.float32), sigma)
     if field.max() < 0.5:
         return None
@@ -482,8 +494,41 @@ def solid_from_points(Pg, vox=VOXEL, min_count=2, sigma=0.8):
     vtx = np.asarray(mesh.vertices).copy()
     vtx[:, 1] = np.maximum(vtx[:, 1], 0.0)
     info = {"voxel_m": vox, "voxels": int(occ.sum()), "faces": int(len(mesh.faces)), "mc_step": step,
+            "top_filled": top_filled,
             "grid_lo": lo.tolist(), "pad": pad}
     return vtx, np.asarray(mesh.faces), {**info, "occupancy": occ}
+
+
+def fill_flat_top(occ, vox, min_cover=0.35):
+    """A flat top (a desk's, a table's) is filled where the close-ups couldn't see it (under the laptop and the
+    bottle standing on it, which are left out): in the upper third of the thing, the layer with the most
+    voxels and its neighbours give a footprint; when it covers at least min_cover of its smallest
+    rectangle, the whole rectangle is filled at that layer. In place; returns the share of the rectangle
+    that was filled (a guess, labelled in the output), or 0."""
+    ys = np.flatnonzero(occ.any(axis=(0, 2)))
+    if len(ys) < 3:
+        return 0.0
+    upper = ys[ys >= ys[0] + 2 * (ys[-1] - ys[0]) // 3]
+    counts = occ[:, upper, :].sum(axis=(0, 2))
+    r = int(upper[np.argmax(counts)])
+    layers = slice(max(r - 1, 0), r + 2)
+    foot = occ[:, layers, :].any(axis=1)
+    cells = np.argwhere(foot)
+    if len(cells) < 20:
+        return 0.0
+    pts = np.c_[cells[:, 0], np.zeros(len(cells)), cells[:, 1]].astype(float)
+    c, size, yaw = min_area_box(np.r_[pts + [0.5, 0, 0.5], pts + [-0.5, 0, -0.5], pts + [0.5, 0, -0.5],
+                                      pts + [-0.5, 0, 0.5]])
+    X, Z = np.meshgrid(np.arange(occ.shape[0]), np.arange(occ.shape[2]), indexing="ij")
+    loc = (np.stack([X.ravel(), np.zeros(X.size), Z.ravel()], 1) - c) @ rot_y(math.radians(yaw))[:3, :3]
+    rect = ((np.abs(loc[:, 0]) <= size[0] / 2) & (np.abs(loc[:, 2]) <= size[2] / 2)).reshape(X.shape)
+    cover = foot[rect].mean() if rect.any() else 0.0
+    if cover < min_cover or cover >= 0.999:
+        return 0.0
+    fill = rect & ~occ[:, r, :]
+    occ[:, r, :] |= rect
+    occ[:, max(r - 1, 0), :] |= rect
+    return round(float(fill.sum() / rect.sum()), 3)
 
 
 def min_area_box(points):
@@ -596,6 +641,24 @@ def check_similarity(fit: dict, up_src) -> str | None:
     if tilt > FIT_MAX_TILT_DEG:
         return f"the floor would tilt {tilt:.1f} deg"
     return None
+
+
+def level_on_floor(A, floor_y=0.0):
+    """A similarity from the gravity frame (y up, floor at 0) into the package, kept only for what the placed
+    frames tell well: the turn about up, the position along the floor and the scale. Up and the floor come
+    from the close-ups' own floor plane, so the thing stands level on the package's floor. Returns
+    (4 x 4, {"tilt_deg", "height_m"}: how far A had it tilted, and how high it put the floor)."""
+    A = np.asarray(A, float)
+    s = float(np.cbrt(np.linalg.det(A[:3, :3])))
+    R = A[:3, :3] / s
+    x = R @ [1.0, 0.0, 0.0]
+    yaw = math.atan2(-x[2], x[0])
+    o = A[:3, 3]  # where the gravity frame's origin (the floor under the focus) lands
+    M = rot_y(yaw)
+    M[:3, :3] *= s
+    M[:3, 3] = [o[0], floor_y, o[2]]
+    tilt = math.degrees(math.acos(float(np.clip((R @ [0, 1.0, 0])[1], -1, 1))))
+    return M, {"tilt_deg": tilt, "height_m": float(o[1] - floor_y)}
 
 
 def fit_to_stand_in(box_g, cam_g, stand_in_box, bounds, floor_y=0.0):
@@ -758,7 +821,8 @@ def build_from_views(views, c2w, masks=None, *, thing_id="desk", package_id="bui
     vg, faces, info = built
     occupancy = info.pop("occupancy")
     box_g = min_area_box(vg)
-    log(f"solid: {info['faces']} faces, {info['voxels']} voxels; box {np.round(box_g[1], 3).tolist()} m")
+    log(f"solid: {info['faces']} faces, {info['voxels']} voxels; box {np.round(box_g[1], 3).tolist()} m; "
+        f"top filled where unseen: {100 * info['top_filled']:.0f}% of it")
 
     room = ROOMS.get(package_id)
     fit, M = None, None
@@ -777,7 +841,9 @@ def build_from_views(views, c2w, masks=None, *, thing_id="desk", package_id="bui
             G_inv = np.eye(4)
             G_inv[:3, :3] = Rg.T
             G_inv[:3, 3] = og
-            M = S @ G_inv
+            M, set_down = level_on_floor(S @ G_inv, room["floor_y"] if room else 0.0)
+            log(f"set level on the floor: the fit had it {set_down['tilt_deg']:.1f} deg tilted and "
+                f"{100 * set_down['height_m']:+.1f} cm off the floor")
             fit = {"method": "placed_frames", "frames_placed": len(sim["kept"]), "rms_cm": round(sim["rms_cm"], 2),
                    "scale": round(sim["s"], 4)}
     if M is None:
@@ -789,6 +855,9 @@ def build_from_views(views, c2w, masks=None, *, thing_id="desk", package_id="bui
                "note": "Placed by fitting lane A's rough box for this thing; size from the close-ups (metric)."}
         log(f"fallback: fitted to the stand-in box {stand['source']}: corners rms {rms:.1f} cm; "
             f"{score[0]} of {len(cam_g)} cameras inside the room")
+    if info["top_filled"] > 0:
+        fit["guessed"] = (f"{round(100 * info['top_filled'])}% of the {label}'s top was not seen (under things "
+                          "standing on it) and is filled in flat.")
     vp = vg @ M[:3, :3].T + M[:3, 3]
     if room:
         vp[:, 1] = np.maximum(vp[:, 1], room["floor_y"])

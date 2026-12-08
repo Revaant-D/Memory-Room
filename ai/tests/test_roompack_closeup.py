@@ -29,7 +29,8 @@ CHAIR = [  # a chair pushed up against the desk's front edge
     ("chair", [0.92, 0.0, 0.36], [0.95, 0.42, 0.39]),
     ("chair", [1.25, 0.0, 0.36], [1.28, 0.42, 0.39]),
 ]
-LABELS = ["top", "leg", "floor", "wall", "chair"]
+LAPTOP = [("laptop", [0.8, 0.74, -0.45], [1.15, 0.76, -0.2]), ("laptop", [0.8, 0.76, -0.47], [1.15, 0.98, -0.44])]
+LABELS = ["top", "leg", "floor", "wall", "chair", "laptop"]
 ROOM = {"bounds": {"min": [-1.0, 0.0, -0.7], "max": [3.0, 2.3, 2.0]}, "floor_y": 0.0}
 
 
@@ -237,6 +238,20 @@ class Geometry(unittest.TestCase):
         fit = cu.similarity_fit(np.stack([a, b]), np.stack([a, b]))
         self.assertEqual(fit["s"], 1.0)
 
+    def test_level_on_floor_keeps_turn_position_and_scale(self):
+        A = cu.rot_y(math.radians(30))
+        A[:3, :3] *= 1.1
+        tilt = np.eye(4)
+        tilt[:3, :3] = cu.rot_y(0)[:3, :3] @ np.array([[1, 0, 0], [0, math.cos(0.05), -math.sin(0.05)],
+                                                         [0, math.sin(0.05), math.cos(0.05)]])
+        A = A @ tilt
+        A[:3, 3] = [1.0, 0.2, -0.5]
+        M, info = cu.level_on_floor(A, 0.0)
+        np.testing.assert_allclose(M[:3, 3], [1.0, 0.0, -0.5])
+        np.testing.assert_allclose(M[:3, :3] / 1.1, cu.rot_y(math.radians(30))[:3, :3], atol=1e-9)
+        self.assertAlmostEqual(info["tilt_deg"], math.degrees(0.05), places=6)
+        self.assertAlmostEqual(info["height_m"], 0.2)
+
     def test_check_similarity_refuses_bad_fits(self):
         ok = {"kept": [0, 1, 2], "rms_cm": 2.0, "s": 1.0, "rot_deg_max": 1.0, "R": np.eye(3)}
         self.assertIsNone(cu.check_similarity(ok, [0, 1, 0]))
@@ -346,6 +361,15 @@ class Build(unittest.TestCase):
         self.assertTrue(occupied_between(out, 1.56, -0.04, 0.0, 0.04))
         self.assertFalse(occupied_between(out, 1.1, 0.2, 0.40, 0.48))   # the chair's seat
         self.assertFalse(occupied_between(out, 1.1, 0.39, 0.5, 0.9))    # its back
+
+    def test_the_top_under_a_laptop_is_filled_and_labelled(self):
+        views, c2w, pkg, masks, _ = scene(boxes=BOXES + LAPTOP)
+        out = cu.build_from_views(views, c2w, masks, thing_id="desk", package_id=self.package,
+                                  placed=[(i, pkg[i]) for i in (0, 5, 10, 15)], log=print)
+        self.check_desk(out, 0.05)
+        self.assertTrue(occupied_between(out, 0.98, -0.33, 0.68, 0.78))   # under the laptop
+        self.assertFalse(occupied_between(out, 0.98, -0.46, 0.84, 0.98))  # the laptop's screen is left out
+        self.assertIn("filled in flat", out["fit"]["guessed"])
 
     def test_too_few_views(self):
         out = cu.build_from_views(self.views[:4], self.c2w[:4], None, thing_id="desk", package_id=self.package)
