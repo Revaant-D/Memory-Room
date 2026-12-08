@@ -115,3 +115,4 @@ Details for each are in lane-B.md and PLAN.md. Tick an item off by editing it to
   - **`docs/evaluation.md` test 15:** add the stereo desk as the after (its numbers above), the 19:32 desk as the before.
   - **`docs/deployment.md`:** the close-up job's real GPU and time (L40S, about 1.5–2 h for 166 frames) and Modal spend from `status/Q.md`.
   - READY TO MERGE.
+- [ ] **NOTE (the lead, Tue 09:05): keep out of `places/models.py` and `places/views.py` until lane C's G2 (ultra review 2's fixes) is merged.**
