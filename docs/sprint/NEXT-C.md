@@ -99,7 +99,7 @@ Details for each are in lane-C.md and PLAN.md. Work through them in order withou
 
 **From the lead (7 Dec 22:55): Codex takes more of the heavy work, because both Claude accounts keep hitting their limits and Codex hasn't (the builder). All in your own files, plus new files named below. Work top to bottom without stopping; commit and write READY TO MERGE after each.**
 
-- [ ] **F1, a cross-review of the code you didn't write, before ultra review 2 (Tue about 9 AM; about 2 h; read-only, so no other lane's file is changed).**
+- [x] **F1, a cross-review of the code you didn't write, before ultra review 2 (Tue about 9 AM; about 2 h; read-only, so no other lane's file is changed).**
   - **Read:** `places/` (the app: views, jobs, `closeups.py`, `videos.py`, forms, API, permissions), `ai/roompack/` (build, check, place, objects, `closeup*.py`) and `config/settings.py`. Read them as a grader or an attacker would.
   - **Write** `docs/sprint/reviews/cross-C.md` (a new file; yours), with:
     - **Checked and fine:** what holds;
@@ -113,13 +113,22 @@ Details for each are in lane-C.md and PLAN.md. Work through them in order withou
     - migrations that break on an existing database;
     - anything a fresh clone would trip on.
   - Don't fix other lanes' files. The lead routes the findings.
-- [ ] **F2, the fresh clone, for real (about 45 min):** run your `tests/e2e/fresh_clone.py` on the current `shell-and-things`. Fix anything in your own files; anything in the README goes as a REQUEST to B, with the exact step and error. Report each step's time. Run it again in the morning after the last merge, and before the noon push.
-- [ ] **F3, the close-ups journey end to end in the browser, on the real package (about 1 h).** An e2e test:
+- [x] **F2, the fresh clone, for real (about 45 min):** run your `tests/e2e/fresh_clone.py` on the current `shell-and-things`. Fix anything in your own files; anything in the README goes as a REQUEST to B, with the exact step and error. Report each step's time. Run it again in the morning after the last merge, and before the noon push.
+- [x] **F3, the close-ups journey end to end in the browser, on the real package (about 1 h).** An e2e test:
   - the desk shows "Add close-ups";
   - the "Close-ups of the desk" tile → the job page "Built the desk from N of M close-ups";
   - "See it in the room" → the viewer shows the desk `built`, with its label, and its glb loads;
   - the stand-in is gone.
   Use a fresh temporary database, as `run.py` does; never 8002's. Skip with a clear message when the sprint folders are missing.
+- [ ] **G1, FIRST: fix your own review's findings (from the lead, 7 Dec 23:05; the builder: "use Codex more").** For these fixes, you may edit files that normally belong to others, and only these: `ai/roompack/objects.py`, `ai/roompack/check.py` (lane A's), `places/closeups.py`, `places/photos.py`, `places/views.py` and their tests (lane B's). Lane A is only merging tonight, and lane B is told to keep out of `places/` until your fixes are merged. Each fix needs a test that fails before it.
+  1. **High (objects.py:535–540):** the writer may delete its own input. Resolve both paths, refuse equal or overlapping folders, and stage the new output beside the destination, then swap.
+  2. **High (closeups.py:275–282):** the old GLB is deleted before the new one is safely saved. Save the replacement first, delete the old file on commit (`transaction.on_commit`), and remove the new file if the transaction fails.
+  3. **Medium (closeups.py:227–240):** a truncated or misnamed GLB is accepted as built. Check the GLB header, size, scene and a mesh node named by the thing's id before replacing the stand-in. An unreadable asset is a failed job: plain message, request still open.
+  4. **Medium (closeups.py:209–240):** the replay key covers only the video. Store the ordered frame digests in the result; replay only when they match, else a plain `no_stored_result`. Re-store the desk's result manifest **only if** lane Q's stored JSON already has the digests. Otherwise accept a missing manifest for results made before this fix, and say so in your status.
+  5. **Medium (photos.py:38–64):** an out-of-range EXIF offset raises. Validate it, then fall back to the site zone.
+  6. **Low (check.py:138–149):** a non-object root raises. Return a diagnostic instead, and apply the GLB checks to each built thing's own GLB, including a node named by its id.
+  7. **Low (views.py:596–620):** a stale by-hand form can overwrite an AI placement. Re-check the status on submit, and keep the newer result with a plain message.
+  - Run every test suite (Django, viewer, AI from `ai/` with `~/MemoryRoom/venvs/ai/Scripts/python.exe -m unittest discover -s tests`), then READY TO MERGE. The Q finding (anchor roles by image size) goes to lane Q; skip it.
 - [ ] **F4, shot 11, the desk reveal (when the lead says lane Q's desk is final; tonight or Tue morning).** Full frame, as in E1b: fly to the stand-in with "Add close-ups", then the reveal to the built desk, then a slow orbit. Add it to `SHOTS.md`.
 - [ ] **F5, a last pass on the room's look for the video (about 1 h; your own files only):**
   - the built desk, the furniture boxes and the walls read as one grey material, with no odd bright tops;
