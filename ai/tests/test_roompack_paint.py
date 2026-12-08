@@ -13,7 +13,7 @@ from trimesh.visual.texture import TextureVisuals
 
 from roompack.check import check_glb
 from roompack.outline import surfaces_from_outline
-from roompack.paint import jpeg_textures, surface_grid
+from roompack.paint import id_numbers, jpeg_textures, occluder_boxes, segment_hits_boxes, surface_grid, things_with_built_boxes
 
 
 def textured_glb():
@@ -64,6 +64,68 @@ class PaintHelpersTest(unittest.TestCase):
         z0 = poly[:, 2].min()
         self.assertTrue(np.allclose(uv[np.isclose(poly[:, 2], z0), 1], 1.0))
         self.assertLess(abs(X[0, 0, 2] - z0), 0.01)
+
+
+
+class OccluderTest(unittest.TestCase):
+    """A10: things stand between a photo and the walls or floor behind them."""
+
+    def box(self, center, size, yaw_deg=0.0):
+        return occluder_boxes([{"id": "t", "box": {"center": center, "size": size, "yaw_deg": yaw_deg}}], margin=0.0)
+
+    def test_a_box_between_camera_and_texel_blocks_it(self):
+        boxes = self.box([0, 0.5, 2], [1, 1, 1])
+        cam = np.array([0.0, 0.5, 0.0])
+        X = np.array([[0, 0.5, 4.0],      # the wall behind the box: blocked
+                      [3, 0.5, 4.0],      # off to the side: seen
+                      [0, 0.5, 1.0]])     # in front of the box: seen
+        self.assertEqual(segment_hits_boxes(cam, X, boxes).tolist(), [True, False, False])
+
+    def test_the_floor_under_a_box_is_blocked_and_its_own_face_is_not_an_occluder_past_the_texel(self):
+        boxes = self.box([0, 0.4, 2], [1, 0.8, 1])
+        cam = np.array([0.0, 1.5, 0.0])
+        X = np.array([[0, 0.0, 2.0],      # floor under the box
+                      [0, 0.0, 0.5]])     # floor in front of it
+        self.assertEqual(segment_hits_boxes(cam, X, boxes).tolist(), [True, False])
+
+    def test_yaw_turns_the_box(self):
+        # a long thin box along x; turned 90 degrees it runs along z and no longer blocks the side texel
+        cam = np.array([0.0, 0.5, -1.0])
+        X = np.array([[1.5, 0.5, 4.0]])
+        flat = self.box([0, 0.5, 2], [4, 1, 0.2])
+        turned = self.box([0, 0.5, 2], [4, 1, 0.2], yaw_deg=90)
+        self.assertTrue(segment_hits_boxes(cam, X, flat)[0])
+        self.assertFalse(segment_hits_boxes(cam, X, turned)[0])
+
+    def test_slab_keeps_only_the_top(self):
+        # the desk: only its top blocks, so the floor seen between its legs is still painted
+        top = occluder_boxes([{"id": "desk", "box": {"center": [0, 0.35, 2], "size": [1, 0.7, 1], "yaw_deg": 0}}],
+                             margin=0.0, top_only={"desk": 0.06})
+        cam = np.array([0.0, 0.3, 0.0])
+        self.assertFalse(segment_hits_boxes(cam, np.array([[0, 0.0, 2.2]]), top)[0])   # under the top
+        self.assertTrue(segment_hits_boxes(np.array([0.0, 2.0, 2.0]), np.array([[0, 0.0, 2.0]]), top)[0])  # from above
+
+    def test_a_built_things_box_replaces_its_stand_in_box(self):
+        room = {"things": [{"id": "desk", "box": {"center": [1, 0.3, 0], "size": [1.1, 0.7, 0.8], "yaw_deg": -13}},
+                           {"id": "bed", "box": {"center": [2, 0.4, 0], "size": [1.8, 0.8, 1.2], "yaw_deg": 0}}]}
+        built = {"center": [1.2, 0.33, 0], "size": [0.97, 0.64, 0.58], "yaw_deg": 0.2}
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / "abc.json").write_text(json.dumps({"ok": True, "thing": {"id": "desk", "box": built}}))
+            (Path(d) / "bad.json").write_text(json.dumps({"ok": False, "thing": {"id": "bed", "box": built}}))
+            things = things_with_built_boxes(room, d)
+        self.assertEqual(things[0]["box"], built)
+        self.assertEqual(things[1]["box"], room["things"][1]["box"])
+        self.assertEqual(things_with_built_boxes(room, None), room["things"])
+
+    def test_on_top_and_grow(self):
+        desk = [{"id": "desk", "box": {"center": [0, 0.35, 2], "size": [1, 0.7, 1], "yaw_deg": 0}}]
+        (c, half, R), = occluder_boxes(desk, margin=0.0, top_only={"desk": 0.06}, on_top={"desk": 0.35})
+        self.assertAlmostEqual(c[1] - half[1], 0.64)       # the slab's bottom
+        self.assertAlmostEqual(c[1] + half[1], 1.05)       # what stands on the desk
+        (c, half, R), = occluder_boxes(desk, margin=0.03, grow={"desk": 0.05})
+        self.assertTrue(np.allclose(half, [0.58, 0.43, 0.58]))
+        self.assertEqual(id_numbers("desk=0.06, bed=0.1"), {"desk": 0.06, "bed": 0.1})
+        self.assertEqual(id_numbers(""), {})
 
 
 def read_glb_json_bytes(glb):

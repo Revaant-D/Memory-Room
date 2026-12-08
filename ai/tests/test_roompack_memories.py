@@ -111,7 +111,9 @@ class RealMemoriesTest(unittest.TestCase):
         room18 = json.loads((nov / "room.json").read_text(encoding="utf-8"))
         self.assertEqual(room18["frame"]["id"], self.room["frame"]["id"])
         self.assertNotEqual(room18["package_id"], self.room["package_id"])
-        self.assertEqual((nov / "shell.glb").read_bytes(), (A.PACKAGE / "shell.glb").read_bytes())
+        # the same shape: the same surfaces (the 29 Nov shell may be painted, A10; 18 Nov stays grey)
+        self.assertEqual([(s["id"], s["polygon"]) for s in room18["surfaces"]],
+                         [(s["id"], s["polygon"]) for s in self.room["surfaces"]])
         self.assertIn("assumed unchanged", room18["shell"]["note"])
         self.assertTrue(room18["memories"])
         self.assertTrue(all(m["kind"] == "video_frame" for m in room18["memories"]))

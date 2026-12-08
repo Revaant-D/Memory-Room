@@ -119,6 +119,53 @@ def surface_grid(s):
     return X, poly, faces, uv, mask, n
 
 
+# ---------------------------------------------------------------- things as occluders (A10)
+
+def occluder_boxes(things, margin=0.03, top_only=None, on_top=None, grow=None):
+    """The things' boxes as occluders: (centre, half sizes, R) in the package frame, each grown by
+    `margin` so their edges don't smear onto the wall or floor behind. `top_only` maps a thing id to
+    a slab thickness: only that thick a slice at the box's top blocks (the desk, whose floor is seen
+    between its legs; the depth check handles the legs). `on_top` maps an id to the height of what
+    stands on it (a desk's laptop and lamp, not part of the built desk): that much more blocks above
+    its top. `grow` maps an id to extra margin (a bed's blanket hangs past its box)."""
+    top_only, on_top, grow = top_only or {}, on_top or {}, grow or {}
+    out = []
+    for t in things:
+        b = t.get("box")
+        if not b:
+            continue
+        c = np.asarray(b["center"], float).copy()
+        size = np.asarray(b["size"], float).copy()
+        top = c[1] + size[1] / 2
+        bottom = top - top_only[t["id"]] if t.get("id") in top_only else c[1] - size[1] / 2
+        top += on_top.get(t.get("id"), 0.0)
+        c[1], size[1] = (top + bottom) / 2, top - bottom
+        a = np.radians(b.get("yaw_deg", 0.0))
+        R = np.array([[np.cos(a), 0, np.sin(a)], [0, 1, 0], [-np.sin(a), 0, np.cos(a)]])  # world = R local + c
+        out.append((c, size / 2 + margin + grow.get(t.get("id"), 0.0), R))
+    return out
+
+
+def segment_hits_boxes(cam, X, boxes, stop=0.02):
+    """True where the straight line from the camera to texel X passes through a box before it
+    gets within `stop` of the texel (slab test in each box's own axes)."""
+    X = np.asarray(X, float)
+    hit = np.zeros(len(X), bool)
+    if not boxes:
+        return hit
+    dist = np.linalg.norm(X - cam, axis=1)
+    t_end = 1 - stop / np.maximum(dist, 1e-9)
+    for c, half, R in boxes:
+        o = (np.asarray(cam, float) - c) @ R                 # camera in the box's axes
+        d = (X - c) @ R - o
+        d = np.where(np.abs(d) < 1e-12, 1e-12, d)
+        t1, t2 = (-half - o) / d, (half - o) / d
+        t_in = np.minimum(t1, t2).max(axis=1)
+        t_out = np.maximum(t1, t2).min(axis=1)
+        hit |= (t_in <= t_out) & (t_out > 0) & (t_in < t_end)
+    return hit
+
+
 # ---------------------------------------------------------------- texturing (the poster's)
 
 def project(X, c2w, K, k1):
@@ -146,8 +193,10 @@ def bilinear(img, u, v):
     return (a * (1 - fu) + b * fu) * (1 - fv) + (c * (1 - fu) + d * fu) * fv
 
 
-def view_samples(X, normal, v, D, depth, img):
-    """For texels X (N x 3, levelled) and photo v: indices seen, their weights and colours."""
+def view_samples(X, normal, v, D, depth, img, occ=None):
+    """For texels X (N x 3, levelled) and photo v: indices seen, their weights and colours.
+    `occ` = (texels in the package frame, cameras in the package frame, occluder boxes): a texel is
+    skipped where a thing's box stands between the photo and it (A10)."""
     K, k1 = D["K"], D["k1"]
     h, w = img.shape[:2]
     u, vv, z, P = project(X, D["c2w"][v], K, k1)
@@ -170,6 +219,9 @@ def view_samples(X, normal, v, D, depth, img):
     known = inview & (dz > 0)
     tol = np.maximum(0.12, 0.05 * z)
     keep &= ~(known & (dz < z - tol))
+    if occ is not None and occ[2]:
+        Xp, cams, boxes = occ
+        keep &= ~segment_hits_boxes(cams[v], Xp[idx], boxes)
     if not keep.any():
         return None
     edge = np.minimum.reduce([u, w - 1 - u, vv, h - 1 - vv]) / EDGE_PX
@@ -177,11 +229,11 @@ def view_samples(X, normal, v, D, depth, img):
     return idx[keep], wgt[keep], bilinear(img, u[keep], vv[keep])
 
 
-def blend(X, normal, D, depth, images, gains):
+def blend(X, normal, D, depth, images, gains, occ=None):
     N = len(X)
     acc, wsum = np.zeros((N, 3)), np.zeros(N)
     for v, img in enumerate(images):
-        r = view_samples(X, normal, v, D, depth, img)
+        r = view_samples(X, normal, v, D, depth, img, occ)
         if r is None:
             continue
         idx, wgt, col = r
@@ -194,12 +246,13 @@ def blend(X, normal, D, depth, images, gains):
     return out, seen
 
 
-def estimate_gains(surfs, blends, D, depth, images):
+def estimate_gains(surfs, blends, D, depth, images, cams=None, boxes=()):
     gains = np.ones((len(images), 3))
     for v, img in enumerate(images):
         ratios = []
         for s, (col, seen) in zip(surfs, blends):
-            r = view_samples(s["Xl"], s["nl"], v, D, depth, img)
+            occ = (s["Xp"], cams, boxes) if boxes else None
+            r = view_samples(s["Xl"], s["nl"], v, D, depth, img, occ)
             if r is None:
                 continue
             idx, wgt, c = r
@@ -214,11 +267,16 @@ def estimate_gains(surfs, blends, D, depth, images):
 
 # ---------------------------------------------------------------- the package
 
-def paint(package=PACKAGE, out=OUT, thin=1):
+def paint(package=PACKAGE, out=OUT, thin=1, things=None, top_only=None, on_top=None, grow=None):
+    """`things`: the things whose boxes block the photos (default: the package's own); `top_only`:
+    thing id -> slab thickness (see occluder_boxes)."""
     package = Path(package)
     room = json.loads((package / "room.json").read_text(encoding="utf-8"))
     M = levelled_from_package(room["package_id"])
+    boxes = occluder_boxes(room["things"] if things is None else things, top_only=top_only, on_top=on_top, grow=grow)
     D = load_views()
+    cams = B.apply(np.linalg.inv(M), D["c2w"][:, :3, 3])
+    log(f"{len(boxes)} things as occluders: {[t['id'] for t in (room['things'] if things is None else things) if t.get('box')]}")
     log(f"{len(D['names'])} photos; loading depth and pictures")
     depth = depth_maps(D)
     images = [np.asarray(Image.open(PHOTOS / n).convert("RGB")) for n in D["names"]]
@@ -227,14 +285,16 @@ def paint(package=PACKAGE, out=OUT, thin=1):
         X, poly, faces, uv, mask, n = surface_grid(s)
         h, w = X.shape[:2]
         Xl = B.apply(M, X.reshape(-1, 3))
-        surfs.append(dict(s=s, shape=(h, w), Xl=Xl, nl=M[:3, :3] @ n, poly=poly, faces=faces, uv=uv, mask=mask))
+        surfs.append(dict(s=s, shape=(h, w), Xl=Xl, Xp=X.reshape(-1, 3).astype(np.float32), nl=M[:3, :3] @ n,
+                          poly=poly, faces=faces, uv=uv, mask=mask))
     log(f"{sum(np.prod(x['shape']) for x in surfs) / 1e6:.1f} M texels on {len(surfs)} surfaces")
 
     ones = np.ones((len(images), 3))
-    first = [blend(x["Xl"], x["nl"], D, depth, images, ones) for x in surfs]
+    occ = lambda x: (x["Xp"], cams, boxes) if boxes else None
+    first = [blend(x["Xl"], x["nl"], D, depth, images, ones, occ(x)) for x in surfs]
     log("first blend done; evening out exposure")
-    gains = estimate_gains(surfs, first, D, depth, images)
-    final = [blend(x["Xl"], x["nl"], D, depth, images, gains) for x in surfs]
+    gains = estimate_gains(surfs, first, D, depth, images, cams, boxes)
+    final = [blend(x["Xl"], x["nl"], D, depth, images, gains, occ(x)) for x in surfs]
     log("final blend done")
 
     folder = Path(out) / room["package_id"]
@@ -261,8 +321,9 @@ def paint(package=PACKAGE, out=OUT, thin=1):
     data = jpeg_textures(data)
     (folder / "shell.glb").write_bytes(data)
     room["shell"] = {**room["shell"], "level": "painted",
-                     "note": ("Painted with the capture photos' own pixels (rough preview); grey where no "
-                              "photo saw the surface. " + room["shell"]["note"])}
+                     "note": ("Painted with the capture photos' own pixels; the furniture's boxes are left "
+                              "out of the painting, so it isn't smeared onto the walls and floor; grey where "
+                              "no photo saw the surface. " + room["shell"]["note"])}
     for s in room["surfaces"]:
         s["coverage"] = coverage.get(s["id"], s.get("coverage"))
     (folder / "room.json").write_text(json.dumps(room, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
@@ -308,12 +369,42 @@ def jpeg_textures(glb):
             + struct.pack("<I", len(out)) + b"BIN\x00" + bytes(out))
 
 
+def things_with_built_boxes(room, results_dir):
+    """The package's things, each with the box of its stored built result (a close-up job's
+    `thing.box`) where one exists in `results_dir`, since a built thing's box is its measured size."""
+    built = {}
+    for f in sorted(Path(results_dir).glob("*.json")) if results_dir and Path(results_dir).is_dir() else []:
+        try:
+            r = json.loads(f.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        t = r.get("thing") or {}
+        if r.get("ok") and t.get("id") and t.get("box"):
+            built[t["id"]] = t["box"]
+    return [{**t, "box": built.get(t["id"], t.get("box"))} for t in room["things"]]
+
+
+def id_numbers(text):
+    """'desk=0.06,bed=0.1' -> {'desk': 0.06, 'bed': 0.1}"""
+    return {k.strip(): float(v) for k, v in (kv.split("=") for kv in (text or "").split(",") if kv.strip())}
+
+
 def main(argv=None):
-    ap = argparse.ArgumentParser(description="Paint the grey shell from the capture photos (A3).")
+    ap = argparse.ArgumentParser(description="Paint the grey shell from the capture photos (A3, A10).")
     ap.add_argument("--package", default=str(PACKAGE))
     ap.add_argument("--out", default=str(OUT))
+    ap.add_argument("--results", default=str(HOME / "sprint" / "results"),
+                    help="stored job results; a built thing's box replaces its stand-in box as an occluder")
+    ap.add_argument("--top-only", default="desk=0.06",
+                    help="id=thickness,...: things whose box blocks only as a slab at its top (open beneath)")
+    ap.add_argument("--on-top", default="desk=0.35",
+                    help="id=height,...: what stands on a thing (not part of its built mesh) also blocks")
+    ap.add_argument("--grow", default="bed=0.08", help="id=metres,...: extra margin (a bed's blanket)")
     args = ap.parse_args(argv)
-    folder, _ = paint(args.package, args.out)
+    room = json.loads((Path(args.package) / "room.json").read_text(encoding="utf-8"))
+    things = things_with_built_boxes(room, Path(args.results) / room["package_id"] / "things")
+    folder, _ = paint(args.package, args.out, things=things, top_only=id_numbers(args.top_only),
+                      on_top=id_numbers(args.on_top), grow=id_numbers(args.grow))
     from .check import check_package
     errors, _ = check_package(folder)
     print("check:", "OK" if not errors else errors)
