@@ -572,3 +572,8 @@ $env:ROOM_PACKAGES_SOURCE = "C:\Users\revaa\MemoryRoom\sprint\packages"
 - What: `roompack.furniture.put_built(package, result_json)` (`see the commit before this entry`), for the lead's recommendation (no desk video in `demo/`; the built desk in the demo package directly): writes the stored result's glb at `things/desk.glb`, replaces the `desk` stand-in with the built entry, marks `req-desk` done; uses only the result's `thing` and glb, so the local path in `recorded.backup` stays out. Dry run on a copy of the live 29 Nov package with the real stored desk: `roompack.check` OK; desk built from 160 of 166 frames, 7 Dec; `req-bed` and `req-dresser` stay open; no local path in `room.json`; `things/` adds 7.6 MB.
 - Tests: **AI 503 OK**.
 - Waiting for the builder's answers (desk video, blur) to do M3's copy.
+
+## 2026-12-08 13:40 · Merged B23 part 2 and Q's status · DONE
+- What: on the lead's word, merged `sprint/b-app` up to `fbdbb0b` (B23 part 2: how the presented room was made and what one's own would take, Modal's billed figures; documents only; lane A's part of it matches its runs) and `sprint/q-closeup` up to `0ca7324` (Q's status: Q9 cut, nothing running). Authors all the builder's.
+- Tests: **Django 302 OK** (B; documents only). Q: a status file only.
+- M3 still waits for the builder's answers (desk video, blur).
