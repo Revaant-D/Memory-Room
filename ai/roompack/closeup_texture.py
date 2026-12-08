@@ -164,6 +164,10 @@ def clean_thing(mesh, rect, target_faces: int = TARGET_FACES, kind: str = "flat_
         out = trimesh.Trimesh(pts, tris, process=True)
         info.update({"faces_cleaned": int(n), "faces_final": int(len(out.faces)), "h_top": None, "top_rect": None})
         return out, info
+    # first the thing's own box (grown 8 cm), as the stereo cut does: a whole-room mesh holds other flat tops
+    mesh.metadata = {}
+    Vm = np.asarray(mesh.vertices)
+    mesh = mesh.submesh([np.flatnonzero(closeup.in_rect(Vm, rect, 0.08)[mesh.faces].all(1))], append=True)
     d, info = closeup_geom.desk_only(mesh, rect)
     V = np.asarray(d.vertices)
     top_pts = V[np.abs(V[:, 1] - info["h_top"]) < 0.015]
