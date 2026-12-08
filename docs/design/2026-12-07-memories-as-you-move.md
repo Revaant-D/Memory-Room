@@ -1,6 +1,6 @@
-# Memories as you move: how the room shows its memories (design in progress)
+# Memories as you move: how the room shows its memories (approved 7 Dec 2026)
 
-**Status (7 Dec 2026, 15:45): a design conversation with the builder, not finished and not approved.** Started in the setup chat, which the builder then retired. A fresh chat continues it from here with the `superpowers:brainstorming` skill. Nothing in this file is a decision unless it is marked **Builder**.
+**Status (7 Dec 2026, 17:23): both parts approved by the builder.** The Tuesday spec was approved at 16:38 and handed to lane A for `NEXT-C.md`; the long-term vision was approved at 17:23. (Earlier status, 15:45: a design conversation, not finished and not approved.) Started in the setup chat, which the builder then retired. A fresh chat continues it from here with the `superpowers:brainstorming` skill. Nothing in this file is a decision unless it is marked **Builder**.
 
 ## What the builder asked for (their words, 7 Dec)
 
@@ -237,39 +237,41 @@ Everything comes from the existing fields: poses, `vfov_deg`, `aspect`, `kind`, 
 7. The fly-in change.
 
 ### 10. Long-term vision
-It is in its own section below: "Long-term vision (DRAFT)".
+It is in its own section below: "Long-term vision" (approved).
 
-## Long-term vision (DRAFT, 7 Dec 16:40; Claude's proposals, not decisions)
+## Long-term vision (7 Dec 16:40; **APPROVED by the builder 17:23**)
 
-**For:** after Tuesday, and the video's "where this is going". **Method:** the builder asked for suggestions rather than describing a picture (15:45), so these are proposals. Each says why. The one question that shapes the rest goes to the builder through the lead (the board's DESIGN section). Mockups (rough drawings): `docs/design/mockups-2026-12-07/02-long-term-vision.html`, a standalone page that opens in any browser.
+**Builder (16:52), relayed by the lead: "recommended".** So **A, place, leads** (V1); **B, time, is the dial on top** (V2); **C, things, comes later** (V3), once the pipeline can recognise objects. The first build after Tuesday is V1, with the V2 dial next. V4–V9 were Claude's proposals; the builder approved them with the rest of the vision at 17:23. **Builder (17:23), relayed by the lead: "approved"**: the vision as a whole, V1–V9, for after Tuesday and the video's "where this is going".
+
+**For:** after Tuesday, and the video's "where this is going". **Method:** the builder asked for suggestions rather than describing a picture (15:45), so these are proposals. Each says why. The one question that shaped the rest went to the builder through the lead and was answered at 16:52 (below). Mockups (rough drawings): `docs/design/mockups-2026-12-07/02-long-term-vision.html`, a standalone page that opens in any browser.
 
 **The principle carried from Tuesday:** a memory is a place you can stand. It leaves a trace where it was taken, and it comes back onto the room when you stand there. Everything below is that principle at scale: years, hundreds of memories, videos, things, uncertainty, phones.
 
-### V1. Hundreds of memories: the floor glows where life happened *(proposal; the lead question, below)*
+### V1. Hundreds of memories: the floor glows where life happened *(Builder 16:52: leads)*
 - **What you see:** from the overview, the floor is warm where many memories were taken (the desk, the bed, the doorway), with a count where they bunch up ("×14"). Walk in, and a warm area splits into its separate spots, with at most 3 outlines at once (report 24 §5).
 - **Why:** it keeps Tuesday's "unprompted" moment at any scale. Where the room is warmest is itself a memory: where you lived.
 - **Bunching:** near-duplicates and bursts merge into one spot with a count. Standing on a crowded spot, turning picks the photo by gaze (as Tuesday's video spots do), and scrolling moves through the photos taken from that spot, by date.
 
-### V2. Time: a dial through the years *(proposal)*
+### V2. Time: a dial through the years *(Builder 16:52: the dial on top of V1)*
 - **What you see:** a dial along the bottom. Turn it to a year and only that year's traces glow. If a version of the room exists from near then, the room itself changes to it, labelled ("The room as it was · Mar 2024 version").
 - **Why:** photos and versions are both "the place at a time" (brief §5). One control covers both, and "the same view through the years" falls out of it: at a spot, flip the dial and the photo on the walls changes year.
 - **Honesty:** a 2019 photo shown in the 2026 room is labelled as that comparison (report 24 §6). Without a 2019 version, there is no 2019 shell.
 
-### V3. Things remember *(proposal; later, because it needs object identity)*
+### V3. Things remember *(Builder 16:52: later, once the pipeline can recognise objects)*
 - **What you see:** zoom in on a thing, and a quiet count appears: "12 memories show this desk". Open it for the desk's history, including photos taken from elsewhere or after it moved. Each can take you to where it was taken.
 - **Why:** people remember things as well as places. It is also the honest home for close-ups that can't be placed by camera (report 24 §2).
 
-### V4. Video: footprints of the person filming *(proposal)*
+### V4. Video: footprints of the person filming *(approved 17:23, as part of the vision)*
 - **What you see:** the clip's path is a line of faint footprints. Stand anywhere on it, and the frame matching your gaze is on the walls (Tuesday's rule, along a path). "Walk with it" plays the video with sound while the camera follows the path. It is opt-in, stops at any input, and has a stay-still choice (report 24 §4).
 - **Gaps:** the path breaks where tracking breaks. Nothing is drawn across a gap.
 
-### V5. How sure we are, shown as size *(proposal)*
+### V5. How sure we are, shown as size *(approved 17:23, as part of the vision)*
 - **Placed:** a tight patch, and the photo on the walls.
 - **Pinned (roughly here):** a wider, softer patch. The photo shows as the framed original at the spot, not cast onto the walls, because a wrong cast doubles edges (report 10 §A).
 - **Region only:** a glow on a whole corner or wall ("somewhere here").
 - **Location unknown:** not in the room. It sits on a shelf by date, never forced in, and never sent back to the person to place (PB2).
 
-### V6. People in photos *(proposal)*
+### V6. People in photos *(approved 17:23, as part of the vision)*
 - People are never cast onto walls, because faces smear. A photo with people shows them on the photo itself, at the spot (the aligned original). The cast onto the walls skips them, using a mask (report 24 §3).
 - Tuesday casts everything, which is acceptable for the demo's photos, since none has people.
 
@@ -279,14 +281,14 @@ It is in its own section below: "Long-term vision (DRAFT)".
 - **Zooming:** in walk mode, zoom moves you closer rather than narrowing the lens, so the room never distorts. Where a thing has close-up detail, zooming into it switches to that close-up, labelled.
 - **Phone:** one finger looks, a tap goes, two fingers zoom. Only one full picture is loaded at a time.
 
-### V8. The room invites you *(proposal)*
+### V8. The room invites you *(approved 17:23, as part of the vision)*
 - On opening, the room picks one memory to invite you to: its patch pulses once, with a line such as "A year ago today, by the desk". People come back to memories when prompted, not on their own (report 21 §3).
 - At most one invitation per visit. Nothing pops up while you are walking.
 
-### V9. A painted room *(proposal)*
+### V9. A painted room *(approved 17:23, as part of the vision)*
 - The cast photo blends over the paint. Where the photo disagrees with today's room (moved furniture, a new poster), the cast fades out there and the framed original takes over, so stale furniture doesn't become a sticker on today's walls (report 28).
 
-### The question for the builder (on the board)
+### The question for the builder (ANSWERED 16:52: A, place, leads; B, time, is the dial on top; C, things, comes later)
 **When there are hundreds of memories, what leads the way?**
 - **A. Place:** the floor glows where life happened; you wander. *Claude's pick:* it is the product's own angle (your room), and Tuesday is its first step.
 - **B. Time:** a dial through the years, with the room changing with it.
