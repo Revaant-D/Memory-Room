@@ -416,5 +416,5 @@ $env:ROOM_PACKAGES_SOURCE = "C:\Users\revaa\MemoryRoom\sprint\packages"
   - no small things; the label line "Furniture: simple blocks at each object's measured place and size; shapes come from close-ups."; the 18 Nov version adds "Furniture borrowed from the 29 Nov photos, assumed unchanged."
 - Checked: `roompack.check` OK on both; `load_demo` reloaded them into the app on 8002 (the app keeps its own copy of each package); `/api/versions/3|4/room.json` list bed, dresser (seen), desk (stand_in), `things_file`, `req-desk`; `things.glb` served (200). `add_url` on the request comes with lane B's B16.
 - Picture: `~/MemoryRoom/sprint/things-proto/11-live-boxes.jpg` (the same three views).
-- Calls I made: CALLS 42 (below).
+- Calls I made: CALLS 43.
 - Next: merge lane Q, B16, C's E3 as they get ready.
