@@ -413,3 +413,87 @@ if __name__ == "__main__":
         print("spawned dense:", _start(run))
     elif cmd == "finish":
         sys.exit(_finish(run, float(sys.argv[3]) if len(sys.argv) > 3 else 0))
+
+
+# ---------------------------------------------------------------- a stereo desk stored as a test (the builder, 23:4x)
+
+DEMO_SHA = "1d7f027cae3b48db97b875d87d67ea94bbba0ce2e2f7e5070b822e693c6e9fa8"
+
+
+def glb_non_metallic(data: bytes) -> bytes:
+    """Every material in a glb set to metallicFactor 0 (CONTRACT: else three.js draws it black), the vertex
+    colours kept; the JSON chunk rewritten and re-padded."""
+    import json
+    import struct
+
+    n = struct.unpack_from("<I", data, 12)[0]
+    doc = json.loads(data[20:20 + n])
+    if not doc.get("materials"):
+        doc["materials"] = [{}]
+        for mesh in doc.get("meshes", []):
+            for prim in mesh.get("primitives", []):
+                prim["material"] = 0
+    for m in doc["materials"]:
+        pbr = m.setdefault("pbrMetallicRoughness", {})
+        pbr["metallicFactor"] = 0.0
+        pbr["roughnessFactor"] = 0.9
+        pbr.setdefault("baseColorFactor", [1.0, 1.0, 1.0, 1.0])
+        m["doubleSided"] = True
+    js = json.dumps(doc, separators=(",", ":")).encode()
+    js += b" " * (-len(js) % 4)
+    rest = data[20 + n:]
+    body = struct.pack("<I", len(js)) + b"JSON" + js + rest
+    return b"glTF" + struct.pack("<II", 2, 12 + len(body)) + body
+
+
+def stereo_thing_glb(ply: Path, thing_id: str = "desk") -> tuple:
+    """(glb bytes, vertices) of a stereo mesh with its vertex colours, one node named by the thing's id."""
+    import trimesh
+
+    mesh = trimesh.load(ply, process=False)
+    scene = trimesh.Scene()
+    scene.add_geometry(mesh, node_name=thing_id, geom_name=thing_id)
+    return glb_non_metallic(scene.export(file_type="glb", include_normals=True)), mesh.vertices
+
+
+def store_stereo_test(run: str, results_dir: Path | None = None) -> Path:
+    """The stereo desk as the stored demo result for the desk tile, as a TEST on the builder's word (23:4x),
+    labelled so in fit and recorded; the stored result it replaces is copied aside first."""
+    import base64
+    import json
+    import shutil
+    from datetime import datetime
+
+    from roompack import closeup
+
+    results_dir = results_dir or HOME / "sprint" / "results"
+    target = results_dir / "builder-room-2026-11-29" / "things" / f"{DEMO_SHA}.json"
+    old = json.loads(target.read_text())
+    backup = HOME / "sprint" / "closeup" / f"stored-demo-result-before-stereo-{datetime.now():%H%M}.json"
+    shutil.copy2(target, backup)
+    fit_src = json.loads((OUT / run / "fit.json").read_text())
+    f = fit_src.get("fit", fit_src)
+    glb, V = stereo_thing_glb(OUT / run / "thing-meshed-poisson.ply")
+    center, size, yaw = closeup.min_area_box(V)
+    sparse = fit_src.get("sparse") or {}
+    thing = {"id": "desk", "label": "desk", "kind": "mesh", "status": "built",
+             "box": {"center": [round(c, 4) for c in center], "size": [round(s, 4) for s in size], "yaw_deg": round(yaw, 3)},
+             "file": "things/desk.glb", "needs_closeup": False,
+             "built_from": {"frames": 66, "used": int(next(iter((sparse.get("registered") or {"0": 56}).values()))),
+                            "taken_at": "2026-12-07"}}
+    out = {"ok": True, "backend": "modal", "thing": thing, "glb_b64": base64.b64encode(glb).decode(),
+           "fit": {"method": "placed_frames", "frames_placed": f.get("kept", f.get("photos_placed")),
+                   "rms_cm": f.get("rms_cm"), "scale": f.get("scale"),
+                   "note": "TEST (the builder, 23:4x): COLMAP stereo, built from source without SiftGPU, LSD or CGAL; "
+                           "in its own colours; legs only where seen; what stands on the desk is included.",
+                   "guessed": "Nothing is filled in: parts the close-ups didn't see are missing (most of the legs)."},
+           "seconds": round(float((fit_src.get("dense") or {}).get("seconds", 0)) + float(sparse.get("seconds", 0)), 1),
+           "log": f"clean COLMAP stereo run `{run}` on Modal (memory-room-closeup-clean); see fit.json",
+           "recorded": {"from": f"a real run of the clean COLMAP stereo pipeline on Modal (`{run}`), stored as a TEST "
+                                "on the builder's word; not a build_thing run on this tile's exact frames "
+                                "(60 frames of the 4K original + the 6 wide photos)",
+                        "replaces": old.get("recorded", {}).get("file"), "backup": str(backup),
+                        "source_sha256": DEMO_SHA, "package_id": "builder-room-2026-11-29", "thing_id": "desk",
+                        "at": datetime.now().astimezone().isoformat(timespec="seconds")}}
+    target.write_text(json.dumps(out))
+    return target
