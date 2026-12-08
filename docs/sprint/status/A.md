@@ -469,3 +469,8 @@ $env:ROOM_PACKAGES_SOURCE = "C:\Users\revaa\MemoryRoom\sprint\packages"
 - **Shown to the builder** (their 22:3x ask): lane Q's `~/MemoryRoom/sprint/closeup/20261207-desk-clean-stereo-compare.jpg` and `…-closer.jpg`, with Q's verdict (real where filmed; legs only their top 20–25 cm; the 19:32 desk stays). Q's options for the legs are the builder's to choose (via the lead).
 - **Merged:** B up to `21b7264` (`2fda10b`: documents for close-ups); C up to `a67bef8` (`ce3a532`: G1 fixes two cross-review findings in lane A's files: the objects writer can no longer delete its own input; the package check validates close-up assets and placements). Tests: **AI 468, Django 300, viewer 26, e2e 13 OK** (BROWSER RUN on the board). `roompack.check` still OK on both live packages.
 - **Not merged: Q.** Its branch carries `closeup_mvs.py` (the official `colmap/colmap` image, Delaunay), and `closeup_clean.py` imports from it; the licence rule says never merge that while the clean build works. REQUEST to Q on the board: move the image-free helpers into their own module and remove `closeup_mvs.py` from the branch.
+
+## 2026-12-08 00:00 · Merge Q (Q7: the close-up branch without the official COLMAP image) · DONE
+- What: licence-grepped `f7c093e` (every SiftGPU/LSD/CGAL/Delaunay hit is the clean module's documentation, its proof scan, or tests forbidding them; `closeup_mvs.py` and its test are removed; the clone URL is COLMAP's source) and merged `sprint/q-closeup` up to `f7c093e` (`18c7944`): `closeup_clean.py` (the clean COLMAP 4.2.1 build) and `closeup_geom.py` (the image-free helpers). Authors: all the builder's.
+- Tests: **AI 477 OK; Django 300 OK.**
+- Not merged: `d903d23` (stored results keep the frames' sha256s), not yet marked READY TO MERGE.
