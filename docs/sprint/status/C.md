@@ -253,3 +253,11 @@ Append-only. Newest entry at the bottom. Shape: see README §4. Only lane C writ
 - Calls I made: Used only repository sample data. Real-room steps depend on external fixtures and are separate from this fresh-clone check.
 - REQUEST to A: None. B: setup steps 1 to 3 were green.
 - Next: F3 now. Repeat F2 Tuesday after the morning merge and just before the noon push.
+
+## 2026-12-07 23:00-06:00 · F3 real desk browser journey · READY TO MERGE
+- What: Added the real desk tile journey. Chrome opened the stand-in's Add close-ups link, replayed 45 of 46 close-ups, followed See it in the room, loaded the owner-served GLB, and verified the stand-in and open request were replaced.
+- Commit: b477fd1. Real Chrome test passed in 44.02 s, including 25.07 s in the demo job. Viewer 26 passed. A separate run with the replay directory absent skipped with the specific missing-fixture message.
+- How to see it: With the real sprint fixture paths set, run python tests/e2e/run.py -k test_real_desk_closeups_replay_and_reveal.
+- Calls I made: Used the existing real 19:32 stored replay, an isolated SQLite database and temporary media. The developer's app on 8002 was untouched.
+- REQUEST to A: Merge b477fd1. Please notify C when the lead has selected the final desk for F4.
+- Next: F4 is blocked on that selection while Q compares the clean stereo run. F5 follows F4. F2 still needs the two Tuesday reruns.
