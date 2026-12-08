@@ -15,6 +15,7 @@ once, and the API merges the database's list back into ``room.json``.
 """
 
 import shutil
+from datetime import timedelta, timezone as dt_timezone
 import uuid
 from pathlib import Path
 
@@ -22,6 +23,7 @@ from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import models
 from django.urls import reverse
+from django.utils import timezone
 
 
 class OwnedQuerySet(models.QuerySet):
@@ -224,6 +226,10 @@ class Memory(models.Model):
     # True when only the day is known (e.g. "2026-11-18" in a package): taken_at
     # is then midnight in the site's time zone, and only the date is shown.
     taken_on_date_only = models.BooleanField(default=False)
+    # The UTC offset where it was taken, in minutes east of UTC (-360 for "-06:00"), from
+    # the package's taken_at or the photo's EXIF OffsetTimeOriginal; null when unknown,
+    # and then the site's time zone is used. taken_at itself is stored in UTC.
+    taken_at_offset_min = models.SmallIntegerField(null=True, blank=True)
     title = models.CharField(max_length=200, blank=True)
     created = models.DateTimeField(auto_now_add=True)
 
@@ -241,6 +247,21 @@ class Memory(models.Model):
 
     def __str__(self):
         return self.title or f"Memory {self.pk}"
+
+    @property
+    def taken_at_local(self):
+        """taken_at in its own offset (or the site's time zone when the offset is unknown)."""
+        if self.taken_at is None:
+            return None
+        if self.taken_at_offset_min is not None:
+            return self.taken_at.astimezone(dt_timezone(timedelta(minutes=self.taken_at_offset_min)))
+        return timezone.localtime(self.taken_at)
+
+    @property
+    def taken_at_wall(self):
+        """The clock time where it was taken, without a zone, so pages show it unconverted."""
+        local = self.taken_at_local
+        return local.replace(tzinfo=None) if local else None
 
     @property
     def shown_file(self):

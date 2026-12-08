@@ -39,7 +39,7 @@
             {% endif %}
             <div class="list__main">
               <span class="list__name">{% if memory.kind == "video" %}<a href="{% url 'video_detail' memory.pk %}">{{ memory }}</a>{% else %}{{ memory }}{% endif %}</span>
-              <span class="meta">{{ memory.get_kind_display }}{% if memory.taken_at %} · {% if memory.taken_on_date_only %}{{ memory.taken_at|date:"j M Y" }}{% else %}{{ memory.taken_at|date:"j M Y, H:i" }}{% endif %}{% endif %}</span>
+              <span class="meta">{{ memory.get_kind_display }}{% if memory.taken_at %} · {% if memory.taken_on_date_only %}{{ memory.taken_at|date:"j M Y" }}{% else %}{{ memory.taken_at_wall|date:"j M Y, H:i" }}{% endif %}{% endif %}</span>
               {% for badge in memory.badges %}
                 <span class="badge badge--{{ badge.status }}">{{ badge.text }}</span>
                 {% if badge.status == "unplaced" %}

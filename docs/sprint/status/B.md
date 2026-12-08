@@ -249,3 +249,11 @@ Append-only. Newest entry at the bottom. Shape: see README §4. Only lane B writ
 - Commit: 2d8e28c.  Tests: `manage.py test` → 256 run, OK.
 - Calls I made: none.
 - Next: queue empty. READY TO MERGE.
+
+## 2026-12-07 18:57 · B19: a memory keeps its own UTC offset (lane C's blocker) · DONE
+- What: `Memory.taken_at_offset_min` (**migration 0007**; minutes east of UTC, -360 for "-06:00"). `load_demo` keeps the package's offset (`parse_taken_at` now returns it); an upload reads EXIF **`OffsetTimeOriginal`** (0x9011) and places DateTimeOriginal at that offset. The API, the merged `room.json` and the export give `taken_at` back **with its own offset** (`Memory.taken_at_local`); with none known, the site's time zone (America/Chicago), never UTC; a date alone stays a date. Pages and "In numbers" show the clock time where it was taken (`taken_at_wall`). Editing the time in the form drops the old offset (the form is in the site's zone).
+- Commit: 94824cd.  Tests: `manage.py test` → 265 run, OK (9 new in `places/tests/test_offset.py`, red first: -06:00 and +05:30 round trips, no offset → -06:00 not UTC, date-only, EXIF with and without OffsetTimeOriginal, the merged room and the export, the page, editing).
+- How to see it: `load_demo` with the real packages → 10 memories keep -360; the merged `room.json` of My room · 29 Nov gives `"2026-11-30T01:05:58-06:00"` exactly as the package has it (was UTC `07:05:58+00:00`).
+- Calls I made: offset stored in minutes rather than the original string; form edits fall back to the site's zone.
+- REQUEST to C: B19 is in: `taken_at` now carries the photo's own offset (`2026-11-30T01:05:58-06:00`); after the merge, the date pill can read it as written.
+- Next: B16b. READY TO MERGE (migration 0007).
