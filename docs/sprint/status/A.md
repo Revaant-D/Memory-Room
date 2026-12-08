@@ -567,3 +567,8 @@ $env:ROOM_PACKAGES_SOURCE = "C:\Users\revaa\MemoryRoom\sprint\packages"
 - What: `tests/e2e/fresh_clone.py` (lane C's) on `shell-and-things` at `f65dcb7`: a fresh clone set up from the README alone with **Python 3.12.12** (the launcher's `Astral\CPython3.12.12`), every step OK: clone 7.7 s, venv 12.5 s, `pip install -r requirements.txt` 42 s, migrate 2.7 s, `load_demo` 2.7 s, **Django 302 OK** (22 s), the server on 8803, Chrome, demo login, the Sample room journey 4.4 s. (BROWSER RUN on the board.)
 - Note: this clone has the sample room only; the real room's files go into `demo/` at M3 (after the builder answers the desk-video and blur questions; the lead recommends no video, the built desk in the demo package directly). The fresh clone runs again after that copy.
 - A12 cut (the lead, 13:00): no bed or dresser footage; they stay labelled close-up stand-ins. NEXT-A updated.
+
+## 2026-12-08 13:35 · M3 prep: the built desk can go into the demo package directly · DONE (prep; nothing live changed)
+- What: `roompack.furniture.put_built(package, result_json)` (`see the commit before this entry`), for the lead's recommendation (no desk video in `demo/`; the built desk in the demo package directly): writes the stored result's glb at `things/desk.glb`, replaces the `desk` stand-in with the built entry, marks `req-desk` done; uses only the result's `thing` and glb, so the local path in `recorded.backup` stays out. Dry run on a copy of the live 29 Nov package with the real stored desk: `roompack.check` OK; desk built from 160 of 166 frames, 7 Dec; `req-bed` and `req-dresser` stay open; no local path in `room.json`; `things/` adds 7.6 MB.
+- Tests: **AI 504 OK**.
+- Waiting for the builder's answers (desk video, blur) to do M3's copy.
