@@ -21,6 +21,9 @@ Two jobs, both on [Modal](https://modal.com) (serverless GPU/CPU), both outside 
 | **pycolmap** (COLMAP) | BSD-3-Clause | Stage 1: the bundle adjustment that refines all cameras and points together; placement: the lens-free PnP solve |
 | **SAM 2.1** (Meta, 2024; `hiera-large`) | Apache-2.0 (code and weights) | The room's things as separate objects (a review copy, not in the live rooms): automatic masks on every capture photo, on Modal (`ai/roompack/sam_app.py`, app `memory-room-sam`); and the close-ups of a thing (`build_thing`, app `memory-room-closeup`) |
 | **Frame sampling for video memories** (not a model: OpenCV `opencv-python-headless` 5.1.0.95, with FFmpeg inside) | Apache-2.0 (OpenCV); LGPL-2.1 (the bundled FFmpeg, used as a library, unchanged) | The web app: about one frame a second from a memory video (the sharpest frame of each second by the variance of the Laplacian; blurred seconds skipped; at most 10), each placed by `place_memory` like a photo (`places/videos.py`) |
+| **COLMAP 4.2.1** (not a model: a 3D-reconstruction program), built from source on Modal | BSD-3-Clause; built **without SiftGPU** (non-commercial), **LSD** (AGPL) or **CGAL** (GPL), proven by the clean-build scan (configure log and `nm`: 0 SiftGPU, LSD or CGAL symbols) | The desk the demo shows: CPU SIFT, mapping, PatchMatch stereo on the GPU and Poisson meshing over all the close-up frames (`ai/roompack/closeup_clean.py`, app `memory-room-closeup-clean`) |
+| **PoissonRecon** (inside COLMAP's `poisson_mesher`) | MIT | The same: the dense points into one surface |
+| **mvs-texturing** (`texrecon`), with **MVE** and **rayint** | BSD-3-Clause; **mapmap** BSD; read from source in the image | The same: the desk coloured from the 4K-derived frames (`ai/roompack/closeup_texture.py`, app `memory-room-closeup-texture`, CPU only) |
 | **PnP placement** (RANSAC, lens left free, then checks) | our code (MIT), on pycolmap | Placement: from 2D–3D matches to the camera pose and lens, then the gates that accept, pin or refuse |
 
 ## The room's things as separate objects (review copy)
@@ -50,7 +53,12 @@ Sizes of the big ones, pieces joined, against an estimate by eye: the desk's foo
 
 ## Close-ups build a thing
 
-A thing the room only saw from across the room (the real room's desk) is a labelled stand-in box until the person adds close-ups. The `build_thing` job (lane Q; `ai/roompack/closeup.py` and `closeup_app.py`, Modal app `memory-room-closeup`, two L4 functions) rebuilds it as a grey solid in its place. The app's side (the page, sampling, the job runner, the merged room) is in `places/closeups.py`.
+A thing the room only saw from across the room (the real room's desk) is a labelled stand-in box until the person adds close-ups. Two routes have been built (lane Q). The app's side (the page, sampling, the job runner, the merged room) is in `places/closeups.py`.
+
+- **The first route, which the website's `build_thing` job runs** (`ai/roompack/closeup.py` and `closeup_app.py`, Modal app `memory-room-closeup`, two L4 functions, about 3–4 minutes): MapAnything depth and SAM 2.1 masks, giving a grey solid. Described first below, with its numbers.
+- **The desk the demo shows, from dense stereo** (`closeup_clean.py` and `closeup_texture.py`; about 1.7 hours a run): the builder saw the first route's desk ("pretty bad") and asked for things "how they actually are", so the desk was rebuilt from all its close-up frames by COLMAP stereo and coloured from the frames. The builder chose it for the demo (8 Dec, 01:25 and 01:45). **It is stored as the desk tile's result, marked TEST**: a real run of this pipeline on the desk video's frames, not a `build_thing` run on the tile's exact 46 frames, and the website can't start it yet. See "The desk the demo shows" below.
+
+### The first route (MapAnything and SAM 2.1)
 
 **The pipeline:**
 1. **Frames:** the app samples the close-up video at about 2 sharp frames a second (at most 40) and appends the wide photos as they are (the desk: 40 + 6 = 46 frames).
@@ -61,13 +69,28 @@ A thing the room only saw from across the room (the real room's desk) is a label
 6. **The stand-in check:** if the placed frames put the thing more than 20 cm from its stand-in, the placement is treated as wrong (the builder: the desk hasn't moved, only the things on it), and the thing is fitted to the stand-in box instead (`fit.method: "stand_in_box"`). With no frame placed, the same fallback applies.
 7. **Labelled guesses:** the part of the top hidden under things on it is filled flat, and unseen legs are drawn at the corners; both are written in `fit.guessed`, never hidden.
 
-**The real numbers** (the builder's desk, 7 Dec; lane Q's runs, evaluation test 15):
+**The real numbers** (the builder's desk, 7 Dec; lane Q's runs, evaluation test 15; this was the stored demo result until 8 Dec):
 - **Built from 45 of 46 frames** (taken 2026-12-07).
 - **Placed by 5 frames** (the wide photos), **rms 6.2 cm**, scale 0.926; **8.6 cm from the 29 Nov stand-in box**. None of the 3 widest video frames placed: close-ups see too little of the room.
 - **The desk:** 1.00 × 0.74 m top, 0.61 m high; all 4 legs seen; **31% of the top hidden under clutter and filled flat (labelled).**
 - **Time:** the job 159–261 s on the L4s (the longest with cold containers); the call up to 360 s.
 
-**Limits seen:** the shape is rough (the builder: "pretty bad" for an earlier run); the same desk from two encodings of one video differed by 16 cm in the top's length and 8 cm in position; a run on the 4K original saw none of the legs; thin legs render about 2 cm thick. A sharper version from dense stereo (COLMAP 4.2.1, built from source with SiftGPU, LSD and CGAL left out) is being tried tonight and **is not the result**.
+**Limits seen:** the shape is rough (the builder: "pretty bad" for an earlier run); the same desk from two encodings of one video differed by 16 cm in the top's length and 8 cm in position; a run on the 4K original saw none of the legs; thin legs render about 2 cm thick. The cause: MapAnything sees each frame at 294 × 518 px, so the top's points spread about 9.6 cm (lane Q's diagnosis).
+
+### The desk the demo shows (dense stereo, textured)
+
+**The pipeline** (lane Q's run `desk-clean-3`, 7–8 Dec; `docs/sprint/status/Q.md`):
+1. **Frames:** 160 frames of the 4K original video (the app's sampler at 1.5 a second) and the 6 wide photos: **166 pictures**.
+2. **Cameras:** COLMAP 4.2.1, built from source with SiftGPU, LSD and CGAL left out: **CPU SIFT** (28 s), a pair list (each video frame with its next frames, every wide photo with every picture; 98 s), incremental mapping (114 s), on 32 CPUs. **160 of 166 pictures registered.**
+3. **Depth:** **PatchMatch stereo** at 2000 px with geometric consistency on an **L40S** GPU: **5,304 s (88 min)**; fusion 105 s; **Poisson** meshing 401 s. The desk mesh: 2.52 million faces.
+4. **Placing it in the room:** the wide photos through `place_memory`; **5 placed, rms 3.23 cm**; a similarity fit into the room's frame.
+5. **The desk itself:** cut above the top's upward-facing surface, so the laptop, bottle and lamp on it go and flat papers stay; the floor under it dropped; the legs kept. Then cleaned: stray bits outside the top's outline dropped, the flat top snapped to its plane, reduced to **200,000 triangles** (fast-simplification, MIT).
+6. **Colour:** **mvs-texturing**'s `texrecon` from the 160 undistorted frames (7,115 patches; the whole step 127 s on 16 CPUs, no GPU).
+7. **Labelled guesses:** the top's parts hidden under things standing on it are a separate flat part, `desk-top-filled`: **29% of the top**, written in `fit.guessed`.
+
+**The real numbers** (the stored result): built from **160 of 166** pictures (taken 2026-12-07); placed by **5 wide photos at 3.23 cm** rms, **7.1 cm** from the 29 Nov stand-in box (box centres); the desk's box **0.97 × 0.58 m, 0.64 m tall**; **all four legs to the floor**, the wood grain, the metal frame and the side panel real; **29% of the top guessed (labelled)**; **6,093 s** (about 1.7 hours) for the stereo run on Modal, then 127 s for the colours.
+
+**Limits seen:** a real cable hanging under the desk is kept; a small stray piece remains at one end; the run takes about 1.7 hours, so it is a batch job, not a wait on a page; the website's job doesn't run this route yet; the textured file is large (28 MB with a PNG texture; making it load faster is in hand, lane Q's Q8). Accuracy isn't tape-measured (evaluation test 15).
 
 ## The model-choice table
 
@@ -146,3 +169,4 @@ Anything else is refused as `bad_result` and nothing is stored. The person sees:
 - **What the AI can't do yet:** place photos in a room it didn't build (the made-up sample has no stored features: `no_room_cache`); photos from other phones and years are not yet measured (the evaluation used the same phone); people in photos are not handled specially; video memories are shown only as pre-placed frames; building a room from the website isn't wired up yet (rooms are built offline).
 - **Wrong placements:** the main AI risk is a wrong placement shown as right. The guards are refusal by default, the `pinned` status for rough answers, the strict result check, and showing who placed a photo and how.
 - **Scale is approximate** (stage 1's units, not tape-checked).
+- **A patent question for the stereo desk:** COLMAP's PatchMatch stereo may fall under Adobe's PatchMatch patent (US 8,285,055). Running it on our own server for a class project is fine; it needs a lawyer's view before any commercial use. The other route (MapAnything and SAM 2.1) doesn't use it.
