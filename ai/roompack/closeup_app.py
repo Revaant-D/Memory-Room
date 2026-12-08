@@ -174,7 +174,7 @@ def gpu_steps(job: dict) -> dict:
         npz = closeup.pack_gpu_steps(kept)
         out["gpu_npz_b64"] = base64.b64encode(npz).decode()
         check = rerun.local(npz)  # the same maths on the packed copy, as the laptop will see it
-        lines = [out.get("log", ""), "rerun on the packed copy:", *check["log"],
+        lines = [out.get("log", ""), RECHECK.strip(), *check["log"],
                  f"box {(check.get('thing') or {}).get('box')}"]
         out["log"] = "\n  ".join(lines)
     return out
@@ -324,6 +324,7 @@ def save_result(out: dict, job: dict, label: str, sources, where: Path = CLOSEUP
     return target
 
 
+RECHECK = "\n  rerun on the packed copy:"
 STORABLE_REFUSALS = {"too_few_views", "thing_not_found", "not_this_room", "bad_image"}
 
 
@@ -338,7 +339,11 @@ def store_result(result_file: Path, results_dir: Path = RESULTS) -> Path:
     where = Path(results_dir) / rec["package_id"] / "things"
     where.mkdir(parents=True, exist_ok=True)
     target = where / f"{rec['source_sha256']}.json"
-    target.write_text(json.dumps({**d, "recorded": {**rec, "file": Path(result_file).name}}, indent=1))
+    log, _, check = str(d.get("log", "")).partition(RECHECK)
+    rec = {**rec, "file": Path(result_file).name}
+    if check:  # gpu_steps (build_thing with its GPU outputs kept) adds a recheck of the maths: kept aside
+        rec["recheck_log"] = RECHECK.strip() + check
+    target.write_text(json.dumps({**d, "log": log, "recorded": rec}, indent=1))
     return target
 
 

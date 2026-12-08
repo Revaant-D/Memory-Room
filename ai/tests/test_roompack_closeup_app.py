@@ -287,6 +287,11 @@ class Laptop(unittest.TestCase):
             stored = closeup_app.store_result(real, tmp / "results")
             self.assertEqual(stored, tmp / "results" / "p1" / "things" / ("b" * 64 + ".json"))
             self.assertEqual(json.loads(stored.read_text())["recorded"]["file"], real.name)
+            rechecked = closeup_app.save_result({"ok": True, "backend": "modal", "log": "job line" + closeup_app.RECHECK
+                                                 + "\n  same maths"}, job, "t4", ["clip.mp4"], where=tmp)
+            d = json.loads(closeup_app.store_result(rechecked, tmp / "results").read_text())
+            self.assertEqual(d["log"], "job line")
+            self.assertIn("same maths", d["recorded"]["recheck_log"])
             down = closeup_app.save_result({"ok": False, "backend": "modal", "error_code": "backend_down"}, job, "t3",
                                            ["clip.mp4"], where=tmp)
             with self.assertRaises(ValueError):
