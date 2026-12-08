@@ -591,3 +591,8 @@ $env:ROOM_PACKAGES_SOURCE = "C:\Users\revaa\MemoryRoom\sprint\packages"
 - What: `sprint/b-app` up to `57b2885` (B24's remainder, READY TO MERGE on the board at 14:45: README and deployment say the submission runs locally in demo mode and why the prepared hosted demo wasn't deployed; documents only). Authors the builder's.
 - Tests: **Django 302 OK**.
 - M3 still waits for the builder's answers (desk video, blur); staged and dry-run tested (14:00). Freeze 5 PM.
+
+## 2026-12-08 15:08 · M3 prep: the private patches can be blurred (staged copy only) · DONE (prep; the live package is not blurred)
+- What: `roompack.blur` (`d514fed`, 2 tests): blurs given rectangles of a painted room's textures (coarse pixelation plus blur) and adds a note to `room.json` ("Blurred on purpose, for privacy: …"), since a blurred patch is not what the photos saw. Its default patches for the 29 Nov room: the photo collage (wall-7), the whiteboard's writing (wall-8), the notes under the poster (wall-1), the papers and a parcel's shipping label on the floor (a label can carry a name and address). Applied to the **staged** `demo/` copy only (with the built desk); `roompack.check` OK. Preview for the builder: `~/MemoryRoom/sprint/m3-review/20261208-blur-preview.jpg` (live vs staged).
+- So, whatever the builder answers: blur (the safe default for a public repo) is one command, no blur is the staged copy without it.
+- Tests: **AI 505 OK**.
