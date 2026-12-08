@@ -288,3 +288,77 @@ def store_stereo_test(run: str, results_dir: Path | None = None) -> Path:
     target.write_text(json.dumps(out))
     return target
 
+
+
+def desk_only(mesh, rect, above=0.012, min_share=0.02):
+    """The thing itself from a stereo mesh in package coordinates (CONTRACT: never what stands on it): the
+    top's surface is the lowest strong layer of upward-facing vertices over the middle of its rectangle (2 mm
+    bins, 0.3 to 1.3 m; what lies on it is higher); faces with a vertex more than `above` over it go; then
+    pieces that never rise 15 cm off the floor go (a stray floor patch), and small flat ones (tall ones stay:
+    a leg). Papers lying flat can't be told from the top by shape and stay. Returns (mesh, info)."""
+    import numpy as np
+
+    from roompack import closeup
+
+    V = np.asarray(mesh.vertices)
+    c, size, yaw = rect
+    up = np.asarray(mesh.vertex_normals)[:, 1] > 0.8  # surfaces facing up: not the board's underside
+    middle = closeup.in_rect(V, (c, [size[0] * 0.6, 0, size[2] * 0.6], yaw)) & (V[:, 1] > 0.3) & (V[:, 1] < 1.3) & up
+    hist, edges = np.histogram(V[middle, 1], bins=np.arange(0.3, 1.3, 0.002))
+    smooth = np.convolve(hist, np.ones(5), "same")
+    # the lowest strong horizontal layer: things lie on the top, so their layers are higher
+    peaks = [i for i in range(1, len(smooth) - 1)
+             if smooth[i] >= smooth[i - 1] and smooth[i] >= smooth[i + 1] and smooth[i] >= 0.3 * smooth.max()]
+    k = peaks[0] if peaks else int(np.argmax(smooth))
+    h_top = float(edges[k] + 0.001)
+    keep = (V[mesh.faces][:, :, 1] <= h_top + above).all(1)
+    cut = mesh.submesh([np.flatnonzero(keep)], append=True)
+    parts = cut.split(only_watertight=False)
+    def keep_piece(p):
+        ys = p.vertices[:, 1]
+        if ys.max() <= 0.15:
+            return False  # a patch on the floor
+        return len(p.faces) >= min_share * len(cut.faces) or np.ptp(ys) >= 0.1  # big, or tall (a leg)
+    big = [p for p in parts if keep_piece(p)]
+    import trimesh
+
+    out = trimesh.util.concatenate(big) if big else cut
+    return out, {"h_top": round(h_top, 3), "faces_before": int(len(mesh.faces)), "faces_after": int(len(out.faces)),
+                 "pieces_dropped": int(len(parts) - len(big))}
+
+
+def fill_top_holes(mesh, rect, h_top, cell=0.01, near=0.015):
+    """Fill the holes in a flat top (where things stood and the wood under them was never seen) with a flat
+    patch at the top's height, in the top's median colour; a guess, so the share filled is returned for the
+    label. Returns (mesh, share of the top's rectangle filled)."""
+    import numpy as np
+    import trimesh
+
+    from roompack import closeup
+
+    c, size, yaw = rect
+    R = closeup.rot_y(np.radians(yaw))[:3, :3]
+    V = np.asarray(mesh.vertices)
+    loc = (V - np.asarray(c, float)) @ R
+    on_top = (np.abs(V[:, 1] - h_top) < near) & (np.abs(loc[:, 0]) <= size[0] / 2) & (np.abs(loc[:, 2]) <= size[2] / 2)
+    nx, nz = int(np.ceil(size[0] / cell)), int(np.ceil(size[2] / cell))
+    grid = np.zeros((nx, nz), bool)
+    ix = np.clip(((loc[on_top, 0] + size[0] / 2) / cell).astype(int), 0, nx - 1)
+    iz = np.clip(((loc[on_top, 2] + size[2] / 2) / cell).astype(int), 0, nz - 1)
+    grid[ix, iz] = True
+    holes = np.argwhere(~grid)
+    if len(holes) == 0:
+        return mesh, 0.0
+    vc = np.asarray(mesh.visual.vertex_colors)[on_top] if getattr(mesh.visual, "vertex_colors", None) is not None else None
+    colour = np.median(vc, axis=0).astype(np.uint8) if vc is not None and len(vc) else np.array([180, 170, 160, 255], np.uint8)
+    quads = []
+    for i, k in holes:
+        x0, z0 = i * cell - size[0] / 2, k * cell - size[2] / 2
+        quads.append([[x0, 0, z0], [x0 + cell, 0, z0], [x0 + cell, 0, z0 + cell], [x0, 0, z0 + cell]])
+    q = np.asarray(quads, float) @ R.T + np.array([c[0], h_top, c[2]])
+    verts = q.reshape(-1, 3)
+    base = np.arange(len(holes)) * 4
+    faces = np.concatenate([np.stack([base, base + 2, base + 1], 1), np.stack([base, base + 3, base + 2], 1)])
+    patch = trimesh.Trimesh(verts, faces, process=False)
+    patch.visual.vertex_colors = np.tile(colour, (len(verts), 1))
+    return trimesh.util.concatenate([mesh, patch]), round(float(len(holes) / grid.size), 3)
