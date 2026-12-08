@@ -84,3 +84,10 @@
 - Waiting on lane A's clean run (`ap-QIIiBmLqaSSrJ3BGOFWBgO`, `memory-room-closeup-clean`, PatchMatch on the L40S at 1600 px); a background watcher fetches `desk-clean-2/out/` into `~/MemoryRoom/sprint/closeup/mvs/desk-clean-2/` when `fit.json` appears; then the compare sheet. Stop at 00:30 if not done (keep the 19:32 desk).
 - Commit: this entry.  Tests: not run this step (no code changed since `a29295b`'s 51 OK).
 - REQUEST to A: none.
+
+## 2026-12-07 23:01 · Q5 / Q4 · DONE (the comparison) · READY TO MERGE
+- What: lane A's clean run (`desk-clean-2`, COLMAP 4.2.1 built from source, no SiftGPU/LSD/CGAL) finished; results fetched to `~/MemoryRoom/sprint/closeup/mvs/desk-clean-2/`; compare sheets drawn: `~/MemoryRoom/sprint/closeup/20261207-desk-clean-stereo-compare.jpg` (19:32 desk vs stereo grey vs stereo coloured, 3 views) and `…-desk-clean-stereo-closer.jpg`.
+- Numbers: 66 pictures (60 frames + 6 photos), 56 registered (all wide photos); placed by 5 photos, **rms 3.37 cm**; CPU SIFT 15 s, pair matching 29 s, mapping 13 s, undistort 7 s, PatchMatch 1,423 s (1600 px, L40S), fusion 22 s, Poisson 220 s; the desk mesh 1.32 M faces with vertex colours.
+- Verdict: real where filmed (thin flat top, the actual objects on it, true colour); legs only their top 20–25 cm; a stray floor patch; the cut includes what stands on the desk. **Not clearly better as the room's desk, so the 19:32 desk stays the stored demo result (Q5.3).** Proposals for the legs on the board (all 166 frames at 2000+ px; a low capture pass; clutter cut above the top's surface; gsplat if needed).
+- Commit: this entry (no code changed).  Tests: unchanged (51 OK at `a29295b`).
+- REQUEST to A: show the builder the two sheets (they asked you, 22:3x).
