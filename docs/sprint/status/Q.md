@@ -98,3 +98,9 @@
 - Also since the last entry: the builder asked (23:45) to put the stereo desk in the app as a test: **the desk tile's stored result is the clean stereo desk (`desk-clean-2`), labelled TEST**; the 19:32 result is at `~/MemoryRoom/sprint/closeup/stored-demo-result-before-stereo-2346.json` (`e9ddba3`). The full-frames clean run (`desk-clean-3`, all 166 pictures, 2000 px) is still in stereo on Modal (`ap-dQp3SzSoCPPTpGGa9gUsfu`).
 - Commit: 611a875.  Tests: from `ai/`: `python -m unittest discover -s tests -p "test_roompack_closeup*.py"` → 57 OK.
 - REQUEST to A: grep and merge `sprint/q-closeup`.
+
+## 2026-12-08 01:25 · Q4 (the 166-frame stereo desk) · DONE (a picture for the builder)
+- What: the clean run on all 166 pictures at 2000 px (`desk-clean-3`, started 23:02, finished 00:55) **got the legs**: 160 of 166 registered; placed by 5 wide photos at **3.23 cm** rms; CPU SIFT 28 s, matching 98 s, mapping 114 s, PatchMatch 5,304 s (L40S), fusion 105 s, Poisson 401 s; desk mesh 2.52 M faces. "The desk itself" (`closeup_geom.desk_only` + `fill_top_holes`): cut above the top's upward-facing surface (0.649 m), the floor under it and floor patches dropped, legs kept; 1.19 M faces; top 0.92 x 0.53 m; 28% of the top filled flat where things stood (labelled).
+- Pictures: `~/MemoryRoom/sprint/closeup/20261208-desk-166-frames-compare.jpg` (19:32 vs 60-frame vs 166-frame vs the desk itself, 3 views) and `…-desk-166-frames-desk-itself.jpg` (closer). Real: the wood grain, the metal frame, all four legs to the floor, the side panel. Left in: a real cable hanging under the desk, a small stray piece at one end.
+- Not in the app yet: the app's test is still the 60-frame stereo desk (the builder's 23:45 word). Laptop memory: trimesh's `split` ran out on the 2.5 M-face mesh; replaced by face labels.
+- Commit: e4a5b39, and the latest.  Tests: 58 OK.
