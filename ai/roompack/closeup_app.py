@@ -318,7 +318,7 @@ def save_result(out: dict, job: dict, label: str, sources, where: Path = CLOSEUP
         (where / f"{stem}.glb").write_bytes(base64.b64decode(out["glb_b64"]))
     record = {**out, "recorded": {"from": f"a real run of {closeup.FUNCTION_NAME} on Modal" if out.get("backend") ==
                                   "modal" else "not a Modal run", "sources": [str(s) for s in sources],
-                                  "source_sha256": job["source_sha256"], "package_id": job["package_id"],
+                                  "source_sha256": job["source_sha256"], "frame_sha256s": job.get("frame_sha256s"), "package_id": job["package_id"],
                                   "thing_id": job["thing_id"], "frames_sent": len(job["frames_b64"]),
                                   "at": datetime.now().astimezone().isoformat(timespec="seconds")}}
     target = where / f"{stem}.json"
