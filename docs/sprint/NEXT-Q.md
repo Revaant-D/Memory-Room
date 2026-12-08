@@ -55,4 +55,5 @@ Work through the items in order without stopping between them. Commit and write 
     3. If the stereo desk is clearly better, make it the stored demo result. If colour comes in, ask the lead first. Otherwise keep the 19:32 desk.
     4. Stop at 00:30 if it isn't done.
   - Lane A has stopped working here; write `Q back (time)` on the board.
+- [ ] **Q6, after the desk is settled (from lane C's review, Medium):** `closeup.run_job` decides which frames are anchors by their image size. A wide photo the same size as the video frames is treated as a video frame. Carry explicit roles (`video` or `photo`) with the ordered frames. That is a small additive CONTRACT field: ask the lead, who writes it, and lane B sends it. Low priority: do it only if there's time before Tue 11 AM.
 - [ ] **Q3, the second thing (only if Q2 is green and before Tue 9 AM):** the same for one more thing the builder names. The lead will ask them.
