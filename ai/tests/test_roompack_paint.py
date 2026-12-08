@@ -13,7 +13,7 @@ from trimesh.visual.texture import TextureVisuals
 
 from roompack.check import check_glb
 from roompack.outline import surfaces_from_outline
-from roompack.paint import PAINT_NOTE, extra_samples, id_numbers, painted_note, solve_gains, two_band, jpeg_textures, occluder_boxes, segment_hits_boxes, surface_grid, things_with_built_boxes
+from roompack.paint import PAINT_NOTE, extra_samples, feather, id_numbers, painted_note, solve_gains, two_band, jpeg_textures, occluder_boxes, segment_hits_boxes, surface_grid, things_with_built_boxes
 
 
 def textured_glb():
@@ -208,6 +208,15 @@ class CleanerPaintTest(unittest.TestCase):
         self.assertEqual(painted_note(painted_note(once)), once)
         older = "Painted with the capture photos' own pixels (rough preview); grey where no photo saw the surface. " + grey
         self.assertEqual(painted_note(older), once)
+
+    def test_feather_fades_a_photo_towards_the_end_of_what_it_sees(self):
+        h, w = 40, 100
+        idx = np.nonzero((np.arange(h * w) % w) < 60)[0]        # a photo sees the left 60 columns
+        f = feather(idx, (h, w), width=20)
+        col = idx % w
+        self.assertTrue(np.all(f[col <= 30] > 0.99))             # well inside: full weight
+        self.assertLess(f[col == 59].max(), 0.25)                # at its edge: faded (on a 4x coarser grid)
+        self.assertTrue(np.all(np.diff(f[(idx // w) == 20][40:60]) <= 1e-6))   # fading towards the edge
 
 
 def read_glb_json_bytes(glb):

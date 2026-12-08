@@ -50,6 +50,7 @@ SHARPEN = 8            # weight exponent for the detail band: the best photo per
 BROAD = 1              # weight exponent for the shading band: all photos that see the texel (A13)
 BAND_M = 0.2           # the two-band split (metres): shading above it from all photos, detail below from the best
 MIN_COS = 0.2          # drop views more grazing than about 78 degrees (0.35 cost the door wall 13% of its texels)
+FEATHER_M = 0.0        # off: fading each photo out over 15 cm before its view ends (8 Dec) left the ceiling as patchy and blurred wall 5
 GAIN_SAMPLES = 400_000 # texels sampled for the photos' colour gains
 EDGE_PX = 120          # weight falls off within this many pixels of a photo's edge
 MAX_TEX = 2048
@@ -258,7 +259,29 @@ def extra_samples(X, normal, e, Xp=None, boxes=(), ref=None, gain=1.0, tol=None,
     return (idx[good], wgt[good], col[good]) if good.any() else None
 
 
-def blend(X, normal, D, depth, images, gains, occ=None, extras=(), extra_gains=None, fill_unseen=True):
+def feather(idx, shape, width):
+    """A13: for a photo that sees texels `idx` of a (h, w) texture, a weight factor that fades from 1
+    well inside what it sees to 0.05 at its edge (over `width` texels), so where one photo's view ends
+    (the picture's edge, something in front) the next one takes over gradually, not in a hard step.
+    The distance is measured on a 4x coarser grid, which is plenty for a fade."""
+    from scipy.ndimage import distance_transform_edt
+    h, w = shape
+    k = 4
+    mask = np.zeros(h * w, bool)
+    mask[idx] = True
+    mask = mask.reshape(h, w)
+    hh, ww = -(-h // k), -(-w // k)
+    pad = np.zeros((hh * k, ww * k), bool)
+    pad[:h, :w] = mask
+    coarse = pad.reshape(hh, k, ww, k).all(axis=(1, 3))     # a coarse cell counts only if fully seen
+    # outside the texture counts as seen: only an end of the view inside the surface fades
+    d = distance_transform_edt(np.pad(coarse, 1, constant_values=True))[1:-1, 1:-1] * k
+    d = np.repeat(np.repeat(d, k, 0), k, 1)[:h, :w].ravel()[idx]
+    return np.clip(d / max(width, 1), 0.05, 1.0)
+
+
+def blend(X, normal, D, depth, images, gains, occ=None, extras=(), extra_gains=None, fill_unseen=True,
+          shape=None, feather_px=None):
     """The texels' colours from the capture photos (and extra placed photos): (sharp, broad, seen).
     `sharp` weighs the best photo per texel (detail); `broad` averages all that see it (shading;
     see two_band). Extra photos come last: they are checked against the capture photos' colour, and
@@ -274,8 +297,14 @@ def blend(X, normal, D, depth, images, gains, occ=None, extras=(), extra_gains=N
         acc_b[idx] += wb[:, None] * col * g
         w_b[idx] += wb
 
+    def faded(r):
+        if r is None or not shape or not feather_px:
+            return r
+        idx, wgt, col = r
+        return idx, wgt * feather(idx, shape, feather_px), col
+
     for v, img in enumerate(images):
-        r = view_samples(X, normal, v, D, depth, img, occ)
+        r = faded(view_samples(X, normal, v, D, depth, img, occ))
         if r is not None:
             add(*r, gains[v])
     if extras:
@@ -283,8 +312,8 @@ def blend(X, normal, D, depth, images, gains, occ=None, extras=(), extra_gains=N
         ref = (np.where(seen0[:, None], acc_s / np.maximum(w_s, 1e-30)[:, None], 0.0), seen0)
         for i, e in enumerate(extras):
             g = extra_gains[i] if extra_gains is not None else 1.0
-            r = extra_samples(X, normal, e, occ[0] if occ else None, occ[2] if occ else (), ref, g,
-                              fill_unseen=fill_unseen)
+            r = faded(extra_samples(X, normal, e, occ[0] if occ else None, occ[2] if occ else (), ref, g,
+                                    fill_unseen=fill_unseen))
             if r is not None:
                 idx, wgt, col = r
                 add(idx, wgt * EXTRA_BOOST, col, g)
@@ -440,9 +469,10 @@ def paint(package=PACKAGE, out=OUT, thin=1, things=None, top_only=None, on_top=N
         log(f"{len(extras)} extra placed photos: {[e['name'] for e in extras]}; gains {np.round(eg, 2).tolist()}")
     final = []
     for x in surfs:
-        sharp, broad, seen = blend(x["Xl"], x["nl"], D, depth, images, gains, occ(x), extras, eg)
         h, w = x["shape"]
         step = WALL_STEP if x["s"]["kind"] == "wall" else FLAT_STEP
+        sharp, broad, seen = blend(x["Xl"], x["nl"], D, depth, images, gains, occ(x), extras, eg,
+                                   shape=(h, w), feather_px=FEATHER_M / step)
         col = two_band(sharp.reshape(h, w, 3), broad.reshape(h, w, 3), seen.reshape(h, w), BAND_M / step)
         final.append((col.reshape(-1, 3), seen))
     log("blend done (two bands)")
