@@ -46,7 +46,11 @@ PHOTOS = HOME / "step1" / "prepared" / "capture"
 
 WALL_STEP = 0.0025     # texel size on walls (model units); 4 mm until 8 Dec, visibly softer than the photos
 FLAT_STEP = 0.003      # texel size on floor and ceiling (5 mm until 8 Dec); 9.4 M texels, about 8 min
-SHARPEN = 8            # weight exponent: higher favours the single best photo more
+SHARPEN = 8            # weight exponent for the detail band: the best photo per texel
+BROAD = 1              # weight exponent for the shading band: all photos that see the texel (A13)
+BAND_M = 0.2           # the two-band split (metres): shading above it from all photos, detail below from the best
+MIN_COS = 0.2          # drop views more grazing than about 78 degrees (0.35 cost the door wall 13% of its texels)
+GAIN_SAMPLES = 400_000 # texels sampled for the photos' colour gains
 EDGE_PX = 120          # weight falls off within this many pixels of a photo's edge
 MAX_TEX = 2048
 HOLE = np.array([150.0, 150.0, 150.0])
@@ -211,7 +215,7 @@ def view_samples(X, normal, v, D, depth, img, occ=None, unknown_weight=0.4):
     ray = D["c2w"][v][:3, 3] - X[idx]
     dist = np.linalg.norm(ray, axis=1)
     cos = (ray @ normal) / dist
-    keep = cos > 0.2
+    keep = cos > MIN_COS
     if depth is not None:
         Kv = D["K_view"]
         pu = np.round(Kv[0, 0] * P[:, 0] / z + Kv[0, 2]).astype(int)
@@ -231,14 +235,16 @@ def view_samples(X, normal, v, D, depth, img, occ=None, unknown_weight=0.4):
     if not keep.any():
         return None
     edge = np.minimum.reduce([u, w - 1 - u, vv, h - 1 - vv]) / EDGE_PX
-    wgt = (cos ** 2) / dist * np.clip(edge, 0.05, 1.0) * np.where(known, 1.0, unknown_weight)
+    # straight on, close and away from the picture's edge wins (A13: squared distance and edge)
+    wgt = (cos ** 3) / dist ** 2 * np.clip(edge, 0.05, 1.0) ** 2 * np.where(known, 1.0, unknown_weight)
     return idx[keep], wgt[keep], bilinear(img, u[keep], vv[keep])
 
 
-def extra_samples(X, normal, e, Xp=None, boxes=(), ref=None, gain=1.0, tol=None):
+def extra_samples(X, normal, e, Xp=None, boxes=(), ref=None, gain=1.0, tol=None, fill_unseen=False):
     """A placed extra photo `e` (see placed_views): its samples, without depth; where `ref` (colours,
     seen) is given, only texels the capture photos saw and whose colour agrees within `tol` (the
-    photo has no depth, so this keeps what stands in front of the wall out)."""
+    photo has no depth, so this keeps what stands in front of the wall out), and, with `fill_unseen`,
+    also the texels no capture photo saw (A13: new photos fill the grey)."""
     Dx = {"K": e["K"], "k1": e["k1"], "c2w": [e["c2w"]]}
     occ = (Xp, [e["cam"]], boxes) if boxes else None
     r = view_samples(X, normal, 0, Dx, None, e["img"], occ, unknown_weight=1.0)
@@ -247,52 +253,122 @@ def extra_samples(X, normal, e, Xp=None, boxes=(), ref=None, gain=1.0, tol=None)
     idx, wgt, col = r
     ref_col, ref_seen = ref
     good = ref_seen[idx] & (np.abs(col * gain - ref_col[idx]).mean(axis=1) < (tol or EXTRA_TOL))
+    if fill_unseen:
+        good |= ~ref_seen[idx]
     return (idx[good], wgt[good], col[good]) if good.any() else None
 
 
-def blend(X, normal, D, depth, images, gains, occ=None, extras=(), extra_gains=None, ref=None):
+def blend(X, normal, D, depth, images, gains, occ=None, extras=(), extra_gains=None, fill_unseen=True):
+    """The texels' colours from the capture photos (and extra placed photos): (sharp, broad, seen).
+    `sharp` weighs the best photo per texel (detail); `broad` averages all that see it (shading;
+    see two_band). Extra photos come last: they are checked against the capture photos' colour, and
+    may fill texels no capture photo saw (A13)."""
     N = len(X)
-    acc, wsum = np.zeros((N, 3)), np.zeros(N)
+    acc_s, w_s = np.zeros((N, 3)), np.zeros(N)
+    acc_b, w_b = np.zeros((N, 3)), np.zeros(N)
+
+    def add(idx, wgt, col, g):
+        ws, wb = wgt ** SHARPEN, wgt ** BROAD
+        acc_s[idx] += ws[:, None] * col * g
+        w_s[idx] += ws
+        acc_b[idx] += wb[:, None] * col * g
+        w_b[idx] += wb
+
     for v, img in enumerate(images):
         r = view_samples(X, normal, v, D, depth, img, occ)
-        if r is None:
-            continue
-        idx, wgt, col = r
-        ws = wgt ** SHARPEN
-        acc[idx] += ws[:, None] * col * gains[v]
-        wsum[idx] += ws
-    for i, e in enumerate(extras):
-        g = extra_gains[i] if extra_gains is not None else 1.0
-        r = extra_samples(X, normal, e, occ[0] if occ else None, occ[2] if occ else (), ref, g)
-        if r is None:
-            continue
-        idx, wgt, col = r
-        ws = (wgt * EXTRA_BOOST) ** SHARPEN
-        acc[idx] += ws[:, None] * col * g
-        wsum[idx] += ws
-    seen = wsum > 0
-    out = np.tile(HOLE, (N, 1))
-    out[seen] = acc[seen] / wsum[seen, None]
-    return out, seen
+        if r is not None:
+            add(*r, gains[v])
+    if extras:
+        seen0 = w_s > 0
+        ref = (np.where(seen0[:, None], acc_s / np.maximum(w_s, 1e-30)[:, None], 0.0), seen0)
+        for i, e in enumerate(extras):
+            g = extra_gains[i] if extra_gains is not None else 1.0
+            r = extra_samples(X, normal, e, occ[0] if occ else None, occ[2] if occ else (), ref, g,
+                              fill_unseen=fill_unseen)
+            if r is not None:
+                idx, wgt, col = r
+                add(idx, wgt * EXTRA_BOOST, col, g)
+    seen = w_s > 0
+    sharp = np.tile(HOLE, (N, 1)); broad = sharp.copy()
+    sharp[seen] = acc_s[seen] / w_s[seen, None]
+    broad[seen] = acc_b[seen] / w_b[seen, None]
+    return sharp, broad, seen
 
 
-def extra_gains_for(surfs, blends, extras, boxes=()):
-    """One gain per colour per extra photo, against the capture photos' blend (as estimate_gains)."""
-    gains = np.ones((len(extras), 3))
-    for i, e in enumerate(extras):
-        ratios = []
-        for s, (col, seen) in zip(surfs, blends):
-            r = extra_samples(s["Xl"], s["nl"], e, s["Xp"], boxes)
+def photo_gains(surfs, D, depth, images, cams, boxes, extras=()):
+    """One colour gain per photo (the capture photos, then the extra ones) from their overlaps on a
+    sample of texels (solve_gains)."""
+    total = sum(len(x["Xl"]) for x in surfs)
+    stride = max(1, total // GAIN_SAMPLES)
+    tex, view, logc = [], [], []
+    base = 0
+    for x in surfs:
+        sub = np.arange(0, len(x["Xl"]), stride)
+        Xl, Xp = x["Xl"][sub], x["Xp"][sub]
+        occ = (Xp, cams, boxes) if boxes else None
+        for v, img in enumerate(images):
+            r = view_samples(Xl, x["nl"], v, D, depth, img, occ)
             if r is None:
                 continue
-            idx, wgt, c = r
-            good = seen[idx] & (c.min(1) > 20) & (c.max(1) < 240)
-            if good.sum() < 50:
+            idx, _, col = r
+            ok = (col.min(1) > 15) & (col.max(1) < 245)
+            tex.append(base + idx[ok]); view.append(np.full(ok.sum(), v)); logc.append(np.log(col[ok]))
+        for i, e in enumerate(extras):
+            r = extra_samples(Xl, x["nl"], e, Xp, boxes)
+            if r is None:
                 continue
-            ratios.append(col[idx[good]] / np.maximum(c[good], 1))
-        if ratios:
-            gains[i] = np.clip(np.median(np.concatenate(ratios), axis=0), 0.5, 2.0)
-    return gains
+            idx, _, col = r
+            ok = (col.min(1) > 15) & (col.max(1) < 245)
+            tex.append(base + idx[ok]); view.append(np.full(ok.sum(), len(images) + i)); logc.append(np.log(col[ok]))
+        base += len(sub)
+    g = solve_gains(np.concatenate(tex), np.concatenate(view), np.concatenate(logc), len(images) + len(extras))
+    return g[:len(images)], g[len(images):]
+
+
+def solve_gains(tex, view, logc, n_views, iters=25, clip=0.35):
+    """One colour gain per photo from where photos overlap (A13): each observation is a photo `view`
+    seeing texel `tex` with log colour `logc` (n x 3). Alternates the texels' common log colour and
+    each photo's log gain (least squares), ignoring observations more than `clip` off (something in
+    the way, a highlight). Gains are relative: their geometric mean is 1."""
+    tex, view = np.asarray(tex), np.asarray(view)
+    logc = np.asarray(logc, float)
+    counts = np.bincount(tex)
+    keep = counts[tex] >= 2                                    # only texels two photos share say anything
+    tex, view, logc = tex[keep], view[keep], logc[keep]
+    g = np.zeros((n_views, 3))
+    use = np.ones(len(tex), bool)
+    nt = int(tex.max()) + 1 if len(tex) else 0
+    for _ in range(iters):
+        corr = logc + g[view]
+        w = use.astype(float)
+        den = np.maximum(np.bincount(tex, w, nt), 1e-9)
+        m = np.stack([np.bincount(tex, w * corr[:, c], nt) / den for c in range(3)], 1)
+        res = corr - m[tex]
+        use = np.abs(res).max(axis=1) < clip
+        w = use.astype(float)
+        vden = np.bincount(view, w, n_views)
+        step = np.stack([np.bincount(view, -w * res[:, c], n_views) for c in range(3)], 1)
+        has = vden > 0
+        g[has] += step[has] / vden[has, None]
+        g[has] -= g[has].mean(axis=0)
+    return np.clip(np.exp(g), 0.5, 2.0)
+
+
+def two_band(sharp, broad, seen, sigma):
+    """A13: the large-scale shading from `broad` (all photos averaged: no seams) and the fine detail
+    from `sharp` (the best photo per texel), so exposure steps between photos fade while detail stays.
+    Images are (h, w, 3); unseen texels are left as they are; the blur ignores them."""
+    from scipy.ndimage import gaussian_filter
+    m = seen.astype(np.float32)
+    den = gaussian_filter(m, sigma)
+    out = np.array(sharp, dtype=np.float32, copy=True)
+    ok = seen & (den > 1e-3)
+    for c in range(3):
+        lb = gaussian_filter(broad[..., c] * m, sigma)
+        ls = gaussian_filter(sharp[..., c] * m, sigma)
+        band = (lb - ls) / np.maximum(den, 1e-3)
+        out[..., c][ok] = sharp[..., c][ok] + band[ok]
+    return out
 
 
 def placed_views(results_dir, folders, M, min_inliers=300):
@@ -333,25 +409,6 @@ def placed_views(results_dir, folders, M, min_inliers=300):
     return out
 
 
-def estimate_gains(surfs, blends, D, depth, images, cams=None, boxes=()):
-    gains = np.ones((len(images), 3))
-    for v, img in enumerate(images):
-        ratios = []
-        for s, (col, seen) in zip(surfs, blends):
-            occ = (s["Xp"], cams, boxes) if boxes else None
-            r = view_samples(s["Xl"], s["nl"], v, D, depth, img, occ)
-            if r is None:
-                continue
-            idx, wgt, c = r
-            good = seen[idx] & (c.min(1) > 20) & (c.max(1) < 240)
-            if good.sum() < 50:
-                continue
-            ratios.append(col[idx[good]] / np.maximum(c[good], 1))
-        if ratios:
-            gains[v] = np.clip(np.median(np.concatenate(ratios), axis=0), 0.6, 1.6)
-    return gains
-
-
 # ---------------------------------------------------------------- the package
 
 def paint(package=PACKAGE, out=OUT, thin=1, things=None, top_only=None, on_top=None, grow=None, extras=()):
@@ -376,16 +433,19 @@ def paint(package=PACKAGE, out=OUT, thin=1, things=None, top_only=None, on_top=N
                           poly=poly, faces=faces, uv=uv, mask=mask))
     log(f"{sum(np.prod(x['shape']) for x in surfs) / 1e6:.1f} M texels on {len(surfs)} surfaces")
 
-    ones = np.ones((len(images), 3))
     occ = lambda x: (x["Xp"], cams, boxes) if boxes else None
-    first = [blend(x["Xl"], x["nl"], D, depth, images, ones, occ(x)) for x in surfs]
-    log("first blend done; evening out exposure")
-    gains = estimate_gains(surfs, first, D, depth, images, cams, boxes)
-    eg = extra_gains_for(surfs, first, extras, boxes) if extras else None
+    gains, eg = photo_gains(surfs, D, depth, images, cams, boxes, extras)
+    log(f"colour gains from the photos' overlaps: {np.round(gains.min(0), 2).tolist()} to {np.round(gains.max(0), 2).tolist()}")
     if extras:
         log(f"{len(extras)} extra placed photos: {[e['name'] for e in extras]}; gains {np.round(eg, 2).tolist()}")
-    final = [blend(x["Xl"], x["nl"], D, depth, images, gains, occ(x), extras, eg, f) for x, f in zip(surfs, first)]
-    log("final blend done")
+    final = []
+    for x in surfs:
+        sharp, broad, seen = blend(x["Xl"], x["nl"], D, depth, images, gains, occ(x), extras, eg)
+        h, w = x["shape"]
+        step = WALL_STEP if x["s"]["kind"] == "wall" else FLAT_STEP
+        col = two_band(sharp.reshape(h, w, 3), broad.reshape(h, w, 3), seen.reshape(h, w), BAND_M / step)
+        final.append((col.reshape(-1, 3), seen))
+    log("blend done (two bands)")
 
     folder = Path(out) / room["package_id"]
     if folder.exists():
@@ -410,16 +470,28 @@ def paint(package=PACKAGE, out=OUT, thin=1, things=None, top_only=None, on_top=N
     data = scene.export(file_type="glb", include_normals=True)
     data = jpeg_textures(data)
     (folder / "shell.glb").write_bytes(data)
-    room["shell"] = {**room["shell"], "level": "painted",
-                     "note": ("Painted with the capture photos' own pixels; the furniture's boxes are left "
-                              "out of the painting, so it isn't smeared onto the walls and floor; grey where "
-                              "no photo saw the surface. " + room["shell"]["note"])}
+    room["shell"] = {**room["shell"], "level": "painted", "note": painted_note(room["shell"]["note"])}
     for s in room["surfaces"]:
         s["coverage"] = coverage.get(s["id"], s.get("coverage"))
     room["notes"] = [n for n in room.get("notes", []) if not n.startswith("Grey shape only")]
     (folder / "room.json").write_text(json.dumps(room, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
     log(f"wrote {folder} ({len(data) / 1e6:.1f} MB); coverage {coverage}")
     return folder, coverage
+
+
+PAINT_NOTE = ("Painted with the capture photos' own pixels; the furniture's boxes are left out of the painting, "
+              "so it isn't smeared onto the walls and floor; grey where no photo saw the surface.")
+
+
+def painted_note(note):
+    """The shell's note with the paint sentence once in front, whatever painting came before."""
+    rest = note or ""
+    while rest.startswith("Painted with the capture photos"):
+        cut = rest.find("no photo saw the surface.")
+        if cut < 0:
+            break
+        rest = rest[cut + len("no photo saw the surface."):].lstrip()
+    return (PAINT_NOTE + " " + rest).strip()
 
 
 def jpeg_textures(glb):

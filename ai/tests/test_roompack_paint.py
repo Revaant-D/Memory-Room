@@ -13,7 +13,7 @@ from trimesh.visual.texture import TextureVisuals
 
 from roompack.check import check_glb
 from roompack.outline import surfaces_from_outline
-from roompack.paint import extra_samples, id_numbers, jpeg_textures, occluder_boxes, segment_hits_boxes, surface_grid, things_with_built_boxes
+from roompack.paint import PAINT_NOTE, extra_samples, id_numbers, painted_note, solve_gains, two_band, jpeg_textures, occluder_boxes, segment_hits_boxes, surface_grid, things_with_built_boxes
 
 
 def textured_glb():
@@ -150,9 +150,64 @@ class ExtraPhotoTest(unittest.TestCase):
         idx, _, _ = extra_samples(self.X, self.normal, self.e, ref=(ref, seen), tol=40)
         self.assertEqual(sorted(idx.tolist()), list(range(len(self.X) // 2, len(self.X) - 10)))
 
+    def test_it_may_fill_what_the_capture_photos_never_saw(self):
+        ref = np.full((len(self.X), 3), 200.0)                   # disagrees everywhere
+        seen = np.zeros(len(self.X), bool); seen[:50] = True     # the rest never seen
+        idx, _, _ = extra_samples(self.X, self.normal, self.e, ref=(ref, seen), tol=40, fill_unseen=True)
+        self.assertEqual(sorted(idx.tolist()), list(range(50, len(self.X))))
+
     def test_a_box_in_front_blocks_it(self):
         boxes = occluder_boxes([{"id": "t", "box": {"center": [0, 0, 1.0], "size": [3, 3, 0.2], "yaw_deg": 0}}], margin=0)
         self.assertIsNone(extra_samples(self.X, self.normal, self.e, self.X, boxes))
+
+
+class CleanerPaintTest(unittest.TestCase):
+    """A13: one colour gain per photo from where photos overlap, and a two-band blend against seams."""
+
+    def test_gains_from_overlaps_recover_each_photos_exposure(self):
+        rng = np.random.default_rng(0)
+        true = np.array([[1.0, 1.0, 1.0], [0.7, 0.8, 0.9], [1.3, 1.2, 1.1], [0.9, 1.1, 1.0]])
+        colour = rng.uniform(40, 200, (500, 3))                 # the surface's real colours
+        tex, view, obs = [], [], []
+        for t in range(500):
+            for v in rng.choice(4, size=2, replace=False):       # each texel seen by two photos
+                tex.append(t); view.append(v); obs.append(colour[t] / true[v])
+        obs = np.array(obs)
+        obs[:10] = 250.0                                         # a few outliers (something in the way)
+        g = solve_gains(np.array(tex), np.array(view), np.log(obs), 4)
+        # a photo seeing colour / exposure needs gain = exposure; gains are relative, so compare
+        # after removing their common scale
+        ratio = g / true
+        self.assertTrue(np.allclose(ratio / ratio.mean(axis=0), 1.0, atol=0.03))
+
+    def test_two_band_evens_out_an_exposure_step_and_keeps_detail(self):
+        h, w = 60, 200
+        detail = np.where((np.arange(w) // 3) % 2 == 0, 8.0, -8.0)[None, :, None] * np.ones((h, 1, 3))
+        sharp = np.full((h, w, 3), 100.0)
+        sharp[:, w // 2:] = 140.0                                # the best photo changes half-way: a seam
+        sharp += detail
+        broad = np.full((h, w, 3), 120.0)                        # all photos averaged: no step
+        seen = np.ones((h, w), bool)
+        out = two_band(sharp, broad, seen, sigma=6)
+        far_left, far_right = out[:, 20:40].mean(), out[:, 160:180].mean()
+        self.assertAlmostEqual(far_left, 120.0, delta=1.5)
+        self.assertAlmostEqual(far_right, 120.0, delta=1.5)
+        # the fine pattern survives
+        self.assertGreater(np.abs(out[:, 20:40] - out[:, 20:40].mean()).mean(), 6.0)
+
+    def test_two_band_leaves_unseen_texels_alone(self):
+        sharp = np.full((20, 20, 3), 100.0); broad = sharp.copy()
+        seen = np.ones((20, 20), bool); seen[:, :5] = False
+        out = two_band(sharp, broad, seen, sigma=3)
+        self.assertTrue(np.allclose(out[:, 5:], 100.0, atol=0.5))
+
+    def test_repainting_keeps_one_paint_sentence(self):
+        grey = "Walls fitted to the photos' points. Scale not tape-checked."
+        once = painted_note(grey)
+        self.assertEqual(once, PAINT_NOTE + " " + grey)
+        self.assertEqual(painted_note(painted_note(once)), once)
+        older = "Painted with the capture photos' own pixels (rough preview); grey where no photo saw the surface. " + grey
+        self.assertEqual(painted_note(older), once)
 
 
 def read_glb_json_bytes(glb):
