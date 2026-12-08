@@ -51,6 +51,16 @@ Sizes of the big ones, pieces joined, against an estimate by eye: the desk's foo
 
 **Cost:** about 600 GPU-seconds of L4 over two runs, about **$0.10** at list price, about $0.35 at the 3.3× our bills have run (estimate; Modal's Usage page is the real figure).
 
+## How the room you see was made, and what your own would take
+
+**The room a grader opens was built offline, not on the website**, and it had extra help: the builder's close-up video of the desk, and GPU time spent on purpose.
+- **The room's shape and cameras:** stage 1 on Modal from 71 phone photos: about 8 minutes on one L4 and 8 CPUs (282 s of GPU, about 175 s of CPU; measured, 30 Nov), about $0.06 at list price, $0.20 at the 3.3× our bills have run (estimate).
+- **The painted walls, floor and ceiling:** about 4 minutes on the laptop, CPU only, no cost (measured, lane A, 8 Dec).
+- **The desk:** extra close-ups (a 110 s 4K video and 6 wide photos) through the dense-stereo route: **about 1.7 hours on Modal** (5,810 s on an L40S, the rest on CPUs) and **$5.18 billed** for that run (Modal's billing report, app `memory-room-closeup-clean`, run `ap-dQp3…`), plus texturing (all attempts together $0.21). The development around it cost more: the 60-picture stereo run $1.57, the official-image probe that wasn't used $2.89, and lane Q's MapAnything runs $1.56 (billing report, 8 Dec UTC).
+- **The bed and the dresser** were to be scanned the same way, but no footage was taken in time, so they stay labelled stand-ins that ask for close-ups (the lead, 8 Dec, 13:00).
+
+**What your own room would take, today:** about 70 photos and a stage-1 build (minutes, cents), then the painting (minutes, free); each piece of furniture you want as a real textured model needs a close-up walk round it and, on the stereo route, about 1.5–2 hours and about $5 of L40S time. The website's own close-ups job (the first route) takes 3–4 minutes on two L4s (about $0.11 at list price, estimate) but gives a rough grey shape. Building a room from the website isn't wired up yet: these steps were run by hand.
+
 ## The painted room
 
 The 29 Nov room's walls, floor and ceiling are painted from the 70 capture photos (lane A, `ai/roompack/paint.py`; offline on the laptop, CPU only, no AI model and no GPU). The shell's level is `painted` in CONTRACT terms: real photo pixels only, holes left visible.
@@ -180,7 +190,7 @@ Anything else is refused as `bad_result` and nothing is stored. The person sees:
 - **Privacy:** photos and rooms are private to their owner. Every page, API call and file is owner-checked (another person's object is a 404); room files are never public under `/media/`; GPS is removed before storage; the AI runs in our own Modal functions, not a third-party AI API; jobs run only on the owner's own data.
 - **Abuse and cost:** at most 20 AI jobs per person per hour (HTTP 429), every job logged with its backend, error code and duration; the Modal key lives only in environment variables.
 - **Invalid input** is refused with a message at every step: not an image, too large, HEIC, a photo of another room, a broken backend answer.
-- **What the AI can't do yet:** place photos in a room it didn't build (the made-up sample has no stored features: `no_room_cache`); photos from other phones and years are not yet measured (the evaluation used the same phone); people in photos are not handled specially; video memories are shown only as pre-placed frames; building a room from the website isn't wired up yet (rooms are built offline).
+- **What the AI can't do yet:** place photos in a room it didn't build (the made-up sample has no stored features: `no_room_cache`); photos from other phones and years are not yet measured (the evaluation used the same phone); people in photos are not handled specially; video memories are shown only as pre-placed frames; building a room from the website isn't wired up yet (rooms are built offline); the dense-stereo desk can't be started from the website either (it was run by hand, about 1.7 hours); the bed and the dresser are stand-ins, never scanned.
 - **Wrong placements:** the main AI risk is a wrong placement shown as right. The guards are refusal by default, the `pinned` status for rough answers, the strict result check, and showing who placed a photo and how.
 - **Scale is approximate** (stage 1's units, not tape-checked).
 - **A patent question for the stereo desk:** COLMAP's PatchMatch stereo may fall under Adobe's PatchMatch patent (US 8,285,055). Running it on our own server for a class project is fine; it needs a lawyer's view before any commercial use. The other route (MapAnything and SAM 2.1) doesn't use it.
