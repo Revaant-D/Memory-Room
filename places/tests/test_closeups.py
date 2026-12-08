@@ -336,3 +336,58 @@ class CommandWithPhotosTests(CloseupTestBase):
         job = Job.objects.get(kind="build_thing")
         written = [hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted(out.glob("*.jpg"))]
         self.assertEqual(written, job.input["frame_sha256s"])
+
+
+class SecurityPassTests(CloseupTestBase):
+    """B18: a security pass over the close-ups page and the build_thing job."""
+
+    def upload(self):
+        upload = self.video(seconds=2)
+        source = hashlib.sha256(upload.read()).hexdigest()
+        upload.seek(0)
+        return source, upload
+
+    def test_a_backend_message_with_detail_is_replaced_by_ours(self):
+        for leaked in ("Traceback (most recent call last): File /root/app/closeup.py",
+                       r"too few views in C:\Users\someone\frames", "x" * 400):
+            with self.subTest(leaked=leaked[:20]):
+                Job.objects.all().delete()
+                source, upload = self.upload()
+                self.store(source, {"ok": False, "backend": "modal", "error_code": "too_few_views", "message": leaked})
+                page = self.client.post(self.url, {"video": upload}, follow=True)
+                self.assertNotContains(page, leaked[:30])
+                self.assertContains(page, "Walk slowly all the way round it")
+
+    def test_a_plain_capture_message_is_kept(self):
+        source, upload = self.upload()
+        self.store(source, {"ok": False, "backend": "modal", "error_code": "too_few_views",
+                            "message": "Walk all the way round the bed, slowly."})
+        page = self.client.post(self.url, {"video": upload}, follow=True)
+        self.assertContains(page, "Walk all the way round the bed, slowly.")
+
+    @override_settings(MAX_PHOTO_PIXELS=100 * 100)
+    def test_a_video_too_many_pixels_a_frame_is_refused_before_decoding(self):
+        response = self.client.post(self.url, {"video": self.video(seconds=2)})  # 160 x 120 > 100 x 100
+        self.assertContains(response, "too many pixels")
+        self.assertFalse(Job.objects.exists())
+
+    def test_an_unsafe_package_id_never_reaches_a_path(self):
+        (self.package / "room.json").write_text(json.dumps({
+            "contract": "room-package/1.1", "package_id": "../../outside", "memories": [],
+            "things": [dict(BED_STAND_IN)],
+            "capture_requests": [{"id": "req-bed", "target": "thing:bed", "reason": "x", "status": "open"}]}))
+        outside = self.media_root / "outside" / "things"
+        outside.mkdir(parents=True)
+        source, upload = self.upload()
+        (outside / f"{source}.json").write_text(json.dumps(built_result()))
+        with override_settings(DEMO_RESULTS_DIR=str(self.media_root / "a" / "b")):
+            self.client.post(self.url, {"video": upload})
+        self.assertEqual(Job.objects.get(kind="build_thing").error_code, "no_stored_result")
+        self.assertFalse(BuiltThing.objects.exists())
+
+
+class MemoryVideoPixelTests(CloseupTestBase):
+    @override_settings(MAX_PHOTO_PIXELS=100 * 100)
+    def test_a_memory_video_too_many_pixels_a_frame_is_refused(self):
+        response = self.client.post(f"/versions/{self.version.pk}/memories/add/", {"video": self.video(seconds=2)})
+        self.assertContains(response, "too many pixels")

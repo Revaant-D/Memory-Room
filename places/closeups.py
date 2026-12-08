@@ -205,8 +205,9 @@ def call_backend(job):
     if job.backend == "modal":
         return jobs.call_modal(MODAL_APP, MODAL_FUNCTION, backend_input(job))
     sha = str(job.input.get("source_sha256") or "")
-    path = Path(settings.DEMO_RESULTS_DIR) / str(job.input.get("package_id")) / "things" / f"{sha}.json"
-    if not sha.isalnum() or not path.is_file():
+    package_id = jobs.safe_package_id(job.input.get("package_id"))
+    path = Path(settings.DEMO_RESULTS_DIR) / str(package_id) / "things" / f"{sha}.json"
+    if package_id is None or not sha.isalnum() or not path.is_file():
         return {"ok": False, "backend": "demo", "error_code": "no_stored_result"}
     try:
         result = json.loads(path.read_text(encoding="utf-8"))
@@ -253,9 +254,8 @@ def run_build_thing(job):
             if code not in FAILURES:
                 raise jobs.BadResult(f"error_code {code!r}")
             job.result = {k: v for k, v in result.items() if k != "glb_b64"}
-            message = result.get("message") if code not in ("no_stored_result", "backend_down") else None
-            jobs._finish(job, "failed", error_code=code,
-                         message=message if isinstance(message, str) and message else MESSAGES[code])
+            message = jobs.plain_message(result.get("message")) if code not in ("no_stored_result", "backend_down") else None
+            jobs._finish(job, "failed", error_code=code, message=message or MESSAGES[code])
             return
         thing, glb = _check(job, result)
     except jobs.BadResult as problem:
