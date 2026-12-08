@@ -449,3 +449,8 @@ $env:ROOM_PACKAGES_SOURCE = "C:\Users\revaa\MemoryRoom\sprint\packages"
 - **Checked on 8002 (the builder's window, demo mode), as a person would** (BROWSER RUN on the board): demo login → My room · 29 Nov → the desk's close-up page ("Close-ups of the desk … What to capture: walk slowly all the way round …") → **"Use these close-ups"** → job 10: **"Built the desk from 45 of 46 close-ups. Built by the AI on Modal (stored real result, replayed: no Modal key on this machine)"** → "See it in the room": the viewer counts 3 things and labels **"desk · Built from 45 close-ups, 7 Dec"**. Picture: `~/MemoryRoom/sprint/things-proto/12-desk-built-on-8002.jpg`.
 - Note: this ran against the app's own database, so on 8002 the 29 Nov version now shows the built desk (as the demo would after the click). `load_demo` puts the stand-in back if wanted.
 - Next: merges as lanes get ready.
+
+## 2026-12-07 20:14 · Merge B (close-ups carry their date); contract room-package/1.2 · DONE
+- What: merged B up to `ae47639` (`7b52949`: a close-up job carries the close-ups' date, from a video's header or a photo's EXIF, never invented). Django 289 OK, no missing migrations; the close-up runner's tests 20 OK. **CONTRACT → room-package/1.2** (`00a06ff`): `build_thing`'s input gains `taken_at` (ISO date or null), echoed in `thing.built_from.taken_at`; no existing field changes. NEXT-A: the objects and A8 items ticked (the boxes are live).
+- Not merged: Q (`73aeeca`, work in progress: COLMAP dense stereo for the desk).
+- Next: merges as lanes get ready; M3 prep (Tue).
