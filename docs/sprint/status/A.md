@@ -514,3 +514,9 @@ $env:ROOM_PACKAGES_SOURCE = "C:\Users\revaa\MemoryRoom\sprint\packages"
 - Tests: **AI 492 OK; e2e 13 OK** with the sharper shell live (BROWSER RUN on the board).
 - Resume from: when the new photos exist, place them, then `python -m roompack.paint --out ~/MemoryRoom/sprint/painted/a10b --extra-photos <the two folders>`.
 - Commit: this one (with the finer defaults).
+
+## 2026-12-08 06:05 · Ready for the scanned bed and dresser (the lead, 05:31) · DONE (prep)
+- What: `roompack.furniture.put_scanned` (`d11aea9`): if the builder picks lane Q's bed and dresser cut from the whole-room scan (`~/MemoryRoom/sprint/things-scan/bed.glb`, `dresser.glb`), one command puts them in the 29 Nov package: `python -m roompack.furniture --put-scanned bed=<glb> dresser=<glb>`. Each goes into `things.glb` under one node named by its id (the viewer matches nodes by id; the scan's own parts are kept as children), `kind: mesh`, **`status: seen`, not `built`**: the viewer's built label always says "Built from N close-ups", and these come from the room's capture photos; a note says so ("cut from the whole-room scan of the capture photos … not from close-ups"). Their boxes come from the scans' bounds (so the painter's occluders follow them), their close-up requests are dropped, textures written as JPEG; the desk and other nodes are untouched. Running it twice gives the same room.
+- Still waiting (06:05): the builder's new room photos (A10b) and the bed/dresser footage (A12): all capture folders empty; no lane READY TO MERGE (Q's Q9–Q11 commits are not marked ready).
+- Tests: **AI 494 OK** (2 new).
+- Commit: d11aea9 and this entry.
