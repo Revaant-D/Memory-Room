@@ -48,3 +48,8 @@
 - Commit: 8379337 (WIP).  Tests: 51 OK (`test_roompack_closeup*.py`).
 - resume from: the background `modal run --detach -m roompack.closeup_mvs::test` (log in the scratchpad); outputs to `~/MemoryRoom/sprint/closeup/mvs/desk-4k-1/`; then `compare_sheet`.
 - REQUEST to A: none (new files are mine: `closeup_mvs.py`, its test).
+
+## 2026-12-07 20:41 · Lane A for Q: taking over · DOING
+- What: lane Q's account 2 is out of tokens; the builder asked that Q's work carry on, so lane A (`memory-room-00`) works here as "lane A for Q" (the lead, 20:42). Merged `shell-and-things` into `sprint/q-closeup` (`1b1cdfd`); Q's tests 51 OK.
+- The probe: the detached Modal run `ap-FiDwSAQhY58sHOiyGIcC8f` (`roompack.closeup_mvs::test`, L40S) is still running at 20:41: feature extraction 112 s, matching 134 s, mapping 129 s, undistortion done; now in PatchMatch stereo. **It is a PROBE only:** the official `colmap/colmap` image bundles SiftGPU (non-commercial) and CGAL (GPL, the Delaunay mesher), which the builder's licence rules exclude; nothing from it becomes a demo result, and its code is never merged into `shell-and-things`.
+- Resume from: when the app stops, rerun `modal run -m roompack.closeup_mvs::test` (the dense step is resumable: it skips finished steps) to align, cut and bring the desk down to `~/MemoryRoom/sprint/closeup/mvs/desk-4k-1/`; then `compare_sheet`. Stop the app if it hangs past about 21:45.
