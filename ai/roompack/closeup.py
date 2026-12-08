@@ -583,8 +583,8 @@ def flat_top(Pg, shell, view_index, masks, focus_g, reach=1.2, cell=0.02):
             if best is not None:
                 voted[best[best >= 0]] += 1
         share = np.where(seen_in > 0, voted / np.maximum(seen_in, 1), 0).reshape(shape)
-        strong = share >= 0.5 * np.percentile(share[share > 0], 95) if (share > 0).any() else share > 1
-        if strong.sum() * cell * cell >= 0.05:  # voted at least half as often as the most-voted cells
+        strong = share >= 0.35 * np.percentile(share[share > 0], 95) if (share > 0).any() else share > 1
+        if strong.sum() * cell * cell >= 0.05:  # voted at least 0.35 as often as the most-voted cells (tuned on 3 real runs)
             grid = grid & strong
     disk = np.hypot(*np.mgrid[-2:3, -2:3]) <= 2.0
     grid = ndimage.binary_fill_holes(ndimage.binary_closing(grid, structure=disk))
