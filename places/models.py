@@ -91,6 +91,14 @@ def capture_upload_to(instance, filename):
     return _upload_name(f"captures/{instance.version_id}", filename)
 
 
+def closeup_upload_to(instance, filename):
+    return _upload_name(f"closeups/{instance.version_id}", filename)
+
+
+def built_thing_upload_to(instance, filename):
+    return _upload_name(f"things/{instance.version_id}", filename)
+
+
 class Place(models.Model):
     """A room someone remembers."""
 
@@ -117,6 +125,10 @@ class Place(models.Model):
             memory.delete_files()
         for capture in CaptureFile.objects.filter(version__place=self):
             capture.delete_file()
+        for closeup in CloseupFile.objects.filter(version__place=self):
+            closeup.delete_file()
+        for built in BuiltThing.objects.filter(version__place=self):
+            built.delete_file()
         media = Path(settings.MEDIA_ROOT).resolve()
         for package_dir in set(self.versions.exclude(package_dir="").values_list("package_dir", flat=True)):
             if Version.objects.filter(package_dir=package_dir).exclude(place=self).exists():
@@ -245,7 +257,7 @@ class Memory(models.Model):
 class Job(models.Model):
     """One piece of AI work, run by a backend (demo replay or Modal)."""
 
-    KINDS = [("build_room", "Build a room"), ("place_memory", "Place a memory")]
+    KINDS = [("build_room", "Build a room"), ("place_memory", "Place a memory"), ("build_thing", "Build a thing")]
     STATUSES = [("queued", "Queued"), ("running", "Running"), ("done", "Done"), ("failed", "Failed")]
     BACKENDS = [("demo", "Demo (replays stored real results)"), ("modal", "Modal")]
     # The AI's own answer "this photo can't be placed": not a failure for the person.
@@ -276,6 +288,50 @@ class Job(models.Model):
     def refused(self):
         """The AI answered that this photo can't be placed (a verdict, not an error)."""
         return self.status == "failed" and self.error_code in self.REFUSALS
+
+
+class CloseupFile(models.Model):
+    """A close-up of one thing, uploaded to build it (CONTRACT build_thing): the video or
+    photos as uploaded, and the frames sent to the job."""
+
+    KINDS = [("video", "Video"), ("photo", "Photo"), ("frame", "Frame sent to the job")]
+
+    version = models.ForeignKey(Version, on_delete=models.CASCADE, related_name="closeups")
+    job = models.ForeignKey(Job, on_delete=models.CASCADE, related_name="closeups")
+    kind = models.CharField(max_length=10, choices=KINDS)
+    index = models.PositiveIntegerField(default=0)
+    file = models.FileField(upload_to=closeup_upload_to, max_length=255)
+    sha256 = models.CharField(max_length=64, blank=True)
+
+    class Meta:
+        ordering = ["kind", "index", "pk"]
+
+    def delete_file(self):
+        if self.file and self.file.name:
+            self.file.storage.delete(self.file.name)
+
+
+class BuiltThing(models.Model):
+    """A thing of a version's room built from close-ups by the build_thing job. Its entry
+    replaces the package's stand-in in the merged room.json; its glb is served at the
+    entry's `file` path, owner-checked, like any package file."""
+
+    version = models.ForeignKey(Version, on_delete=models.CASCADE, related_name="built_things")
+    thing_id = models.CharField(max_length=120)
+    thing = models.JSONField()
+    glb = models.FileField(upload_to=built_thing_upload_to, max_length=255)
+    job = models.ForeignKey(Job, on_delete=models.SET_NULL, null=True, blank=True, related_name="built_things")
+    created = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["version", "thing_id"], name="one_built_thing_per_version")]
+
+    def __str__(self):
+        return f"{self.thing_id} in {self.version}"
+
+    def delete_file(self):
+        if self.glb and self.glb.name:
+            self.glb.storage.delete(self.glb.name)
 
 
 class JobStart(models.Model):

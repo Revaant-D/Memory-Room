@@ -71,4 +71,30 @@ Details for each are in lane-B.md and PLAN.md. Tick an item off by editing it to
   6. **A try-these tile,** "Close-ups of the desk", for `closeup-desk.mp4` in `TRY_THESE_DIR` (the lead adds the file once the builder records it).
   - Tests for each step: privacy (another user gets 404 for the glb and the page), and the merged `room.json`.
   - Write READY TO MERGE after the sample-room path works, so lane C can test against it.
-- [ ] B7 goes live only if the builder makes the free Render account (cut at Tue 10 AM).
+- [ ] **B19, FIRST (from the lead, 7 Dec 18:50; lane C's blocker): the app loses a memory's UTC offset.** The package has `"taken_at": "2026-11-30T01:05:58-06:00"`, but the merged `room.json` gives it back in UTC, so the viewer's date pill reads "7:05 am" for a photo taken at 1:05 am. Keep the original offset:
+  - store it with the memory (for example a `taken_at_offset_min` field, or the original string), and serialize `taken_at` in the API and the merged `room.json` **with its own offset**, exactly as the package or the upload's EXIF had it (EXIF `OffsetTimeOriginal`, when present);
+  - with no offset known, use the place's local time zone setting, not UTC.
+  - A test with the -06:00 photo, checking the round trip. READY TO MERGE, and tell lane C on the board.
+- [ ] **B16b, first (from the lead, 7 Dec 18:45): the builder's real desk video doesn't fit B16's limits. Raise them; the person is never asked to trim.** The original is 110 s, 4K, 60 fps, HEVC, 835 MB.
+  - **Video:** up to 3 min and up to 1 GB, both as settings. Accept HEVC/H.265 too: it is only sampled, never played back, and OpenCV in the main `.venv` decodes it (checked by the lead).
+  - **One submission can carry a video plus up to 10 photos** (the wide shots that anchor it in the room). Their frames are appended after the video's, and `source_sha256` stays the video's (CONTRACT, 18:45).
+  - **The try-these tile** "Close-ups of the desk" submits `closeup-desk.mp4` (the lead's 1080p H.264 copy: 110 s, 83 MB, sha256 `1d7f027c…`) plus `closeup-desk-wide-1.jpg` … `-6.jpg` (metadata stripped), all in `TRY_THESE_DIR`.
+  - Tests for the new limits and the mixed submission. READY TO MERGE, and tell lane Q the sampler command for exactly this submission.
+- [ ] **B7 is BACK (the builder, 7 Dec 18:38: "B7 back"; assignment Part 5.1 asks for a hosted deployment).** The sample room only, in demo mode, with no real-room folders and no Modal.
+  - Get everything ready now: `render.yaml`, settings, static files, a first-run `load_demo`, and the steps written in `docs/deployment.md`.
+  - The builder makes the free Render account. Deploying needs a pushed branch, which comes at the safety push (Tue about noon, the builder's word).
+  - Put the README and deployment wording back to "hosted demo: <URL>" once it is live. Until then, write "being deployed".
+  - **Cut line Tue 2 PM:** then fall back to the written local-deployment justification.
+- [ ] **B17, the grader's checklist (from the lead, 7 Dec 18:36; about 1.5 h; the most useful thing left for the grade).** Read the class assignment, `First-draft.md` at the repo root (read it; **never commit it**). For every requirement and "Evaluation Focus" line in Parts 1–6, write a row in `docs/sprint/reviews/rubric-check.md`:
+  - the requirement, in a few words;
+  - where we meet it (file, page or test), checked by opening it, not assumed;
+  - **met / partly / missing**;
+  - the fix, and which lane owns it.
+  Fix what is yours (README, README_AI, deployment, product-scope, `places/`) straight away, with tests where code changes. Put the others' fixes as `REQUEST to <lane>` in your status, and list them on the board for the lead. Part 5.1 (deployment) is known: the lead is asking the builder whether B7 comes back. Write READY TO MERGE.
+- [ ] **B18, a security pass over B16 (about 45 min):** the close-ups page and the `build_thing` job. Check:
+  - the upload size and type limits (video ≤ 60 s, ≤ 100 MB; 5–40 photos; the pixel limit before decoding);
+  - owner checks on the page, the job and the glb;
+  - the job limit;
+  - path handling for the stored glb (no user-controlled path parts);
+  - the error messages (no backend detail).
+  A test for each gap found. READY TO MERGE.

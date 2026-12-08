@@ -22,8 +22,7 @@ test("clip timeline orders placed frames and counts skipped frames", () => {
     const timeline = clipTimeline(frames, "clip");
     assert.equal(timeline.total, 4);
     assert.deepEqual(timeline.frames.map(({ item }) => item), [first, last]);
-    assert.equal(clipSummary(timeline, false), "2 of 4 frames placed");
-    assert.equal(clipSummary(timeline, true), "2 placed frames");
+    assert.equal(clipSummary(timeline), "2 of 4 frames placed");
 });
 
 test("first and last clip samples use their exact positions, orientations and photo lenses", () => {

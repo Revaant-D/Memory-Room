@@ -227,6 +227,10 @@ def run_job(job):
     try:
         if job.kind == "build_room":
             run_build_room(job)
+        elif job.kind == "build_thing":
+            from places.closeups import run_build_thing  # closeups imports this module
+
+            run_build_thing(job)
         elif job.kind != "place_memory":
             raise NotImplementedError(job.kind)
         elif not job.input.get("package_id"):

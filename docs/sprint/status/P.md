@@ -253,3 +253,21 @@ Append-only. Newest entry at the bottom. Shape: see README §4. Only lane P writ
 - Commit: 3131881 + this entry.  Tests: `cd ai && python -m unittest tests.test_roompack_place tests.test_roompack_place_app` → 44 ran, OK (no code changed).
 - How to see it: `~/MemoryRoom/sprint/eval/objects14/v2-default/test14-v2-objects-and-verdicts.jpg`, `verdict.json`, `desk-08-14.jpg`.
 - Next: the queue is empty; I can rescore after A's next tuning.
+
+## 2026-12-07 17:46 · Test 14 on lane A's latest objects; the chair; shape quality · DONE · READY TO MERGE
+- What:
+  - **The lead's 17:38 request:**
+    - I rebuilt commit 7c8214c into `~/MemoryRoom/sprint/eval/objects14/v3-build/`. It gives the same 20 objects as 2daf062, and the laptop column under the desk remains.
+    - A's `things/` was rewritten at 17:39:59 with 17 objects, from A's uncommitted `objects.py`. I scored that (snapshot in `v4-a1739/`).
+  - **Result (17 objects):** 9 whole, 2 split into 4 pieces (the dresser, the black bag), 1 merged (the laptop's screen with the bottle and cups; its base is gone), 3 missed (the chair, the ball, the lamp), 0 false, 3 real small extras.
+  - **The chair, settled by looking:** no object is the chair. The only overlap on a chair photo is the laptop's column in the 7c8214c build, behind which the chair stands in 182108.
+  - **Shape quality:**
+    - Bed: lumpy; its mesh stops at 2.51 m while its box runs to 3.34 m (the window end is missing, photo 181843).
+    - Desk: recognisable by size, but a lump.
+    - Dresser: recognisable, 0.87 m tall, but 0.30 m deep against about 0.45; its `things[]` box (1.29 × 0.95) doesn't match its mesh.
+    - Chair: missing.
+  - **Evaluation:** §4 D gains the latest column and the shape notes; F8 updated. The board got it first.
+- Commit: eb0521e + this entry.  Tests: `cd ai && python -m unittest tests.test_roompack_place tests.test_roompack_place_app` → 44 ran, OK (no code changed).
+- How to see it: `~/MemoryRoom/sprint/eval/objects14/v4-a1739/` (sheets, `bed-check.jpg`, `dresser-laptop-check.jpg`), `objects14/v3-chair-check.jpg`.
+- REQUEST to A: commit the code behind the 17:39 build, so the evaluation names a commit; check the bed's mesh against its box (the window end).
+- Next: the queue is empty.

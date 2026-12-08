@@ -67,11 +67,16 @@ def _jpeg(cv2, frame):
     return buffer.getvalue()
 
 
-def sample_frames(path):
-    """The frames to place, in order. Raises BadVideo for an unreadable or too long video."""
+def sample_frames(path, per_second=1.0, max_frames=None, max_seconds=None):
+    """The frames to send, in order: the sharpest of each 1/per_second window, blurred
+    windows dropped, at most max_frames spread evenly. Defaults are a memory video's
+    (settings.VIDEO_FRAMES_MAX, settings.MAX_MEMORY_VIDEO_SECONDS); close-ups of a thing
+    use 2 a second, at most 40, up to 60 s (places/closeups.py).
+    Raises BadVideo for an unreadable or too long video."""
     import cv2  # imported here so the rest of the app runs without OpenCV loaded
 
-    limit = settings.MAX_MEMORY_VIDEO_SECONDS
+    limit = max_seconds or settings.MAX_MEMORY_VIDEO_SECONDS
+    window_seconds = WINDOW_SECONDS / per_second
     capture = cv2.VideoCapture(str(path))
     try:
         if not capture.isOpened():
@@ -82,7 +87,7 @@ def sample_frames(path):
             raise BadVideo("This video couldn't be read: it has no frame rate.")
         if count / fps > limit + 0.5:
             raise BadVideo(f"This video is {count / fps:.0f} seconds long. The limit is {limit} seconds.")
-        stride = max(1, round(fps / CANDIDATES_PER_SECOND))
+        stride = max(1, round(fps / (CANDIDATES_PER_SECOND * per_second)))
         best = {}  # window -> (sharpness, t, jpeg); only the current window's frame is kept decoded
         current, current_frame = None, None
         index = 0
@@ -98,7 +103,7 @@ def sample_frames(path):
             t = index / fps
             if t > limit + 0.5:
                 raise BadVideo(f"This video is longer than {limit} seconds, the limit.")
-            window = int(t // WINDOW_SECONDS)
+            window = int(t // window_seconds)
             score = _sharpness(cv2, frame)
             if window != current:
                 if current_frame is not None:
@@ -118,7 +123,7 @@ def sample_frames(path):
         raise BadVideo("No frame of this video could be read.")
     typical = median(best[w][0] for w in windows)
     sharp = [w for w in windows if best[w][0] >= BLUR_RATIO * typical] or windows
-    most = settings.VIDEO_FRAMES_MAX
+    most = max_frames or settings.VIDEO_FRAMES_MAX
     if len(sharp) > most:
         sharp = [sharp[round(k * (len(sharp) - 1) / (most - 1))] for k in range(most)] if most > 1 else sharp[:1]
     frames = []
@@ -129,10 +134,10 @@ def sample_frames(path):
     return frames
 
 
-def sample_uploaded(uploaded):
+def sample_uploaded(uploaded, **options):
     """sample_frames for an uploaded file (OpenCV needs a path on disk)."""
     if hasattr(uploaded, "temporary_file_path"):
-        return sample_frames(uploaded.temporary_file_path())
+        return sample_frames(uploaded.temporary_file_path(), **options)
     suffix = Path(uploaded.name or "").suffix.lower() if Path(uploaded.name or "").suffix.lower() in (".mp4", ".mov") else ".mp4"
     handle, name = tempfile.mkstemp(suffix=suffix)
     try:
@@ -140,7 +145,7 @@ def sample_uploaded(uploaded):
             uploaded.seek(0)
             for chunk in uploaded.chunks():
                 out.write(chunk)
-        return sample_frames(name)
+        return sample_frames(name, **options)
     finally:
         uploaded.seek(0)
         os.unlink(name)

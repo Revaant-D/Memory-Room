@@ -22,4 +22,5 @@ urlpatterns = [
     path("memories/<int:pk>/image/", views.memory_image, name="memory_image"),
     path("memories/<int:pk>/video/", views.memory_video, name="memory_video"),
     path("memories/<int:pk>/clip/", views.video_detail, name="video_detail"),
+    path("versions/<int:pk>/things/<slug:thing_id>/closeups/", views.closeup_add, name="closeup_add"),
 ]

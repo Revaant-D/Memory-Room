@@ -172,6 +172,16 @@ MAX_MEMORY_VIDEO_BYTES = 100 * 1024 * 1024
 MAX_MEMORY_VIDEO_SECONDS = 30
 VIDEO_FRAMES_MAX = 10
 
+# Close-ups of one thing, to build it (CONTRACT build_thing): one video of at most
+# MAX_CLOSEUP_VIDEO_SECONDS, sampled at CLOSEUP_FRAMES_PER_SECOND (at most CLOSEUP_FRAMES_MAX
+# frames), or CLOSEUP_PHOTOS_MIN to CLOSEUP_PHOTOS_MAX photos. One upload for the job limit.
+MAX_CLOSEUP_VIDEO_SECONDS = 60
+MAX_CLOSEUP_VIDEO_BYTES = 200 * 1024 * 1024
+CLOSEUP_FRAMES_PER_SECOND = 2
+CLOSEUP_FRAMES_MAX = 40
+CLOSEUP_PHOTOS_MIN = 5
+CLOSEUP_PHOTOS_MAX = 40
+
 # The largest single photo the app accepts. Phone photos are 2 to 12 MB.
 MAX_PHOTO_BYTES = 20 * 1024 * 1024
 

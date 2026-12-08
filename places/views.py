@@ -18,7 +18,7 @@ from django.views.decorators.http import require_http_methods
 from PIL import Image
 
 from places import jobs, stats
-from places.forms import MemoryDetailsForm, MemoryUploadForm, PlaceForm, VersionUploadForm
+from places.forms import CloseupForm, MemoryDetailsForm, MemoryUploadForm, PlaceForm, VersionUploadForm
 from places.memories import BadVideo, add_memory_photo, add_memory_video
 from places.models import CaptureFile, Job, Memory, Place, Placement, Version
 
@@ -297,6 +297,48 @@ def video_detail(request, pk):
     })
 
 
+# --- Close-ups build a thing (CONTRACT build_thing) ---------------------------
+
+@login_required
+@require_http_methods(["GET", "POST"])
+def closeup_add(request, pk, thing_id):
+    """Close-ups of one thing the room asks for; the AI builds the thing from them."""
+    from places import closeups
+
+    version = get_object_or_404(Version.objects.owned_by(request.user).select_related("place"), pk=pk)
+    thing, capture_request = closeups.open_request(closeups.package_room(version), thing_id)
+    if thing is None:
+        raise Http404("This room doesn't ask for close-ups of that.")
+    label = thing.get("label") or thing_id
+    tile = f"closeup-{thing_id}.mp4"
+    tiles = [tile] if (Path(settings.TRY_THESE_DIR) / tile).is_file() else []
+    form = CloseupForm()
+    context = {"version": version, "place": version.place, "label": label, "thing_id": thing_id,
+               "reason": capture_request.get("reason"), "form": form, "tiles": tiles}
+    if request.method == "POST":
+        video = photos = None
+        if "try_this" in request.POST:
+            if request.POST["try_this"] not in tiles:
+                return HttpResponseBadRequest("Those sample close-ups don't exist.")
+            video = SimpleUploadedFile(tile, (Path(settings.TRY_THESE_DIR) / tile).read_bytes())
+        else:
+            form = context["form"] = CloseupForm(request.POST, request.FILES)
+            if form.is_valid():
+                video, photos = form.cleaned_data.get("video"), form.cleaned_data.get("photos")
+        if video or photos:
+            try:
+                job = closeups.add_closeups(request.user, version, thing_id, video=video, photos=photos or ())
+                return redirect("job_detail", pk=job.pk)
+            except jobs.JobLimitReached as limit:
+                return render(request, "places/closeup_add.html", {**context, "limit_message": str(limit)}, status=429)
+            except closeups.BadCloseups as problem:
+                if form.is_bound:
+                    form.add_error("video", str(problem))
+                else:
+                    return HttpResponseBadRequest(str(problem))
+    return render(request, "places/closeup_add.html", context)
+
+
 # --- Adding a memory photo: upload or a try-these tile → job → result ---------
 
 def try_these_names():
@@ -305,7 +347,9 @@ def try_these_names():
     if not folder.is_dir():
         return []
     endings = TRY_THESE_PHOTOS + (TRY_THESE_VIDEOS if settings.VIDEO_MEMORIES else ())
-    return sorted(p.name for p in folder.iterdir() if p.is_file() and p.suffix.lower() in endings)
+    # closeup-<thing>.mp4 files are close-ups of a thing, offered on that thing's page only.
+    return sorted(p.name for p in folder.iterdir()
+                  if p.is_file() and p.suffix.lower() in endings and not p.name.startswith("closeup-"))
 
 
 @login_required
@@ -399,7 +443,11 @@ def job_detail(request, pk):
         if Placement.objects.filter(memory__place=job.memory.place, memory__kind="video_frame",
                                     memory__clip__id=clip_id, status__in=["placed", "pinned"]).exists():
             job.message = FRAME_NOT_PLACED  # shown only, not saved
+    thing_label = None
+    if job.kind == "build_thing":
+        thing_label = ((job.result or {}).get("thing") or {}).get("label") or job.input.get("thing_id")
     return render(request, "places/job_detail.html", {
+        "thing_label": thing_label,
         "job": job,
         "version": job.version,
         "place": job.version.place,

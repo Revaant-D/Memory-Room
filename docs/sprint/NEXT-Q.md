@@ -12,6 +12,11 @@ Work through the items in order without stopping between them. Commit and write 
   5. **Into the room, in package coordinates:**
      - **(a) Placed frames:** place the 2–5 widest frames (those that show floor and wall) with lane P's deployed `place_memory` (`memory-room-roompack`, through `modal.Function.from_name`; don't edit P's files). This gives a similarity from the close-up frame to the room.
      - **(b) The fallback:** fit the solid's oriented box to the desk's box from lane A's objects (`~/MemoryRoom/sprint/things/room.json`, the desk's `things[]` entry: centre, yaw and size). Report `fit.method` and `rms_cm` honestly.
+  5b. **The desk's arrangement has changed since 29 Nov (the builder, 17:56): what is on it, and perhaps where it stands.**
+     - Build **the desk itself** (top, frame, legs): drop the masks of things standing on it (laptop, mug, books), which are separate objects.
+     - Place by the wide anchor photos and the widest frames, which see the unchanged walls, floor and dresser (lane P's F7: changed parts alone won't place).
+     - If the placed position differs from the 29 Nov stand-in by more than 20 cm, trust the placed frames and say so in `log`.
+     - Fill `built_from.taken_at` with the close-ups' date (CONTRACT, 17:58).
   6. **Output:** exactly CONTRACT's `build_thing` output, plus a picture comparing lane A's blob with the built desk from the same 3 views, in `~/MemoryRoom/sprint/closeup/`.
   - **Development data, before the builder's video arrives:**
     - the capture photos that see the desk (`~/MemoryRoom/step1/prepared/`; pick the 15–25 nearest the desk);
@@ -19,5 +24,13 @@ Work through the items in order without stopping between them. Commit and write 
   - **The builder's close-up video** goes to `~/MemoryRoom/step1/originals/closeups/desk/` tonight; the lead tells you when it is in.
   - **Modal budget:** stop at $5 and write `→ Lead (for the builder):` on the board.
   - **Tests:** `ai/tests/test_roompack_closeup*.py`, with Modal mocked (from `ai/`: `~/MemoryRoom/venvs/ai/Scripts/python.exe -m unittest discover -s tests -p "test_roompack_closeup*.py"`), plus one real run on Modal.
+- [ ] **Q2 inputs are IN (the lead, 18:45):**
+  - **The original video:** `~/MemoryRoom/step1/originals/closeups/desk/20261207_183219.mp4`. 110 s, 4K portrait, 60 fps, HEVC, 835 MB. It starts close: it is mostly the desk top, frame and legs, with the chair on wheels behind it.
+  - **The 6 wide anchor photos:** `…/desk/20261207_1834*.jpg` (4000×3000, EXIF with focal length, no GPS). There are 6, not 8, and they sit in `desk/`, not in `wide/`.
+  - **The demo inputs** (use these for the stored result, so the app's tile replays it):
+    - the video: `~/MemoryRoom/sprint/try-these/closeup-desk.mp4` (1080p H.264, 30 fps, 83 MB; sha256 `1d7f027cae3b48db97b875d87d67ea94bbba0ce2e2f7e5070b822e693c6e9fa8`);
+    - the photos: `closeup-desk-wide-1.jpg` … `-6.jpg`, metadata stripped.
+    - The video's frames come first, then the photos. `source_sha256` is the video's. Sample exactly as lane B's B16b sampler does (ask B for the command).
+  - **You may also run once on the original,** for the evaluation (with EXIF focal), and compare.
 - [ ] **Q2, the real run on the builder's video, and the demo result.** Run `build_thing` for real on the builder's close-up video, sampled exactly as lane B's app samples it (ask B for the command, as P did for B11). Store the result under the video's `source_sha256` in `~/MemoryRoom/sprint/results/builder-room-2026-11-29/things/` (outside git). The app's demo backend then replays it. Write the numbers (frames used, fit method, rms, seconds, Modal cost) in your status, for the evaluation.
 - [ ] **Q3, the second thing (only if Q2 is green and before Tue 9 AM):** the same for one more thing the builder names. The lead will ask them.

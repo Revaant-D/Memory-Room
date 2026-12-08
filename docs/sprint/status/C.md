@@ -181,3 +181,51 @@ Append-only. Newest entry at the bottom. Shape: see README §4. Only lane C writ
 - Calls I made: Uploaded clip captions show the known number placed. The app manifest currently omits refused sampled frames, so the original static 18 Nov package still shows 12 of 23 while the app's video details page shows the authoritative 5 of 10.
 - REQUEST to B: Include refused sampled frames as unplaced in room.json or expose an authoritative sampled-frame total, so the viewer can show the same denominator as the video details page.
 - Next: Use the total in the viewer if the API handoff is queued.
+
+## 2026-12-07 17:35-06:00 · E1 recorded demo footage · DONE
+- What: Recorded all ten requested demo moments in ten 1920×1080 H.264 clips at 30 fps, 7.00–12.03 s each. SHOTS.md indexes the clips outside git. READY TO MERGE.
+- Commit: 0272887. The footage recorder and its README note. Verified each MP4's dimensions, frame rate and duration. Viewer 23 passed. Shot 07 replayed on 8002 as demo job 7, placed. Shot 08 replayed as demo job 8, not_this_room.
+- How to see it: ~/MemoryRoom/sprint/video-clips/SHOTS.md. Reproduce with tests/e2e/record_footage.py and the FFmpeg path documented in tests/e2e/README.md.
+- Calls I made: Used Chrome's compositor through Playwright and an FFmpeg binary in a scratch environment. The shared Django app was restarted before the final capture of shots 07 and 08. Shots 01–09 are from 8002 and shot 10 from the coloured review on 8805. The footage has no audio and stays outside git.
+- REQUEST to A: E1 is ready to merge and the footage is ready for the builder's edit. The stale-app handoff is resolved.
+- Next: E2 phone and slow-laptop checks.
+
+## 2026-12-07 17:35-06:00 · D3 post-merge fresh clone · DONE
+- What: The current integration clone now passes the previous Compare failure. The temporary clone and server were cleaned up.
+- Commit: 945f3f0. Python 3.12.12. Clone 6.83 s, environment 24.52 s, install 73.58 s, migrate 3.11 s, seed 2.56 s, Django 15.57 s (239 passed), server 1.88 s, Chrome 0.42 s, demo login 2.26 s and Sample room 4.67 s. No failed step.
+- How to see it: python tests/e2e/fresh_clone.py. Log in %TEMP%/memory-room-post-merge-fresh-e45186f0-7cc0-40cc-85a1-b132481df27a.log.
+- Calls I made: Retested after integration included the X10 fix.
+- REQUEST to A: Tick D3. Lane B can use these timings for the README check.
+- Next: No fresh-clone blocker.
+
+## 2026-12-07 17:45-06:00 · E2 phone and slower laptop · DONE
+- What: Verified the real room with furniture at 390×844 using touch, including patch tap, animated glide, pinch zoom, the date pill and the step-in controls. Reduced the render buffer during sustained slow walks and verified that full resolution returns when motion stops. READY TO MERGE.
+- Commit: 9f286a2. Chrome phone check passed with the real review package. Full Chrome suite 10 passed in 96.9 s. Viewer 23 and Django 239 passed. Final 60 s software walks at 1280×720 on the same path. Without objects: 984 frames, median 66.6 ms, p95 83.4 ms, Chrome private memory 490.40 to 470.31 MiB, JS heap 6.17 to 6.68 MiB. With 17 objects: 806 frames, median 66.7 ms, p95 133.3 ms, Chrome private memory 514.04 to 480.98 MiB, JS heap 6.47 to 7.16 MiB.
+- How to see it: Run the phone test with ROOM_PACKAGES_SOURCE=~/MemoryRoom/sprint/things and python tests/e2e/run.py -k test_phone_touch. The 60 s route used the dev page on 8801.
+- Calls I made: The comparison used the same grey shell and route, and the no-object pass omitted only the furniture in the browser's manifest response. Earlier full-resolution baselines were p95 133.4 ms without objects and 199.9 ms with 20 objects. The shared review copy changed from 20 to 17 objects before the repeated run, so the furniture figures cover different snapshots. The 0.65 framebuffer scale leaves the CSS controls and lens unchanged.
+- REQUEST to A: Merge E1 0272887 and E2 9f286a2 plus the C8 follow-up b28eb7a. No remaining E1 or E2 work.
+- Next: Awaiting the next queued viewer item or painting decision.
+
+## 2026-12-07 17:45-06:00 · C8 clip totals follow-up · DONE
+- What: Uses B's unplaced frame rows to match the video detail page. Chrome replayed the uploaded H.264 clip and verified 5 of 10 frames placed, playback and pause.
+- Commit: b28eb7a. The real clip check passed in 25.0 s. Viewer 23 passed.
+- How to see it: Demo video tile with the existing sprint video and stored results.
+- Calls I made: The timeline skips unplaced frames and counts them in the caption denominator.
+- REQUEST to A: The clip-count handoff from B is complete and ready to merge.
+- Next: none.
+
+## 2026-12-07 18:40-06:00 · E0 capture clock · DONE
+- What: Preserves the source clock in the date pill and uses its UTC offset to determine the capture calendar day.
+- Commit: ebded85. Viewer 24 passed, including positive and negative offsets, offset-free times and relative days.
+- How to see it: Open a nearby memory whose taken_at includes its time zone offset.
+- Calls I made: The viewer keeps the literal capture time and uses the browser day for offset-free values.
+- REQUEST to A: Merge ebded85. B: preserve the original offset for matching imported timestamps in the room API.
+- Next: Verify 01:05 in the live room after the source timestamp is preserved.
+
+## 2026-12-07 18:42-06:00 · E3 close-up viewer · READY TO MERGE
+- What: Shows the request reason and Add close-ups link, loads owner-served built GLBs in package coordinates, retires matching aggregate meshes and plays the thing arrival and one-second reveal.
+- Commit: 34fd13d. Viewer 26 passed. Chrome 4 passed for the Sample room and individual-object fixture.
+- How to see it: Open the Sample room and follow its bed close-up link. The browser test saves a made-up GLB to the isolated test database and opens the sample version with ?thing=bed.
+- Calls I made: The reveal uses the old aggregate bounds when available, then the returned placement box or actual GLB bounds.
+- REQUEST to A: Merge 34fd13d. Let C know when Q has the approved real desk result for the footage.
+- Next: E1b full-frame footage. The real desk shot awaits Q.

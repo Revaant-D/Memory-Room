@@ -42,6 +42,7 @@ from trimesh.visual.material import PBRMaterial
 HOME = Path.home() / "MemoryRoom"
 PACKAGE = HOME / "sprint" / "packages" / "builder-room-2026-11-29"
 MASKS = HOME / "sprint" / "objects" / "masks"
+NAMES = HOME / "sprint" / "objects" / "names.json"   # {id: [x, z]}, from lane P's checked verdicts
 OUT = HOME / "sprint" / "things"
 NOTE = ("Furniture: rough shapes, one per object, from the capture photos' depth and masks. "
         "Unseen sides are closed by rule; small things may be missing or joined to what they sit on.")
@@ -60,6 +61,10 @@ class ObjectParams:
     to_floor: float = 0.9       # m: an object whose lowest seen point is below this stands on the floor
     gap: float = 0.03           # m: the gap left between neighbouring objects
     boxes: bool = False         # draw each object as its oriented box instead of its voxel shape
+    style: str = "rough"        # big objects: rough (voxel shape), smooth (a solid block, no holes),
+                                #  hull (smooth, then its convex hull) or box (its oriented box);
+                                #  small things always keep their rough shape
+    big_voxels: int = 100       # an object with at least this many voxels is big furniture
     part_overlap: float = 0.6   # footprint share (of the smaller) for two pieces to be one object
     join_views: int = 2         # photos whose single mask covers two objects, to join them
     join_cover: float = 0.3     # the share of each object such a mask must cover
@@ -67,7 +72,7 @@ class ObjectParams:
     touch_gap: float = 0.5      # m: how far apart two pieces of one thing may be (an unseen middle)
     touch_cells: int = 3        # footprint cells within that reach
     touch_top: float = 0.1      # m: their tops within this of each other
-    touch_min_voxels: int = 100 # only large pieces are joined this way
+    touch_min_voxels: int = 100 # only large pieces are joined this way (15 joined the dresser to its neighbour)
     on_top: float = 0.07        # m: unless the smaller's bottom is within this of the larger's top (it stands on it)
     panel_thin: float = 0.18    # m: thinner than this and
     panel_tall: float = 0.8     # m: taller than this is a panel (door, board), left to the walls
@@ -316,6 +321,25 @@ def object_voxels(table, lo, vox, min_voxels):
 
 # ---------------------------------------------------------------- shape
 
+def blockify(occ):
+    """A big object as one solid block: its footprint seen from above (holes and notches filled),
+    each column filled from the object's bottom there to its top there, with the tops and bottoms
+    smoothed (a median over the neighbours), so no holes, overhang gaps or lumps are left."""
+    from scipy.ndimage import binary_closing as close2, binary_fill_holes as fill2, median_filter as med
+    has = occ.any(axis=1)                                  # (nx, nz)
+    if not has.any():
+        return occ
+    ny = occ.shape[1]
+    idx = np.arange(ny)[None, :, None]
+    top = np.where(occ, idx, -1).max(axis=1).astype(float)
+    bot = np.where(occ, idx, ny).min(axis=1).astype(float)
+    foot = fill2(close2(has, iterations=2))
+    t_med, b_med = np.median(top[has]), np.median(bot[has])
+    top = np.where(has, top, t_med); bot = np.where(has, bot, b_med)
+    top = med(top, size=5); bot = med(bot, size=5)
+    return (idx >= bot[:, None, :]) & (idx <= top[:, None, :]) & foot[:, None, :]
+
+
 def carry_down(L, n, fy, low):
     """The cells below object n that its unseen underside fills, column by column: down to the top
     of whatever object is under it (a laptop stops on the desk), or, when nothing is, to the floor,
@@ -365,7 +389,10 @@ def solids(objects, vox, floor_y, p):
     for n, k in enumerate(keys, 1):
         occ = L == n
         occ |= carry_down(L, n, fy, objects[k][:, 1].min() - floor_y < p.to_floor)
-        occs[k] = binary_fill_holes(binary_closing(occ, iterations=2)) & ((L == 0) | (L == n))
+        occ = binary_fill_holes(binary_closing(occ, iterations=2)) & ((L == 0) | (L == n))
+        if p.style != "rough" and len(objects[k]) >= p.big_voxels:
+            occ = blockify(occ) & ((L == 0) | (L == n))
+        occs[k] = occ
     # cut the gap: a cell next to another object's cell is left empty
     from scipy.ndimage import binary_dilation
     r = max(1, int(round(p.gap / p.mesh_vox)))
@@ -381,7 +408,17 @@ def solids(objects, vox, floor_y, p):
         idx = np.argwhere(occ)
         a0, a1 = idx.min(0), idx.max(0) + 1
         sub = occ[a0[0]:a1[0], a0[1]:a1[1], a0[2]:a1[2]]
-        field = gaussian_filter(np.pad(sub.astype(np.float32), 2), 0.8)
+        big = p.style != "rough" and len(objects[k]) >= p.big_voxels
+        if big and p.style == "hull":
+            c = lo + (idx + 0.5) * p.mesh_vox
+            corners = (c[:, None, :] + 0.5 * p.mesh_vox * np.array(
+                [[i, j, l] for i in (-1, 1) for j in (-1, 1) for l in (-1, 1)])[None]).reshape(-1, 3)
+            corners[:, 1] = np.maximum(corners[:, 1], floor_y)
+            mesh = trimesh.convex.convex_hull(corners)
+            mesh.fix_normals()
+            meshes[k] = mesh
+            continue
+        field = gaussian_filter(np.pad(sub.astype(np.float32), 2), 1.2 if big else 0.8)
         if field.max() < 0.5:
             continue
         verts, faces, _, _ = marching_cubes(field, level=0.5, spacing=(p.mesh_vox,) * 3)
@@ -442,7 +479,8 @@ def build_objects(room, views, p):
         keep[k] = vox[k]
     meshes = solids(keep, p.vox, floor_y, p)
     for k in keep:
-        m = box_mesh(vox[k], floor_y, p) if p.boxes else meshes.get(k)
+        big_box = p.style == "box" and len(vox[k]) >= p.big_voxels
+        m = box_mesh(vox[k], floor_y, p) if (p.boxes or big_box) else meshes.get(k)
         if m is None or len(m.faces) == 0:
             continue
         oid = f"object-{len(out) + 1:02d}"
@@ -475,18 +513,40 @@ def is_panel(size, centres, floor_y, p):
     return centres[:, 1].min() - floor_y > p.max_height - 0.2
 
 
-def write_objects(package, out, objects):
+def name_objects(objects, names, reach=0.35):
+    """names: {id: [x, z]}: the object whose box centre is nearest each spot (within reach, metres)
+    takes that id and label (so a later step, such as building the desk from close-ups, can find
+    it by a stable id). Returns [(id, label, mesh, centres)]."""
+    centres = {oid: oriented_box(c)[0] for oid, _, c in objects}
+    given = {}
+    for name, (x, z) in (names or {}).items():
+        best = min(objects, key=lambda o: np.hypot(centres[o[0]][0] - x, centres[o[0]][2] - z), default=None)
+        if best and np.hypot(centres[best[0]][0] - x, centres[best[0]][2] - z) <= reach and best[0] not in given:
+            given[best[0]] = name
+    out = []
+    for oid, mesh, c in objects:
+        if oid in given:
+            out.append((given[oid], given[oid], mesh, c))
+        else:
+            out.append((oid, f"object {oid.split('-')[1].lstrip('0')}", mesh, c))
+    return out
+
+
+def write_objects(package, out, objects, names=None):
     package, out = Path(package), Path(out)
     room = json.loads((package / "room.json").read_text(encoding="utf-8"))
     if out.exists():
         shutil.rmtree(out)
     shutil.copytree(package, out)
     scene = trimesh.Scene()
-    things = [t for t in room.get("things", []) if not str(t.get("id", "")).startswith("object-")]
-    for oid, mesh, centres in objects:
+    named = name_objects(objects, names)
+    mine = {i for i, *_ in named}
+    things = [t for t in room.get("things", [])
+              if not str(t.get("id", "")).startswith("object-") and t.get("id") not in mine]
+    for oid, label, mesh, centres in named:
         scene.add_geometry(mesh, node_name=oid, geom_name=oid)
         c, s, yaw = oriented_box(centres)
-        things.append({"id": oid, "label": f"object {oid.split('-')[1].lstrip('0')}", "kind": "mesh",
+        things.append({"id": oid, "label": label, "kind": "mesh",
                        "status": "seen", "box": {"center": c, "size": s, "yaw_deg": yaw},
                        "file": "things.glb", "needs_closeup": False})
     if objects:
@@ -550,6 +610,8 @@ def main(argv=None):
     ap.add_argument("--masks", type=Path, default=MASKS)
     ap.add_argument("--out", type=Path, default=OUT)
     ap.add_argument("--boxes", action="store_true", help="each object as its oriented box")
+    ap.add_argument("--style", choices=["rough", "smooth", "hull", "box"], default="rough",
+                    help="how big furniture is drawn (small things stay rough)")
     ap.add_argument("--min-views", type=int, default=ObjectParams.min_views)
     ap.add_argument("--strict-depth", action="store_true", help="only stage 1's confident points")
     ap.add_argument("--min-voxels", type=int, default=ObjectParams.min_voxels)
@@ -557,8 +619,9 @@ def main(argv=None):
     room = json.loads((a.package / "room.json").read_text(encoding="utf-8"))
     views = stored_views(room["package_id"], a.masks, loose=not a.strict_depth)
     log(f"{len(views)} photos, {sum(v['labels'].shape[1] for v in views)} masks")
-    objects = build_objects(room, views, ObjectParams(boxes=a.boxes, min_views=a.min_views, min_voxels=a.min_voxels))
-    n = write_objects(a.package, a.out / a.package.name, objects)
+    objects = build_objects(room, views, ObjectParams(boxes=a.boxes, style=a.style, min_views=a.min_views, min_voxels=a.min_voxels))
+    names = json.loads(NAMES.read_text(encoding="utf-8")) if NAMES.exists() else None
+    n = write_objects(a.package, a.out / a.package.name, objects, names)
     for oid, m, c in objects:
         b = oriented_box(c)
         log(f"{oid}: {len(c)} voxels, box {np.round(b[1], 2).tolist()} at {np.round(b[0], 2).tolist()}")

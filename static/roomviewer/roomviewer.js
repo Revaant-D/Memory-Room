@@ -12,12 +12,20 @@ import { validateRoomPackage } from "./room-package.js";
 import { memoryTraces } from "./memory-traces.js";
 import { settleDecision, smoothstep, traceConfig } from "./trace-math.js";
 import { roomThings } from "./room-things.js";
+import { matchThingNodes } from "./thing-matching.js";
+import { thingReveal } from "./thing-reveal.js";
 
 const walkKeys = new Map([
     ["w", [0, -1]], ["a", [-1, 0]], ["s", [0, 1]], ["d", [1, 0]],
     ["arrowup", [0, -1]], ["arrowleft", [-1, 0]],
     ["arrowdown", [0, 1]], ["arrowright", [1, 0]],
 ]);
+const renderQuality = {
+    slowFrameMs: 50,
+    slowFrameCount: 8,
+    idleMs: 350,
+    walkScale: 0.65,
+};
 const cssUrl = new URL("./roomviewer.css", import.meta.url).href;
 
 function disposeModel(model) {
@@ -112,21 +120,48 @@ async function loadPackage(urls, signal) {
     const room = validateRoomPackage(await response.json(), urls.packageBaseUrl);
     const loader = new GLTFLoader();
     const paths = [room.shell.file, room.things_file].filter(Boolean);
-    const results = await Promise.allSettled(paths.map(path =>
-        loader.loadAsync(new URL(path, urls.packageBaseUrl).href)));
+    const built = room.things.filter(thing => thing.kind === "mesh" && thing.status === "built" && thing.file);
+    const results = await Promise.allSettled([...paths, ...built.map(thing => thing.file)].map(path => Promise.resolve().then(() =>
+        loader.loadAsync(new URL(path, urls.packageBaseUrl).href))));
     const model = new THREE.Group();
-    for (const result of results) {
+    for (const result of results.slice(0, paths.length)) {
         if (result.status === "fulfilled") model.add(result.value.scene);
     }
-    const failure = results.find(result => result.status === "rejected");
+    const failure = results.slice(0, paths.length).find(result => result.status === "rejected");
+    const otherResults = results.slice(paths.length);
     if (failure || signal.aborted) {
+        for (const result of otherResults) {
+            if (result.status === "fulfilled") model.add(result.value.scene);
+        }
         disposeModel(model);
         throw failure?.reason ?? signal.reason;
     }
     try {
+        const aggregate = model.children[1];
+        const thingsModel = new THREE.Group();
+        model.add(thingsModel);
+        const oldNodes = new Map(matchThingNodes(built, aggregate).map(({ thing, node }) => [thing.id, node]));
+        const builtThings = new Map();
+        for (const [index, thing] of built.entries()) {
+            const result = otherResults[index];
+            const builtModel = result.value?.scene;
+            const node = matchThingNodes([thing], builtModel)[0]?.node;
+            const box = node && new THREE.Box3().setFromObject(node);
+            if (!box || box.isEmpty()) {
+                if (builtModel) disposeModel(builtModel);
+                console.warn("Built thing could not be loaded:", thing.id);
+                continue;
+            }
+            thingsModel.add(builtModel);
+            const oldNode = oldNodes.get(thing.id);
+            const standIn = oldNode && new THREE.Box3().setFromObject(oldNode);
+            if (oldNode) oldNode.visible = false;
+            builtThings.set(thing.id, { thing, node, box, standIn });
+        }
+        if (aggregate) thingsModel.add(aggregate);
         const baseMeshes = [];
-        model.traverse(object => { if (object.isMesh && object.geometry.attributes.normal) baseMeshes.push(object); });
-        return { room, model, baseMeshes, thingsModel: room.things_file ? model.children[1] : undefined,
+        model.traverseVisible(object => { if (object.isMesh && object.geometry.attributes.normal) baseMeshes.push(object); });
+        return { room, model, baseMeshes, thingsModel, builtThings,
             surfaces: surfaceMeshes(model.children[0], room.surfaces), urls,
             target: new THREE.Vector3(...room.start_view.target) };
     } catch (error) {
@@ -137,8 +172,10 @@ async function loadPackage(urls, signal) {
 
 export function mountRoomViewer(element, {
     roomJsonUrl, packageBaseUrl, onMemoryOpen, onVersionChange, versionsUrl, versions: versionOptions = [],
-    memoryId, playIntro = true,
+    memoryId, thingId, playIntro = true,
 } = {}) {
+    const query = new URLSearchParams(window.location.search);
+    thingId ??= query.get("thing");
     if (!Array.from(document.styleSheets).some(sheet => sheet.href === cssUrl)
         && !document.querySelector('link[data-room-viewer]')) {
         const link = document.createElement("link");
@@ -209,6 +246,10 @@ export function mountRoomViewer(element, {
     let height = 1;
     let frame = 0;
     let previousTime = 0;
+    let lastPaint;
+    let slowFrames = 0;
+    let renderScale = 1;
+    let fullQualityTimer;
     let disposed = false;
     let step;
     let clipPlayback;
@@ -227,6 +268,7 @@ export function mountRoomViewer(element, {
     });
     let picturePress;
     let hover;
+    let reveal;
     const versions = versionView(toolbar, listen, { setVersion, compareVersion, closeComparison });
     versions.addVersions(versionOptions);
 
@@ -239,10 +281,14 @@ export function mountRoomViewer(element, {
         const seconds = previousTime ? Math.min((time - previousTime) / 1000, 0.05) : 0;
         previousTime = time;
         if (!active) return;
+        adjustRenderQuality(time);
         if (clipPlayback?.running) {
             advanceClip(time);
         } else if (step) {
             animateStep(time);
+        } else if (reveal) {
+            if (reveal.draw(time)) invalidate();
+            else stopReveal("complete");
         } else if (intro) {
             animateIntro(time);
         } else if (guide) {
@@ -289,8 +335,8 @@ export function mountRoomViewer(element, {
 
     function renderViews(time) {
         const [primary, secondary] = panes();
-        traces.prepare(camera, width, height, !step && !comparison, mode === "walk", time, preferredMemory);
-        active.thingView.pick(camera, !step && !comparison ? hover : undefined, width, height);
+        traces.prepare(camera, width, height, !step && !comparison && !reveal, mode === "walk", time, preferredMemory);
+        active.thingView.pick(camera, !step && !comparison && !reveal ? hover : undefined, width, height);
         if (!comparison) {
             renderPane(active, scene, camera, primary);
             traces.draw(camera);
@@ -332,11 +378,49 @@ export function mountRoomViewer(element, {
         const rect = root.getBoundingClientRect();
         width = Math.max(rect.width, 1);
         height = Math.max(rect.height, 1);
-        const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
-        if (renderer.getPixelRatio() !== pixelRatio) renderer.setPixelRatio(pixelRatio);
-        renderer.setSize(width, height, false);
+        resizeRenderer();
         memories.positionList();
         lens();
+    }
+
+    function resizeRenderer() {
+        const pixelRatio = Math.min(window.devicePixelRatio || 1, 2) * renderScale;
+        if (renderer.getPixelRatio() !== pixelRatio) renderer.setPixelRatio(pixelRatio);
+        renderer.setSize(width, height, false);
+    }
+
+    function restoreRenderQuality() {
+        clearTimeout(fullQualityTimer);
+        fullQualityTimer = undefined;
+        slowFrames = 0;
+        lastPaint = undefined;
+        if (renderScale === 1) return;
+        renderScale = 1;
+        resizeRenderer();
+        invalidate();
+    }
+
+    function adjustRenderQuality(time) {
+        if (mode !== "walk" || step || comparison) {
+            restoreRenderQuality();
+            return;
+        }
+        const elapsed = time - (lastPaint ?? time);
+        lastPaint = time;
+        if (elapsed > renderQuality.slowFrameMs && elapsed < renderQuality.idleMs) {
+            slowFrames++;
+        } else {
+            slowFrames = 0;
+        }
+        if (renderScale === 1 && slowFrames >= renderQuality.slowFrameCount) {
+            // Reduce only the framebuffer resolution while the hardware struggles to keep up.
+            renderScale = renderQuality.walkScale;
+            resizeRenderer();
+        }
+        if (renderScale < 1) {
+            clearTimeout(fullQualityTimer);
+            fullQualityTimer = setTimeout(restoreRenderQuality, renderQuality.idleMs);
+        }
     }
 
     function selectMode(next) {
@@ -490,6 +574,27 @@ export function mountRoomViewer(element, {
         }
     }
 
+    function stopReveal(state = "complete") {
+        if (!reveal) return;
+        reveal.dispose();
+        reveal = undefined;
+        orbit.enabled = mode === "overview";
+        root.dataset.thingReveal = state;
+        invalidate();
+    }
+
+    function startReveal(entry) {
+        if (reducedMotion.matches) {
+            root.dataset.thingReveal = "complete";
+            return;
+        }
+        orbit.enabled = false;
+        reveal = thingReveal(active.model, entry, camera, orbit.target, phase => {
+            if (root.dataset.thingReveal !== phase) root.dataset.thingReveal = phase;
+        });
+        invalidate();
+    }
+
     function animateIntro(time) {
         const t = clamp((time - intro.start) / intro.duration, 0, 1);
         const ease = t * t * (3 - 2 * t);
@@ -530,6 +635,7 @@ export function mountRoomViewer(element, {
     }
 
     function openMemory(id, { preview = false } = {}) {
+        stopReveal();
         if (!preview) stopIntro();
         const item = active?.room.memories.find(memory => memory.id === id);
         if (!item || !canStepInto(item)) return false;
@@ -699,6 +805,7 @@ export function mountRoomViewer(element, {
     }
 
     function toggleMode() {
+        stopReveal();
         stopIntro();
         selectMode(mode === "overview" ? "walk" : "overview");
     }
@@ -716,9 +823,11 @@ export function mountRoomViewer(element, {
     listen(helpButton, "click", () => setHelp(help.hidden));
     listen(skipButton, "click", stopIntro);
     for (const type of ["pointerdown", "wheel", "keydown"]) {
-        listen(window, type, stopIntro, { capture: true, passive: true });
+        listen(window, type, () => { stopIntro(); stopReveal(); }, { capture: true, passive: true });
     }
-    listen(reducedMotion, "change", event => { if (event.matches) stopIntro(); });
+    listen(reducedMotion, "change", event => {
+        if (event.matches) { stopIntro(); stopReveal(); }
+    });
     listen(root, "keydown", event => {
         if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
         const key = event.key.toLowerCase();
@@ -860,6 +969,7 @@ export function mountRoomViewer(element, {
 
     async function compareVersion(nextRoom, nextBase) {
         if (!active || disposed || loading) return false;
+        stopReveal();
         stopIntro();
         closeComparison();
         const request = new AbortController();
@@ -899,6 +1009,7 @@ export function mountRoomViewer(element, {
 
     async function setVersion(nextRoom, nextBase) {
         if (disposed) return false;
+        stopReveal();
         stopIntro();
         closeComparison();
         loading?.abort();
@@ -918,6 +1029,8 @@ export function mountRoomViewer(element, {
             next.annotations = roomAnnotations(root, next);
             next.thingView = roomThings(root, next);
             root.dataset.things = next.thingView.count;
+            root.dataset.builtThings = next.builtThings.size;
+            delete root.dataset.thingReveal;
             hover = undefined;
             traces.clear();
             if (previous) removePackage(previous);
@@ -953,7 +1066,9 @@ export function mountRoomViewer(element, {
             onVersionChange?.({ ...next.urls, room: next.room });
         } else {
             const arrival = memoryId && traces.find(String(memoryId));
-            if (arrival) guideToMemory(arrival);
+            const builtThing = next.builtThings.get(thingId);
+            if (builtThing) startReveal(builtThing);
+            else if (arrival) guideToMemory(arrival);
             else startIntro();
         }
         return true;
@@ -962,6 +1077,7 @@ export function mountRoomViewer(element, {
     function dispose() {
         disposed = true;
         loading?.abort();
+        stopReveal();
         stopIntro();
         resetArrival();
         closeMemory({ restoreFocus: false });
@@ -969,6 +1085,7 @@ export function mountRoomViewer(element, {
         lifetime.abort();
         observer.disconnect();
         orbit.dispose();
+        clearTimeout(fullQualityTimer);
         cancelAnimationFrame(frame);
         traces.clear();
         if (active) removePackage(active);
