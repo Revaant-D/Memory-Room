@@ -268,7 +268,7 @@ def app_sampler():
     return module.sample_frames
 
 
-APP_PER_SECOND, APP_MAX_FRAMES, APP_MAX_SECONDS = 2, 40, 120  # config/settings.py CLOSEUP_*; the demo video is 110 s
+APP_PER_SECOND, APP_MAX_FRAMES, APP_MAX_SECONDS = 2, 40, 180  # config/settings.py CLOSEUP_* (lane B, 8b2ffeb)
 
 
 def job_for(paths, thing_id="desk", package_id="builder-room-2026-11-29") -> dict:
