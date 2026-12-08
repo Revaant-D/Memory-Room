@@ -458,3 +458,9 @@ $env:ROOM_PACKAGES_SOURCE = "C:\Users\revaa\MemoryRoom\sprint\packages"
 ## 2026-12-07 20:21 · Merge B20 (a truthful replay note) · DONE
 - What: merged B up to `91c2432` (`27b0dd5`: the replay note gives the true reason, demo mode, and mentions a missing Modal key only when that is the reason). Django 294 OK; **e2e 12 OK** (BROWSER RUN on the board).
 - Added to NEXT-A (the lead, 20:20, the builder's licence rules): never merge Q code using the official COLMAP Docker image, SiftGPU, LSD or CGAL's Delaunay mesher; grep each Q merge for them first.
+
+## 2026-12-07 23:05 · Lane A for Q (20:45–22:51); merge C F1–F3 · DONE
+- **Lane A for Q** (account 2 was out of tokens; the lead, 20:42), in `memory-room-q` on `sprint/q-closeup` (status in `status/Q.md`): built **a clean COLMAP 4.2.1** in its own Modal image (CUDA on; SiftGPU patched out per report 20; GUI, OpenGL, CGAL, LSD, ONNX off; proven by the configure log, `ldd` and an `nm`/`strings` scan), and a clean desk pipeline run fully on Modal (`closeup_clean.py`). Account 1's limit stopped lane A 21:00–22:20, and the probe and the first clean run were cancelled at 21:00. The cut-down clean run (`ap-QIIiBm…`, 60 sharp frames + 6 wide photos, 1600 px) started 22:23: 56 of 66 images registered; in PatchMatch at the hand-back (22:51, the lead: account 2 reset). Q collects it.
+- **Merged C up to `441d723`** (`1f718d2`): F1 cross-review, F2 fresh clone, F3 the real desk journey in e2e. Tests: Django 294, viewer 26, **e2e 13 OK**.
+- **The builder asked here (22:3x): "show me the desk comparison when it's ready".** Lane A will show it when Q writes it.
+- Next tonight: merge READY TO MERGE lanes only (C's G1 fixes `objects.py` and `check.py`; lane A leaves them alone tonight).
