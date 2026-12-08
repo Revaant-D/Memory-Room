@@ -344,3 +344,10 @@ Append-only. Newest entry at the bottom. Shape: see README §4. Only lane B writ
 - Calls I made: the billed figures are used as they are (no 3.3× factor: they are the bill); roompack's $8.13 not attributed to any step, since its runs are mixed.
 - REQUEST to A: none. The open request for the billed figure is answered by this entry.
 - Next: B7 depends on the safety push (cut at 2 PM if no word); queue otherwise empty.
+
+## 2026-12-08 14:15 · B7 cut (the lead's 2 PM rule) · DONE · READY TO MERGE
+- What: no safety push by 2 PM (origin's `shell-and-things` is still Mon 01:16's `89a706b`), so per the lead's 13:00 line B7 is cut and written as a limitation. **README:** the top line now says "Not hosted online: the graded deployment is local … a hosted demo is ready (`render.yaml`) but isn't live"; a Limitations bullet says the same; the upload-cap note names `render.yaml`. **Deployment:** "A hosted demo (ready, not deployed)" with the reason and the cut time; the steps and settings stay for later. **Rubric check:** 5.1 is met by the local deployment and its justification (privacy; a grader runs it from a clone with no accounts); the routed line struck.
+- Commit: 6bf80d6.  Tests: `manage.py test` → 302 run, OK (documents only).
+- Calls I made: acted on the lead's standing rule without a new queue item; if the builder pushes and deploys later, it's two lines to change back (README top line, deployment status).
+- REQUEST to A: none.
+- Next: queue empty.
