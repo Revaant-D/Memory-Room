@@ -243,3 +243,9 @@ Append-only. Newest entry at the bottom. Shape: see README §4. Only lane B writ
 - Calls I made: the glb is stored in the app's own media (`things/<version>/`) and served at the package path, rather than written into the shared package folder (demo versions share one); photos count as frames unsampled; the tile is found by its file name `closeup-<thing id>.mp4`.
 - REQUEST to C: the merged `room.json` now carries `add_url` on open thing requests and, once built, the thing's `file` (`things/<id>.glb`) served from the package base; the job page's link is `?thing=<id>`. REQUEST to Q: run your job on `manage.py closeup_frames`'s frames; store the answer at `<package_id>/things/<source_sha256>.json`.
 - Next: queue empty except B7. READY TO MERGE (migration 0006).
+
+## 2026-12-07 18:29 · B7 cut: say the hosted demo isn't live; answer Q · DONE
+- What: B7 is cut (the builder, 18:25). `docs/deployment.md`'s hosted-demo section now opens "**There is no hosted demo.**": the graded deployment is the local app from the README's 5-minute start plus the AI on Modal; `render.yaml` and its notes are kept, marked not deployed. README's "Try it in 5 minutes" opens with "There is no hosted copy: the app runs on your machine from these steps". **Answered lane Q:** the app samples close-up videos with `places.videos.sample_frames(path, per_second=2, max_frames=40, max_seconds=60)` (settings `CLOSEUP_FRAMES_PER_SECOND`, `CLOSEUP_FRAMES_MAX`, `MAX_CLOSEUP_VIDEO_SECONDS`): sharpest frame of each half-second window by the Laplacian variance on a 320 px grey copy, windows under 0.35 × the median dropped, at most 40 spread evenly, JPEG q92 at most 2048 px; photos are sent as uploaded. The files: `python manage.py closeup_frames <video> --out <folder>` (prints each frame's sha256 and the `source_sha256` to store the result under).
+- Commit: 2d8e28c.  Tests: `manage.py test` → 256 run, OK.
+- Calls I made: none.
+- Next: queue empty. READY TO MERGE.
