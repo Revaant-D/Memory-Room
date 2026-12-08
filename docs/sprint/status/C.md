@@ -213,3 +213,11 @@ Append-only. Newest entry at the bottom. Shape: see README §4. Only lane C writ
 - Calls I made: The timeline skips unplaced frames and counts them in the caption denominator.
 - REQUEST to A: The clip-count handoff from B is complete and ready to merge.
 - Next: none.
+
+## 2026-12-07 18:40-06:00 · E0 capture clock · DONE
+- What: Preserves the source clock in the date pill and uses its UTC offset to determine the capture calendar day.
+- Commit: ebded85. Viewer 24 passed, including positive and negative offsets, offset-free times and relative days.
+- How to see it: Open a nearby memory whose taken_at includes its time zone offset.
+- Calls I made: The viewer keeps the literal capture time and uses the browser day for offset-free values.
+- REQUEST to A: Merge ebded85. B: preserve the original offset for matching imported timestamps in the room API.
+- Next: Verify 01:05 in the live room after the source timestamp is preserved.
