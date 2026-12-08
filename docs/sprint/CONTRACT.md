@@ -1,6 +1,6 @@
 # The room package: the hand-over format (contract)
 
-**Version: room-package/1.1 (7 Dec 2026: `build_thing` added; 1 was 6 Dec 2026, revised the same night, before any code used it, see Changes).** Owned by lane A; only A changes it, and each change bumps the version and adds a line under "Changes". Lane B (the app) and lane C (the viewer) read packages; lane A's pipeline writes them. A better pipeline writes a better package in the same format, so the app and the viewer need no change.
+**Version: room-package/1.2 (7 Dec 2026: `build_thing` takes the close-ups' date; 1.1 added `build_thing`; 1 was 6 Dec 2026, revised the same night, before any code used it, see Changes).** Owned by lane A; only A changes it, and each change bumps the version and adds a line under "Changes". Lane B (the app) and lane C (the viewer) read packages; lane A's pipeline writes them. A better pipeline writes a better package in the same format, so the app and the viewer need no change.
 
 ## A package is a folder
 
@@ -175,8 +175,10 @@ The picture travels as bytes (`image_b64`), because a Modal container can't read
   { "job": "build_thing", "package_id": "...", "thing_id": "desk",
     "frames_b64": ["<JPEG bytes, base64>", ...], "frame_sha256s": ["<hex>", ...],
     "source_sha256": "<sha256 of the uploaded video, or of the first uploaded photo, as uploaded>",
-    "focal_35mm": null | <number> }
+    "focal_35mm": null | <number>,
+    "taken_at": null | "<YYYY-MM-DD>" }
   ```
+  `taken_at` (room-package/1.2) is the day the close-ups were taken, when the file says it (a video's recording day from its header, a photo's EXIF date); `null` otherwise, never invented. The job echoes it in `thing.built_from.taken_at`.
   The app sends the frames (a close-up video is sampled by the app: about 2 sharp frames a second, at most 40; photos are sent as they are). The Modal function can't read this laptop's paths. **One submission may carry a video plus up to 10 photos** (wide shots that anchor it in the room): the video's frames come first, then the photos, and `source_sha256` is the video's (18:45).
 - **output:**
   ```
@@ -213,3 +215,4 @@ The picture travels as bytes (`image_b64`), because a Modal container can't read
 - **7 Dec, A4 (for lane P's job):** `picture_b64` in `place_memory`'s output (the undistorted, cropped picture the placement describes); the error code `no_room_cache` (a package with no stored room features, such as the sample); the real package's id is `builder-room-2026-11-29`, and `roompack.frame.resolve_to_package(c2w, package_id)` turns a re-solve pose into a package pose.
 - **7 Dec, A1 (clarifications, no field changes):** the second sample package `demo/sample-package-2/`; stand-in boxes are drawn by the viewer from `things[].box`, not put in `shell.glb`; `placement.quality` may carry a `note`; `ai/roompack/check.py` is the reference check (`python -m roompack.check <folder>`, from `ai/`).
 - **room-package/1.1 (7 Dec, 17:50, by the lead for the builder's "go, the desk"):** the `build_thing` job (input, output, failures, demo results under `things/`), what the app does with its result (the thing's entry replaced, the request marked done, `add_url` on open requests), and what the viewer shows. No existing field changes. (17:58) `built_from.taken_at`; the thing itself only, never what stands on it; the placed frames win over the stand-in when the thing has moved.
+- **room-package/1.2 (7 Dec, 20:18, lane A, after merging lane B's `ae47639` for lane Q's request):** `build_thing`'s input carries `taken_at` (an ISO date or `null`, never invented), echoed in `thing.built_from.taken_at`. No existing field changes.
