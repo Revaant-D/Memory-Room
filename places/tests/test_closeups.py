@@ -391,3 +391,40 @@ class MemoryVideoPixelTests(CloseupTestBase):
     def test_a_memory_video_too_many_pixels_a_frame_is_refused(self):
         response = self.client.post(f"/versions/{self.version.pk}/memories/add/", {"video": self.video(seconds=2)})
         self.assertContains(response, "too many pixels")
+
+
+def set_mp4_creation_time(path, when):
+    """Write `when` (an aware datetime) into an MP4's mvhd creation time (seconds since 1904)."""
+    import struct
+    from datetime import datetime, timezone as tz
+    data = bytearray(Path(path).read_bytes())
+    at = data.find(b"mvhd")
+    version = data[at + 4]
+    seconds = int((when - datetime(1904, 1, 1, tzinfo=tz.utc)).total_seconds())
+    if version == 1:
+        struct.pack_into(">Q", data, at + 8, seconds)
+    else:
+        struct.pack_into(">I", data, at + 8, seconds)
+    Path(path).write_bytes(bytes(data))
+
+
+class TakenAtTests(CloseupTestBase):
+    """Lane Q's request: the job input carries the close-ups' date when the app knows it."""
+
+    def test_a_video_s_date_comes_from_its_header(self):
+        from datetime import datetime, timezone as tz
+        path = self.media_root / "_dated.mp4"
+        make_video(path, seconds=2)
+        set_mp4_creation_time(path, datetime(2026, 12, 7, 20, 0, tzinfo=tz.utc))  # 14:00 in Chicago
+        self.client.post(self.url, {"video": SimpleUploadedFile("d.mp4", path.read_bytes())})
+        self.assertEqual(Job.objects.get(kind="build_thing").input["taken_at"], "2026-12-07")
+
+    def test_photos_alone_use_the_first_photo_s_exif_date(self):
+        from places.tests.test_offset import jpeg as dated_jpeg
+        photos = [SimpleUploadedFile(f"p{i}.jpg", dated_jpeg(taken=f"2026:12:0{i + 1} 10:00:00")) for i in range(5)]
+        self.client.post(self.url, {"photos": photos})
+        self.assertEqual(Job.objects.get(kind="build_thing").input["taken_at"], "2026-12-01")
+
+    def test_no_date_known_is_null_never_invented(self):
+        self.client.post(self.url, {"video": self.video(seconds=2)})  # OpenCV writes no creation time
+        self.assertIsNone(Job.objects.get(kind="build_thing").input["taken_at"])

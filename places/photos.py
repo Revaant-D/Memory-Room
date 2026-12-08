@@ -85,6 +85,22 @@ def _jpeg(image, exif=None, quality=92):
     return buffer.getvalue()
 
 
+def photo_taken_on(uploaded):
+    """The day a photo was taken, from its EXIF (ISO date in its own offset, or the site's),
+    or None. Reads only the header."""
+    try:
+        uploaded.seek(0)
+        with Image.open(uploaded) as image:
+            moment, _ = _taken_at(image.getexif().get_ifd(EXIF_IFD))
+    except Exception:  # noqa: BLE001 - no date is the answer for anything unreadable
+        moment = None
+    finally:
+        uploaded.seek(0)
+    if moment is None:
+        return None
+    return moment.date().isoformat()
+
+
 def process_photo(uploaded):
     """Read, clean and re-encode an uploaded photo (already validated)."""
     uploaded.seek(0)
