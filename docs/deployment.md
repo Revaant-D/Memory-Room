@@ -80,9 +80,9 @@ Every failure becomes a job with a plain message: Modal unreachable or not insta
 - **Private photos sent off the machine.** Only to our own Modal functions, with GPS removed, never to a third-party AI API.
 - **Cost runaway.** Per-user limits, Modal spend alerts, and the 3.3× rule when estimating.
 
-## Optional: a hosted demo (B7)
+## A hosted demo: configured, not live
 
-The configuration is written; whether it goes live depends on the builder's free Render account and the repository being pushed. If it isn't live by Tuesday 10 AM, the local-plus-Modal deployment above is the graded one.
+**There is no hosted demo.** The builder decided on 7 Dec to skip it, so the graded deployment is the one above: the app runs locally from the README's "Try it in 5 minutes", and the AI runs on Modal. The configuration below is kept as written, ready if a hosted demo is wanted later; it has not been deployed.
 
 - **`render.yaml`** (a Render Blueprint): free plan; build `pip install -r requirements.txt -r requirements-deploy.txt` and `collectstatic`; start `migrate`, `load_demo --sample-only`, then `gunicorn config.wsgi --workers 1 --threads 4` (one process, because jobs are tracked in the process that runs them).
 - **`requirements-deploy.txt`:** gunicorn and WhiteNoise (both MIT), only for a deployed site.
