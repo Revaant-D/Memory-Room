@@ -47,12 +47,17 @@ def read_glb_json(path):
     return json.loads(data[20:20 + chunk_len])
 
 
-def check_glb(path, errors, label):
+def check_glb(path, errors, label, built_id=None):
     try:
         g = read_glb_json(path)
     except (OSError, ValueError) as e:
         errors.append(f"{label}: {e}")
         return set()
+    if built_id is not None:
+        meshes = g.get("meshes", [])
+        if not any(node.get("name") == built_id and isinstance(node.get("mesh"), int)
+                   and 0 <= node["mesh"] < len(meshes) for node in g.get("nodes", [])):
+            errors.append(f"{label}: built mesh node {built_id!r} is missing")
     used = set(g.get("extensionsUsed", [])) | set(g.get("extensionsRequired", []))
     for ext in FORBIDDEN_EXTENSIONS:
         if ext in used:
@@ -145,6 +150,8 @@ def check_package(folder):
     except (OSError, ValueError) as e:
         return [f"room.json: {e}"], {}
 
+    if not isinstance(room, dict):
+        return ["room.json must contain an object"], {}
     if room.get("contract") != CONTRACT:
         errors.append(f"contract is {room.get('contract')!r}, expected {CONTRACT!r}")
     if not isinstance(room.get("package_id"), str) or not room.get("package_id"):
@@ -251,7 +258,9 @@ def check_package(folder):
                     and all(v > 0 for v in bx["size"]) and _num(bx.get("yaw_deg"))):
                 errors.append(f"{label}: box needs center, size (positive) and yaw_deg")
         if t.get("kind") == "mesh":
-            _resolve(root, t.get("file"), errors, f"{label}.file")
+            asset = _resolve(root, t.get("file"), errors, f"{label}.file")
+            if asset and t.get("status") == "built":
+                check_glb(asset, errors, str(t["file"]), built_id=t.get("id"))
 
     # Capture cameras
     for i, c in enumerate(room["cameras"]):

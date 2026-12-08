@@ -21,7 +21,9 @@ from places.models import BuiltThing, CloseupFile, Job, JobStart, Place
 from places.tests.test_video import make_video
 from places.tests.utils import PASSWORD, TempMediaMixin, make_user, make_world
 
-GLB = b"glTF\x02\x00\x00\x00" + b"\x00" * 40
+SHELL = (Path(__file__).resolve().parents[2] / "demo/sample-package/shell.glb").read_bytes()
+# Equal-length substitution preserves chunk offsets in the sample GLB.
+GLB = SHELL.replace(b'"floor"', b'"bed"  ')
 BED_STAND_IN = {"id": "bed", "label": "bed", "kind": "box", "status": "stand_in",
                 "box": {"center": [1.0, 0.25, 3.0], "size": [1.4, 0.5, 2.0], "yaw_deg": 0.0},
                 "file": None, "needs_closeup": True}
@@ -218,6 +220,47 @@ class DemoResultTests(CloseupTestBase):
         self.assertContains(response, "Demo mode")
         self.assertFalse(BuiltThing.objects.exists())
 
+    def test_truncated_and_misnamed_assets_leave_request_open(self):
+        for data in (GLB[:-1], SHELL):
+            source, upload = self.upload()
+            self.store(source, built_result(glb_b64=base64.b64encode(data).decode()))
+            self.client.post(self.url, {"video": upload})
+            self.assertEqual(Job.objects.latest("pk").error_code, "bad_result")
+            self.assertEqual(self.room()["capture_requests"][0]["status"], "open")
+
+    def test_mismatched_frame_manifest_refuses_replay(self):
+        source, upload = self.upload()
+        self.store(source, built_result(frame_sha256s=["different"]))
+        self.client.post(self.url, {"video": upload})
+        self.assertEqual(Job.objects.latest("pk").error_code, "no_stored_result")
+
+    def test_successful_replacement_retires_old_file_on_commit(self):
+        for _ in range(2):
+            source, upload = self.upload()
+            self.store(source, built_result())
+            with self.captureOnCommitCallbacks(execute=True):
+                self.client.post(self.url, {"video": upload})
+                current = Path(BuiltThing.objects.get().glb.path)
+                self.assertTrue(current.is_file())
+                if _ == 0:
+                    first = current
+                else:
+                    self.assertTrue(first.is_file())
+        self.assertFalse(first.exists())
+        self.assertTrue(current.exists())
+
+    def test_failed_replacement_keeps_previous_file(self):
+        source, upload = self.upload()
+        self.store(source, built_result())
+        self.client.post(self.url, {"video": upload})
+        old = Path(BuiltThing.objects.get().glb.path)
+        source, upload = self.upload()
+        self.store(source, built_result())
+        with mock.patch.object(BuiltThing, "save", side_effect=OSError("storage unavailable")):
+            self.client.post(self.url, {"video": upload})
+        self.assertTrue(old.is_file())
+        self.assertEqual(list(old.parent.glob("*.glb")), [old])
+
     def test_a_built_thing_replaces_the_stand_in(self):
         source, upload = self.upload()
         self.store(source, built_result())
@@ -294,6 +337,7 @@ class ModalBackendTests(CloseupTestBase):
         self.assertEqual(len(sent["frames_b64"]), len(sent["frame_sha256s"]))
         self.assertEqual(hashlib.sha256(base64.b64decode(sent["frames_b64"][0])).hexdigest(), sent["frame_sha256s"][0])
         self.assertNotIn("frame_paths", sent)
+        self.assertEqual(Job.objects.get(kind="build_thing").result["frame_sha256s"], sent["frame_sha256s"])
         self.assertTrue(BuiltThing.objects.filter(thing_id="bed").exists())
 
 

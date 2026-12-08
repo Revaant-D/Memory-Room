@@ -45,7 +45,10 @@ def _offset_minutes(exif_ifd):
     text = text.strip().replace("\x00", "")
     if len(text) != 6 or text[0] not in "+-" or text[3] != ":" or not (text[1:3] + text[4:6]).isdigit():
         return None
-    minutes = int(text[1:3]) * 60 + int(text[4:6])
+    hours, minute = int(text[1:3]), int(text[4:6])
+    if hours >= 24 or minute >= 60:
+        return None
+    minutes = hours * 60 + minute
     return -minutes if text[0] == "-" else minutes
 
 

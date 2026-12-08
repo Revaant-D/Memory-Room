@@ -27,6 +27,7 @@ Labelled in the package notes: "Furniture: rough shapes, one per object". It is 
 import argparse
 import json
 import shutil
+import tempfile
 import time
 from dataclasses import dataclass
 from pathlib import Path
@@ -533,10 +534,33 @@ def name_objects(objects, names, reach=0.35):
 
 
 def write_objects(package, out, objects, names=None):
-    package, out = Path(package), Path(out)
+    package, out = Path(package).resolve(), Path(out).resolve()
+    if package.is_relative_to(out) or out.is_relative_to(package):
+        raise ValueError("Input and output package directories overlap")
+    out.parent.mkdir(parents=True, exist_ok=True)
+    temp = Path(tempfile.mkdtemp(dir=out.parent, prefix=".objects-"))
+    staged, backup = temp / "new", temp / "previous"
+    try:
+        count = _stage_objects(package, staged, objects, names)
+        if out.exists():
+            out.rename(backup)
+        try:
+            staged.rename(out)
+        except OSError:
+            if backup.exists():
+                backup.rename(out)
+            raise
+        if backup.exists():
+            shutil.rmtree(backup)
+    finally:
+        # If rollback itself failed, preserve the previous package for recovery.
+        if not backup.exists():
+            shutil.rmtree(temp)
+    return count
+
+
+def _stage_objects(package, out, objects, names):
     room = json.loads((package / "room.json").read_text(encoding="utf-8"))
-    if out.exists():
-        shutil.rmtree(out)
     shutil.copytree(package, out)
     scene = trimesh.Scene()
     named = name_objects(objects, names)
