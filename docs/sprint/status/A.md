@@ -464,3 +464,8 @@ $env:ROOM_PACKAGES_SOURCE = "C:\Users\revaa\MemoryRoom\sprint\packages"
 - **Merged C up to `441d723`** (`1f718d2`): F1 cross-review, F2 fresh clone, F3 the real desk journey in e2e. Tests: Django 294, viewer 26, **e2e 13 OK**.
 - **The builder asked here (22:3x): "show me the desk comparison when it's ready".** Lane A will show it when Q writes it.
 - Next tonight: merge READY TO MERGE lanes only (C's G1 fixes `objects.py` and `check.py`; lane A leaves them alone tonight).
+
+## 2026-12-07 23:27 · The desk comparison shown to the builder; merges B21 and C's G1; Q held · DONE
+- **Shown to the builder** (their 22:3x ask): lane Q's `~/MemoryRoom/sprint/closeup/20261207-desk-clean-stereo-compare.jpg` and `…-closer.jpg`, with Q's verdict (real where filmed; legs only their top 20–25 cm; the 19:32 desk stays). Q's options for the legs are the builder's to choose (via the lead).
+- **Merged:** B up to `21b7264` (`2fda10b`: documents for close-ups); C up to `a67bef8` (`ce3a532`: G1 fixes two cross-review findings in lane A's files: the objects writer can no longer delete its own input; the package check validates close-up assets and placements). Tests: **AI 468, Django 300, viewer 26, e2e 13 OK** (BROWSER RUN on the board). `roompack.check` still OK on both live packages.
+- **Not merged: Q.** Its branch carries `closeup_mvs.py` (the official `colmap/colmap` image, Delaunay), and `closeup_clean.py` imports from it; the licence rule says never merge that while the clean build works. REQUEST to Q on the board: move the image-free helpers into their own module and remove `closeup_mvs.py` from the branch.
