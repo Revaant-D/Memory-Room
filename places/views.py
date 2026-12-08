@@ -38,6 +38,15 @@ def home(request):
     return render(request, "places/home.html", {"places": places})
 
 
+def demo_protected(user):
+    """True when this is the shared demo user on a public demo (DEMO_PROTECTED)."""
+    return bool(settings.DEMO_PROTECTED) and getattr(user, "username", None) == settings.DEMO_USERNAME
+
+
+def protected_response(request, back):
+    return render(request, "places/demo_protected.html", {"back": back}, status=403)
+
+
 @login_required
 @require_http_methods(["GET", "POST"])
 def place_create(request):
@@ -58,13 +67,16 @@ def place_detail(request, pk):
     memories = list(place.memories.prefetch_related("placements__version", "jobs__version"))
     for memory in memories:
         memory.badges = stats.status_badges(memory)
-    return render(request, "places/place_detail.html", {"place": place, "versions": versions, "memories": memories})
+    return render(request, "places/place_detail.html", {"place": place, "versions": versions, "memories": memories,
+                                                        "protected": demo_protected(request.user)})
 
 
 @login_required
 @require_http_methods(["GET", "POST"])
 def place_rename(request, pk):
     place = get_object_or_404(Place.objects.owned_by(request.user), pk=pk)
+    if demo_protected(request.user):
+        return protected_response(request, place.get_absolute_url())
     form = PlaceForm(request.POST or None, instance=place)
     if request.method == "POST" and form.is_valid():
         form.save()
@@ -77,6 +89,8 @@ def place_rename(request, pk):
 @require_http_methods(["GET", "POST"])
 def place_delete(request, pk):
     place = get_object_or_404(Place.objects.owned_by(request.user), pk=pk)
+    if demo_protected(request.user):
+        return protected_response(request, place.get_absolute_url())
     if request.method == "POST":
         place.delete_files()
         name = place.name
@@ -140,6 +154,8 @@ def version_add(request, pk):
 @require_http_methods(["GET", "POST"])
 def memory_edit(request, pk):
     memory = get_object_or_404(Memory.objects.owned_by(request.user).select_related("place"), pk=pk)
+    if demo_protected(request.user):
+        return protected_response(request, memory.place.get_absolute_url())
     form = MemoryDetailsForm(request.POST or None, instance=memory)
     if request.method == "POST" and form.is_valid():
         if "taken_at" in form.changed_data:
@@ -156,6 +172,8 @@ def memory_edit(request, pk):
 def memory_delete(request, pk):
     memory = get_object_or_404(Memory.objects.owned_by(request.user).select_related("place"), pk=pk)
     place = memory.place
+    if demo_protected(request.user):
+        return protected_response(request, place.get_absolute_url())
     if request.method == "POST":
         if memory.kind == "video":
             for frame in clip_frames(memory):

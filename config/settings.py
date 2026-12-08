@@ -161,14 +161,14 @@ MEDIA_URL = "/media/"
 # The largest room video the app accepts. A phone filming at 1080p writes
 # roughly 130 MB a minute, so 500 MB is about three minutes of video.
 # places/validators.py reads this number; the message a person sees uses it too.
-MAX_VIDEO_BYTES = 500 * 1024 * 1024
+MAX_VIDEO_BYTES = int(os.environ.get("MAX_VIDEO_BYTES", 500 * 1024 * 1024))
 
 # A video added as a memory (not a room capture): at most this long and this large.
 # Its frames (about one a second, at most VIDEO_FRAMES_MAX, blurred ones skipped)
 # are each placed by the AI; the whole video counts as one upload for the hourly limit.
 # VIDEO_MEMORIES=0 removes the choice from the form and the API.
 VIDEO_MEMORIES = os.environ.get("VIDEO_MEMORIES", "1") == "1"
-MAX_MEMORY_VIDEO_BYTES = 100 * 1024 * 1024
+MAX_MEMORY_VIDEO_BYTES = int(os.environ.get("MAX_MEMORY_VIDEO_BYTES", 100 * 1024 * 1024))
 MAX_MEMORY_VIDEO_SECONDS = 30
 VIDEO_FRAMES_MAX = 10
 
@@ -179,7 +179,7 @@ VIDEO_FRAMES_MAX = 10
 # One upload for the job limit. The person is never asked to trim: a phone's 110 s 4K
 # close-up (835 MB) fits.
 MAX_CLOSEUP_VIDEO_SECONDS = 180
-MAX_CLOSEUP_VIDEO_BYTES = 1024 * 1024 * 1024
+MAX_CLOSEUP_VIDEO_BYTES = int(os.environ.get("MAX_CLOSEUP_VIDEO_BYTES", 1024 * 1024 * 1024))
 CLOSEUP_WIDE_PHOTOS_MAX = 10
 CLOSEUP_FRAMES_PER_SECOND = 2
 CLOSEUP_FRAMES_MAX = 40
@@ -247,3 +247,8 @@ TRY_THESE_DIR = env_path("TRY_THESE_DIR", BASE_DIR / "demo" / "try-these")
 # The "Log in as the demo user" button (the user comes from load_demo).
 # A deployment that isn't a demo sets DEMO_LOGIN=0.
 DEMO_LOGIN = os.environ.get("DEMO_LOGIN", "1") == "1"
+
+# On a public demo every visitor shares the demo user, so with DEMO_PROTECTED=1 its rooms
+# and memories can't be renamed, edited or deleted (ultra review 1, U9). Off locally.
+DEMO_PROTECTED = os.environ.get("DEMO_PROTECTED", "0") == "1"
+DEMO_USERNAME = "demo"

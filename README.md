@@ -6,7 +6,7 @@ A Django web app for INFO 490, Project 2, by Revaant Daga (final submission, 8 D
 
 ## Try it in 5 minutes
 
-There is no hosted copy: the app runs on your machine from these steps (the AI runs on Modal; see [Demo mode and the real AI](#demo-mode-and-the-real-ai)).
+**Hosted demo: being deployed** (the made-up sample room, in demo mode; its address goes here once it is live, see [`docs/deployment.md`](docs/deployment.md)). The full app runs on your machine from these steps (the AI runs on Modal; see [Demo mode and the real AI](#demo-mode-and-the-real-ai)).
 
 **1. Install and start it** (about 2 minutes; any Python 3.12 or newer):
 
