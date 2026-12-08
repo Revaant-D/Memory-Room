@@ -24,6 +24,7 @@ from __future__ import annotations
 import base64
 import binascii
 import io
+import json
 import math
 import time
 
@@ -740,11 +741,13 @@ def build_from_views(views, c2w, masks=None, *, thing_id="desk", package_id="bui
                        "package_from_gravity": M, "vertices_g": vg, "faces": faces}}
 
 
-def run_job(job: dict, *, infer, masks_start=None, place=None, backend: str = "modal") -> dict:
+def run_job(job: dict, *, infer, masks_start=None, place=None, backend: str = "modal", keep=None) -> dict:
     """CONTRACT's build_thing, given the GPU steps:
     infer(frames) -> (views, c2w, view_wh): MapAnything on the frames' images; views as in build_from_views;
     masks_start(jpegs) -> a function returning per frame SAM's packed masks (or raising);
-    place(jobs) -> per job place_memory's output (CONTRACT place_memory)."""
+    place(jobs) -> per job place_memory's output (CONTRACT place_memory).
+    keep(dict): if given, receives the GPU steps' outputs before the maths (for tuning on the laptop:
+    pack_gpu_steps / unpack_gpu_steps)."""
     t0 = time.time()
     lines = []
 
@@ -784,10 +787,11 @@ def run_job(job: dict, *, infer, masks_start=None, place=None, backend: str = "m
     views, c2w, view_wh = infer(frames, job.get("focal_35mm"))
     say(f"MapAnything: {len(views)} views at {view_wh[0]}x{view_wh[1]}")
 
-    masks = None
+    masks, raw_masks = None, None
     if get_masks is not None:
         try:
             packed = get_masks()
+            raw_masks = packed
             masks = [mask_to_view(unpack_masks(p), (w, h), view_wh) for p in packed]
             say(f"SAM 2.1: {sum(len(m) for m in masks)} masks over {len(masks)} frames")
         except Exception as problem:  # noqa: BLE001
@@ -814,6 +818,10 @@ def run_job(job: dict, *, infer, masks_start=None, place=None, backend: str = "m
                     f"split {q.get('agreement_cm')} cm)")
             else:
                 say(f"frame {frames[i]['index']}: not placed ({(r or {}).get('error_code') or p.get('status')})")
+    if keep is not None:
+        keep({"views": views, "c2w": c2w, "view_wh": view_wh, "frame_wh": (w, h), "masks": raw_masks,
+              "placed": placed, "frames_sent": len(job.get("frames_b64") or []), "thing_id": thing_id,
+              "package_id": package_id})
     out = build_from_views(views, c2w, masks, thing_id=thing_id, package_id=package_id, placed=placed,
                            n_sent=len(job.get("frames_b64") or []), log=say)
     if not out.get("ok"):
@@ -822,3 +830,33 @@ def run_job(job: dict, *, infer, masks_start=None, place=None, backend: str = "m
     glb = out.pop("glb")
     say(f"done: {out['fit']['method']}, rms {out['fit']['rms_cm']} cm, glb {len(glb) // 1024} KB")
     return done({**out, "glb_b64": base64.b64encode(glb).decode()})
+
+
+def pack_gpu_steps(d: dict) -> bytes:
+    """The GPU steps' outputs as one npz (points as float16), to rerun the maths on the laptop."""
+    arrays = {"c2w": np.asarray(d["c2w"]), "view_wh": np.asarray(d["view_wh"]), "frame_wh": np.asarray(d["frame_wh"]),
+              "points": np.stack([v["points"] for v in d["views"]]).astype(np.float16),
+              "valid": np.stack([v["valid"] for v in d["views"]]),
+              "depth": np.stack([v["depth"] for v in d["views"]]).astype(np.float16),
+              "placed_idx": np.array([i for i, _ in d["placed"]], int).reshape(-1),
+              "placed_c2w": np.array([m for _, m in d["placed"]], float).reshape(-1, 4, 4),
+              "meta": np.array(json.dumps({k: d[k] for k in ("frames_sent", "thing_id", "package_id")}))}
+    for k, m in enumerate(d["masks"] or []):
+        arrays[f"mask{k}"] = np.asarray(m["packed"], np.uint8)
+        arrays[f"mshape{k}"] = np.asarray(m["shape"])
+    out = io.BytesIO()
+    np.savez_compressed(out, **arrays)
+    return out.getvalue()
+
+
+def unpack_gpu_steps(data: bytes) -> dict:
+    z = np.load(io.BytesIO(data))
+    views = [{"points": p.astype(float), "valid": v, "depth": dp.astype(float)}
+             for p, v, dp in zip(z["points"], z["valid"], z["depth"])]
+    n_masks = sum(1 for k in z.files if k.startswith("mask"))
+    view_wh, frame_wh = tuple(int(x) for x in z["view_wh"]), tuple(int(x) for x in z["frame_wh"])
+    masks = [mask_to_view(unpack_masks({"packed": z[f"mask{k}"], "shape": z[f"mshape{k}"]}), frame_wh, view_wh)
+             for k in range(n_masks)] if n_masks else None
+    placed = list(zip(z["placed_idx"].tolist(), z["placed_c2w"]))
+    return {"views": views, "c2w": z["c2w"], "masks": masks, "placed": placed, **json.loads(str(z["meta"]))}
+

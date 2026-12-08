@@ -65,6 +65,8 @@ sam_image = (
                   f"mkdir -p /opt/sam2 && curl -sSL -o {SAM_CKPT} {SAM_CKPT_URL}",
                   "python -c 'import sam2'")
     .pip_install("opencv-python-headless", "pillow", "numpy")
+    # every container imports this module, which imports roompack.closeup and stage1.pins
+    .add_local_python_source("roompack", "stage1", "roompipe", "roomgeom", ignore=["**/__pycache__", "**/*.pyc"])
 )
 
 
@@ -127,7 +129,7 @@ def place_all(jobs, lookup=None) -> list:
 
 @app.function(image=ma_image, gpu="L4", timeout=20 * 60, memory=32 * 1024, scaledown_window=2 * 60,
               volumes={"/weights": weights})
-def build_thing(job: dict) -> dict:
+def build_thing(job: dict, keep=None) -> dict:
     import tempfile
 
     from stage1.mapanything_views import infer_views
@@ -148,10 +150,10 @@ def build_thing(job: dict) -> dict:
 
     def masks_start(jpegs):
         call = thing_masks.spawn(jpegs)
-        return lambda: call.get(timeout=12 * 60)
+        return lambda: call.get(timeout=6 * 60)
 
     try:
-        return closeup.run_job(job, infer=infer, masks_start=masks_start, place=place_all)
+        return closeup.run_job(job, infer=infer, masks_start=masks_start, place=place_all, keep=keep)
     except Exception as problem:  # noqa: BLE001  (the app must get an answer, never a crash)
         import traceback
 
@@ -161,11 +163,23 @@ def build_thing(job: dict) -> dict:
         return out
 
 
-def call_remote(job: dict, lookup=None) -> dict:
+@app.function(image=ma_image, gpu="L4", timeout=20 * 60, memory=32 * 1024, scaledown_window=2 * 60,
+              volumes={"/weights": weights})
+def gpu_steps(job: dict) -> dict:
+    """build_thing, also returning the GPU steps' raw outputs as an npz (base64) under "gpu_npz_b64",
+    so the maths can be tuned on the laptop (`python -m roompack.closeup_app tune <npz>`)."""
+    kept = {}
+    out = build_thing.local(job, keep=kept.update)
+    if kept:
+        out["gpu_npz_b64"] = base64.b64encode(closeup.pack_gpu_steps(kept)).decode()
+    return out
+
+
+def call_remote(job: dict, lookup=None, function: str = closeup.FUNCTION_NAME) -> dict:
     """Run the deployed job; any failure to reach it comes back as backend_down instead of an exception."""
     try:
         lookup = lookup or modal.Function.from_name
-        return lookup(closeup.APP_NAME, closeup.FUNCTION_NAME).remote(job)
+        return lookup(closeup.APP_NAME, function).remote(job)
     except Exception as problem:  # noqa: BLE001
         out = closeup.failure("backend_down")
         out["log"] = f"{type(problem).__name__}: {problem}"[:400]
@@ -387,13 +401,39 @@ def _main(argv):
         print(f"{len(job['frames_b64'])} frames; source {job['source_sha256'][:12]}; focal {job['focal_35mm']}",
               flush=True)
         t0 = time.time()
-        out = call_remote(job)
+        out = call_remote(job, function="gpu_steps")
+        npz = out.pop("gpu_npz_b64", None)
         print(out.get("log", ""))
         target = save_result(out, job, label or thing, files)
+        if npz:
+            target.with_suffix(".npz").write_bytes(base64.b64decode(npz))
+            print(f"the GPU steps' outputs: {target.with_suffix('.npz')}")
         print(f"call {time.time() - t0:.1f} s; ok {out.get('ok')}; {out.get('error_code') or out.get('fit')}")
         print(f"saved {target}")
         if out.get("ok"):
             print(f"compare: {compare(target)}")
+        return 0
+    if cmd == "tune":  # rerun the maths on saved GPU outputs, free: tune <npz> [--no-sam] [--no-placed]
+        import numpy as np
+
+        src = Path(rest[0])
+        d = closeup.unpack_gpu_steps(src.read_bytes())
+        out = closeup.build_from_views(d["views"], d["c2w"], None if "--no-sam" in rest else d["masks"],
+                                       thing_id=d["thing_id"], package_id=d["package_id"],
+                                       placed=[] if "--no-placed" in rest else d["placed"],
+                                       n_sent=d["frames_sent"], log=print, rng=np.random.default_rng(0))
+        if not out.get("ok"):
+            print(out)
+            return 1
+        out.pop("_debug")
+        glb = out.pop("glb")
+        stem = src.with_name(src.stem + "-tuned")
+        stem.with_suffix(".glb").write_bytes(glb)
+        rec = json.loads(src.with_suffix(".json").read_text()).get("recorded", {})
+        stem.with_suffix(".json").write_text(json.dumps({**out, "backend": "laptop", "recorded": {
+            **rec, "from": "the maths rerun on the laptop on a real run's GPU outputs"}}, indent=1))
+        print(out["thing"], out["fit"])
+        print(f"compare: {compare(stem.with_suffix('.json'))}")
         return 0
     if cmd == "compare":
         for f in rest:

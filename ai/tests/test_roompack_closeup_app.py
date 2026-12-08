@@ -141,6 +141,18 @@ class RunJob(unittest.TestCase):
         self.assertEqual(out["fit"]["method"], "stand_in_box")
         self.assertIn("place_memory not reached", out["log"])
 
+    def test_gpu_steps_round_trip(self):
+        gpu = FakeGpu()
+        kept = {}
+        out = cu.run_job(self.job(), infer=gpu.infer, masks_start=gpu.masks_start, place=gpu.place, keep=kept.update)
+        d = cu.unpack_gpu_steps(cu.pack_gpu_steps(kept))
+        self.assertEqual(d["thing_id"], "desk")
+        self.assertEqual(len(d["placed"]), len(kept["placed"]))
+        again = cu.build_from_views(d["views"], d["c2w"], d["masks"], thing_id="desk", package_id=self.package,
+                                    placed=d["placed"], n_sent=d["frames_sent"])
+        np.testing.assert_allclose(again["thing"]["box"]["center"], out["thing"]["box"]["center"], atol=0.01)
+        self.assertEqual(again["fit"]["method"], out["fit"]["method"])
+
     def test_bad_frames(self):
         job = {**self.job(), "frames_b64": ["!!", base64.b64encode(b"not a picture").decode()]}
         out = self.run_with(FakeGpu(), job)
@@ -182,6 +194,14 @@ class Laptop(unittest.TestCase):
         src = (HERE.parent / "roompack" / "closeup_app.py").read_text()
         self.assertNotIn('"facebook/map-anything"', src)
         self.assertIn("infer_views", src)
+
+    def test_every_image_carries_the_local_packages(self):
+        # a container imports closeup_app, which imports roompack.closeup and stage1.pins (7 Dec: SAM's image
+        # without them crash-looped with "No module named 'stage1'")
+        src = (HERE.parent / "roompack" / "closeup_app.py").read_text()
+        for name in ("ma_image = (", "sam_image = ("):
+            block = src[src.index(name):src.index("\n)\n", src.index(name))]
+            self.assertIn('.add_local_python_source("roompack", "stage1", "roompipe", "roomgeom"', block, name)
 
     def test_views_from_output(self):
         views, poses, wh = closeup_app.views_from_output(FakeOutput())
