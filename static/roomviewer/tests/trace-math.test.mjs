@@ -58,6 +58,15 @@ test("the date pill preserves the captured date, optional time and video timesta
     assert.equal(memoryDate(item("photo", 0, 0), null, now).label, "18 Nov · 3 weeks ago");
 });
 
+test("capture offset controls the calendar day and an offset-free time stays as written", () => {
+    const instant = new Date("2026-12-07T02:00:00Z");
+    const label = taken_at => memoryDate(item("photo", 0, 0, { taken_at }), null, instant).label;
+    assert.equal(label("2026-12-06T01:05:58-06:00"), "6 Dec, 1:05 am · today");
+    assert.equal(label("2026-12-06T07:05:58Z"), "6 Dec, 7:05 am · 1 day ago");
+    const noOffset = item("photo", 0, 0, { taken_at: "2026-12-06T01:05:58" });
+    assert.equal(memoryDate(noOffset, null, new Date(2026, 11, 7, 2)).label, "6 Dec, 1:05 am · 1 day ago");
+});
+
 test("settling needs a strong memory after a pause and re-arms once leaving its spot", () => {
     const [spot] = traceSpots([item("photo", 0, 0)], 0);
     const memory = spot.memories[0];
