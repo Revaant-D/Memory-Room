@@ -281,3 +281,12 @@ Append-only. Newest entry at the bottom. Shape: see README §4. Only lane B writ
 - REQUEST to A: add `CLAUDE.md`, `AGENTS.md` and `First-draft.md` to `.gitignore` (untracked today, but must never be committed).
 - REQUEST to lead (for the builder): 5.1 is the only gap: the hosted demo after the noon push (steps in `docs/deployment.md`).
 - Next: B18 (security pass over B16). READY TO MERGE.
+
+## 2026-12-07 19:10 · B18: a security pass over B16 (close-ups) · DONE
+- **Checked and fine:** owner checks on the close-ups page, the job page and the glb (another person: 404; tests from B16); one `JobStart` per submission (the limit applies; tested); CSRF tokens on both forms; `thing_id` is a URL slug that must exist in the room with an open request; the stored glb gets a made-up name (`things/<version>/…`) and the job's `file` must match `things/<id>.glb`; photos go through `validate_photo` (type by content, 20 MB, the pixel limit from the header, a full decode); a video's type (`ftyp`), size (setting) and length (from the header) are checked before anything is stored; the job API shows `thing`/`fit`, never the glb or the log.
+- **Gaps found and fixed, a test each (red first):** (1) **a backend's failure message** was shown as sent: now `jobs.plain_message` lets it through only as plain words (≤ 200 characters, no path separators, "Traceback", "Error", "Exception" or "File "), else our own message; it guards `place_memory` refusals too. (2) **A video's frame size** wasn't checked: a small file can declare a huge frame; now `check_frame_size` refuses more pixels a frame than `MAX_PHOTO_PIXELS` from the header, before decoding, for close-ups and memory videos. (3) **The `package_id`** from a package's `room.json` became part of the demo results path unchecked: now `jobs.safe_package_id` (a plain folder name, no "..") for both jobs; a bad one is `no_stored_result`.
+- **Left as a limitation (README):** one close-ups submission can total about 1.2 GB (1 GB video + 10 photos, or 40 photos alone at 20 MB); the hosted demo caps the video at 100 MB.
+- Commit: ce80e63.  Tests: `manage.py test` → 286 run, OK (5 new).
+- Calls I made: the message filter is conservative (it may replace a harmless message with ours, never the reverse).
+- REQUEST to A: none.
+- Next: queue empty (B7's deploy waits for the noon push). READY TO MERGE.
