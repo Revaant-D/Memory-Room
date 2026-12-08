@@ -474,3 +474,10 @@ $env:ROOM_PACKAGES_SOURCE = "C:\Users\revaa\MemoryRoom\sprint\packages"
 - What: licence-grepped `f7c093e` (every SiftGPU/LSD/CGAL/Delaunay hit is the clean module's documentation, its proof scan, or tests forbidding them; `closeup_mvs.py` and its test are removed; the clone URL is COLMAP's source) and merged `sprint/q-closeup` up to `f7c093e` (`18c7944`): `closeup_clean.py` (the clean COLMAP 4.2.1 build) and `closeup_geom.py` (the image-free helpers). Authors: all the builder's.
 - Tests: **AI 477 OK; Django 300 OK.**
 - Not merged: `d903d23` (stored results keep the frames' sha256s), not yet marked READY TO MERGE.
+
+## 2026-12-08 02:22 · Merge Q up to 751a178 (the textured 166-frame stereo desk, the builder's choice) · DONE
+- What: on the lead's word (02:12), merged `sprint/q-closeup` up to `751a178` (`4432ebd`): `closeup_texture.py` (mvs-texturing's `texrecon`, BSD-3, built from source with its bundled MVE libraries; fast-simplification, MIT), the desk-only cut and top fill in `closeup_geom.py`, `d903d23` (stored results keep the frames' sha256s). Licence grep `colmap/colmap|siftgpu|delaunay|cgal|lsd` over `ai/`: the same hits as Q7 (the clean module's documentation, its proof scan, the source URL, tests forbidding the official image); nothing on the forbidden list. Authors: all the builder's.
+- **Integration fix in the merge:** e2e `test_real_desk_closeups_replay_and_reveal` failed once: the desk tile's stored result (outside git, replaced at 01:56) is now a 29 MB glb with a PNG texture, and the reveal took longer than Playwright's 5 s default (alone it passed in 47 s with a longer wait). The test now waits up to 60 s for `data-thing-reveal="complete"`. Nothing else changed.
+- Tests: **AI 481, Django 300, viewer 26, e2e 13 OK** (BROWSER RUN on the board while it ran).
+- For the lead: a 29 MB desk loads slowly in the demo too; a JPEG texture or a smaller one (Q's call) would cut it.
+- Commit: 4432ebd and this entry.
