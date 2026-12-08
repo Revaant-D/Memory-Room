@@ -107,12 +107,19 @@ def place_delete(request, pk):
 
 @login_required
 @require_http_methods(["GET", "POST"])
+@transaction.atomic
 def version_delete(request, pk):
-    version = get_object_or_404(Version.objects.owned_by(request.user).select_related("place"), pk=pk)
+    versions = Version.objects.owned_by(request.user).select_related("place")
+    if request.method == "POST":
+        versions = versions.select_for_update()
+    version = get_object_or_404(versions, pk=pk)
     place = version.place
     if demo_protected(request.user):
         return protected_response(request, version.get_absolute_url())
     if request.method == "POST":
+        if version.jobs.filter(status__in=("queued", "running")).exists():
+            messages.warning(request, "Wait for the job to finish before deleting this version.")
+            return redirect(version)
         version.delete_files()
         label = version.label
         version.delete()
