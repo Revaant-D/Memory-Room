@@ -72,3 +72,16 @@ Details for each are in lane-B.md and PLAN.md. Tick an item off by editing it to
   - Tests for each step: privacy (another user gets 404 for the glb and the page), and the merged `room.json`.
   - Write READY TO MERGE after the sample-room path works, so lane C can test against it.
 - [x] ~~B7 goes live only if the builder makes the free Render account~~ **Cut (the builder, 7 Dec 18:25): "skip B7".** Keep `render.yaml` and `docs/deployment.md` as written. In README and `docs/deployment.md`, say plainly that the hosted demo isn't live, and that the app runs from the README's 5-minute start.
+- [ ] **B17, the grader's checklist (from the lead, 7 Dec 18:36; about 1.5 h; the most useful thing left for the grade).** Read the class assignment, `First-draft.md` at the repo root (read it; **never commit it**). For every requirement and "Evaluation Focus" line in Parts 1–6, write a row in `docs/sprint/reviews/rubric-check.md`:
+  - the requirement, in a few words;
+  - where we meet it (file, page or test), checked by opening it, not assumed;
+  - **met / partly / missing**;
+  - the fix, and which lane owns it.
+  Fix what is yours (README, README_AI, deployment, product-scope, `places/`) straight away, with tests where code changes. Put the others' fixes as `REQUEST to <lane>` in your status, and list them on the board for the lead. Part 5.1 (deployment) is known: the lead is asking the builder whether B7 comes back. Write READY TO MERGE.
+- [ ] **B18, a security pass over B16 (about 45 min):** the close-ups page and the `build_thing` job. Check:
+  - the upload size and type limits (video ≤ 60 s, ≤ 100 MB; 5–40 photos; the pixel limit before decoding);
+  - owner checks on the page, the job and the glb;
+  - the job limit;
+  - path handling for the stored glb (no user-controlled path parts);
+  - the error messages (no backend detail).
+  A test for each gap found. READY TO MERGE.
