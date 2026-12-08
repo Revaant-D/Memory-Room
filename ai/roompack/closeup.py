@@ -434,6 +434,23 @@ def thing_from_masks(Pg, shell, view_index, masks_per_view, focus_g, vox=0.04, m
         if not added:
             break
     keep_keys = set(keys[np.isin(objs, list(chosen))].tolist())
+    # single masks that didn't merge (a desk's top, half hidden under what stands on it, may not): those
+    # lying mostly inside the thing's footprint box and reaching its top join, voxel by voxel, where masks
+    # from at least 2 frames agree
+    mine = centres[np.isin(objs, list(chosen))]
+    top = mine[:, 1].max()
+    seen_by = {}
+    for v, idx in masks:
+        X = Pg[idx]
+        if share_inside(X, mine, grow=0.05) < 0.7:
+            continue
+        reach = np.percentile(X[:, 1], 95)
+        if not top - 0.15 <= reach <= top + 0.08 + vox:
+            continue
+        gx = np.floor((X - lo) / vox).astype(np.int64)
+        for k in np.unique(gx[:, 0] * 1_000_000 + gx[:, 1] * 1_000 + gx[:, 2]).tolist():
+            seen_by.setdefault(k, set()).add(v)
+    keep_keys |= {k for k, views in seen_by.items() if len(views) >= 2}
     out = np.zeros(len(Pg), bool)
     out[ok] = np.isin(pk[ok], list(keep_keys))
     return out
@@ -889,6 +906,14 @@ def build_from_views(views, c2w, masks=None, *, thing_id="desk", package_id="bui
                        "package_from_gravity": M, "vertices_g": vg, "faces": faces}}
 
 
+def library_versions() -> str:
+    import scipy
+    import skimage
+    import trimesh
+
+    return f"numpy {np.__version__}, scipy {scipy.__version__}, scikit-image {skimage.__version__}, trimesh {trimesh.__version__}"
+
+
 def run_job(job: dict, *, infer, masks_start=None, place=None, backend: str = "modal", keep=None) -> dict:
     """CONTRACT's build_thing, given the GPU steps:
     infer(frames) -> (views, c2w, view_wh): MapAnything on the frames' images; views as in build_from_views;
@@ -913,6 +938,7 @@ def run_job(job: dict, *, infer, masks_start=None, place=None, backend: str = "m
     stand = (STAND_INS.get(package_id) or {}).get(thing_id)
     label = stand["label"] if stand else thing_id
     say(f"job {JOB_VERSION}; thing {thing_id!r} in {package_id!r}; {len(job.get('frames_b64') or [])} frames sent")
+    say(library_versions())
     try:
         frames, notes = decode_frames(job.get("frames_b64"))
     except BadImage as problem:

@@ -171,8 +171,26 @@ def gpu_steps(job: dict) -> dict:
     kept = {}
     out = build_thing.local(job, keep=kept.update)
     if kept:
-        out["gpu_npz_b64"] = base64.b64encode(closeup.pack_gpu_steps(kept)).decode()
+        npz = closeup.pack_gpu_steps(kept)
+        out["gpu_npz_b64"] = base64.b64encode(npz).decode()
+        check = rerun.local(npz)  # the same maths on the packed copy, as the laptop will see it
+        lines = [out.get("log", ""), "rerun on the packed copy:", *check["log"],
+                 f"box {(check.get('thing') or {}).get('box')}"]
+        out["log"] = "\n  ".join(lines)
     return out
+
+
+@app.function(image=ma_image, cpu=4.0, memory=16 * 1024, timeout=10 * 60)
+def rerun(npz: bytes, seed: int = 0) -> dict:
+    """The maths alone on saved GPU outputs, inside the job's own image (CPU): to compare with the laptop."""
+    import numpy as np
+
+    d = closeup.unpack_gpu_steps(npz)
+    lines = [closeup.library_versions()]
+    out = closeup.build_from_views(d["views"], d["c2w"], d["masks"], thing_id=d["thing_id"], package_id=d["package_id"],
+                                   placed=d["placed"], n_sent=d["frames_sent"], log=lines.append,
+                                   rng=np.random.default_rng(seed))
+    return {"log": lines, "thing": out.get("thing"), "fit": out.get("fit"), "error_code": out.get("error_code")}
 
 
 def call_remote(job: dict, lookup=None, function: str = closeup.FUNCTION_NAME) -> dict:
@@ -434,6 +452,12 @@ def _main(argv):
             **rec, "from": "the maths rerun on the laptop on a real run's GPU outputs"}}, indent=1))
         print(out["thing"], out["fit"])
         print(f"compare: {compare(stem.with_suffix('.json'))}")
+        return 0
+    if cmd == "rerun":  # rerun <npz>: the maths inside the job's image on Modal (CPU), and here, side by side
+        src = Path(rest[0])
+        remote = modal.Function.from_name(closeup.APP_NAME, "rerun").remote(src.read_bytes())
+        print("on Modal:", *remote["log"], remote["thing"] and remote["thing"]["box"], sep="\n  ")
+        print("here:", closeup.library_versions())
         return 0
     if cmd == "compare":
         for f in rest:
