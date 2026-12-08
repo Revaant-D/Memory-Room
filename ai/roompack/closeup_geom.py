@@ -1,0 +1,290 @@
+"""Close-ups at full resolution: the image-free helpers of the stereo pipeline (lane Q).
+
+`closeup_clean.py` runs COLMAP built from source (no SiftGPU, LSD or CGAL: the builder's licence rule)
+and uses these: COLMAP's poses, the similarity into the package (the wide photos placed by lane P's
+place_memory), the cut to the thing, the glb, the comparison pictures, and the test result. Nothing here
+builds or names a Modal image; the place_memory call is looked up by name when the cut runs.
+"""
+from __future__ import annotations
+
+from pathlib import Path
+
+HOME = Path.home() / "MemoryRoom"
+OUT = HOME / "sprint" / "closeup" / "mvs"
+DEMO_SHA = "1d7f027cae3b48db97b875d87d67ea94bbba0ce2e2f7e5070b822e693c6e9fa8"
+
+
+def colmap_c2w(images_txt: Path) -> dict:
+    """{image name: 4 x 4 OpenCV camera-to-world} from COLMAP's images.txt (world-to-camera quaternion and t)."""
+    import numpy as np
+
+    out = {}
+    lines = [l for l in images_txt.read_text().splitlines() if l and not l.startswith("#")]
+    for l in lines[::2]:
+        f = l.split()
+        qw, qx, qy, qz, tx, ty, tz = map(float, f[1:8])
+        R = np.array([[1 - 2 * (qy * qy + qz * qz), 2 * (qx * qy - qz * qw), 2 * (qx * qz + qy * qw)],
+                      [2 * (qx * qy + qz * qw), 1 - 2 * (qx * qx + qz * qz), 2 * (qy * qz - qx * qw)],
+                      [2 * (qx * qz - qy * qw), 2 * (qy * qz + qx * qw), 1 - 2 * (qx * qx + qy * qy)]])
+        m = np.eye(4)
+        m[:3, :3] = R.T
+        m[:3, 3] = -R.T @ np.array([tx, ty, tz])
+        out[f[9]] = m
+    return out
+
+
+def umeyama(src, dst):
+    """The similarity (s, R, t) with dst = s R src + t, least squares over points."""
+    import numpy as np
+
+    src, dst = np.asarray(src, float), np.asarray(dst, float)
+    ms, md = src.mean(0), dst.mean(0)
+    A, B = src - ms, dst - md
+    U, S, Vt = np.linalg.svd(B.T @ A / len(src))
+    D = np.diag([1, 1, np.sign(np.linalg.det(U @ Vt))])
+    R = U @ D @ Vt
+    s = float(np.trace(np.diag(S) @ D) / (A ** 2).sum(1).mean())
+    return s, R, md - s * R @ ms
+
+
+def align_and_cut(base: Path, model: str, box: dict, package_id: str = "builder-room-2026-11-29",
+                  lookup=None) -> dict:
+    """The wide photos placed by lane P's place_memory -> the similarity from COLMAP's frame to the package
+    (camera centres, Umeyama, with the worst dropped while it disagrees) -> each mesh and the fused points moved
+    into the package and cut to the thing's box: "thing" (floor to just above its top) and "around" (its
+    surroundings, what stands on it too). Returns the cut meshes as PLY bytes, with the fit."""
+    import base64
+    import io
+
+    import numpy as np
+    import trimesh
+
+    from roompack import closeup
+
+    base = Path(base)
+    c2w = colmap_c2w(base / f"txt-{model}" / "images.txt")
+    photos = sorted((base / "images" / "photos").glob("*.jpg"))
+    jobs, names = [], []
+    for p in photos:
+        key = f"photos/{p.name}"
+        if key in c2w:
+            jobs.append({"job": "place_memory", "package_id": package_id, "memory_id": f"mvs-{p.stem}",
+                         "image_b64": base64.b64encode(p.read_bytes()).decode(), "image_sha256": None,
+                         "focal_35mm": None, "kind": "photo", "clip": None})
+            names.append(key)
+    if lookup is None:
+        import modal
+
+        lookup = modal.Function.from_name
+    fn = lookup(closeup.PLACE_APP, closeup.PLACE_FUNCTION)
+    results = list(fn.map(jobs, return_exceptions=True))
+    src, dst, used, report = [], [], [], []
+    for name, r in zip(names, results):
+        p = (r or {}).get("placement") if isinstance(r, dict) else None
+        if p and r.get("ok") and p.get("world_from_cam_gl"):
+            m = np.asarray(p["world_from_cam_gl"], float).reshape(4, 4) @ closeup.CV_TO_GL
+            src.append(c2w[name][:3, 3])
+            dst.append(m[:3, 3])
+            used.append(name)
+            report.append(f"{name}: {p['status']}, {p['quality']['inliers']} inliers")
+        else:
+            report.append(f"{name}: not placed ({r.get('error_code') if isinstance(r, dict) else type(r).__name__})")
+    if len(src) < 3:
+        return {"ok": False, "report": report, "why": f"only {len(src)} photos placed"}
+    src, dst = np.array(src), np.array(dst)
+    keep = list(range(len(src)))
+    while True:
+        s, R, t = umeyama(src[keep], dst[keep])
+        res = np.linalg.norm((s * src[keep] @ R.T + t) - dst[keep], axis=1)
+        if len(keep) > 3 and res.max() > max(0.05, 3 * np.median(res)):
+            keep.pop(int(np.argmax(res)))
+            continue
+        break
+    M = np.eye(4)
+    M[:3, :3] = s * R
+    M[:3, 3] = t
+    fit = {"photos_placed": len(src), "kept": len(keep), "rms_cm": round(100 * float(np.sqrt((res ** 2).mean())), 2),
+           "scale": s, "report": report}
+    rect = (box["center"], box["size"], box["yaw_deg"])
+    top = box["center"][1] + box["size"][1] / 2
+    out = {"ok": True, "fit": fit, "meshes": {}}
+    for name in ("meshed-poisson.ply", "fused.ply"):
+        f = base / "dense" / name
+        if not f.exists():
+            continue
+        g = trimesh.load(f, process=False)
+        g.apply_transform(M)
+        V = np.asarray(g.vertices)
+        for label, grow, y0, y1 in (("thing", 0.08, -0.02, top + 0.015), ("around", 0.45, -0.05, top + 0.6)):
+            inside = closeup.in_rect(V, rect, grow) & (V[:, 1] >= y0) & (V[:, 1] <= y1)
+            if isinstance(g, trimesh.Trimesh):
+                faces = inside[g.faces].all(1)
+                part = g.submesh([np.flatnonzero(faces)], append=True) if faces.any() else None
+            else:
+                part = trimesh.PointCloud(V[inside], colors=np.asarray(g.colors)[inside] if len(g.colors) else None)
+            if part is None:
+                continue
+            buf = io.BytesIO()
+            part.export(buf, file_type="ply")
+            out["meshes"][f"{label}-{name}"] = buf.getvalue()
+        del g
+    return out
+
+
+def prepare_frames(video: Path, photos: list, dest: Path, per_second: float = 1.5, most: int = 160) -> dict:
+    """The video's frames by lane B's own sampler (denser than the app's 2-a-second-at-most-40: dense stereo
+    wants more views) and the photos turned upright, as JPEGs in dest/video and dest/photos."""
+    from PIL import Image, ImageOps
+
+    from roompack.closeup_app import app_sampler
+
+    (dest / "video").mkdir(parents=True, exist_ok=True)
+    (dest / "photos").mkdir(parents=True, exist_ok=True)
+    frames = app_sampler()(video, per_second=per_second, max_frames=most, max_seconds=180)
+    for f in frames:
+        (dest / "video" / f"f{f.index:03d}.jpg").write_bytes(f.jpeg)
+    for p in photos:
+        with Image.open(p) as im:
+            ImageOps.exif_transpose(im).convert("RGB").save(dest / "photos" / Path(p).name, "JPEG", quality=95)
+    return {"video_frames": len(frames), "photos": len(photos)}
+
+
+def render_coloured(mesh, eye_dir, center, extent, size=(420, 360), grey=None):
+    """A flat-shaded orthographic picture of a mesh seen along eye_dir (y up), coloured by its vertex colours
+    (or grey), painter's algorithm. Returns a PIL image."""
+    import numpy as np
+    from PIL import Image, ImageDraw
+
+    d = np.asarray(eye_dir, float)
+    d /= np.linalg.norm(d)
+    right = np.cross([0, 1, 0], -d)
+    right /= np.linalg.norm(right)
+    up = np.cross(-d, right)
+    W, H = size
+    scale = min(W, H) / extent
+    img = Image.new("RGB", size, (250, 250, 248))
+    draw = ImageDraw.Draw(img)
+    tri = mesh.vertices[mesh.faces]
+    n = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0])
+    n /= np.linalg.norm(n, axis=1, keepdims=True) + 1e-12
+    light = -d + 0.6 * up + 0.3 * right
+    light /= np.linalg.norm(light)
+    shade = 0.45 + 0.55 * np.abs(n @ light)
+    vc = getattr(mesh.visual, "vertex_colors", None)
+    if grey is None and vc is not None and len(vc) == len(mesh.vertices):
+        col = np.asarray(vc, float)[mesh.faces][:, :, :3].mean(1)
+        shade = 0.85 + 0.15 * shade
+    else:
+        col = np.tile(np.asarray(grey or (200, 200, 200), float), (len(tri), 1))
+    c = np.asarray(center, float)
+    depth = (tri.mean(1) - c) @ d
+    xy = np.stack([W / 2 + ((tri - c) @ right) * scale, H / 2 - ((tri - c) @ up) * scale], -1)
+    for k in np.argsort(-depth):
+        draw.polygon([tuple(p) for p in xy[k]], fill=tuple(int(v) for v in np.clip(col[k] * shade[k], 0, 255)))
+    return img
+
+
+def compare_sheet(run: str, blob_glb: Path, box: dict, out: Path) -> Path:
+    """Rows: the current blob (MapAnything), COLMAP Poisson in grey, the same coloured from the frames; columns:
+    front, side, above. All in package coordinates, the same views and scale."""
+    import trimesh
+    from PIL import Image, ImageDraw
+
+    rows = [("now: MapAnything, voxels", trimesh.load(blob_glb, force="scene").dump(concatenate=True), (190, 190, 190))]
+    for name, label, grey in (("thing-meshed-poisson.ply", "COLMAP stereo + Poisson, grey", (200, 200, 200)),
+                              ("thing-meshed-poisson.ply", "COLMAP stereo + Poisson, its colours", None)):
+        f = OUT / run / name
+        if f.exists():
+            rows.append((label, trimesh.load(f, process=False), grey))
+    center = box["center"]
+    extent = 1.5 * max(box["size"])
+    dirs = [("front", [0, -0.3, 1]), ("side", [-1, -0.3, 0]), ("above", [-0.4, -1, 0.6])]
+    W, H = 420, 360
+    sheet = Image.new("RGB", (3 * W, len(rows) * H), "white")
+    for r, (label, mesh, grey) in enumerate(rows):
+        for c, (vname, dv) in enumerate(dirs):
+            im = render_coloured(mesh, dv, center, extent, grey=grey if grey else None)
+            ImageDraw.Draw(im).text((8, 8), f"{label}: {vname}", fill=(20, 20, 20))
+            sheet.paste(im, (c * W, r * H))
+    sheet.save(out, quality=90)
+    return out
+
+
+def glb_non_metallic(data: bytes) -> bytes:
+    """Every material in a glb set to metallicFactor 0 (CONTRACT: else three.js draws it black), the vertex
+    colours kept; the JSON chunk rewritten and re-padded."""
+    import json
+    import struct
+
+    n = struct.unpack_from("<I", data, 12)[0]
+    doc = json.loads(data[20:20 + n])
+    if not doc.get("materials"):
+        doc["materials"] = [{}]
+        for mesh in doc.get("meshes", []):
+            for prim in mesh.get("primitives", []):
+                prim["material"] = 0
+    for m in doc["materials"]:
+        pbr = m.setdefault("pbrMetallicRoughness", {})
+        pbr["metallicFactor"] = 0.0
+        pbr["roughnessFactor"] = 0.9
+        pbr.setdefault("baseColorFactor", [1.0, 1.0, 1.0, 1.0])
+        m["doubleSided"] = True
+    js = json.dumps(doc, separators=(",", ":")).encode()
+    js += b" " * (-len(js) % 4)
+    rest = data[20 + n:]
+    body = struct.pack("<I", len(js)) + b"JSON" + js + rest
+    return b"glTF" + struct.pack("<II", 2, 12 + len(body)) + body
+
+
+def stereo_thing_glb(ply: Path, thing_id: str = "desk") -> tuple:
+    """(glb bytes, vertices) of a stereo mesh with its vertex colours, one node named by the thing's id."""
+    import trimesh
+
+    mesh = trimesh.load(ply, process=False)
+    scene = trimesh.Scene()
+    scene.add_geometry(mesh, node_name=thing_id, geom_name=thing_id)
+    return glb_non_metallic(scene.export(file_type="glb", include_normals=True)), mesh.vertices
+
+
+def store_stereo_test(run: str, results_dir: Path | None = None) -> Path:
+    """The stereo desk as the stored demo result for the desk tile, as a TEST on the builder's word (23:4x),
+    labelled so in fit and recorded; the stored result it replaces is copied aside first."""
+    import base64
+    import json
+    import shutil
+    from datetime import datetime
+
+    from roompack import closeup
+
+    results_dir = results_dir or HOME / "sprint" / "results"
+    target = results_dir / "builder-room-2026-11-29" / "things" / f"{DEMO_SHA}.json"
+    old = json.loads(target.read_text())
+    backup = HOME / "sprint" / "closeup" / f"stored-demo-result-before-stereo-{datetime.now():%H%M}.json"
+    shutil.copy2(target, backup)
+    fit_src = json.loads((OUT / run / "fit.json").read_text())
+    f = fit_src.get("fit", fit_src)
+    glb, V = stereo_thing_glb(OUT / run / "thing-meshed-poisson.ply")
+    center, size, yaw = closeup.min_area_box(V)
+    sparse = fit_src.get("sparse") or {}
+    thing = {"id": "desk", "label": "desk", "kind": "mesh", "status": "built",
+             "box": {"center": [round(c, 4) for c in center], "size": [round(s, 4) for s in size], "yaw_deg": round(yaw, 3)},
+             "file": "things/desk.glb", "needs_closeup": False,
+             "built_from": {"frames": 66, "used": int(next(iter((sparse.get("registered") or {"0": 56}).values()))),
+                            "taken_at": "2026-12-07"}}
+    out = {"ok": True, "backend": "modal", "thing": thing, "glb_b64": base64.b64encode(glb).decode(),
+           "fit": {"method": "placed_frames", "frames_placed": f.get("kept", f.get("photos_placed")),
+                   "rms_cm": f.get("rms_cm"), "scale": f.get("scale"),
+                   "note": "TEST (the builder, 23:4x): COLMAP stereo, built from source without SiftGPU, LSD or CGAL; "
+                           "in its own colours; legs only where seen; what stands on the desk is included.",
+                   "guessed": "Nothing is filled in: parts the close-ups didn't see are missing (most of the legs)."},
+           "seconds": round(float((fit_src.get("dense") or {}).get("seconds", 0)) + float(sparse.get("seconds", 0)), 1),
+           "log": f"clean COLMAP stereo run `{run}` on Modal (memory-room-closeup-clean); see fit.json",
+           "recorded": {"from": f"a real run of the clean COLMAP stereo pipeline on Modal (`{run}`), stored as a TEST "
+                                "on the builder's word; not a build_thing run on this tile's exact frames "
+                                "(60 frames of the 4K original + the 6 wide photos)",
+                        "replaces": old.get("recorded", {}).get("file"), "backup": str(backup),
+                        "source_sha256": DEMO_SHA, "package_id": "builder-room-2026-11-29", "thing_id": "desk",
+                        "at": datetime.now().astimezone().isoformat(timespec="seconds")}}
+    target.write_text(json.dumps(out))
+    return target
+
