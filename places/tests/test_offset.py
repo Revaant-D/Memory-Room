@@ -15,6 +15,12 @@ from places.models import Memory, Placement
 from places.tests.utils import PASSWORD, TempMediaMixin, make_user, make_world
 
 
+class OffsetRangeTests(TestCase):
+    def test_out_of_range_offset_is_ignored(self):
+        for offset in ("+24:00", "-01:60"):
+            self.assertIsNone(photos._offset_minutes({photos.OFFSET_TIME_ORIGINAL: offset}))
+
+
 def jpeg(taken="2026:11:30 01:05:58", offset=None):
     exif = Image.Exif()
     sub = exif.get_ifd(0x8769)

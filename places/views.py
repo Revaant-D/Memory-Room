@@ -613,19 +613,20 @@ def memory_place_by_hand(request, pk, version_pk):
         chosen = choices.filter(memory_id=int(same_as)).first() if same_as.isdigit() else None
         if chosen is None:
             return HttpResponseBadRequest("Choose a photo that is already in this version of the room.")
-        Placement.objects.update_or_create(
-            memory=memory,
-            version=version,
-            defaults={
-                "status": "pinned",
-                "pose": pose_for_own_picture(chosen.pose, picture_aspect(memory)),
-                "placed_by": "person",
-                "job": None,
-                "quality": {"method": f"by hand: same spot as memory {chosen.memory_id}", "note": None,
-                            "inliers": None, "reproj_px": None, "agreement_cm": None, "agreement_deg": None},
-            },
+        placement, _ = Placement.objects.get_or_create(memory=memory, version=version, defaults={"status": "unplaced"})
+        changed = Placement.objects.filter(pk=placement.pk, status="unplaced").update(
+            status="pinned", placed_by="person", job=None,
+            pose=pose_for_own_picture(chosen.pose, picture_aspect(memory)),
+            quality={"method": f"by hand: same spot as memory {chosen.memory_id}", "note": None,
+                     "inliers": None, "reproj_px": None, "agreement_cm": None, "agreement_deg": None},
         )
+        if not changed:
+            messages.info(request, "This memory already has a placement in this version.")
+            return redirect(memory.place)
         messages.success(request, f"Pinned roughly where {chosen.memory} was taken.")
+        return redirect(memory.place)
+    if Placement.objects.filter(memory=memory, version=version, status__in=["placed", "pinned"]).exists():
+        messages.info(request, "This memory already has a placement in this version.")
         return redirect(memory.place)
     return render(request, "places/memory_place.html", {
         "memory": memory, "version": version, "place": memory.place, "choices": choices,

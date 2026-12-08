@@ -55,4 +55,11 @@ Work through the items in order without stopping between them. Commit and write 
     3. If the stereo desk is clearly better, make it the stored demo result. If colour comes in, ask the lead first. Otherwise keep the 19:32 desk.
     4. Stop at 00:30 if it isn't done.
   - Lane A has stopped working here; write `Q back (time)` on the board.
+- [ ] **Q6, after the desk is settled (from lane C's review, Medium):** `closeup.run_job` decides which frames are anchors by their image size. A wide photo the same size as the video frames is treated as a video frame. Carry explicit roles (`video` or `photo`) with the ordered frames. That is a small additive CONTRACT field: ask the lead, who writes it, and lane B sends it. Low priority: do it only if there's time before Tue 11 AM.
+- [ ] **Q7, FIRST (the lead, 7 Dec 23:25; lane A holds your merge until it's done; the builder's licence rule): make `sprint/q-closeup` mergeable.**
+  - Move the image-free helpers that `closeup_clean.py` imports from `closeup_mvs.py` (`align_and_cut`, `compare_sheet`, `colmap_c2w`, `umeyama`, the renderers) into a module of their own, for example `ai/roompack/closeup_geom.py`, with no Modal image and no reference to `colmap/colmap`.
+  - Point `closeup_clean.py` and the tests at it.
+  - **Remove `closeup_mvs.py` and its test from the branch** (git rm; its probe history stays in your status).
+  - Check: `git grep -n -E "colmap/colmap|delaunay|SiftGPU|use_gpu" -- ai/` finds nothing except comments that explain the exclusion.
+  - Tests pass, then READY TO MERGE.
 - [ ] **Q3, the second thing (only if Q2 is green and before Tue 9 AM):** the same for one more thing the builder names. The lead will ask them.

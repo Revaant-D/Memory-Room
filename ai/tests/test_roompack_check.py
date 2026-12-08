@@ -26,6 +26,20 @@ def load_generator():
     return mod
 
 
+class ManifestValidationTests(unittest.TestCase):
+    def test_non_object_and_wrong_built_node(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            shutil.copytree(REPO / "demo/sample-package", root, dirs_exist_ok=True)
+            manifest = root / "room.json"
+            room = json.loads(manifest.read_text())
+            room["things"] = [{"id": "desk", "kind": "mesh", "status": "built", "file": "shell.glb", "label": "Desk"}]
+            manifest.write_text(json.dumps(room))
+            self.assertTrue(any("desk" in err for err in check.check_package(root)[0]))
+            manifest.write_text("[]")
+            self.assertTrue(check.check_package(root)[0])
+
+
 class PosesTest(unittest.TestCase):
     def test_look_at_is_rigid_and_looks_at_target(self):
         m = look_at([1, 1.5, 2], [3, 1, -1])

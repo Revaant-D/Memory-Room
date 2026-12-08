@@ -12,6 +12,18 @@ from roompack.objects import ObjectParams, build_objects, oriented_box, shell_ma
 SAMPLE = Path(__file__).resolve().parents[2] / "demo" / "sample-package"
 
 
+class OutputSafetyTests(unittest.TestCase):
+    def test_overlapping_output_preserves_input(self):
+        with tempfile.TemporaryDirectory() as folder:
+            package = Path(folder) / "input"
+            package.mkdir()
+            manifest = package / "room.json"
+            manifest.write_text("{}")
+            with self.assertRaises(ValueError):
+                write_objects(package, package, [])
+            self.assertTrue(manifest.exists())
+
+
 def box_room():
     def wall(a, b):
         return {"kind": "wall", "polygon": [[a[0], 0, a[1]], [b[0], 0, b[1]], [b[0], 2.4, b[1]], [a[0], 2.4, a[1]]]}
