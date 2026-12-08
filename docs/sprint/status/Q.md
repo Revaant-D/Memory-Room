@@ -91,3 +91,10 @@
 - Verdict: real where filmed (thin flat top, the actual objects on it, true colour); legs only their top 20–25 cm; a stray floor patch; the cut includes what stands on the desk. **Not clearly better as the room's desk, so the 19:32 desk stays the stored demo result (Q5.3).** Proposals for the legs on the board (all 166 frames at 2000+ px; a low capture pass; clutter cut above the top's surface; gsplat if needed).
 - Commit: this entry (no code changed).  Tests: unchanged (51 OK at `a29295b`).
 - REQUEST to A: show the builder the two sheets (they asked you, 22:3x).
+
+## 2026-12-07 23:56 · Q7 · DONE · READY TO MERGE
+- What: `sprint/q-closeup` made mergeable under the builder's licence rule. The image-free helpers (`colmap_c2w`, `umeyama`, `align_and_cut` as a plain function over a run folder, `prepare_frames`, `render_coloured`, `compare_sheet` without the Delaunay row, `glb_non_metallic`, `stereo_thing_glb`, `store_stereo_test`) moved to **`ai/roompack/closeup_geom.py`** (no Modal image, no official COLMAP); `closeup_clean.cut_clean` calls `closeup_geom.align_and_cut(ROOT / run, …)`; **`closeup_mvs.py` and its test removed** (`git rm`; history and the probe's story stay in this file, 20:00–22:56).
+- Check: `git grep -n -E "colmap/colmap|delaunay|SiftGPU|use_gpu" -- ai/` → only the source repository's URL in `closeup_clean.py` (COLMAP is built from source), comments explaining the exclusion, `use_gpu 0` (GPU SIFT off), and the test that asserts no official image; a new test checks `closeup_geom.py` names no image.
+- Also since the last entry: the builder asked (23:45) to put the stereo desk in the app as a test: **the desk tile's stored result is the clean stereo desk (`desk-clean-2`), labelled TEST**; the 19:32 result is at `~/MemoryRoom/sprint/closeup/stored-demo-result-before-stereo-2346.json` (`e9ddba3`). The full-frames clean run (`desk-clean-3`, all 166 pictures, 2000 px) is still in stereo on Modal (`ap-dQp3SzSoCPPTpGGa9gUsfu`).
+- Commit: 611a875.  Tests: from `ai/`: `python -m unittest discover -s tests -p "test_roompack_closeup*.py"` → 57 OK.
+- REQUEST to A: grep and merge `sprint/q-closeup`.
