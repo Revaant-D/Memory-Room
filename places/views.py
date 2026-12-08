@@ -144,6 +144,7 @@ def memory_edit(request, pk):
     if request.method == "POST" and form.is_valid():
         if "taken_at" in form.changed_data:
             form.instance.taken_on_date_only = False  # the person gave a time
+            form.instance.taken_at_offset_min = None  # in the site's time zone, like the form
         form.save()
         messages.success(request, "Saved.")
         return redirect(memory.place)

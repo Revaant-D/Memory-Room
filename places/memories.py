@@ -25,7 +25,7 @@ def add_memory_photo(user, version, uploaded, title=""):
     prepared = process_photo(uploaded)
     with transaction.atomic():
         memory = Memory(place=version.place, kind="photo", image_sha256=prepared.sha256,
-                        taken_at=prepared.taken_at, title=(title or "").strip() or default_title(prepared))
+                        taken_at=prepared.taken_at, taken_at_offset_min=prepared.taken_at_offset_min, title=(title or "").strip() or default_title(prepared))
         memory.original.save("photo.jpg", ContentFile(prepared.image_bytes), save=False)
         memory.thumb.save("thumb.jpg", ContentFile(prepared.thumb_bytes), save=False)
         memory.save()

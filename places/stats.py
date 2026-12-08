@@ -45,7 +45,7 @@ def memories_by_date(memories):
     """[{"date": date or None, "memories": [...]}, ...], oldest first, undated last."""
     groups = {}
     for memory in memories:
-        day = timezone.localtime(memory.taken_at).date() if memory.taken_at else None
+        day = memory.taken_at_wall.date() if memory.taken_at else None
         groups.setdefault(day, []).append(memory)
     dated = sorted(d for d in groups if d is not None)
     ordered = [{"date": d, "memories": groups[d]} for d in dated]

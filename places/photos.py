@@ -15,13 +15,14 @@
 import hashlib
 import io
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta, timezone as dt_timezone
 
 from django.utils import timezone
 from PIL import Image, ImageOps
 
 EXIF_IFD = 0x8769
 DATE_TIME_ORIGINAL = 0x9003
+OFFSET_TIME_ORIGINAL = 0x9011  # "+05:30": the UTC offset of DateTimeOriginal (EXIF 2.31)
 FOCAL_35MM = 0xA405
 THUMB_SIZE = 320
 
@@ -30,21 +31,38 @@ THUMB_SIZE = 320
 class PreparedPhoto:
     sha256: str
     taken_at: datetime | None
+    taken_at_offset_min: int | None
     focal_35mm: float | None
     image_bytes: bytes
     thumb_bytes: bytes
 
 
-def _taken_at(exif_ifd):
-    text = exif_ifd.get(DATE_TIME_ORIGINAL)
+def _offset_minutes(exif_ifd):
+    """OffsetTimeOriginal ("+05:30", "-06:00") in minutes east of UTC, or None."""
+    text = exif_ifd.get(OFFSET_TIME_ORIGINAL)
     if not isinstance(text, str):
         return None
+    text = text.strip().replace("\x00", "")
+    if len(text) != 6 or text[0] not in "+-" or text[3] != ":" or not (text[1:3] + text[4:6]).isdigit():
+        return None
+    minutes = int(text[1:3]) * 60 + int(text[4:6])
+    return -minutes if text[0] == "-" else minutes
+
+
+def _taken_at(exif_ifd):
+    """(aware datetime, offset minutes or None). EXIF's DateTimeOriginal is the phone's local
+    clock: with OffsetTimeOriginal it is placed at that offset, else in the site's time zone."""
+    text = exif_ifd.get(DATE_TIME_ORIGINAL)
+    if not isinstance(text, str):
+        return None, None
     try:
         moment = datetime.strptime(text.strip()[:19], "%Y:%m:%d %H:%M:%S")
     except ValueError:
-        return None
-    # EXIF times have no zone; they are the phone's local time.
-    return timezone.make_aware(moment) if timezone.is_naive(moment) else moment
+        return None, None
+    offset = _offset_minutes(exif_ifd)
+    if offset is not None:
+        return moment.replace(tzinfo=dt_timezone(timedelta(minutes=offset))), offset
+    return timezone.make_aware(moment), None
 
 
 def _focal(exif_ifd):
@@ -74,7 +92,7 @@ def process_photo(uploaded):
     uploaded.seek(0)
     with Image.open(io.BytesIO(original)) as image:
         exif_ifd = image.getexif().get_ifd(EXIF_IFD)
-        taken_at = _taken_at(exif_ifd)
+        taken_at, offset = _taken_at(exif_ifd)
         focal = _focal(exif_ifd)
         upright = ImageOps.exif_transpose(image).convert("RGB")
 
@@ -88,6 +106,7 @@ def process_photo(uploaded):
     return PreparedPhoto(
         sha256=hashlib.sha256(original).hexdigest(),
         taken_at=taken_at,
+        taken_at_offset_min=offset,
         focal_35mm=focal,
         image_bytes=image_bytes,
         thumb_bytes=_jpeg(thumb, quality=85),

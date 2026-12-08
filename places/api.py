@@ -79,7 +79,7 @@ def taken_at_text(memory):
         from django.utils import timezone
 
         return timezone.localtime(memory.taken_at).date().isoformat()
-    return memory.taken_at.isoformat()
+    return memory.taken_at_local.isoformat()  # with its own offset, as the package or EXIF had it
 
 
 def version_dict(version):

@@ -64,29 +64,32 @@ def package_relative(package_dir, path):
 
 
 def parse_taken_at(text):
-    """(aware datetime, date_only) from an ISO 8601 date or date-time; (None, False) if unreadable.
+    """(aware datetime, date_only, offset in minutes or None) from an ISO 8601 date or
+    date-time; (None, False, None) if unreadable.
 
     A date alone ("2026-11-18") becomes midnight in the site's time zone, marked
-    date-only, so no time of day is invented on screen.
+    date-only, so no time of day is invented on screen. A date-time keeps its own
+    offset ("-06:00" → -360), so it is given back as written; without one, the site's
+    time zone is assumed.
     """
     if not text:
-        return None, False
+        return None, False, None
     if len(text) == 10:
         day = parse_date(text)
         if day:
             from datetime import datetime, time
 
-            return timezone.make_aware(datetime.combine(day, time())), True
-        return None, False
+            return timezone.make_aware(datetime.combine(day, time())), True, None
+        return None, False, None
     try:
         moment = parse_datetime(text)
     except ValueError:
-        return None, False
+        return None, False, None
     if moment is None:
-        return None, False
+        return None, False, None
     if timezone.is_naive(moment):
-        moment = timezone.make_aware(moment)
-    return moment, False
+        return timezone.make_aware(moment), False, None
+    return moment, False, round(moment.utcoffset().total_seconds() / 60)
 
 
 def parse_day(text):
@@ -188,7 +191,7 @@ class Command(BaseCommand):
         if not SAFE_ID.match(memory_id):
             raise CommandError(f"Unsafe memory id {memory_id!r} in {package_dir}.")
         kind = item.get("kind") if item.get("kind") in ("photo", "video_frame", "video") else "photo"
-        taken_at, date_only = parse_taken_at(item.get("taken_at"))
+        taken_at, date_only, offset = parse_taken_at(item.get("taken_at"))
         memory, _ = Memory.objects.update_or_create(
             place=place,
             source_id=memory_id,
@@ -199,6 +202,7 @@ class Command(BaseCommand):
                 "clip": item.get("clip"),
                 "taken_at": taken_at,
                 "taken_on_date_only": date_only,
+                "taken_at_offset_min": offset,
                 "title": (item.get("title") or "")[:200],
             },
         )
