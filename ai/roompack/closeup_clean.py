@@ -332,3 +332,34 @@ def start(thing: str, run: str = "", per_second: float = 2.0, most: int = 220, s
     above = closeup_geom.THING_ABOVE.get(thing, 0.015)
     call = pipeline.spawn(f"{thing}-src", run, box, stereo_side, 0, above)
     print(f"{thing}: pipeline started {call.object_id} as {run}; box {box}; above {above}", flush=True)
+
+
+@app.local_entrypoint()
+def start_room(run: str = "room-clean-1", stereo_side: int = 2000):
+    """Q10, the backup whole-room scan: the 71 capture photos (prepared, 1536 x 2048) plus any of the builder's
+    new room photos (~/MemoryRoom/step1/originals/room-photos-1208/, room-details-1208/), turned upright,
+    uploaded as <run>-src/images/photos/, and the clean pipeline spawned with the room's bounds as the box (so
+    the "thing" cut is the whole room, up to 30 cm over the ceiling). Every photo is placed by lane P's job, which
+    puts the scan in the package's frame. Never in the app unless the lead says so."""
+    import json
+
+    from PIL import Image, ImageOps
+
+    src = [*sorted((HOME / "step1" / "prepared" / "capture").glob("*.jpg"))]
+    for extra in ("room-photos-1208", "room-details-1208"):
+        src += sorted(p for p in (HOME / "step1" / "originals" / extra).glob("*") if p.suffix.lower() in (".jpg", ".jpeg"))
+    local = HOME / "sprint" / "closeup" / "mvs" / f"{run}-src" / "images" / "photos"
+    local.mkdir(parents=True, exist_ok=True)
+    for p in src:
+        with Image.open(p) as im:
+            pic = ImageOps.exif_transpose(im).convert("RGB")
+            pic.thumbnail((2048, 2048))
+            pic.save(local / f"{p.stem}.jpg", "JPEG", quality=95)
+    print(f"{len(src)} photos prepared", flush=True)
+    with work.batch_upload(force=True) as up:
+        up.put_directory(str(local.parent), f"/{run}-src/images")
+    room = json.loads((HOME / "sprint" / "packages" / "builder-room-2026-11-29" / "room.json").read_text())
+    lo, hi = room["bounds"]["min"], room["bounds"]["max"]
+    box = {"center": [(a + b) / 2 for a, b in zip(lo, hi)], "size": [b - a for a, b in zip(lo, hi)], "yaw_deg": 0.0}
+    call = pipeline.spawn(f"{run}-src", run, box, stereo_side, 0, 0.3)
+    print(f"room: pipeline started {call.object_id} as {run}; box {box}", flush=True)
