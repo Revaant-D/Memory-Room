@@ -1,0 +1,825 @@
+"""Close-ups build a thing (lane Q): the local maths of the `build_thing` job (CONTRACT room-package/1.1).
+
+A person adds close-ups of one thing (the desk first). The job rebuilds that thing as a clean grey
+solid and puts it in its place in the room. The GPU steps run on Modal (`roompack.closeup_app`);
+everything here is plain numpy / scipy / scikit-image / trimesh, so it is tested on the laptop with
+the GPU steps replaced by stand-ins (`tests/test_roompack_closeup*.py`).
+
+The steps:
+1. frames: the JPEGs as given, upright, at most FRAME_MAX_SIDE, one shape (decode_frames);
+2. cameras and depth: MapAnything (the `facebook/map-anything-apache` weights only), every view's
+   point map in one frame of its own choosing ("the close-up frame", OpenCV cameras, about metres);
+3. the thing's mask per frame: SAM 2.1's automatic masks, mapped onto the model's view grid
+   (mask_to_view); a mask belongs to the thing when most of its points fall in the thing's 3D
+   region (thing_region: not floor, not wall, the connected piece where the cameras look);
+4. the solid: voxel occupancy of the thing's points (a vote across frames), closed and filled,
+   marching cubes, Taubin smoothing (solid_from_points);
+5. into the room: (a) the widest frames placed in the room by lane P's place_memory, then a
+   similarity from the close-up frame to the package (similarity_fit); or (b) the fallback, the
+   solid's footprint box fitted to lane A's stand-in box for the thing (fit_to_stand_in);
+6. the output: CONTRACT's build_thing output, the glb in package coordinates (thing_glb).
+"""
+from __future__ import annotations
+
+import base64
+import binascii
+import io
+import math
+import time
+
+import numpy as np
+
+JOB_VERSION = "2026-12-07.1"
+APP_NAME = "memory-room-closeup"
+FUNCTION_NAME = "build_thing"
+PLACE_APP, PLACE_FUNCTION = "memory-room-roompack", "place_memory"
+
+MAX_FRAMES = 40           # CONTRACT: the app sends at most 40 frames
+MIN_FRAMES = 6            # fewer decodable frames: too_few_views
+MIN_VIEWS_WITH_THING = 4  # the thing must be found in at least this many frames
+FRAME_MAX_SIDE = 1280     # frames are shrunk to this before the GPU steps (MapAnything sees about 518)
+CONF_DROP_PCT = 20.0      # the least confident fifth of each pass's points is dropped
+FLOOR_TOL = 0.02          # m: a point this close to the floor plane is floor
+ABOVE_FLOOR = 0.015       # m: a thing's point is at least this far above the floor
+WALL_TOL = 0.025          # m
+VOXEL = 0.02              # m: the solid's voxel
+REGION_VOXEL = 0.03       # m: the voxel of the thing's rough region
+CARRY_DOWN = 0.08         # m: a column that ends this close to the floor is carried down to it
+WIDEST = 5                # frames sent to place_memory
+FIT_MAX_RMS_CM = 10.0     # a placed-frames fit worse than this falls back to the stand-in box
+FIT_SCALE_RANGE = (0.75, 1.33)
+FIT_MAX_TILT_DEG = 10.0
+UNITS_TO_CM = 100.0       # the package's units are approximate metres
+FULL_FRAME_DIAGONAL_MM = 43.27
+CV_TO_GL = np.diag([1.0, -1.0, -1.0, 1.0])
+GREY = [205, 205, 205, 255]
+
+# Lane A's stand-in boxes, by package and thing id (no room data travels to Modal but these
+# numbers). The desk is object-02 of lane A's things as individual objects
+# (~/MemoryRoom/sprint/things/builder-room-2026-11-29/room.json, named in objects/names.json);
+# test_roompack_closeup checks the numbers against that file when it is on the laptop.
+STAND_INS = {
+    "builder-room-2026-11-29": {
+        "desk": {"label": "desk", "source": "object-02",
+                 "box": {"center": [1.1506684747744749, 0.35, -0.287740176607424],
+                         "size": [1.0319352839702476, 0.6000000000000001, 0.7227302362295184],
+                         "yaw_deg": -13.62925285168591}},
+    },
+}
+ROOMS = {  # the package's bounds and floor (its room.json)
+    "builder-room-2026-11-29": {"bounds": {"min": [-0.756, 0.0, -1.134], "max": [3.417, 2.308, 2.66]},
+                                "floor_y": 0.0},
+}
+
+MESSAGES = {
+    "too_few_views": "There weren't enough clear close-ups of the {label}. Walk all the way round it slowly, "
+                     "keeping it in the middle of the picture, and add the close-ups again.",
+    "thing_not_found": "We couldn't find the {label} in these close-ups. Keep it in the middle of the picture, "
+                       "with a little floor around it, and walk all the way round it.",
+    "not_this_room": "These close-ups don't seem to be of this room. Start each close-up a step back, so a "
+                     "little of the floor and the wall around the {label} shows.",
+    "bad_image": "These files couldn't be read as pictures. Add the close-ups again as a video or photos.",
+    "backend_down": "The AI service couldn't be reached. Please try again in a minute.",
+}
+
+
+class BadImage(ValueError):
+    pass
+
+
+def failure(code: str, label: str = "thing", backend: str = "modal", **extra) -> dict:
+    return {"ok": False, "backend": backend, "error_code": code,
+            "message": MESSAGES[code].format(label=label), **extra}
+
+
+# ---------------------------------------------------------------- 1. frames
+
+def decode_frames(frames_b64, max_side: int = FRAME_MAX_SIDE):
+    """The frames as upright RGB uint8 arrays, at most max_side, all of one shape (the most common one:
+    MapAnything would crop mixed shapes). Returns (frames, notes); each frame is
+    {"index": its place in the input, "image": H x W x 3 uint8, "jpeg": the bytes the GPU steps get}.
+    Raises BadImage when none can be read."""
+    from PIL import Image, ImageOps, UnidentifiedImageError
+
+    frames, notes = [], []
+    for i, b64 in enumerate(list(frames_b64 or [])[:MAX_FRAMES]):
+        try:
+            data = base64.b64decode(b64 or "", validate=True)
+            with Image.open(io.BytesIO(data)) as im:
+                upright = ImageOps.exif_transpose(im).convert("RGB")
+        except (binascii.Error, ValueError, UnidentifiedImageError, OSError, Image.DecompressionBombError) as problem:
+            notes.append(f"frame {i} not read: {type(problem).__name__}")
+            continue
+        upright.thumbnail((max_side, max_side))
+        out = io.BytesIO()
+        upright.save(out, "JPEG", quality=92)
+        frames.append({"index": i, "image": np.asarray(upright, dtype=np.uint8), "jpeg": out.getvalue()})
+    if len(frames_b64 or []) > MAX_FRAMES:
+        notes.append(f"{len(frames_b64)} frames sent; the first {MAX_FRAMES} used")
+    if not frames:
+        raise BadImage("no frame could be read")
+    shapes = [f["image"].shape for f in frames]
+    common = max(set(shapes), key=shapes.count)
+    if len(set(shapes)) > 1:
+        notes.append(f"{sum(s != common for s in shapes)} frames of another shape dropped")
+    return [f for f in frames if f["image"].shape == common], notes
+
+
+def focal_to_K(focal_35mm, wh):
+    """The pinhole K of a picture of size wh from its 35 mm-equivalent focal length."""
+    f = focal_35mm * math.hypot(*wh) / FULL_FRAME_DIAGONAL_MM
+    return np.array([[f, 0, wh[0] / 2], [0, f, wh[1] / 2], [0, 0, 1.0]])
+
+
+# ---------------------------------------------------------------- 3. masks onto the model's view grid
+
+def view_mapping(image_wh, view_wh):
+    """As stage1.mapanything_views.view_mapping (MapAnything's resize then centre crop): (sx, sy, left, top)."""
+    (W, H), (Wt, Ht) = image_wh, view_wh
+    s = max(Wt / W, Ht / H) + 1e-8
+    Wr, Hr = int(np.floor(W * s)), int(np.floor(H * s))
+    return Wr / W, Hr / H, int(np.round(0.5 * (Wr - Wt))), int(np.round(0.5 * (Hr - Ht)))
+
+
+def unpack_masks(packed: dict) -> np.ndarray:
+    """SAM's packed masks (roompack.sam_app's format: packbits of each hs x ws mask) -> K x hs x ws bool."""
+    hs, ws = (int(v) for v in packed["shape"])
+    bits = np.asarray(packed["packed"], np.uint8)
+    if len(bits) == 0:
+        return np.zeros((0, hs, ws), bool)
+    return np.unpackbits(bits, axis=1)[:, :hs * ws].reshape(-1, hs, ws).astype(bool)
+
+
+def mask_to_view(masks: np.ndarray, image_wh, view_wh) -> np.ndarray:
+    """K masks at 1/scale of a frame of size image_wh -> K masks on the model's view grid (view_wh),
+    by the same resize and crop MapAnything applies; nearest pixel."""
+    masks = np.asarray(masks, bool)
+    K, hs, ws = masks.shape
+    sx, sy, left, top = view_mapping(image_wh, view_wh)
+    Wv, Hv = view_wh
+    x = (np.arange(Wv) + left + 0.5) / sx - 0.5          # the frame pixel under each view column
+    y = (np.arange(Hv) + top + 0.5) / sy - 0.5
+    col = np.clip(np.floor((x + 0.5) * ws / image_wh[0]).astype(int), 0, ws - 1)
+    row = np.clip(np.floor((y + 0.5) * hs / image_wh[1]).astype(int), 0, hs - 1)
+    return masks[:, row[:, None], col[None, :]]
+
+
+# ---------------------------------------------------------------- cameras, floor, walls
+
+def focus_point(c2w) -> np.ndarray:
+    """The point nearest every camera's optical axis (least squares): where the close-ups look."""
+    c2w = np.asarray(c2w, float)
+    A, b = np.zeros((3, 3)), np.zeros(3)
+    for m in c2w:
+        d = m[:3, 2] / np.linalg.norm(m[:3, 2])
+        P = np.eye(3) - np.outer(d, d)
+        A += P
+        b += P @ m[:3, 3]
+    if np.linalg.cond(A) > 1e6:  # every camera looks the same way: 1 m in front of their middle
+        return c2w[:, :3, 3].mean(0) + c2w[:, :3, 2].mean(0)
+    return np.linalg.solve(A, b)
+
+
+def up_guess(c2w) -> np.ndarray:
+    """Up, from the cameras. A phone is held without roll, so every camera's right (+x) is level: up is the
+    direction most nearly at right angles to all of them, signed against the cameras' mean down (+y).
+    When the cameras all face one way (their rights nearly parallel), the mean of their downs is used."""
+    c2w = np.asarray(c2w, float)
+    down = c2w[:, :3, 1].mean(0)
+    _, sv, vt = np.linalg.svd(c2w[:, :3, 0], full_matrices=False)
+    if len(c2w) >= 3 and sv[1] > 0.15 * sv[0]:
+        u = vt[2]
+        return u if u @ down < 0 else -u
+    return -down / np.linalg.norm(down)
+
+
+def fit_plane(points, rng, thresh, iters=300, normal_ok=None):
+    """RANSAC plane n.p + d = 0 (|n| = 1) with the most inliers among those whose normal passes normal_ok,
+    refined on its inliers. Returns (n, d, inlier mask) or None."""
+    P = np.asarray(points, float)
+    if len(P) < 3:
+        return None
+    best, best_count = None, 0
+    for _ in range(iters):
+        a, b, c = P[rng.choice(len(P), 3, replace=False)]
+        n = np.cross(b - a, c - a)
+        norm = np.linalg.norm(n)
+        if norm < 1e-9:
+            continue
+        n = n / norm
+        if normal_ok is not None and not normal_ok(n):
+            continue
+        count = int((np.abs((P - a) @ n) < thresh).sum())
+        if count > best_count:
+            best, best_count = (n, -float(n @ a)), count
+    if best is None:
+        return None
+    n, d = best
+    inl = np.abs(P @ n + d) < thresh
+    c = P[inl].mean(0)
+    _, _, vt = np.linalg.svd(P[inl] - c, full_matrices=False)
+    n2 = vt[2] if (normal_ok is None or normal_ok(vt[2])) else n
+    n2 = n2 if n2 @ n >= 0 else -n2
+    d2 = -float(n2 @ c)
+    return n2, d2, np.abs(P @ n2 + d2) < thresh
+
+
+def floor_plane(points, up, rng=None):
+    """The floor under the thing: (n, d, found), n pointing up, height = points @ n + d.
+
+    RANSAC on the lowest third of the points (by the up guess) for a near-horizontal plane; it is
+    trusted when it holds at least 2% of the points and almost nothing lies below it. Otherwise
+    the floor is taken at the 1st percentile of height along the up guess (found False)."""
+    rng = rng or np.random.default_rng(0)
+    P, up = np.asarray(points, float), np.asarray(up, float)
+    h = P @ up
+    low = P[h <= np.percentile(h, 35)]
+    if len(low) > 20000:
+        low = low[rng.choice(len(low), 20000, replace=False)]
+    cos20 = math.cos(math.radians(20))
+    fit = fit_plane(low, rng, FLOOR_TOL, normal_ok=lambda n: abs(n @ up) > cos20)
+    if fit is not None:
+        n, d, _ = fit
+        if n @ up < 0:
+            n, d = -n, -d
+        height = P @ n + d
+        on = np.abs(height) < FLOOR_TOL
+        if on.sum() >= max(50, 0.02 * len(P)) and (height < -0.05).mean() <= 0.05:
+            return n, d, True
+    return up, -float(np.percentile(h, 1)), False
+
+
+def wall_points(points, height, up, rng=None, most=3, tries=8):
+    """Which points lie on walls: vertical planes whose points reach at least 0.95 m up, span at least
+    0.6 m of height and run at least 1.2 m along the floor. A desk's front or side never does; a vertical
+    plane that fails is set aside and the search goes on."""
+    rng = rng or np.random.default_rng(1)
+    P, up = np.asarray(points, float), np.asarray(up, float)
+    on_wall = np.zeros(len(P), bool)
+    set_aside = np.zeros(len(P), bool)
+    sin10 = math.sin(math.radians(10))
+    found = 0
+    for _ in range(tries):
+        rest = np.flatnonzero(~on_wall & ~set_aside & (height > 0.05))
+        if len(rest) < 100 or found == most:
+            break
+        sample = rest if len(rest) <= 20000 else rng.choice(rest, 20000, replace=False)
+        fit = fit_plane(P[sample], rng, WALL_TOL, normal_ok=lambda n: abs(n @ up) < sin10)
+        if fit is None:
+            break
+        n, d, _ = fit
+        inl = rest[np.abs(P[rest] @ n + d) < WALL_TOL]
+        if len(inl) < 0.02 * len(P):
+            break
+        hs = height[inl]
+        along = np.cross(up, n)
+        run = P[inl] @ along
+        if (np.percentile(hs, 95) >= 0.95 and np.percentile(hs, 95) - np.percentile(hs, 5) >= 0.6
+                and np.percentile(run, 98) - np.percentile(run, 2) >= 1.2):
+            on_wall[~on_wall & (np.abs(P @ n + d) < WALL_TOL)] = True  # down to the floor too
+            found += 1
+        else:
+            set_aside[inl] = True
+    return on_wall
+
+
+def gravity_frame(up, floor_d, focus, c2w):
+    """A rigid frame with y up and its origin on the floor under the focus: (R, o), p_g = R (p - o)."""
+    up = np.asarray(up, float)
+    x = np.asarray(c2w, float)[0, :3, 0]
+    x = x - (x @ up) * up
+    if np.linalg.norm(x) < 1e-6:
+        x = np.cross(up, [0.0, 0.0, 1.0]) if abs(up[2]) < 0.9 else np.cross(up, [1.0, 0.0, 0.0])
+    x = x / np.linalg.norm(x)
+    z = np.cross(x, up)
+    focus = np.asarray(focus, float)
+    o = focus - (focus @ up + floor_d) * up
+    return np.stack([x, up, z]), o
+
+
+# ---------------------------------------------------------------- 3b. the thing's region and masks
+
+def _voxel_index(P, vox, lo):
+    return np.floor((P - lo) / vox).astype(np.int64)
+
+
+def thing_region(Pg, focus_g, cam_g, rng=None):
+    """Which points (gravity frame, floor at y 0, walls already removed) belong to the thing's rough
+    region: above the floor, below 2.2 m, near where the cameras look, and in the connected piece
+    nearest the focus point."""
+    from scipy import ndimage
+
+    Pg = np.asarray(Pg, float)
+    reach = np.median(np.hypot(*(cam_g[:, [0, 2]] - focus_g[[0, 2]]).T))
+    R = float(np.clip(1.2 * reach, 0.8, 2.5))
+    cand = (Pg[:, 1] > ABOVE_FLOOR) & (Pg[:, 1] < 2.2) & \
+        (np.hypot(Pg[:, 0] - focus_g[0], Pg[:, 2] - focus_g[2]) < R)
+    keep = np.zeros(len(Pg), bool)
+    if cand.sum() < 50:
+        return keep
+    C = Pg[cand]
+    lo = C.min(0) - REGION_VOXEL
+    idx = _voxel_index(C, REGION_VOXEL, lo)
+    shape = idx.max(0) + 2
+    occ = np.zeros(shape, bool)
+    occ[tuple(idx.T)] = True
+    grown = ndimage.binary_dilation(occ, structure=np.ones((3, 3, 3), bool))
+    labels, n = ndimage.label(grown, structure=np.ones((3, 3, 3), bool))
+    if n == 0:
+        return keep
+    filled = np.argwhere(occ)
+    centres = lo + (filled + 0.5) * REGION_VOXEL
+    nearest = filled[np.argmin(np.linalg.norm(centres - focus_g, axis=1))]
+    chosen = labels[tuple(nearest)]
+    keep[np.flatnonzero(cand)] = labels[tuple(idx.T)] == chosen
+    return keep
+
+
+def pick_masks(view_index, in_region, masks_per_view, min_px=20, min_frac=0.5, max_area=0.8):
+    """Per view, the union of the SAM masks whose valid pixels mostly fall in the thing's region.
+
+    view_index: per view, an H x W int array of the global point index behind each pixel (-1: none).
+    in_region: per global point, True if it is in the region. masks_per_view: per view, K x H x W bool
+    (or None for a view without masks). Returns per view an H x W bool mask."""
+    out = []
+    for vi, masks in zip(view_index, masks_per_view):
+        union = np.zeros(vi.shape, bool)
+        if masks is not None and len(masks):
+            valid = vi >= 0
+            for m in masks:
+                if m.mean() > max_area:
+                    continue
+                px = m & valid
+                n = int(px.sum())
+                if n >= min_px and in_region[vi[px]].mean() >= min_frac:
+                    union |= m
+        out.append(union)
+    return out
+
+
+def vote_points(Pg, in_mask, near_region, vox=VOXEL, min_in=3, min_frac=0.5):
+    """A voxel vote across frames: a point is the thing's when its voxel's points are mostly inside the
+    thing's masks (at least min_in of them, at least min_frac) and the voxel is near the region."""
+    lo = Pg.min(0)
+    idx = _voxel_index(Pg, vox, lo)
+    _, inv = np.unique(idx, axis=0, return_inverse=True)
+    inv = inv.ravel()
+    total = np.bincount(inv)
+    inside = np.bincount(inv, weights=in_mask.astype(float), minlength=len(total))
+    near = np.bincount(inv, weights=near_region.astype(float), minlength=len(total)) > 0
+    good = (inside >= min_in) & (inside >= min_frac * total) & near
+    return good[inv] & in_mask
+
+
+# ---------------------------------------------------------------- 4. the solid
+
+def solid_from_points(Pg, vox=VOXEL, min_count=2, sigma=0.8):
+    """A closed grey solid from the thing's points (gravity frame, floor at y 0): voxel occupancy, closing,
+    hole filling, small pieces dropped, columns ending near the floor carried down to it, a gentle blur,
+    marching cubes, Taubin smoothing. Returns (vertices, faces, info) or None."""
+    import trimesh
+    from scipy import ndimage
+    from skimage.measure import marching_cubes
+
+    Pg = np.asarray(Pg, float)
+    if len(Pg) < 50:
+        return None
+    pad = 3
+    lo = Pg.min(0) - pad * vox
+    lo[1] = -pad * vox  # the grid's floor row sits at y = 0 exactly
+    idx = _voxel_index(Pg, vox, lo)
+    idx = idx[idx[:, 1] >= pad]
+    shape = idx.max(0) + pad + 2
+    count = np.zeros(shape, np.int32)
+    np.add.at(count, tuple(idx.T), 1)
+    occ = count >= min_count
+    ball = ndimage.generate_binary_structure(3, 1)
+    occ = ndimage.binary_closing(occ, structure=ball, iterations=1)
+    occ = ndimage.binary_fill_holes(occ)
+    labels, n = ndimage.label(occ, structure=np.ones((3, 3, 3), bool))
+    if n == 0:
+        return None
+    sizes = np.bincount(labels.ravel())[1:]
+    big = sizes >= max(30, 0.02 * sizes.max())
+    occ = np.isin(labels, np.flatnonzero(big) + 1)
+    # carry down: a column whose lowest voxel is within CARRY_DOWN of the floor reaches the floor
+    has = occ.any(axis=1)
+    lowest = np.where(has, occ.argmax(axis=1), -1)
+    reach = int(round(CARRY_DOWN / vox))
+    xs, zs = np.nonzero(has & (lowest > pad) & (lowest - pad <= reach))
+    for x, z in zip(xs, zs):
+        occ[x, pad:lowest[x, z], z] = True
+    occ[:, :pad, :] = False
+    if occ.sum() < 20:
+        return None
+    field = ndimage.gaussian_filter(occ.astype(np.float32), sigma)
+    if field.max() < 0.5:
+        return None
+    step = 1
+    while True:
+        v, f, _, _ = marching_cubes(field, level=0.5, spacing=(vox, vox, vox), step_size=step)
+        if len(f) <= 60000 or step >= 3:
+            break
+        step += 1
+    mesh = trimesh.Trimesh(v + lo, f, process=True)
+    if mesh.volume < 0:
+        mesh.invert()
+    trimesh.smoothing.filter_taubin(mesh, lamb=0.5, nu=-0.53, iterations=10)
+    vtx = np.asarray(mesh.vertices).copy()
+    vtx[:, 1] = np.maximum(vtx[:, 1], 0.0)
+    info = {"voxel_m": vox, "voxels": int(occ.sum()), "faces": int(len(mesh.faces)), "mc_step": step,
+            "grid_lo": lo.tolist(), "pad": pad}
+    return vtx, np.asarray(mesh.faces), {**info, "occupancy": occ}
+
+
+def min_area_box(points):
+    """The y-up box of a point set with the smallest footprint: center, size, yaw_deg (about +y, CCW from
+    above, as CONTRACT; size[0] along the box's own x, which is (cos yaw, 0, -sin yaw))."""
+    from scipy.spatial import ConvexHull
+
+    P = np.asarray(points, float)
+    xz = P[:, [0, 2]]
+    try:
+        hull = xz[ConvexHull(xz).vertices]
+    except Exception:  # noqa: BLE001  (degenerate footprint: fall back to the axes)
+        hull = xz
+    best = None
+    for i in range(len(hull)):
+        e = hull[(i + 1) % len(hull)] - hull[i]
+        if np.linalg.norm(e) < 1e-9:
+            continue
+        a = e / np.linalg.norm(e)
+        b = np.array([-a[1], a[0]])
+        u, w = hull @ a, hull @ b
+        area = (u.max() - u.min()) * (w.max() - w.min())
+        if best is None or area < best[0]:
+            best = (area, a, b, u, w)
+    if best is None:
+        a, b = np.array([1.0, 0.0]), np.array([0.0, 1.0])
+        u, w = xz @ a, xz @ b
+    else:
+        _, a, b, u, w = best
+    cu, cw = (u.max() + u.min()) / 2, (w.max() + w.min()) / 2
+    cxz = cu * a + cw * b
+    yaw = math.degrees(math.atan2(-a[1], a[0]))
+    y0, y1 = P[:, 1].min(), P[:, 1].max()
+    return ([float(cxz[0]), float((y0 + y1) / 2), float(cxz[1])],
+            [float(u.max() - u.min()), float(y1 - y0), float(w.max() - w.min())], float(yaw))
+
+
+def box_corners(box):
+    c, s, yaw = np.asarray(box["center"], float), np.asarray(box["size"], float), math.radians(box["yaw_deg"])
+    R = rot_y(yaw)[:3, :3]
+    signs = np.array([[i, j, k] for i in (-0.5, 0.5) for j in (-0.5, 0.5) for k in (-0.5, 0.5)])
+    return c + (signs * s) @ R.T
+
+
+def rot_y(rad):
+    c, s = math.cos(rad), math.sin(rad)
+    m = np.eye(4)
+    m[:3, :3] = [[c, 0, s], [0, 1, 0], [-s, 0, c]]
+    return m
+
+
+# ---------------------------------------------------------------- 5. into the room
+
+def rot_deg(Ra, Rb) -> float:
+    c = (np.trace(np.asarray(Ra)[:3, :3].T @ np.asarray(Rb)[:3, :3]) - 1) / 2
+    return math.degrees(math.acos(float(np.clip(c, -1, 1))))
+
+
+def _sim_once(src, dst):
+    Rs, Rd = src[:, :3, :3], dst[:, :3, :3]
+    cs, cd = src[:, :3, 3], dst[:, :3, 3]
+    U, _, Vt = np.linalg.svd(sum(rd @ rs.T for rs, rd in zip(Rs, Rd)))
+    R = U @ np.diag([1, 1, np.linalg.det(U @ Vt)]) @ Vt
+    ms, md = cs.mean(0), cd.mean(0)
+    spread = math.sqrt(((cs - ms) ** 2).sum(1).mean())
+    if len(src) >= 2 and spread >= 0.1:
+        s = float(((cd - md) * ((cs - ms) @ R.T)).sum() / ((cs - ms) ** 2).sum())
+    else:
+        s = 1.0
+    t = md - s * R @ ms
+    res = np.linalg.norm(s * cs @ R.T + t - cd, axis=1)
+    rot = np.array([rot_deg(R @ rs, rd) for rs, rd in zip(Rs, Rd)])
+    return s, R, t, res, rot
+
+
+def similarity_fit(src_c2w, dst_c2w):
+    """The similarity (s, R, t) taking cameras in the close-up frame onto the same cameras placed in the
+    room (both OpenCV camera-to-world): rotation from the cameras' turns, scale from their spread (1 when
+    they are within 10 cm of each other: MapAnything's scale is metric), translation from their centres.
+    While the cameras disagree by over 3 cm (rms) and 3 or more are left, the one whose removal at least
+    halves the rms is dropped.
+    Returns a dict with s, R, t, rms_cm, rot_deg_max and kept (indices into the input)."""
+    src, dst = np.asarray(src_c2w, float), np.asarray(dst_c2w, float)
+    kept = list(range(len(src)))
+    s, R, t, res, rot = _sim_once(src, dst)
+    while len(kept) >= 3 and math.sqrt((res ** 2).mean()) > 0.03:
+        trials = []
+        for j in range(len(kept)):
+            rest = kept[:j] + kept[j + 1:]
+            trials.append((_sim_once(src[rest], dst[rest]), rest))
+        (s2, R2, t2, res2, rot2), rest = min(trials, key=lambda x: (x[0][3] ** 2).mean())
+        if math.sqrt((res2 ** 2).mean()) >= 0.5 * math.sqrt((res ** 2).mean()):
+            break
+        kept, s, R, t, res, rot = rest, s2, R2, t2, res2, rot2
+    return {"s": s, "R": R, "t": t, "rms_cm": float(UNITS_TO_CM * math.sqrt((res ** 2).mean())),
+            "rot_deg_max": float(rot.max()), "kept": kept}
+
+
+def check_similarity(fit: dict, up_src) -> str | None:
+    """Why a placed-frames fit can't be used, or None."""
+    if len(fit["kept"]) < 2:
+        return f"only {len(fit['kept'])} frame placed"
+    if fit["rms_cm"] > FIT_MAX_RMS_CM:
+        return f"the placed frames disagree by {fit['rms_cm']:.1f} cm"
+    if not FIT_SCALE_RANGE[0] <= fit["s"] <= FIT_SCALE_RANGE[1]:
+        return f"scale {fit['s']:.2f} is implausible"
+    if fit["rot_deg_max"] > 5.0:
+        return f"the placed frames' turns disagree by {fit['rot_deg_max']:.1f} deg"
+    tilt = math.degrees(math.acos(float(np.clip((fit["R"] @ np.asarray(up_src)) @ [0, 1, 0], -1, 1))))
+    if tilt > FIT_MAX_TILT_DEG:
+        return f"the floor would tilt {tilt:.1f} deg"
+    return None
+
+
+def fit_to_stand_in(box_g, cam_g, stand_in_box, bounds, floor_y=0.0):
+    """The fallback: put the solid (gravity frame) where lane A's stand-in box is, long side to long side,
+    at the solid's own (metric) size. Of the two (or four, for a squarish footprint) turns, the one that
+    keeps the most cameras inside the room wins; a tie goes to the turn that puts the cameras on the room's
+    side of the thing. Returns (4 x 4 package_from_gravity, rms_cm of the 8 box corners, the turn's score)."""
+    cg, sg, yg = np.asarray(box_g[0], float), np.asarray(box_g[1], float), box_g[2]
+    cb, sb, yb = np.asarray(stand_in_box["center"], float), np.asarray(stand_in_box["size"], float), \
+        stand_in_box["yaw_deg"]
+    same = (sg[0] >= sg[2]) == (sb[0] >= sb[2])
+    squarish = min(sg[0], sg[2]) > 0.85 * max(sg[0], sg[2])
+    turns = [0, 90, 180, 270] if squarish else ([0, 180] if same else [90, 270])
+    lo, hi = np.asarray(bounds["min"], float), np.asarray(bounds["max"], float)
+    room_c = (lo + hi) / 2
+    best = None
+    for k in turns:
+        dyaw = math.radians(yb - yg + k)
+        M = rot_y(dyaw)
+        M[:3, 3] = [cb[0], floor_y, cb[2]]
+        M = M @ _translate([-cg[0], 0.0, -cg[2]])
+        cams = cam_g @ M[:3, :3].T + M[:3, 3]
+        inside = int(((cams[:, [0, 2]] > lo[[0, 2]] + 0.05) & (cams[:, [0, 2]] < hi[[0, 2]] - 0.05)).all(1).sum())
+        side = float((cams[:, [0, 2]].mean(0) - cb[[0, 2]]) @ (room_c[[0, 2]] - cb[[0, 2]]))
+        key = (inside, side)
+        if best is None or key > best[0]:
+            best = (key, M)
+    M = best[1]
+    ours = box_corners({"center": (M @ np.r_[cg, 1])[:3], "size": sg, "yaw_deg": yg + math.degrees(
+        math.atan2(M[0, 2], M[0, 0]))})
+    theirs = box_corners(stand_in_box)
+    d = np.linalg.norm(ours[:, None, :] - theirs[None, :, :], axis=2).min(1)
+    return M, float(UNITS_TO_CM * math.sqrt((d ** 2).mean())), best[0]
+
+
+def _translate(t):
+    m = np.eye(4)
+    m[:3, 3] = t
+    return m
+
+
+# ---------------------------------------------------------------- 6. the glb
+
+def thing_glb(vertices, faces, thing_id: str) -> bytes:
+    """The thing as a plain glb (CONTRACT's glb rules): one node named by its id, a grey material with
+    metallicFactor 0, normals."""
+    import trimesh
+    from trimesh.visual.material import PBRMaterial
+    from trimesh.visual.texture import TextureVisuals
+
+    mesh = trimesh.Trimesh(np.asarray(vertices, float), np.asarray(faces), process=False)
+    mat = PBRMaterial(name=f"{thing_id}-grey", baseColorFactor=GREY, metallicFactor=0.0, roughnessFactor=0.9,
+                      doubleSided=True)
+    mesh.visual = TextureVisuals(uv=np.zeros((len(mesh.vertices), 2)), material=mat)
+    scene = trimesh.Scene()
+    scene.add_geometry(mesh, node_name=thing_id, geom_name=thing_id)
+    return scene.export(file_type="glb", include_normals=True)
+
+
+# ---------------------------------------------------------------- the whole build, after the GPU steps
+
+def choose_widest(views, k=WIDEST):
+    """The k frames that see the most of the room around the thing (the largest median depth), spread out:
+    no two chosen frames closer than a tenth of the frames apart."""
+    depth = []
+    for v in views:
+        z = v["depth"][v["valid"]] if "depth" in v else None
+        depth.append(float(np.median(z)) if z is not None and len(z) else 0.0)
+    order = np.argsort(depth)[::-1]
+    gap = max(1, len(views) // 10)
+    chosen = []
+    for i in order:
+        if all(abs(int(i) - j) >= gap for j in chosen):
+            chosen.append(int(i))
+        if len(chosen) == k:
+            break
+    return chosen
+
+
+def build_from_views(views, c2w, masks=None, *, thing_id="desk", package_id="builder-room-2026-11-29",
+                     placed=None, n_sent=None, log=None, rng=None) -> dict:
+    """Everything after the GPU steps.
+
+    views: per frame {"points": H x W x 3 (close-up frame), "valid": H x W bool}.
+    c2w: V x 4 x 4 OpenCV camera-to-world, close-up frame. masks: per view K x H x W bool on the view
+    grid, or None (no SAM). placed: [(view index, package c2w, OpenCV 4 x 4)], frames placed by
+    place_memory. Returns the CONTRACT output without seconds/log/backend, with "glb" bytes, or a failure."""
+    log = log or (lambda line: None)
+    rng = rng or np.random.default_rng(0)
+    stand = (STAND_INS.get(package_id) or {}).get(thing_id)
+    label = stand["label"] if stand else thing_id
+    c2w = np.asarray(c2w, float)
+    n_sent = n_sent if n_sent is not None else len(views)
+
+    # every valid point, with its view and pixel
+    pts, view_index, starts = [], [], 0
+    for v in views:
+        valid = np.asarray(v["valid"], bool)
+        vi = np.full(valid.shape, -1, np.int64)
+        k = int(valid.sum())
+        vi[valid] = np.arange(starts, starts + k)
+        starts += k
+        view_index.append(vi)
+        pts.append(np.asarray(v["points"], float)[valid])
+    P = np.concatenate(pts) if pts else np.zeros((0, 3))
+    owner = np.concatenate([np.full(len(p), i) for i, p in enumerate(pts)]) if pts else np.zeros(0, int)
+    log(f"{len(views)} views, {len(P)} points")
+    if len(views) < MIN_FRAMES or len(P) < 1000:
+        return failure("too_few_views", label)
+
+    focus = focus_point(c2w)
+    up0 = up_guess(c2w)
+    n_up, d_floor, floor_found = floor_plane(P, up0, rng)
+    height = P @ n_up + d_floor
+    walls = wall_points(P, height, n_up, rng)
+    log(f"floor {'found' if floor_found else 'NOT found (lowest points used)'}; "
+        f"up vs cameras' up {math.degrees(math.acos(float(np.clip(n_up @ up0, -1, 1)))):.1f} deg; "
+        f"{int(walls.sum())} wall points")
+    Rg, og = gravity_frame(n_up, d_floor, focus, c2w)
+    Pg = (P - og) @ Rg.T
+    cam_g = (c2w[:, :3, 3] - og) @ Rg.T
+    focus_g = (focus - og) @ Rg.T
+    region = thing_region(np.where(walls[:, None], np.nan, Pg), focus_g, cam_g, rng) & ~walls
+    log(f"the thing's region: {int(region.sum())} points")
+    if region.sum() < 500:
+        return failure("thing_not_found", label)
+
+    if masks is not None:
+        picked = pick_masks(view_index, region, masks)
+        in_mask = np.zeros(len(P), bool)
+        for vi, m in zip(view_index, picked):
+            sel = vi[m & (vi >= 0)]
+            in_mask[sel] = True
+        near = region.copy()
+        mine = vote_points(Pg, in_mask & ~walls & (Pg[:, 1] > ABOVE_FLOOR), near)
+        log(f"SAM: thing masks in {sum(int(m.any()) for m in picked)} views; {int(mine.sum())} points voted in")
+        if mine.sum() < 500:
+            log("SAM's masks kept too little: the region alone is used")
+            mine = region
+    else:
+        mine = region
+        log("no SAM masks: the region alone is used")
+    views_with = int(sum(((owner == i) & mine).sum() >= 50 for i in range(len(views))))
+    log(f"the thing is in {views_with} of {len(views)} views")
+    if views_with < MIN_VIEWS_WITH_THING:
+        return failure("too_few_views", label)
+
+    built = solid_from_points(Pg[mine])
+    if built is None:
+        return failure("thing_not_found", label)
+    vg, faces, info = built
+    occupancy = info.pop("occupancy")
+    box_g = min_area_box(vg)
+    log(f"solid: {info['faces']} faces, {info['voxels']} voxels; box {np.round(box_g[1], 3).tolist()} m")
+
+    room = ROOMS.get(package_id)
+    fit, M = None, None
+    why_not = "no frame was placed"
+    if placed:
+        idx = [i for i, _ in placed]
+        sim = similarity_fit(c2w[idx], np.stack([m for _, m in placed]))
+        why_not = check_similarity(sim, n_up)
+        log(f"placed frames: {len(placed)} placed, {len(sim['kept'])} kept, scale {sim['s']:.3f}, "
+            f"rms {sim['rms_cm']:.1f} cm, turns within {sim['rot_deg_max']:.1f} deg"
+            + (f"; not used: {why_not}" if why_not else ""))
+        if why_not is None:
+            S = np.eye(4)
+            S[:3, :3] = sim["s"] * sim["R"]
+            S[:3, 3] = sim["t"]
+            G_inv = np.eye(4)
+            G_inv[:3, :3] = Rg.T
+            G_inv[:3, 3] = og
+            M = S @ G_inv
+            fit = {"method": "placed_frames", "frames_placed": len(sim["kept"]), "rms_cm": round(sim["rms_cm"], 2),
+                   "scale": round(sim["s"], 4)}
+    if M is None:
+        if not stand or not room:
+            return failure("not_this_room", label, log_reason=why_not)
+        M, rms, score = fit_to_stand_in(box_g, cam_g, stand["box"], room["bounds"], room["floor_y"])
+        fit = {"method": "stand_in_box", "frames_placed": 0, "rms_cm": round(rms, 2),
+               "cameras_inside": int(score[0]), "why": why_not,
+               "note": "Placed by fitting lane A's rough box for this thing; size from the close-ups (metric)."}
+        log(f"fallback: fitted to the stand-in box {stand['source']}: corners rms {rms:.1f} cm; "
+            f"{score[0]} of {len(cam_g)} cameras inside the room")
+    vp = vg @ M[:3, :3].T + M[:3, 3]
+    if room:
+        vp[:, 1] = np.maximum(vp[:, 1], room["floor_y"])
+    center, size, yaw = min_area_box(vp)
+    thing = {"id": thing_id, "label": label, "kind": "mesh", "status": "built",
+             "box": {"center": [round(c, 4) for c in center], "size": [round(s, 4) for s in size],
+                     "yaw_deg": round(yaw, 3)},
+             "file": f"things/{thing_id}.glb", "needs_closeup": False,
+             "built_from": {"frames": int(n_sent), "used": views_with}}
+    return {"ok": True, "thing": thing, "glb": thing_glb(vp, faces, thing_id), "fit": fit,
+            "solid": {k: v for k, v in info.items() if k != "grid_lo"},
+            "_debug": {"occupancy": occupancy, "grid_lo": info["grid_lo"], "Rg": Rg, "og": og,
+                       "package_from_gravity": M, "vertices_g": vg, "faces": faces}}
+
+
+def run_job(job: dict, *, infer, masks_start=None, place=None, backend: str = "modal") -> dict:
+    """CONTRACT's build_thing, given the GPU steps:
+    infer(frames) -> (views, c2w, view_wh): MapAnything on the frames' images; views as in build_from_views;
+    masks_start(jpegs) -> a function returning per frame SAM's packed masks (or raising);
+    place(jobs) -> per job place_memory's output (CONTRACT place_memory)."""
+    t0 = time.time()
+    lines = []
+
+    def say(line):
+        lines.append(f"{time.time() - t0:6.1f} s  {line}")
+
+    def done(out):
+        out = {"backend": backend, **out}
+        out["seconds"] = round(time.time() - t0, 2)
+        out["log"] = "\n".join(lines)
+        return out
+
+    thing_id = job.get("thing_id") or "desk"
+    package_id = job.get("package_id") or ""
+    stand = (STAND_INS.get(package_id) or {}).get(thing_id)
+    label = stand["label"] if stand else thing_id
+    say(f"job {JOB_VERSION}; thing {thing_id!r} in {package_id!r}; {len(job.get('frames_b64') or [])} frames sent")
+    try:
+        frames, notes = decode_frames(job.get("frames_b64"))
+    except BadImage as problem:
+        say(f"refused: {problem}")
+        return done(failure("bad_image", label, backend=backend))
+    for n in notes:
+        say(n)
+    if len(frames) < MIN_FRAMES:
+        say(f"refused: {len(frames)} frames read, at least {MIN_FRAMES} needed")
+        return done(failure("too_few_views", label, backend=backend))
+    h, w = frames[0]["image"].shape[:2]
+    say(f"{len(frames)} frames of {w}x{h}")
+
+    get_masks = None
+    if masks_start is not None:
+        try:
+            get_masks = masks_start([f["jpeg"] for f in frames])
+        except Exception as problem:  # noqa: BLE001  (SAM is a refinement: the job goes on without it)
+            say(f"SAM not started: {type(problem).__name__}: {problem}"[:300])
+    views, c2w, view_wh = infer(frames, job.get("focal_35mm"))
+    say(f"MapAnything: {len(views)} views at {view_wh[0]}x{view_wh[1]}")
+
+    masks = None
+    if get_masks is not None:
+        try:
+            packed = get_masks()
+            masks = [mask_to_view(unpack_masks(p), (w, h), view_wh) for p in packed]
+            say(f"SAM 2.1: {sum(len(m) for m in masks)} masks over {len(masks)} frames")
+        except Exception as problem:  # noqa: BLE001
+            say(f"SAM failed, going on without it: {type(problem).__name__}: {problem}"[:300])
+
+    placed = []
+    if place is not None and package_id in ROOMS:
+        widest = choose_widest(views)
+        jobs = [{"job": "place_memory", "package_id": package_id, "memory_id": f"closeup-{thing_id}-{i}",
+                 "image_b64": base64.b64encode(frames[i]["jpeg"]).decode(), "image_sha256": None,
+                 "focal_35mm": job.get("focal_35mm"), "kind": "photo", "clip": None} for i in widest]
+        try:
+            results = place(jobs)
+        except Exception as problem:  # noqa: BLE001
+            results = []
+            say(f"place_memory not reached: {type(problem).__name__}: {problem}"[:300])
+        for i, r in zip(widest, results):
+            p = (r or {}).get("placement") or {}
+            if r and r.get("ok") and p.get("world_from_cam_gl") and p.get("status") in ("placed", "pinned"):
+                gl = np.asarray(p["world_from_cam_gl"], float).reshape(4, 4)
+                placed.append((i, gl @ CV_TO_GL))
+                q = p.get("quality") or {}
+                say(f"frame {frames[i]['index']}: {p['status']} ({q.get('inliers')} inliers, "
+                    f"split {q.get('agreement_cm')} cm)")
+            else:
+                say(f"frame {frames[i]['index']}: not placed ({(r or {}).get('error_code') or p.get('status')})")
+    out = build_from_views(views, c2w, masks, thing_id=thing_id, package_id=package_id, placed=placed,
+                           n_sent=len(job.get("frames_b64") or []), log=say)
+    if not out.get("ok"):
+        return done({k: v for k, v in out.items() if k != "backend"})
+    out.pop("_debug", None)
+    glb = out.pop("glb")
+    say(f"done: {out['fit']['method']}, rms {out['fit']['rms_cm']} cm, glb {len(glb) // 1024} KB")
+    return done({**out, "glb_b64": base64.b64encode(glb).decode()})
