@@ -112,3 +112,10 @@
 - Commit: be38451.  Tests: 61 OK (`test_roompack_closeup*.py`).
 - How to see it: http://127.0.0.1:8002/versions/3/things/desk/closeups/ → the "Close-ups of the desk" tile; the atlas: `~/MemoryRoom/sprint/closeup/20261208-desk-texture-atlas.jpg`.
 - REQUEST to A: merge (new files `closeup_texture.py`, its test).
+
+## 2026-12-08 02:33 · Q8 · DONE · READY TO MERGE
+- What: the stored desk loads fast. `closeup_geom.glb_recompress_images` re-encodes the glb's texture as a **4096 px JPEG (q88)** and rebuilds its binary chunk; geometry, labels, `desk-top-filled` and the box unchanged. **glb 28.3 MB → 7.94 MB** (stored result 10.6 MB). 8192 px would be 11.1 MB; at the app's reveal distance 4096 looks the same, so 4096 is kept. Stored under the same name; the 28 MB one is backed up at `~/MemoryRoom/sprint/closeup/stored-demo-result-before-stereo-0231.json`.
+- Measured in the app's own viewer (port 8002, Playwright Chromium, from page start to `data-thing-reveal="complete"`): **before 4.1 s, after 3.1 s** (about 2 s of that is the viewer's fixed fly-in and reveal animation; the glb arrives in 0.4 s either way here). Lane A's 47 s was not reproduced in this browser (probably its headless software rendering); the smaller file and JPEG decode should help most there. Jobs 14 (before) and 15 (after) in the demo DB.
+- Pictures from the viewer: `~/MemoryRoom/sprint/closeup/20261208-desk-in-app-before-after.jpg`.
+- Commit: 19bc365.  Tests: 62 OK.
+- REQUEST to A: merge; rerun your e2e desk test and say its reveal time.

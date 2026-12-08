@@ -105,6 +105,30 @@ class Glb(unittest.TestCase):
                 self.assertEqual(doc["materials"][prim["material"]]["pbrMetallicRoughness"]["metallicFactor"], 0.0)
 
 
+class Recompress(unittest.TestCase):
+    def test_png_texture_becomes_jpeg_geometry_unchanged(self):
+        import io
+
+        import trimesh
+        from PIL import Image
+        from trimesh.visual.material import PBRMaterial
+        from trimesh.visual.texture import TextureVisuals
+
+        box = trimesh.creation.box()
+        tex = Image.fromarray((np.random.default_rng(0).random((1024, 1024, 3)) * 255).astype(np.uint8))
+        box.visual = TextureVisuals(uv=np.random.default_rng(1).random((len(box.vertices), 2)),
+                                    material=PBRMaterial(baseColorTexture=tex, metallicFactor=0.0))
+        sc = trimesh.Scene()
+        sc.add_geometry(box, node_name="desk", geom_name="desk")
+        before = sc.export(file_type="glb")
+        after = mvs.glb_recompress_images(before, max_side=512, quality=80)
+        self.assertLess(len(after), len(before))
+        back = trimesh.load(io.BytesIO(after), file_type="glb", force="scene")
+        g = next(iter(back.geometry.values()))
+        np.testing.assert_allclose(np.sort(g.vertices, axis=0), np.sort(box.vertices, axis=0), atol=1e-6)
+        self.assertEqual(g.visual.material.baseColorTexture.size, (512, 512))
+
+
 class LicenceRule(unittest.TestCase):
     def test_no_image_and_no_official_colmap(self):
         src = (HERE.parent / "roompack" / "closeup_geom.py").read_text()
