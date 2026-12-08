@@ -90,10 +90,61 @@ def blur_rect(img, rect):
     w, h = img.size
     box = (int(rect[0] * w), int(rect[1] * h), int(rect[2] * w), int(rect[3] * h))
     crop = img.crop(box)
-    small = crop.resize((max(1, crop.width // 12), max(1, crop.height // 12)), Image.BILINEAR)
+    k = max(4, min(12, min(crop.width, crop.height) // 6))      # small pictures (thumbnails): smaller cells
+    small = crop.resize((max(1, crop.width // k), max(1, crop.height // k)), Image.BILINEAR)
     crop = small.resize(crop.size, Image.BILINEAR).filter(ImageFilter.GaussianBlur(4))
     img.paste(crop, box)
     return img
+
+
+MEMORY_NOTE = ("Memory pictures blurred on purpose, for privacy: other people's faces in the photos on the wall, "
+               "a laptop screen, the whiteboard's writing, notes and papers.")
+# The builder's memory pictures (the 18 Nov video's frames and the held-back photos), by eye, 8 Dec (the lead:
+# blur screens, the whiteboard, and the photo collage wherever a face could be recognised; thumbnails too).
+MEMORY_PATCHES = {
+    "held-010558.jpg": [(0.55, 0.45, 1.00, 0.90)],
+    "nov18-0420.jpg": [(0.64, 0.08, 0.98, 0.44)],
+    "nov18-0464.jpg": [(0.36, 0.08, 0.64, 0.49), (0.76, 0.16, 1.00, 0.64)],
+    "nov18-0703.jpg": [(0.65, 0.41, 0.79, 0.53)],
+    "nov18-0744.jpg": [(0.45, 0.41, 0.56, 0.51)],
+    "nov18-0772.jpg": [(0.31, 0.41, 0.42, 0.51), (0.80, 0.43, 0.94, 0.53)],
+    "nov18-0832.jpg": [(0.34, 0.43, 0.53, 0.53)],
+    "nov18-0836.jpg": [(0.36, 0.43, 0.53, 0.53)],
+    "nov18-0896.jpg": [(0.00, 0.47, 0.14, 0.56)],
+    "nov18-1626.jpg": [(0.76, 0.25, 1.00, 0.50)],
+    "nov18-1664.jpg": [(0.60, 0.15, 1.00, 0.50)],
+    "nov18-1708.jpg": [(0.26, 0.12, 0.97, 0.49)],
+    "nov18-1732.jpg": [(0.02, 0.10, 0.92, 0.49)],
+    "nov18-1764.jpg": [(0.00, 0.10, 0.64, 0.49)],
+    "nov18-2216.jpg": [(0.00, 0.07, 0.32, 0.39), (0.53, 0.08, 1.00, 0.64)],
+    "nov18-2268.jpg": [(0.16, 0.08, 0.80, 0.39), (0.10, 0.80, 0.54, 0.98)],
+    "nov18-2312.jpg": [(0.42, 0.08, 1.00, 0.39), (0.33, 0.80, 0.77, 0.95)],
+    "nov18-2416.jpg": [(0.21, 0.76, 0.86, 1.00)],
+    "nov18-2424.jpg": [(0.26, 0.76, 0.92, 1.00)],
+}
+
+
+def blur_memories(package, patches=None, note=MEMORY_NOTE):
+    """Blur rectangles (fractions) of a package's memory pictures and their thumbnails, same names in
+    `memories/` and `thumbs/`; a note in room.json says so. Returns the files changed."""
+    package = Path(package)
+    patches = MEMORY_PATCHES if patches is None else patches
+    done = []
+    for folder in ("memories", "thumbs"):
+        for name, rects in patches.items():
+            f = package / folder / name
+            if not f.is_file():
+                continue
+            img = Image.open(f).convert("RGB")
+            for r in rects:
+                img = blur_rect(img, r)
+            img.save(f, format="JPEG", quality=90)
+            done.append(f"{folder}/{name}")
+    if done:
+        room = json.loads((package / "room.json").read_text(encoding="utf-8"))
+        room["notes"] = [n for n in room.get("notes", []) if n != note] + [note]
+        (package / "room.json").write_text(json.dumps(room, indent=1), encoding="utf-8")
+    return done
 
 
 def blur_package(package, patches=None, note=BLUR_NOTE):
@@ -119,9 +170,12 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("package")
     ap.add_argument("--regions", help="a JSON file {surface: [[x0, y0, x1, y1], ...]}; default: PRIVATE_PATCHES")
+    ap.add_argument("--memories-only", action="store_true", help="only the memory pictures (MEMORY_PATCHES)")
     a = ap.parse_args(argv)
     patches = json.loads(Path(a.regions).read_text(encoding="utf-8")) if a.regions else None
-    print("blurred:", blur_package(a.package, patches))
+    if not a.memories_only and (Path(a.package) / "shell.glb").is_file():
+        print("blurred:", blur_package(a.package, patches))
+    print("memory pictures blurred:", len(blur_memories(a.package)))
     from .check import check_package
     errors, _ = check_package(a.package)
     print("check:", "OK" if not errors else errors)
