@@ -129,9 +129,10 @@ Details for each are in lane-C.md and PLAN.md. Work through them in order withou
   6. **Low (check.py:138–149):** a non-object root raises. Return a diagnostic instead, and apply the GLB checks to each built thing's own GLB, including a node named by its id.
   7. **Low (views.py:596–620):** a stale by-hand form can overwrite an AI placement. Re-check the status on submit, and keep the newer result with a plain message.
   - Run every test suite (Django, viewer, AI from `ai/` with `~/MemoryRoom/venvs/ai/Scripts/python.exe -m unittest discover -s tests`), then READY TO MERGE. The Q finding (anchor roles by image size) goes to lane Q; skip it.
+- [ ] **F4 GO (the lead, Tue 02:10): the desk is final for the video: the 166-frame stereo desk, textured, in its own colours** (the builder chose it in lane Q's chat; it is the stored result of the "Close-ups of the desk" tile, `results/builder-room-2026-11-29/things/1d7f027c….json`, after lane A merges Q's `be38451`). Keep the glb's texture and colours (don't force grey on built things); the furniture boxes and walls stay grey.
 - [ ] **F4, shot 11, the desk reveal (when the lead says lane Q's desk is final; tonight or Tue morning).** Full frame, as in E1b: fly to the stand-in with "Add close-ups", then the reveal to the built desk, then a slow orbit. Add it to `SHOTS.md`.
 - [ ] **F5, a last pass on the room's look for the video (about 1 h; your own files only):**
-  - the built desk, the furniture boxes and the walls read as one grey material, with no odd bright tops;
+  - the built desk keeps its own texture and colours (the builder's choice, Tue 01:25); the furniture boxes and the walls read as one grey material, with no odd bright tops;
   - the "Built from N close-ups, 7 Dec" label never covers a memory patch;
   - the stand-in's "Add close-ups" link is visible in both walk and overview modes.
   Before and after screenshots in `~/MemoryRoom/sprint/e2e/`.

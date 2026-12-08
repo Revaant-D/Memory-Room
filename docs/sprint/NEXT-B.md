@@ -106,3 +106,9 @@ Details for each are in lane-B.md and PLAN.md. Tick an item off by editing it to
   - **`docs/evaluation.md`** (yours now; lane P is paused): **test 15, close-ups build a thing.** The desk: inputs, what was built, placement accuracy, the guessed share, failure modes seen tonight (the clutter built as the desk in the first run; a 4K run seeing no legs). Real numbers only.
   - **`docs/deployment.md`:** the close-up job's GPU and cost (from lane Q's status).
   - READY TO MERGE.
+- [ ] **B22, after lane A merges Q's `be38451` (from the lead, Tue 02:10; about 45 min; documents only):** the desk the demo shows is now the **166-frame stereo desk, textured** (the builder chose it in lane Q's chat, Tue 01:25 and 01:45). From `status/Q.md` and `ai/roompack/closeup_clean.py` / `closeup_texture.py`, real numbers only:
+  - **`README_AI.md`, the close-ups section:** the pipeline as it now runs (COLMAP 4.2.1 built from source on Modal, CPU SIFT, PatchMatch stereo on an L40S, Poisson, the desk cut out, the top snapped flat, mvs-texturing from the 4K frames); 160 of 166 frames registered; placed by 5 wide photos at 3.2 cm; 88 min of stereo; 29% of the top guessed and labelled; 200,000 triangles. Keep the earlier MapAnything route as what ran first, with its numbers.
+  - **Licence rows:** COLMAP (BSD-3) built without SiftGPU, LSD or CGAL (proof: the clean-build scan); mvs-texturing, MVE, rayint (BSD-3), mapmap (BSD); PoissonRecon (MIT). **Limitation:** PatchMatch stereo may fall under Adobe's US 8,285,055 (to about 2031): fine for a class project on our own server, a lawyer's view before commercial use.
+  - **`docs/evaluation.md` test 15:** add the stereo desk as the after (its numbers above), the 19:32 desk as the before.
+  - **`docs/deployment.md`:** the close-up job's real GPU and time (L40S, about 1.5–2 h for 166 frames) and Modal spend from `status/Q.md`.
+  - READY TO MERGE.
