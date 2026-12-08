@@ -10,6 +10,7 @@ import subprocess
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from time import monotonic, time
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from playwright.sync_api import expect, sync_playwright
 
@@ -21,14 +22,21 @@ SHOTS = {
     "01": ("login-and-room-list", "Demo sign-in and the room list"),
     "02": ("grey-room-overview", "Slow orbit around the grey room"),
     "03": ("walk-toward-desk", "Walk toward the desk with the floor patches visible"),
-    "04": ("a-memory-finds-you", "Approach a trace, settle, and see the photo and date on the walls"),
+    "04": ("a-memory-finds-you", "Approach a trace, settle, and see the photo with its 1:05 am capture time"),
     "05": ("step-in-and-hold-today", "Step into the memory and hold to reveal today's room"),
     "06": ("november-clip", "Turn at the 18 Nov clip spot, step in, and play the clip"),
-    "07": ("photo-upload-and-arrival", "Try-these photo placement, result, and glide into the new memory"),
+    "07": ("photo-upload-and-arrival", "Try-these photo placement and result, then a full-frame glide into the new memory"),
     "08": ("other-room-refusal", "The real stored refusal for a photo of another room"),
     "09": ("versions-and-compare", "Switch from 29 Nov to 18 Nov and compare from the same view"),
     "10": ("individual-things-preview", "The individual objects in colour, a review copy for the next step"),
+    "11": ("built-desk-reveal", "Fly to the desk and reveal its shape built from real close-ups"),
 }
+
+
+def with_query(url, **options):
+    parts = urlsplit(url)
+    query = dict(parse_qsl(parts.query, keep_blank_values=True)) | options
+    return urlunsplit(parts._replace(query=urlencode(query)))
 
 CAMERA = """async () => {
     const { Camera, Matrix4, Quaternion, Vector3 } = await import("three");
@@ -103,6 +111,7 @@ class Recorder:
         self.page = page
         self.output = output
         self.ffmpeg = ffmpeg
+        self.cdp = page.context.new_cdp_session(page)
 
     def record(self, number, action, seconds=7):
         name, _ = SHOTS[number]
@@ -111,12 +120,15 @@ class Recorder:
             work = Path(scratch)
             self.page.screenshot(path=work / "00000.jpg", type="jpeg", quality=94, timeout=15_000)
             frames = [(0, "00000.jpg")]
-            cdp = self.page.context.new_cdp_session(self.page)
+            cdp = self.cdp
             wall_start = time()
             start = monotonic()
+            recording = True
 
             def frame(event):
                 cdp.send("Page.screencastFrameAck", {"sessionId": event["sessionId"]})
+                if not recording:
+                    return
                 stamp = event["metadata"].get("timestamp", time()) - wall_start
                 if stamp <= frames[-1][0] or stamp > 15:
                     return
@@ -125,17 +137,18 @@ class Recorder:
                 frames.append((stamp, filename))
 
             cdp.on("Page.screencastFrame", frame)
-            cdp.send("Page.startScreencast", {"format": "jpeg", "quality": 91, "maxWidth": WIDTH,
-                                               "maxHeight": HEIGHT, "everyNthFrame": 1})
             try:
+                cdp.send("Page.startScreencast", {"format": "jpeg", "quality": 91, "maxWidth": WIDTH,
+                                                  "maxHeight": HEIGHT, "everyNthFrame": 1})
                 self.page.wait_for_timeout(550)
                 action()
                 remainder = seconds - (monotonic() - start)
                 if remainder > 0:
                     self.page.wait_for_timeout(remainder * 1000)
             finally:
+                recording = False
+                cdp.remove_listener("Page.screencastFrame", frame)
                 cdp.send("Page.stopScreencast")
-                cdp.detach()
 
             length = min(15, monotonic() - start)
             frames = [item for item in frames if item[0] < length]
@@ -175,11 +188,17 @@ class Demo:
             login.click()
         expect(self.page.get_by_role("button", name="Log out")).to_be_visible()
 
-    def room(self, date="29 Nov 2026"):
+    def room(self, date="29 Nov 2026", *, present=True):
         self.login()
         self.page.get_by_role("link", name=re.compile(r"^My room\b")).click()
-        self.page.get_by_role("link", name=re.compile(date)).click()
+        version = self.page.get_by_role("link", name=re.compile(date))
+        if present:
+            self.page.goto(with_query(version.evaluate("link => link.href"), present=1))
+        else:
+            version.click()
         self.ready()
+        if present:
+            self.check_full_frame()
         endpoint = self.page.locator("[data-room-json]").get_attribute("data-room-json")
         return self.page.request.get(self.app + endpoint).json()
 
@@ -188,6 +207,16 @@ class Demo:
         skip = self.viewer.get_by_role("button", name="Skip intro")
         if skip.count():
             skip.evaluate("button => { if (!button.closest('[hidden]')) button.click(); }")
+
+    def check_full_frame(self):
+        viewport = {"x": 0, "y": 0, "width": WIDTH, "height": HEIGHT}
+        canvas = self.viewer.locator(".rv-canvas")
+        bounds = canvas.bounding_box()
+        covers_page = self.viewer.evaluate("""root => [
+            [1, 1], [innerWidth - 2, 1], [1, innerHeight - 2], [innerWidth - 2, innerHeight - 2]
+        ].every(([x, y]) => root.contains(document.elementFromPoint(x, y)))""")
+        if bounds != viewport or not covers_page:
+            raise RuntimeError(f"The viewer must cover the entire recording viewport: {bounds}")
 
     def camera(self, walk=False):
         if walk:
@@ -254,7 +283,10 @@ class Demo:
         elif number == "04":
             room = self.room()
             self.camera(walk=True)
-            rec(number, lambda: self.near_photo(room, 1.2, 0.38, 3400), seconds=9)
+            def find_memory():
+                self.near_photo(room, 1.2, 0.38, 3400)
+                expect(self.pill().get_by_text("30 Nov, 1:05 am", exact=False)).to_be_visible()
+            rec(number, find_memory, seconds=9)
         elif number == "05":
             room = self.room()
             self.camera(walk=True)
@@ -289,19 +321,21 @@ class Demo:
                 expect(viewer.get_by_role("button", name="Pause clip")).to_be_visible()
             rec(number, turn_and_play, seconds=11)
         elif number == "07":
-            self.room()
+            self.room(present=False)
             tile = self.tile("held-010718.jpg")
             def place_photo():
                 tile.click()
                 expect(page.get_by_role("heading", name="Placed", exact=True)).to_be_visible(timeout=10_000)
                 expect(page.get_by_text("stored real result, replayed", exact=False)).to_be_visible()
                 page.wait_for_timeout(850)
-                page.get_by_role("link", name="See it in the room").click()
+                arrival = page.get_by_role("link", name="See it in the room")
+                page.goto(with_query(arrival.evaluate("link => link.href"), present=1))
                 expect(viewer).to_have_attribute("data-memory-arrival", "settled", timeout=10_000)
                 expect(self.pill()).to_be_visible()
+                self.check_full_frame()
             rec(number, place_photo, seconds=12)
         elif number == "08":
-            self.room()
+            self.room(present=False)
             tile = self.tile("other-room-cc0-lehavre.jpg")
             def refuse():
                 tile.click()
@@ -327,6 +361,21 @@ class Demo:
             room = page.request.get(self.colour + "/packages/builder-room-2026-11-29/room.json").json()
             self.camera()
             rec(number, lambda: self.orbit(room, -31))
+        elif number == "11":
+            room = self.room()
+            desk = next((thing for thing in room["things"] if thing["id"] == "desk"), {})
+            if desk.get("status") != "built" or not desk.get("file"):
+                raise RuntimeError("The connected room version has no built desk from real close-ups.")
+            page.goto(with_query(page.url, thing="desk"), wait_until="domcontentloaded")
+            expect(viewer).to_have_attribute("data-thing-reveal", "flying")
+            self.check_full_frame()
+
+            def reveal_desk():
+                expect(viewer).to_have_attribute("data-thing-reveal", "revealing")
+                expect(viewer).to_have_attribute("data-thing-reveal", "complete")
+                expect(viewer.locator(".rv-built-thing").filter(has_text=re.compile(r"desk", re.I))).to_be_visible()
+
+            rec(number, reveal_desk)
 
 
 def manifest(output, ffmpeg):
@@ -346,7 +395,7 @@ def main():
     parser.add_argument("--output", type=Path, default=OUTPUT)
     parser.add_argument("--ffmpeg", default=os.environ.get("FFMPEG_BINARY") or shutil.which("ffmpeg"))
     parser.add_argument("--software-gl", action="store_true")
-    parser.add_argument("--shots", nargs="+", choices=SHOTS, default=list(SHOTS))
+    parser.add_argument("--shots", nargs="+", choices=SHOTS, default=list(SHOTS)[:-1])
     args = parser.parse_args()
     if not args.ffmpeg:
         parser.error("Pass --ffmpeg pointing to the imageio-ffmpeg binary from a scratch environment.")

@@ -176,6 +176,7 @@ export function mountRoomViewer(element, {
 } = {}) {
     const query = new URLSearchParams(window.location.search);
     thingId ??= query.get("thing");
+    const present = query.get("present") === "1";
     if (!Array.from(document.styleSheets).some(sheet => sheet.href === cssUrl)
         && !document.querySelector('link[data-room-viewer]')) {
         const link = document.createElement("link");
@@ -184,7 +185,8 @@ export function mountRoomViewer(element, {
         link.dataset.roomViewer = "";
         document.head.append(link);
     }
-    const root = describe(element, "div", "room-viewer", "");
+    const root = describe(present ? document.body : element, "div", "room-viewer", "");
+    root.classList.toggle("rv-presentation", present);
     root.tabIndex = 0;
     root.setAttribute("role", "region");
     root.setAttribute("aria-label", "3D room viewer");
