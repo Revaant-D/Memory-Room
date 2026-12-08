@@ -418,3 +418,10 @@ $env:ROOM_PACKAGES_SOURCE = "C:\Users\revaa\MemoryRoom\sprint\packages"
 - Picture: `~/MemoryRoom/sprint/things-proto/11-live-boxes.jpg` (the same three views).
 - Calls I made: CALLS 43.
 - Next: merge lane Q, B16, C's E3 as they get ready.
+
+## 2026-12-07 18:16 · Merges (P: test 14 on the latest objects; B16 the app's close-up part, migration 0006; C: E1, E2) · DONE
+- What: trial-merged and committed P (`fed7675`), B up to `edc610c` (`b21d7cc`: `add_url` on open thing requests, migration 0006; Django 256 OK, no missing migrations) and C up to `d445536` (E1, E2: phone touch, responsive slow walks, clip captions).
+- **Found on the first C trial:** C's new phone test expects the viewer to count the room's things, and the viewer counts only `kind: mesh` things matched to a glb node, while the live furniture's seen boxes were `kind: box` (both allowed by CONTRACT). Aborted the merge (nothing red committed), made the seen boxes `kind: mesh` (`8cf389e`: each is its own node in `things.glb`, so the viewer outlines and hovers them too), reapplied to both live packages (check OK) and reloaded them with `load_demo`, then merged again.
+- Tests: viewer 23 OK; Django 256 OK; **e2e 10 OK** (with the live packages).
+- Note: 8002 runs the lead's process; B16 has Python changes and migration 0006, so it needs a migrate and a restart to show `add_url` (→ lead).
+- Next: merge Q when ready.
