@@ -401,3 +401,44 @@ def fill_top_holes(mesh, rect, h_top, cell=0.01, near=0.015):
     patch = trimesh.Trimesh(verts, faces, process=False)
     patch.visual.vertex_colors = np.tile(colour, (len(verts), 1))
     return trimesh.util.concatenate([mesh, patch]), round(float(len(holes) / grid.size), 3)
+
+
+def glb_recompress_images(data: bytes, max_side: int = 4096, quality: int = 88) -> bytes:
+    """Every image in a glb re-encoded as JPEG (at most max_side px, RGB), the binary chunk rebuilt with each
+    buffer view 4-byte aligned; the geometry and everything else unchanged (CONTRACT: plain glTF 2.0, no
+    compression extensions)."""
+    import io
+    import json
+    import struct
+
+    from PIL import Image
+
+    n = struct.unpack_from("<I", data, 12)[0]
+    doc = json.loads(data[20:20 + n])
+    rest = 20 + n
+    bin_len = struct.unpack_from("<I", data, rest)[0]
+    blob = data[rest + 8:rest + 8 + bin_len]
+    views = doc["bufferViews"]
+    chunks = [blob[v.get("byteOffset", 0):v.get("byteOffset", 0) + v["byteLength"]] for v in views]
+    for im in doc.get("images", []):
+        if "bufferView" not in im:
+            continue
+        with Image.open(io.BytesIO(chunks[im["bufferView"]])) as pic:
+            rgb = pic.convert("RGB")
+        rgb.thumbnail((max_side, max_side), Image.Resampling.LANCZOS)
+        out = io.BytesIO()
+        rgb.save(out, "JPEG", quality=quality, optimize=True)
+        chunks[im["bufferView"]] = out.getvalue()
+        im["mimeType"] = "image/jpeg"
+    new_blob = bytearray()
+    for v, c in zip(views, chunks):
+        new_blob += b"\0" * (-len(new_blob) % 4)
+        v["byteOffset"] = len(new_blob)
+        v["byteLength"] = len(c)
+        new_blob += c
+    new_blob += b"\0" * (-len(new_blob) % 4)
+    doc["buffers"][0]["byteLength"] = len(new_blob)
+    js = json.dumps(doc, separators=(",", ":")).encode()
+    js += b" " * (-len(js) % 4)
+    body = struct.pack("<I", len(js)) + b"JSON" + js + struct.pack("<I", len(new_blob)) + b"BIN\0" + bytes(new_blob)
+    return b"glTF" + struct.pack("<II", 2, 12 + len(body)) + body
