@@ -425,3 +425,9 @@ $env:ROOM_PACKAGES_SOURCE = "C:\Users\revaa\MemoryRoom\sprint\packages"
 - Tests: viewer 23 OK; Django 256 OK; **e2e 10 OK** (with the live packages).
 - Note: 8002 runs the lead's process; B16 has Python changes and migration 0006, so it needs a migrate and a restart to show `add_url` (→ lead).
 - Next: merge Q when ready.
+
+## 2026-12-07 18:46 · Merges (B: no hosted demo; C: E3 close-up requests and built furniture in the viewer) · DONE
+- What: merged B up to `a3d45d5` (`dacf623`: README and deployment say plainly there is no hosted demo, B7 cut on the builder's word). Trial-merged C up to `5aa3a7b` (E3: close-up requests shown with "Add close-ups", built furniture revealed; capture clock fixes). **The C merge commit is `3a63d10`:** the lead committed its queue files (NEXT-B, NEXT-Q, CONTRACT, CALLS) while lane A's trial merge was staged, so that commit became the merge (parents `dacf623` and `5aa3a7b`). Checked: no merge left pending; its code is exactly what lane A tested. The lead now checks for a pending merge before committing.
+- Tests on that tree (BROWSER RUN marked on the board): viewer 26 OK; Django 256 OK; **e2e 11 OK** (with the live packages).
+- Calls I made: none.
+- Next: merge Q when it says READY TO MERGE.
