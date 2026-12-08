@@ -47,17 +47,12 @@ def umeyama(src, dst):
     return s, R, md - s * R @ ms
 
 
-def align_and_cut(base: Path, model: str, box: dict, package_id: str = "builder-room-2026-11-29",
-                  lookup=None) -> dict:
+def similarity_from_photos(base: Path, model: str, package_id: str = "builder-room-2026-11-29", lookup=None):
     """The wide photos placed by lane P's place_memory -> the similarity from COLMAP's frame to the package
-    (camera centres, Umeyama, with the worst dropped while it disagrees) -> each mesh and the fused points moved
-    into the package and cut to the thing's box: "thing" (floor to just above its top) and "around" (its
-    surroundings, what stands on it too). Returns the cut meshes as PLY bytes, with the fit."""
+    (camera centres, Umeyama, with the worst dropped while it disagrees). Returns (4 x 4 M or None, fit)."""
     import base64
-    import io
 
     import numpy as np
-    import trimesh
 
     from roompack import closeup
 
@@ -90,7 +85,7 @@ def align_and_cut(base: Path, model: str, box: dict, package_id: str = "builder-
         else:
             report.append(f"{name}: not placed ({r.get('error_code') if isinstance(r, dict) else type(r).__name__})")
     if len(src) < 3:
-        return {"ok": False, "report": report, "why": f"only {len(src)} photos placed"}
+        return None, {"report": report, "why": f"only {len(src)} photos placed"}
     src, dst = np.array(src), np.array(dst)
     keep = list(range(len(src)))
     while True:
@@ -105,6 +100,25 @@ def align_and_cut(base: Path, model: str, box: dict, package_id: str = "builder-
     M[:3, 3] = t
     fit = {"photos_placed": len(src), "kept": len(keep), "rms_cm": round(100 * float(np.sqrt((res ** 2).mean())), 2),
            "scale": s, "report": report}
+    return M, fit
+
+
+def align_and_cut(base: Path, model: str, box: dict, package_id: str = "builder-room-2026-11-29",
+                  lookup=None) -> dict:
+    """similarity_from_photos, then each mesh and the fused points moved into the package and cut to the thing's
+    box: "thing" (floor to just above its top) and "around" (its surroundings, what stands on it too). Returns
+    the cut meshes as PLY bytes, with the fit."""
+    import io
+
+    import numpy as np
+    import trimesh
+
+    from roompack import closeup
+
+    base = Path(base)
+    M, fit = similarity_from_photos(base, model, package_id, lookup)
+    if M is None:
+        return {"ok": False, "report": fit["report"], "why": fit["why"]}
     rect = (box["center"], box["size"], box["yaw_deg"])
     top = box["center"][1] + box["size"][1] / 2
     out = {"ok": True, "fit": fit, "meshes": {}}
@@ -218,11 +232,15 @@ def glb_non_metallic(data: bytes) -> bytes:
 
     n = struct.unpack_from("<I", data, 12)[0]
     doc = json.loads(data[20:20 + n])
-    if not doc.get("materials"):
-        doc["materials"] = [{}]
-        for mesh in doc.get("meshes", []):
-            for prim in mesh.get("primitives", []):
-                prim["material"] = 0
+    doc.setdefault("materials", [])
+    plain = None
+    for mesh in doc.get("meshes", []):
+        for prim in mesh.get("primitives", []):
+            if "material" not in prim:  # a part without one (vertex colours): give it a plain non-metallic one
+                if plain is None:
+                    doc["materials"].append({})
+                    plain = len(doc["materials"]) - 1
+                prim["material"] = plain
     for m in doc["materials"]:
         pbr = m.setdefault("pbrMetallicRoughness", {})
         pbr["metallicFactor"] = 0.0
@@ -247,7 +265,7 @@ def stereo_thing_glb(ply: Path, thing_id: str = "desk") -> tuple:
 
 
 def store_stereo_test(run: str, results_dir: Path | None = None, mesh_file: str = "thing-meshed-poisson.ply",
-                      note: str | None = None, guessed: str | None = None) -> Path:
+                      note: str | None = None, guessed: str | None = None, glb_file: str | None = None) -> Path:
     """The stereo desk as the stored demo result for the desk tile, as a TEST on the builder's word (23:4x),
     labelled so in fit and recorded; the stored result it replaces is copied aside first."""
     import base64
@@ -264,7 +282,15 @@ def store_stereo_test(run: str, results_dir: Path | None = None, mesh_file: str 
     shutil.copy2(target, backup)
     fit_src = json.loads((OUT / run / "fit.json").read_text())
     f = fit_src.get("fit", fit_src)
-    glb, V = stereo_thing_glb(OUT / run / mesh_file)
+    if glb_file:  # a finished glb (closeup_texture): its vertices give the box
+        import numpy as np
+        import trimesh
+
+        glb = (OUT / run / glb_file).read_bytes()
+        sc = trimesh.load(OUT / run / glb_file, force="scene")
+        V = np.concatenate([g.vertices for g in sc.dump()])
+    else:
+        glb, V = stereo_thing_glb(OUT / run / mesh_file)
     center, size, yaw = closeup.min_area_box(V)
     sparse = fit_src.get("sparse") or {}
     thing = {"id": "desk", "label": "desk", "kind": "mesh", "status": "built",

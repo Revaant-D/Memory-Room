@@ -79,6 +79,32 @@ class DeskOnly(unittest.TestCase):
         self.assertGreaterEqual(len(f.faces), len(d.faces))
 
 
+class Glb(unittest.TestCase):
+    def test_every_part_gets_a_non_metallic_material(self):
+        import json
+        import struct
+
+        import trimesh
+        from trimesh.visual.material import PBRMaterial
+        from trimesh.visual.texture import TextureVisuals
+
+        a = trimesh.creation.box()
+        a.visual = TextureVisuals(uv=np.zeros((len(a.vertices), 2)), material=PBRMaterial(metallicFactor=1.0))
+        b = trimesh.creation.box()
+        b.apply_translation([2, 0, 0])
+        b.visual.vertex_colors = np.tile([10, 200, 10, 255], (len(b.vertices), 1))
+        sc = trimesh.Scene()
+        sc.add_geometry(a, node_name="desk", geom_name="desk")
+        sc.add_geometry(b, node_name="desk-top-filled", geom_name="desk-top-filled", parent_node_name="desk")
+        data = mvs.glb_non_metallic(sc.export(file_type="glb"))
+        n = struct.unpack_from("<I", data, 12)[0]
+        doc = json.loads(data[20:20 + n])
+        self.assertEqual(struct.unpack_from("<I", data, 8)[0], len(data))
+        for mesh in doc["meshes"]:
+            for prim in mesh["primitives"]:
+                self.assertEqual(doc["materials"][prim["material"]]["pbrMetallicRoughness"]["metallicFactor"], 0.0)
+
+
 class LicenceRule(unittest.TestCase):
     def test_no_image_and_no_official_colmap(self):
         src = (HERE.parent / "roompack" / "closeup_geom.py").read_text()

@@ -284,3 +284,22 @@ def go(src_run: str = "desk-4k-1", run: str = "desk-clean-2", stereo_side: int =
                       "1d7f027cae3b48db97b875d87d67ea94bbba0ce2e2f7e5070b822e693c6e9fa8.json").read_text())["thing"]["box"]
     call = pipeline.spawn(src_run, run, box, stereo_side, keep_frames)
     print("pipeline started:", call.object_id, flush=True)
+
+
+@app.function(image=image, cpu=2.0, memory=8 * 1024, timeout=10 * 60, volumes={"/work": work})
+def undistorted_txt(run: str) -> dict:
+    """COLMAP's undistorted model (dense/sparse, PINHOLE cameras) as text, for texturing (closeup_texture)."""
+    work.reload()
+    base = ROOT / run / "dense"
+    out = base / "sparse-txt"
+    out.mkdir(exist_ok=True)
+    log = []
+    sh(["colmap", "model_converter", "--input_path", str(base / "sparse"), "--output_path", str(out),
+        "--output_type", "TXT"], log)
+    work.commit()
+    return {"log": log, "files": sorted(p.name for p in out.iterdir())}
+
+
+@app.local_entrypoint()
+def to_txt(run: str = "desk-clean-3"):
+    print(undistorted_txt.remote(run))
