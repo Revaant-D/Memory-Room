@@ -1,0 +1,189 @@
+{
+ "package_id": "builder-room-2026-11-29",
+ "package_from_resolve": [
+  -0.9985781365648475,
+  -0.035950370160426355,
+  0.03936084424914173,
+  0.010730690408871112,
+  0.03509046010980652,
+  -0.9991347709779274,
+  -0.022324180436621436,
+  1.391571376334022,
+  0.04012935065458885,
+  -0.020911248365726044,
+  0.9989756528103315,
+  -0.029067451343921465,
+  0.0,
+  0.0,
+  0.0,
+  1.0
+ ],
+ "note": "package_pose = package_from_resolve . c2w . diag(1,-1,-1,1); points: package = package_from_resolve . [xyz, 1]",
+ "record_floor_tilt_deg": 2.28396818186456,
+ "relevel": {
+  "normal": [
+   -0.007802154257931556,
+   -0.018805487937511623,
+   0.9997927185233786
+  ],
+  "height": 0.12998281327548486,
+  "tilt_deg": 1.166609152163025
+ },
+ "yaw_deg": 2.270541851902534,
+ "yaw_walls": {
+  "angles": {
+   "0": -34.704383294458225,
+   "1": -10.91339540547726,
+   "2": -0.8061570672740004,
+   "3": -2.252946792495351,
+   "4": -2.453772358682997,
+   "5": -1.665588169077168,
+   "6": -2.450183843739296
+  },
+  "used": [
+   3,
+   4,
+   5,
+   6
+  ]
+ },
+ "ceiling_y": 2.3075869602008066,
+ "camera_height_median": 1.328012206050021,
+ "floor_after": {
+  "points": 4609,
+  "slope_x": 7.960036318251453e-06,
+  "slope_y": -1.5684444243121877e-05,
+  "offset": -1.476764130916206e-05
+ },
+ "sides": [
+  {
+   "source": "wall 2",
+   "finder_value": 1.2095776569987606,
+   "moved_cm": -7.6,
+   "band_points": 2036,
+   "shape": "measured",
+   "axis": "y",
+   "value": 1.134,
+   "length_m": 4.173,
+   "coverage": 0.88
+  },
+  {
+   "source": "wall 1",
+   "finder_value": 3.4536863968844926,
+   "moved_cm": -3.7,
+   "band_points": 1068,
+   "shape": "measured",
+   "axis": "x",
+   "value": 3.4165,
+   "length_m": 1.234,
+   "coverage": 0.67
+  },
+  {
+   "source": "tracks",
+   "note": "the step behind the bed: few points, closed as a connector at their outer edge",
+   "band_points": 168,
+   "shape": "inferred",
+   "axis": "y",
+   "value": -0.0997,
+   "length_m": 1.157,
+   "coverage": 0.5
+  },
+  {
+   "source": "wall 6",
+   "finder_value": 2.2335083700945546,
+   "moved_cm": 2.6,
+   "band_points": 682,
+   "shape": "measured",
+   "axis": "x",
+   "value": 2.2598,
+   "length_m": 2.56,
+   "coverage": 0.77
+  },
+  {
+   "source": "wall 5",
+   "finder_value": -2.6862693266390396,
+   "moved_cm": 2.6,
+   "band_points": 113,
+   "shape": "measured",
+   "axis": "y",
+   "value": -2.6599,
+   "length_m": 1.159,
+   "coverage": 0.83
+  },
+  {
+   "source": "tracks",
+   "note": "the alcove's left side: a track peak the wall finder missed",
+   "band_points": 82,
+   "shape": "measured",
+   "axis": "x",
+   "value": 1.1007,
+   "length_m": 1.334,
+   "coverage": 0.62
+  },
+  {
+   "source": "wall 4",
+   "finder_value": -1.3646938740031729,
+   "moved_cm": 3.8,
+   "band_points": 2973,
+   "shape": "measured",
+   "axis": "y",
+   "value": -1.3263,
+   "length_m": 1.857,
+   "coverage": 1.0
+  },
+  {
+   "source": "wall 3",
+   "finder_value": -0.7254911253606977,
+   "moved_cm": -3.1,
+   "band_points": 866,
+   "shape": "measured",
+   "axis": "x",
+   "value": -0.7561,
+   "length_m": 2.46,
+   "coverage": 0.92
+  }
+ ],
+ "corners_turned_frame": [
+  [
+   -0.7561427331917205,
+   1.1339981756769881
+  ],
+  [
+   3.4165476994736306,
+   1.1339981756769881
+  ],
+  [
+   3.4165476994736306,
+   -0.09967107737001446
+  ],
+  [
+   2.2598249152158605,
+   -0.09967107737001446
+  ],
+  [
+   2.2598249152158605,
+   -2.659851046515028
+  ],
+  [
+   1.1007061034892986,
+   -2.659851046515028
+  ],
+  [
+   1.1007061034892986,
+   -1.3263243266973284
+  ],
+  [
+   -0.7561427331917205,
+   -1.3263243266973284
+  ]
+ ],
+ "focal_px": 1422.4712538675217,
+ "image_wh": [
+  1536.0,
+  2048.0
+ ],
+ "k1": 0.03235721931519951,
+ "unfit": [
+  "20261129_182140.jpg"
+ ]
+}
