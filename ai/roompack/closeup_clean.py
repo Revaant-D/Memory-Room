@@ -307,9 +307,10 @@ def to_txt(run: str = "desk-clean-3"):
 
 
 @app.local_entrypoint()
-def start(thing: str, run: str = "", per_second: float = 2.0, most: int = 220, stereo_side: int = 2000):
+def start(thing: str, run: str = "", per_second: float = 2.0, most: int = 80, stereo_side: int = 2000):
     """A thing's close-ups, from its originals folder (~/MemoryRoom/step1/originals/closeups/<thing>/: one video,
-    and wide photos in it or in wide/): sampled by lane B's own sampler (every usable frame, up to `most`), the
+    and wide photos in it or in wide/): sampled by lane B's own sampler (up to `most`: 80 by default, the lead's
+    budget of Tue 09:50; the 166-frame desk cost $5.18), the
     photos turned upright, uploaded to the volume as <thing>-src, and the whole clean pipeline spawned on
     Modal with the thing's stand-in box from the live package (so no laptop process has to stay up)."""
     import json
