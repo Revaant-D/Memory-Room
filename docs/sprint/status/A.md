@@ -539,7 +539,7 @@ $env:ROOM_PACKAGES_SOURCE = "C:\Users\revaa\MemoryRoom\sprint\packages"
 - Commit: this entry and CALLS 50.
 - **Superseded (08:52, the lead):** ultra review 2 was already running (launched by the builder at about 08:55 from the lead's session, base `review2-base` at `73047ee`, 78 files). Lane A's branches `review/ultra-2-base` and `review/ultra-2` are deleted; the lead files the findings in `reviews/ultra-2.md` and puts lane A's fixes at the top of `NEXT-A.md`.
 
-## 2026-12-08 09:25 · A13 (cleaner painting) live; merged C's G2 · DONE (A13's first round)
+## 2026-12-08 09:21 · A13 (cleaner painting) live; merged C's G2 · DONE (A13's first round)
 - **A13 (`a7e815d`), live in the 29 Nov package:**
   1. one colour gain per photo **solved from where photos overlap** (log space, the 70 together, outliers ignored), instead of each photo against a first blend; gains came out 0.73–1.33;
   2. a **two-band blend**: the shading (above about 20 cm) averages all photos that see a texel, the detail comes from the best one, so exposure steps between photos fade and detail stays;
