@@ -373,7 +373,9 @@ class Demo:
             desk = next(thing for thing in room["things"] if thing["id"] == "desk")
             if desk["status"] != "stand_in":
                 raise RuntimeError("Shot 11 needs a fresh recording database with the desk stand-in.")
-            link = viewer.locator(".rv-stand-in").get_by_role("link", name="Add close-ups")
+            desk_label = re.compile(r"^" + re.escape(desk["label"]) + r" · ", re.I)
+            stand_in = viewer.locator(".rv-stand-in").filter(has_text=desk_label)
+            link = stand_in.get_by_role("link", name="Add close-ups")
             center = desk["box"]["center"]
             self.camera(walk=True)
 
@@ -396,7 +398,7 @@ class Demo:
 
                 def reveal_and_orbit():
                     expect(viewer).to_have_attribute("data-thing-reveal", "complete", timeout=60_000)
-                    expect(viewer.locator(".rv-built-thing")).to_contain_text("Built from")
+                    expect(viewer.locator(".rv-built-thing").filter(has_text=desk_label)).to_contain_text("Built from")
                     self.camera()
                     page.evaluate("args => window.shotCamera.orbit(args)",
                                   {"target": center, "ms": 3600, "degrees": 24})

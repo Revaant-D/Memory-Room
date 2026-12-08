@@ -538,3 +538,17 @@ $env:ROOM_PACKAGES_SOURCE = "C:\Users\revaa\MemoryRoom\sprint\packages"
 - Still waiting for the builder's captures (A10b, A12): folders empty at 08:51.
 - Commit: this entry and CALLS 50.
 - **Superseded (08:52, the lead):** ultra review 2 was already running (launched by the builder at about 08:55 from the lead's session, base `review2-base` at `73047ee`, 78 files). Lane A's branches `review/ultra-2-base` and `review/ultra-2` are deleted; the lead files the findings in `reviews/ultra-2.md` and puts lane A's fixes at the top of `NEXT-A.md`.
+
+## 2026-12-08 09:21 · A13 (cleaner painting) live; merged C's G2 · DONE (A13's first round)
+- **A13 (`a7e815d`), live in the 29 Nov package:**
+  1. one colour gain per photo **solved from where photos overlap** (log space, the 70 together, outliers ignored), instead of each photo against a first blend; gains came out 0.73–1.33;
+  2. a **two-band blend**: the shading (above about 20 cm) averages all photos that see a texel, the detail comes from the best one, so exposure steps between photos fade and detail stays;
+  3. straight-on and close views weigh more (cos³, 1/distance², the picture's edge squared); grazing views kept (dropping those under cos 0.35 cost the door wall 13% of its texels in the first try);
+  4. extra placed photos **may fill texels no capture photo saw** (for the builder's new ceiling and wall photos);
+  5. 4 min a paint instead of 8 (the gains no longer need a first full pass).
+  - Result: walls 5 and 7 and the door wall are visibly more even; the ceiling is softer but still shows hard-edged patches where each photo's usable area ends (the band can't remove those; the builder's new ceiling photos are the cure). Pictures: `~/MemoryRoom/sprint/painted/20261208-a13-textures-live-vs-cleaner.jpg` (ceiling, door wall, wall-1) and `…-a13-textures-first-try-walls.jpg` (walls 5, 7). Coverage unchanged (floor 72%, ceiling 100%, walls 61–100%).
+  - **Grey that remains, and why:** the floor under the bed, dresser and desk and the walls behind the bed (61%) and dresser: no photo sees them past the furniture (expected; the stand-ins are see-through, so some of it shows). The ceiling and the door wall are fully seen.
+  - Also fixed: a repaint repeated the paint sentence in the shell's note (three times in the live package); `painted_note` keeps one; the live note repaired.
+  - Backup `~/MemoryRoom/sprint/packages-backup-1208-0915/`; `roompack.check` OK; `load_demo` re-run.
+- **Merged C's G2** up to `7dce1d3` (`see the merge commit`): ultra review 2's two app fixes (a version delete keeps package files that surviving memories use; delete refused while a job is queued or running) and the footage script picking the desk. Tests: **Django 302, viewer 26, e2e 13 OK** (BROWSER RUN on the board), with the A13 painting live; **AI 500 OK** (A13).
+- Next: photo rounds when the builder's photos land (place, repaint, swap only if better).
