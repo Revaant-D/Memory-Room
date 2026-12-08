@@ -41,3 +41,10 @@
 - Commit: 92618ce (and, correcting the 19:25 entry, the store commit is 5769f4f).  Tests: 48 OK.
 - How to see it: `~/MemoryRoom/sprint/closeup/20261207-193208-demo-desk-compare.jpg`.
 - REQUEST to A: merge `sprint/q-closeup` (up to this commit).
+
+## 2026-12-07 20:05 · Q-accuracy (the builder's own words, 19:43–19:55) · DOING
+- What: the builder saw the built desk on 8002 ("pretty bad") and wants things "created how they actually are … accuracy", not clean shapes; approved COLMAP (CUDA, BSD-3), PoissonRecon (MIT) and gsplat (Apache-2.0), and more GPU. Diagnosis given: MapAnything sees 294 x 518 px per frame, the top's points spread 9.6 cm, voxels + blur gave a 16 cm lumpy top; thin legs are 0.04% of the points.
+- Doing: `ai/roompack/closeup_mvs.py` (Modal app `memory-room-closeup-mvs`, volume `memory-room-closeup-mvs`): COLMAP on about 160 frames of the 4K original (lane B's sampler, 1.5 a second) + the 6 wide photos: its own cameras (SIFT on the GPU, exhaustive matching), PatchMatch stereo at 2000 px with geometric consistency on an L40S, fusion, Poisson and Delaunay meshes; placed in the room by the wide photos (place_memory → Umeyama); the desk cut out and coloured from the frames; side-by-side pictures against the current blob.
+- Commit: 8379337 (WIP).  Tests: 51 OK (`test_roompack_closeup*.py`).
+- resume from: the background `modal run --detach -m roompack.closeup_mvs::test` (log in the scratchpad); outputs to `~/MemoryRoom/sprint/closeup/mvs/desk-4k-1/`; then `compare_sheet`.
+- REQUEST to A: none (new files are mine: `closeup_mvs.py`, its test).
