@@ -21,7 +21,15 @@ BOXES = [  # (label, min, max)
     ("floor", [-1.0, -0.05, -0.7], [3.0, 0.0, 2.0]),
     ("wall", [-1.0, 0.0, -0.75], [3.0, 2.3, -0.7]),
 ]
-LABELS = ["top", "leg", "floor", "wall"]
+CHAIR = [  # a chair pushed up against the desk's front edge
+    ("chair", [0.9, 0.42, 0.01], [1.3, 0.46, 0.41]),
+    ("chair", [0.9, 0.46, 0.37], [1.3, 0.95, 0.41]),
+    ("chair", [0.92, 0.0, 0.03], [0.95, 0.42, 0.06]),
+    ("chair", [1.25, 0.0, 0.03], [1.28, 0.42, 0.06]),
+    ("chair", [0.92, 0.0, 0.36], [0.95, 0.42, 0.39]),
+    ("chair", [1.25, 0.0, 0.36], [1.28, 0.42, 0.39]),
+]
+LABELS = ["top", "leg", "floor", "wall", "chair"]
 ROOM = {"bounds": {"min": [-1.0, 0.0, -0.7], "max": [3.0, 2.3, 2.0]}, "floor_y": 0.0}
 
 
@@ -39,8 +47,9 @@ def look_at(eye, target):
     return m
 
 
-def ray_cast(c2w, wh=(96, 72), f=70.0):
+def ray_cast(c2w, wh=(96, 72), f=70.0, boxes=None):
     """Per pixel: the first box hit (point, label index) or nothing."""
+    boxes = BOXES if boxes is None else boxes
     W, H = wh
     u, v = np.meshgrid(np.arange(W) + 0.5, np.arange(H) + 0.5)
     d_cam = np.stack([(u - W / 2) / f, (v - H / 2) / f, np.ones_like(u)], -1)
@@ -49,7 +58,7 @@ def ray_cast(c2w, wh=(96, 72), f=70.0):
     best_t = np.full((H, W), np.inf)
     label = np.full((H, W), -1)
     part = np.full((H, W), -1)
-    for k, (name, lo, hi) in enumerate(BOXES):
+    for k, (name, lo, hi) in enumerate(boxes):
         with np.errstate(divide="ignore", invalid="ignore"):
             t1 = (np.asarray(lo) - o) / d
             t2 = (np.asarray(hi) - o) / d
@@ -75,7 +84,7 @@ def random_similarity(rng, s=1.04):
     return s, R, rng.normal(size=3)
 
 
-def scene(n=16, seed=3, s=1.04):
+def scene(n=16, seed=3, s=1.04, boxes=None):
     """n cameras on an arc in front of the desk, ray-cast, then moved into a made-up close-up frame by a
     similarity (as MapAnything's own frame would be). Returns views, c2w (close-up frame), the true
     package c2w, SAM-like masks per view (one per part) and the similarity."""
@@ -86,14 +95,14 @@ def scene(n=16, seed=3, s=1.04):
         r = math.radians(a)
         eye = [1.1 + 1.3 * math.sin(r), 1.25 + 0.1 * math.cos(3 * r), -0.3 + 1.3 * math.cos(r)]
         m = look_at(eye, [1.1, 0.45, -0.3])
-        pts, valid, label, part, depth = ray_cast(m)
+        pts, valid, label, part, depth = ray_cast(m, boxes=boxes)
         views.append({"points": s * pts @ R.T + t, "valid": valid, "depth": s * depth})
         mm = np.eye(4)
         mm[:3, :3] = R @ m[:3, :3]
         mm[:3, 3] = s * R @ m[:3, 3] + t
         c2w_ma.append(mm)
         c2w_pkg.append(m)
-        masks.append(np.stack([part == k for k in range(len(BOXES))]))
+        masks.append(np.stack([part == k for k in range(len(boxes or BOXES))]))
     return views, np.stack(c2w_ma), np.stack(c2w_pkg), masks, (s, R, t)
 
 
@@ -290,7 +299,7 @@ class Build(unittest.TestCase):
         cu.STAND_INS.pop(cls.package, None)
         cu.ROOMS.pop(cls.package, None)
 
-    def check_desk(self, out, tol):
+    def check_desk(self, out, tol, legs=True):
         self.assertTrue(out["ok"], out)
         box = out["thing"]["box"]
         np.testing.assert_allclose(box["center"], DESK["center"], atol=tol)
@@ -300,8 +309,9 @@ class Build(unittest.TestCase):
         for x, z in [(1.1, -0.3), (0.8, -0.1), (1.4, -0.5)]:
             self.assertTrue(occupied_between(out, x, z, 0.65, 0.85), (x, z))
             self.assertFalse(occupied_between(out, x, z, 0.0, 0.6), (x, z))
-        self.assertTrue(occupied_between(out, 0.64, -0.04, 0.0, 0.04))
-        self.assertTrue(occupied_between(out, 1.56, -0.04, 0.0, 0.04))
+        if legs:  # (the front legs: the top hides the back ones from these cameras)
+            self.assertTrue(occupied_between(out, 0.64, -0.04, 0.0, 0.04))
+            self.assertTrue(occupied_between(out, 1.56, -0.04, 0.0, 0.04))
 
     def test_placed_frames(self):
         placed = [(i, self.pkg[i]) for i in (0, 5, 10, 15)]
@@ -327,6 +337,15 @@ class Build(unittest.TestCase):
         out = cu.build_from_views(self.views, self.c2w, None, thing_id="desk", package_id=self.package,
                                   placed=[(i, self.pkg[i]) for i in (0, 8, 15)])
         self.check_desk(out, 0.05)
+
+    def test_the_chair_in_front_is_left_out(self):
+        views, c2w, pkg, masks, _ = scene(boxes=BOXES + CHAIR)
+        out = cu.build_from_views(views, c2w, masks, thing_id="desk", package_id=self.package,
+                                  placed=[(i, pkg[i]) for i in (0, 5, 10, 15)], log=print)
+        self.check_desk(out, 0.05, legs=False)  # the chair hides the front legs' lower half
+        self.assertTrue(occupied_between(out, 1.56, -0.04, 0.0, 0.04))
+        self.assertFalse(occupied_between(out, 1.1, 0.2, 0.40, 0.48))   # the chair's seat
+        self.assertFalse(occupied_between(out, 1.1, 0.39, 0.5, 0.9))    # its back
 
     def test_too_few_views(self):
         out = cu.build_from_views(self.views[:4], self.c2w[:4], None, thing_id="desk", package_id=self.package)

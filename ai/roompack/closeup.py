@@ -358,6 +358,59 @@ def pick_masks(view_index, in_region, masks_per_view, min_px=20, min_frac=0.5, m
     return out
 
 
+def thing_from_masks(Pg, shell, view_index, masks_per_view, focus_g, vox=0.04, min_views=3):
+    """The thing from SAM's masks, the MaskClustering way (lane A's roompack.objects.merge_masks, imported):
+    each mask's non-shell points become voxels; masks from different frames that share most of their
+    voxels both ways are one object. The thing is the object nearest the focus point, joined with the
+    objects whose footprint lies mostly within its own and that don't stand on top of it (a desk's legs
+    and drawers, not the laptop on it or the chair in front). Returns per point True for the thing's,
+    or None when no object is found."""
+    from roompack.objects import ObjectParams, merge_masks
+
+    p = ObjectParams(vox=vox, min_views=min_views, min_mask_points=30)
+    masks = []
+    for vi, (index, ms) in enumerate(zip(view_index, masks_per_view)):
+        if ms is None:
+            continue
+        valid = index >= 0
+        for m in ms:
+            if m.mean() > 0.8:
+                continue
+            idx = index[m & valid]
+            idx = idx[~shell[idx]]
+            if len(idx) >= p.min_mask_points:
+                masks.append((vi, idx))
+    if len(masks) < 2:
+        return None
+    lo = np.nanmin(Pg[~shell], axis=0) - vox
+    _, table = merge_masks([(v, Pg[i]) for v, i in masks], lo, p)
+    if not table:
+        return None
+    keys = np.array(list(table), np.int64)
+    objs = np.array([table[int(k)] for k in keys])
+    g = np.stack([keys // 1_000_000, (keys // 1_000) % 1_000, keys % 1_000], 1)
+    centres = lo + (g + 0.5) * vox
+    near = objs[np.argmin(np.linalg.norm(centres - focus_g, axis=1))]
+    foot = {o: set(map(tuple, g[objs == o][:, [0, 2]])) for o in np.unique(objs)}
+    grown = {(x + dx, z + dz) for x, z in foot[near] for dx in (-1, 0, 1) for dz in (-1, 0, 1)}
+    top = centres[objs == near][:, 1].max()
+    chosen = {near}
+    for o in foot:
+        if o == near:
+            continue
+        inside = len(foot[o] & grown) / len(foot[o])
+        bottom = centres[objs == o][:, 1].min()
+        if inside >= 0.6 and bottom < top - 0.07:  # under or beside its top, not standing on it
+            chosen.add(o)
+    keep_keys = set(keys[np.isin(objs, list(chosen))].tolist())
+    gp = np.floor((Pg - lo) / vox).astype(np.int64)
+    pk = gp[:, 0] * 1_000_000 + gp[:, 1] * 1_000 + gp[:, 2]
+    ok = (gp >= 0).all(1) & (gp < 1000).all(1) & ~shell
+    out = np.zeros(len(Pg), bool)
+    out[ok] = np.isin(pk[ok], list(keep_keys))
+    return out
+
+
 def vote_points(Pg, in_mask, near_region, vox=VOXEL, min_in=3, min_frac=0.5):
     """A voxel vote across frames: a point is the thing's when its voxel's points are mostly inside the
     thing's masks (at least min_in of them, at least min_frac) and the voxel is near the region."""
@@ -670,7 +723,16 @@ def build_from_views(views, c2w, masks=None, *, thing_id="desk", package_id="bui
     if region.sum() < 500:
         return failure("thing_not_found", label)
 
+    mine = None
     if masks is not None:
+        shell = walls | (Pg[:, 1] <= ABOVE_FLOOR) | (Pg[:, 1] > 2.2)
+        mine = thing_from_masks(Pg, shell, view_index, masks, focus_g)
+        if mine is not None and mine.sum() >= 500:
+            log(f"SAM: masks merged across frames; the thing has {int(mine.sum())} points")
+        else:
+            log("SAM: no object found by merging masks; voting masks over the region instead")
+            mine = None
+    if mine is None and masks is not None:
         picked = pick_masks(view_index, region, masks)
         in_mask = np.zeros(len(P), bool)
         for vi, m in zip(view_index, picked):
@@ -682,7 +744,7 @@ def build_from_views(views, c2w, masks=None, *, thing_id="desk", package_id="bui
         if mine.sum() < 500:
             log("SAM's masks kept too little: the region alone is used")
             mine = region
-    else:
+    elif mine is None:
         mine = region
         log("no SAM masks: the region alone is used")
     views_with = int(sum(((owner == i) & mine).sum() >= 50 for i in range(len(views))))
