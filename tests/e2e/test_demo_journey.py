@@ -2,6 +2,8 @@
 
 import json
 import re
+import struct
+from concurrent.futures import ThreadPoolExecutor
 from hashlib import sha256
 from io import StringIO
 from pathlib import Path
@@ -12,11 +14,14 @@ from urllib.parse import parse_qs, urlsplit
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.staticfiles.testing import StaticLiveServerTestCase
+from django.core.files.base import ContentFile
 from django.core.management import call_command
+from django.db import connection
 from django.test import override_settings
 from django.urls import reverse
 from playwright.sync_api import expect, sync_playwright
 from sample_journey import CHROME_ARGS, PAGE_OPTIONS, browser_errors, open_sample, sample_journey
+from places.models import BuiltThing
 
 
 PACKAGE_ID = "builder-room-2026-11-29"
@@ -60,6 +65,50 @@ class SampleJourney(BrowserJourney):
     def test_sample_room_photo_and_viewer_comparison(self):
         self.start_browser()
         sample_journey(self.page)
+
+    def test_closeup_request_and_built_thing_reveal(self):
+        self.start_browser(reduced_motion="no-preference")
+        page = self.page
+        viewer = open_sample(page)
+        version_url = page.url
+        expect(viewer.get_by_text("Made-up request: a close-up of the bed from 1 m.")).to_be_visible()
+        add = viewer.get_by_role("link", name="Add close-ups")
+        add_url = add.get_attribute("href")
+        version_id = int(urlsplit(add_url).path.split("/")[2])
+        add.click()
+        expect(page.get_by_role("heading", name=re.compile("close-ups", re.I))).to_be_visible()
+
+        # Reuse one made-up object in the test database and let the app serve it as the built GLB.
+        fixture = Path(settings.BASE_DIR) / "static/roomviewer/tests/fixtures/object-room/things.glb"
+        source = fixture.read_bytes()
+        length = struct.unpack_from("<I", source, 12)[0]
+        gltf = json.loads(source[20:20 + length])
+        node = next(node for node in gltf["nodes"] if node["name"] == "desk")
+        gltf["nodes"] = [{**node, "name": "bed"}]
+        gltf["scenes"] = [{"nodes": [0]}]
+        payload = json.dumps(gltf).encode()
+        payload += b" " * (-len(payload) % 4)
+        chunks = struct.pack("<I4s", len(payload), b"JSON") + payload + source[20 + length:]
+        binary = struct.pack("<4sII", b"glTF", 2, 12 + len(chunks)) + chunks
+        thing = {"id": "bed", "label": "Bed", "kind": "mesh", "status": "built", "file": "things/bed.glb",
+                 "built_from": {"used": 3, "taken_at": "2026-12-07"}}
+
+        def store_built_thing():
+            try:
+                built = BuiltThing(version_id=version_id, thing_id="bed", thing=thing)
+                built.glb.save("bed.glb", ContentFile(binary))
+            finally:
+                connection.close()
+
+        with ThreadPoolExecutor(max_workers=1) as executor:
+            executor.submit(store_built_thing).result()
+        page.goto(version_url + "?thing=bed")
+        expect(viewer).to_have_attribute("data-built-things", "1")
+        expect(viewer).to_have_attribute("data-thing-reveal", "flying")
+        expect(viewer).to_have_attribute("data-thing-reveal", "revealing")
+        expect(viewer).to_have_attribute("data-thing-reveal", "complete")
+        expect(viewer.get_by_text("Bed · Built from 3 close-ups, 7 Dec")).to_be_visible()
+        expect(viewer.get_by_role("link", name="Add close-ups")).to_have_count(0)
 
     def test_viewer_handles_bad_package_and_photo_metadata(self):
         self.start_browser()

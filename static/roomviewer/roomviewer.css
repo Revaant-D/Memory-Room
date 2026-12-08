@@ -72,6 +72,9 @@
     text-align: center;
 }
 .rv-static-stand-in { position: static; display: block; margin-top: 0.2rem; transform: none; }
+.rv-closeup-reason { display: block; margin-top: 0.2rem; }
+.rv-add-closeups { display: inline-block; margin-top: 0.2rem; color: #e0f3ff; pointer-events: auto; }
+.rv-built-thing { margin: 0.2rem 0 0; color: #d6e4ef; }
 .rv-pane-divider { position: absolute; inset: 0 auto 0 0; width: 1px; background: #b5c8d3; }
 .rv-pane-divider-stacked { inset: 0 0 auto; width: auto; height: 1px; }
 

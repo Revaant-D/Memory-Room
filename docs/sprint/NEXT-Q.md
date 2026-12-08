@@ -24,5 +24,13 @@ Work through the items in order without stopping between them. Commit and write 
   - **The builder's close-up video** goes to `~/MemoryRoom/step1/originals/closeups/desk/` tonight; the lead tells you when it is in.
   - **Modal budget:** stop at $5 and write `→ Lead (for the builder):` on the board.
   - **Tests:** `ai/tests/test_roompack_closeup*.py`, with Modal mocked (from `ai/`: `~/MemoryRoom/venvs/ai/Scripts/python.exe -m unittest discover -s tests -p "test_roompack_closeup*.py"`), plus one real run on Modal.
+- [ ] **Q2 inputs are IN (the lead, 18:45):**
+  - **The original video:** `~/MemoryRoom/step1/originals/closeups/desk/20261207_183219.mp4`. 110 s, 4K portrait, 60 fps, HEVC, 835 MB. It starts close: it is mostly the desk top, frame and legs, with the chair on wheels behind it.
+  - **The 6 wide anchor photos:** `…/desk/20261207_1834*.jpg` (4000×3000, EXIF with focal length, no GPS). There are 6, not 8, and they sit in `desk/`, not in `wide/`.
+  - **The demo inputs** (use these for the stored result, so the app's tile replays it):
+    - the video: `~/MemoryRoom/sprint/try-these/closeup-desk.mp4` (1080p H.264, 30 fps, 83 MB; sha256 `1d7f027cae3b48db97b875d87d67ea94bbba0ce2e2f7e5070b822e693c6e9fa8`);
+    - the photos: `closeup-desk-wide-1.jpg` … `-6.jpg`, metadata stripped.
+    - The video's frames come first, then the photos. `source_sha256` is the video's. Sample exactly as lane B's B16b sampler does (ask B for the command).
+  - **You may also run once on the original,** for the evaluation (with EXIF focal), and compare.
 - [ ] **Q2, the real run on the builder's video, and the demo result.** Run `build_thing` for real on the builder's close-up video, sampled exactly as lane B's app samples it (ask B for the command, as P did for B11). Store the result under the video's `source_sha256` in `~/MemoryRoom/sprint/results/builder-room-2026-11-29/things/` (outside git). The app's demo backend then replays it. Write the numbers (frames used, fit method, rms, seconds, Modal cost) in your status, for the evaluation.
 - [ ] **Q3, the second thing (only if Q2 is green and before Tue 9 AM):** the same for one more thing the builder names. The lead will ask them.

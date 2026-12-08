@@ -100,13 +100,18 @@ export function settleDecision(selection, position, lastSpot, idleMs) {
 
 export function memoryDate(item, capturedAt, now = new Date()) {
     const value = item.taken_at || capturedAt || "";
-    const [, year, month, day, hour, minute] = /^(\d{4})-(\d\d)-(\d\d)(?:T(\d\d):(\d\d))?/.exec(value) ?? [];
+    const [, year, month, day, hour, minute, zone, sign, offsetHours, offsetMinutes] =
+        /^(\d{4})-(\d\d)-(\d\d)(?:[T ](\d\d):(\d\d)(?::\d\d(?:\.\d+)?)?(Z|([+-])(\d\d):?(\d\d))?)?$/.exec(value) ?? [];
     const date = year ? new Date(Date.UTC(+year, +month - 1, +day)) : null;
     let label = "Date unknown";
     if (date) {
         label = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "UTC" }).format(date);
         if (hour != null) label += `, ${+hour % 12 || 12}:${minute} ${+hour < 12 ? "am" : "pm"}`;
-        const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+        // Count calendar days in the same clock that supplied the capture date.
+        const offset = sign ? (+offsetHours * 60 + +offsetMinutes) * (sign === "-" ? -1 : 1) : 0;
+        const captureNow = new Date(now.getTime() + offset * 60_000);
+        const today = zone ? Date.UTC(captureNow.getUTCFullYear(), captureNow.getUTCMonth(), captureNow.getUTCDate())
+            : Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
         const days = (date.getTime() - today) / 86400000;
         const units = Math.abs(days) >= 7 ? "week" : "day";
         const relative = units === "week" ? Math.round(days / 7) : days;

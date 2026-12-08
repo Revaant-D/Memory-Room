@@ -177,7 +177,7 @@ The picture travels as bytes (`image_b64`), because a Modal container can't read
     "source_sha256": "<sha256 of the uploaded video, or of the first uploaded photo, as uploaded>",
     "focal_35mm": null | <number> }
   ```
-  The app sends the frames (a close-up video is sampled by the app: about 2 sharp frames a second, at most 40; photos are sent as they are). The Modal function can't read this laptop's paths.
+  The app sends the frames (a close-up video is sampled by the app: about 2 sharp frames a second, at most 40; photos are sent as they are). The Modal function can't read this laptop's paths. **One submission may carry a video plus up to 10 photos** (wide shots that anchor it in the room): the video's frames come first, then the photos, and `source_sha256` is the video's (18:45).
 - **output:**
   ```
   { "ok": true, "backend": "modal" | "demo",
