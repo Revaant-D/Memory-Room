@@ -81,9 +81,9 @@ Every failure becomes a job with a plain message: Modal unreachable or not insta
 - **Private photos sent off the machine.** Only to our own Modal functions, with GPS removed, never to a third-party AI API.
 - **Cost runaway.** Per-user limits, Modal spend alerts, and the 3.3× rule when estimating.
 
-## The hosted demo (being deployed)
+## A hosted demo (ready, not deployed)
 
-**Status: being deployed.** The Render account exists; deploying needs the repository pushed (Tue 8 Dec, about noon). Its address goes here once it is live. If it isn't live by Tue 2 PM, the graded deployment is the local one above (the README's "Try it in 5 minutes", with the AI on Modal).
+**Status: not deployed.** The repository wasn't pushed by the sprint's cut line (Tue 8 Dec, 2 PM), so the graded deployment is the local one above (the README's "Try it in 5 minutes", with the AI on Modal). Everything for a hosted demo is ready: the Render account exists, `render.yaml` holds every setting, and the steps below take a few clicks once the repository is on GitHub.
 
 **What is online:** the made-up sample room only, in demo mode: no Modal, no real-room files, nothing of the builder's room.
 
