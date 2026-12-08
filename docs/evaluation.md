@@ -128,6 +128,25 @@ Not counted:
 
 Score: no 1–10 score, since the scale in §1 is for placing photos. In plain terms: nothing invented and nothing joined to its neighbour, but most big things in pieces and small floor things missed (F8).
 
+## 2c. Test 15: close-ups build a thing (the desk)
+
+**What was tested.** Lane Q's `build_thing` job (`ai/roompack/closeup.py`, `closeup_app.py`, Modal app `memory-room-closeup`; README_AI "Close-ups build a thing") on the builder's own close-ups of the desk, which the 29 Nov room shows only as a stand-in box. The numbers are lane Q's runs of 7 Dec (`docs/sprint/status/Q.md`; logs and compare pictures in `~/MemoryRoom/sprint/closeup/`, outside git).
+
+**Inputs.** The builder's desk video (110 s, recorded 7 Dec; a 1080p H.264 copy, 83 MB) and 6 wide photos of the room, sent as the app sends them: **46 frames** (40 sampled from the video at about 2 a second + the 6 photos), byte for byte the frames of `manage.py closeup_frames` (checked by sha256). A second run used the 4K HEVC original (835 MB) sampled the same way.
+
+| Run | Frames sent / with the desk | Placed by / rms | From the 29 Nov stand-in | The desk built | Guessed (labelled) | Job / call |
+|---|---|---|---|---|---|---|
+| First demo run (before 19:13) | 46 / – | – | – | **the clutter on the desk, built as the desk** (the object the video keeps in its middle) | – | – |
+| Demo, after the geometry fix (19:13) | 46 / 45 | 5 of 9 tried / 6.2 cm | 6.6 cm | top 0.94 × 0.61 m at 0.74 m; 2 of 4 legs seen | top 38% | 159 s / 187 s |
+| 4K original (19:23) | 46 / 45 | 5 of 9 / 7.6 cm | 14.7 cm | top 0.78 × 0.62 m; **0 of 4 legs seen** | top 50% | 138 s / 282 s |
+| **Demo, stored result (19:32)** | **46 / 45** | **5 frames / 6.2 cm** (scale 0.926) | **8.6 cm** | **1.00 × 0.74 m top, 0.61 m high; all 4 legs seen** | **top 31%** | 261 s (cold) / 360 s |
+
+The 5 placed frames are 5 of the 6 wide photos; none of the 3 widest video frames placed (close-ups see too little of the room, as F7).
+
+**Quality (1–10): 5** (our judgement). It is the desk, in the right place (8.6 cm from where the room had it), the right size by eye (about 1.1 × 0.55 m, top about 0.75 m), with its legs, and nothing standing on it built into it. But the shape is rough, the hidden third of the top is guessed (labelled), and the builder called an earlier run's result "pretty bad". Repeatability: the same desk from two encodings of the same video differed by 16 cm in the top's length and 8 cm in position (F10).
+
+**Not measured:** a tape-measured desk (sizes are against an estimate by eye); a thing other than the desk; the job started from the website on Modal (the demo replays the stored real result; lane Q ran it from the laptop with the app's own frames).
+
 ## 3. Failures
 
 **F1. 010630 can't be placed (genuine, unsolved).** It is a real photo of this room, but only 109 of its matches agree on any pose. The best lens-free pose is 19.3 cm and 4.8° from the reference. Single runs ranged from 3 to 29 cm (`20261207-081406-stability.json`). The job refuses it, which is the right call: showing it would put the photo visibly in the wrong place. But for the person it is a lost memory, and the app offers to place it by hand. The cause is the picture itself: a low-texture view with few distinctive points the room photos also saw.
@@ -156,6 +175,10 @@ Score: no 1–10 score, since the scale in §1 is for placing photos. In plain t
 - **The likely cause, from the masks:** SAM gives a big thing's parts as separate masks: the desk's top, its frame, its front rail; the bed's near and far halves. Masks from different photos are joined only when they share most of their voxels both ways, so a part never joins its whole. That rule is what keeps the desk and the chair apart (`objects.py`, the merge step).
 - **The misses** are mostly small things on the floor (the ball, the bin, the lamp, the cardboard box, the figure), plus the chair, which is mostly thin metal and see-through mesh. Not checked, but likely: their masks fall under the 60-point floor for a mask (`min_mask_points`), or too few photos see them for an object (3).
 - **Progress (§4 D):** 5 → 7 → 9 of the 15 found whole across lane A's versions; the misses went from 6 to 3. The chair is still missed, and the bed's mesh is short at the window end.
+
+**F9. The first close-up run built the clutter as the desk (test 15; genuine, fixed).** The first demo run took the object the video keeps in its middle, which was the clutter standing on the desk, and built that as the desk. **Why:** the thing was chosen as "the object the frames hold in their middle", and SAM's masks follow what is on top. **Impact:** a wrong thing in the room, labelled as built. **Fix:** a flat-topped thing is now found by its geometry (the strongest horizontal layer near the focus, then what holds it up), and what stands on it is left out by rule (see §4 E).
+
+**F10. The same desk comes out differently from the same video (test 15; genuine, open).** The 1080p copy and the 4K original of one recording gave tops 0.94 and 0.78 m long and positions 8 cm apart; the 4K run saw none of the legs. **Why:** MapAnything sees each frame at 294 × 518 px, the top's points spread about 9.6 cm, and the voxel vote and smoothing turn that into a lumpy top; thin legs are 0.04% of the points (lane Q's diagnosis). **Impact:** sizes are good to about ±10–15 cm, not centimetres. **Could be improved:** dense stereo at full resolution (being tried tonight with a clean COLMAP 4.2.1 build; not yet the result).
 
 **F5. A stale container answered after a deploy (process failure, fixed).** Twice, right after `modal deploy`, the first call was answered by a warm container still running the old code (`20261207-080221-accept-held.json`, the first row). Every log now starts with the job's version, and old containers are stopped after a deploy.
 
@@ -216,6 +239,18 @@ The latest column is lane A's `things/` at 17:39, 17 objects, built from code no
 - **Chair:** missing.
 
 **New in the after version:** things standing on furniture are carried down to the floor as columns. The rule is that an object whose lowest point is under 0.9 m stands on the floor, and the bed, desk and dresser tops are at 0.6–0.8 m. Under the desk this shows in open view: a pole under the laptop's screen, a column under its base. In the latest build the poles under the desk are gone, but the pillow is still a column through the bed.
+
+**E. Close-ups: finding the desk by its geometry, then tuning the top** (test 15; F9). Before: the first demo run built the clutter on the desk. Change 1 (lane Q, 19:13): find a flat-topped thing by its geometry and leave what stands on it out. Change 2 (19:34): the top's vote cut-off tuned on the three real runs' saved outputs (free, on the laptop): at 0.5 of the best-voted cells the three tops were 0.94, 0.78 and 1.04 m long; at **0.35 they agree at 1.02, 0.89 and 1.04 m** (0.25 overshot to 1.18).
+
+| | Before (first run) | After change 1 (19:13) | After change 2 (19:32, stored) |
+|---|---|---|---|
+| What was built | the clutter on the desk | the desk | the desk |
+| Top | – | 0.94 × 0.61 m | 1.00 × 0.74 m |
+| Legs seen | – | 2 of 4 | **4 of 4** |
+| Top guessed (labelled) | – | 38% | **31%** |
+| From the 29 Nov stand-in | – | 6.6 cm | 8.6 cm |
+
+It worked for what was built and its completeness; the shape is still rough (F10).
 
 ## 5. What was not tested
 
