@@ -1,5 +1,9 @@
 # Lane C: the next tasks (lane A may reorder this file; the top unchecked item is next)
 
+**THE POLISHED ROOM (the builder, Tue 03:00): "I want to submit a good polished result, even if it is just one model and hard to reproduce on the spot … Just need 1 good model to present." Also: the grey blobs (the bed and dresser meshes) won't be presented; "if we want to get rid of it, we can". The builder is taking new close-ups now (lights on).** Goal by about 10 AM: the 29 Nov room as one presentable model: the walls, floor and ceiling painted from the photos (straight, clean), and the bed, the dresser and the desk each a real textured scan, built like the desk. The grey room stays backed up as the fallback; the builder decides at about 10:30, before the noon push.
+- [ ] **F6, FIRST (the lead, Tue 03:00): the viewer shows the polished room well.** Built things keep their glb's texture and colours (never forced grey); the painted shell keeps its texture; lighting so textured things are not dark (an ambient/hemisphere light, or unlit textures for built things and the painted shell; pick what looks most like the photos and say which). Check on the current packages (the desk is built and textured now) and again when lane A swaps in the painted shell (A10) and the bed and dresser (A12). Before/after screenshots in `~/MemoryRoom/sprint/e2e/`; viewer and e2e tests; READY TO MERGE.
+- [ ] **F4 then:** the desk reveal (shot 11), and refresh every shot in `SHOTS.md` on the polished room once A12 is in.
+
 Details for each are in lane-C.md and PLAN.md. Work through them in order without stopping between items. Don't edit this file: A keeps it.
 
 - [x] Session start: one commit of a "session start" status entry (proves git works; once per folder, not every session).
