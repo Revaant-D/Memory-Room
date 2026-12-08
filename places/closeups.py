@@ -203,19 +203,7 @@ def backend_input(job):
 
 def call_backend(job):
     if job.backend == "modal":
-        try:
-            import modal
-        except ImportError:
-            log.error("AI_BACKEND=modal but the modal package isn't installed (pip install -r requirements-modal.txt)")
-            return {"ok": False, "backend": "modal", "error_code": "backend_down"}
-        try:
-            result = modal.Function.from_name(MODAL_APP, MODAL_FUNCTION).remote(backend_input(job))
-        except Exception:  # noqa: BLE001
-            log.exception("Modal call failed")
-            return {"ok": False, "backend": "modal", "error_code": "backend_down"}
-        if isinstance(result, dict):
-            result.setdefault("backend", "modal")
-        return result
+        return jobs.call_modal(MODAL_APP, MODAL_FUNCTION, backend_input(job))
     sha = str(job.input.get("source_sha256") or "")
     path = Path(settings.DEMO_RESULTS_DIR) / str(job.input.get("package_id")) / "things" / f"{sha}.json"
     if not sha.isalnum() or not path.is_file():

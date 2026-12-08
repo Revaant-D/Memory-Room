@@ -168,16 +168,4 @@ def with_path(uploaded, function):
 
 def sample_uploaded(uploaded, **options):
     """sample_frames for an uploaded file (OpenCV needs a path on disk)."""
-    if hasattr(uploaded, "temporary_file_path"):
-        return sample_frames(uploaded.temporary_file_path(), **options)
-    suffix = Path(uploaded.name or "").suffix.lower() if Path(uploaded.name or "").suffix.lower() in (".mp4", ".mov") else ".mp4"
-    handle, name = tempfile.mkstemp(suffix=suffix)
-    try:
-        with os.fdopen(handle, "wb") as out:
-            uploaded.seek(0)
-            for chunk in uploaded.chunks():
-                out.write(chunk)
-        return sample_frames(name, **options)
-    finally:
-        uploaded.seek(0)
-        os.unlink(name)
+    return with_path(uploaded, lambda path: sample_frames(path, **options))

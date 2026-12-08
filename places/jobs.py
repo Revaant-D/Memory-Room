@@ -319,21 +319,27 @@ def demo_place_memory(payload):
     return result
 
 
-def modal_place_memory(payload):
+def call_modal(app, function_name, payload):
+    """Run a deployed Modal function. Any failure to reach it (modal not installed, no token,
+    the app not deployed, a timeout, the network) comes back as backend_down, never an
+    exception; the details go to the log, never to the person."""
     try:
         import modal  # imported here so the app runs without modal installed
     except ImportError:
         log.error("AI_BACKEND=modal but the modal package isn't installed (pip install -r requirements-modal.txt)")
         return {"ok": False, "backend": "modal", "error_code": "backend_down", "message": MESSAGES["backend_down"]}
     try:
-        function = modal.Function.from_name(MODAL_APP, "place_memory")
-        result = function.remote(payload)
+        result = modal.Function.from_name(app, function_name).remote(payload)
     except Exception:  # noqa: BLE001
         log.exception("Modal call failed")
         return {"ok": False, "backend": "modal", "error_code": "backend_down", "message": MESSAGES["backend_down"]}
     if isinstance(result, dict):
         result.setdefault("backend", "modal")
     return result
+
+
+def modal_place_memory(payload):
+    return call_modal(MODAL_APP, "place_memory", payload)
 
 
 # --- Checking and storing the result -----------------------------------------

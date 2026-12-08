@@ -105,6 +105,27 @@ def place_delete(request, pk):
 
 
 @login_required
+@require_http_methods(["GET", "POST"])
+def version_delete(request, pk):
+    version = get_object_or_404(Version.objects.owned_by(request.user).select_related("place"), pk=pk)
+    place = version.place
+    if demo_protected(request.user):
+        return protected_response(request, version.get_absolute_url())
+    if request.method == "POST":
+        version.delete_files()
+        label = version.label
+        version.delete()
+        messages.success(request, f"Deleted {label}.")
+        return redirect(place)
+    return render(request, "places/confirm_delete.html", {
+        "what": f"{place.name}: {version.label}",
+        "consequence": ("Its room, the photos or video it was built from, and where each memory sits in it are "
+                        "deleted. The memories themselves stay in the room. This can't be undone."),
+        "back": version.get_absolute_url(),
+    })
+
+
+@login_required
 def version_detail(request, pk):
     version = get_object_or_404(Version.objects.owned_by(request.user).select_related("place"), pk=pk)
     build = version.jobs.filter(kind="build_room", status="done").first()
@@ -117,6 +138,7 @@ def version_detail(request, pk):
         arrive = ""
     return render(request, "places/version_detail.html", {
         "version": version, "place": version.place, "replayed_from": replayed_from, "arrive": arrive,
+        "protected": demo_protected(request.user),
     })
 
 
