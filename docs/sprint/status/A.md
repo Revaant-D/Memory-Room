@@ -515,8 +515,14 @@ $env:ROOM_PACKAGES_SOURCE = "C:\Users\revaa\MemoryRoom\sprint\packages"
 - Resume from: when the new photos exist, place them, then `python -m roompack.paint --out ~/MemoryRoom/sprint/painted/a10b --extra-photos <the two folders>`.
 - Commit: this one (with the finer defaults).
 
-## 2026-12-08 06:05 · Ready for the scanned bed and dresser (the lead, 05:31) · DONE (prep)
+## 2026-12-08 05:55 · Ready for the scanned bed and dresser (the lead, 05:31) · DONE (prep)
 - What: `roompack.furniture.put_scanned` (`d11aea9`): if the builder picks lane Q's bed and dresser cut from the whole-room scan (`~/MemoryRoom/sprint/things-scan/bed.glb`, `dresser.glb`), one command puts them in the 29 Nov package: `python -m roompack.furniture --put-scanned bed=<glb> dresser=<glb>`. Each goes into `things.glb` under one node named by its id (the viewer matches nodes by id; the scan's own parts are kept as children), `kind: mesh`, **`status: seen`, not `built`**: the viewer's built label always says "Built from N close-ups", and these come from the room's capture photos; a note says so ("cut from the whole-room scan of the capture photos … not from close-ups"). Their boxes come from the scans' bounds (so the painter's occluders follow them), their close-up requests are dropped, textures written as JPEG; the desk and other nodes are untouched. Running it twice gives the same room.
-- Still waiting (06:05): the builder's new room photos (A10b) and the bed/dresser footage (A12): all capture folders empty; no lane READY TO MERGE (Q's Q9–Q11 commits are not marked ready).
+- Still waiting (05:55): the builder's new room photos (A10b) and the bed/dresser footage (A12): all capture folders empty; no lane READY TO MERGE (Q's Q9–Q11 commits are not marked ready).
 - Tests: **AI 494 OK** (2 new).
 - Commit: d11aea9 and this entry.
+
+## 2026-12-08 06:02 · Merge Q up to 4d978eb (Q9 ready for the bed and dresser; Q10 the whole-room scan; a negative result) · DONE
+- What: on the lead's word, merged `sprint/q-closeup` up to `4d978eb` (`see the merge commit`): Q9's start commands per thing, Q10's whole-room scan, a flat-topped thing cut to its own box, and Q's status recording that the scan's bed and dresser are **not usable** (the bed is walls plus a bedding fragment; the dresser only its top). Licence grep: the same hits as before (the clean build's flags, its proof scan, the source URL, labels, the test guard). Authors all the builder's.
+- **`--put-scanned` is not run** (the lead, 05:59): the bed and the dresser stay close-up stand-ins until the builder's footage arrives (Q9; latest useful start about 07:30). The helper stays for later.
+- Tests: **AI 495, Django 300 OK** (Q's changes are its Modal-side close-up modules only; no app or viewer file changed, so no browser run).
+- Correction: the previous entry's time was written as 06:05 before checking the clock; it was 05:55.
