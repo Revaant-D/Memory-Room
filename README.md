@@ -150,7 +150,7 @@ The same through the API: `POST /api/versions/<id>/memories/` with a `photo` fil
 
 The AI job (`place_memory`) runs on [Modal](https://modal.com), a serverless GPU and CPU service. The app picks a backend with `AI_BACKEND`:
 
-- **`demo` (the default; no account needed):** the app replays the **stored results of real runs** of the same job, kept in `demo/results/<package_id>/<image_sha256>.json`. The page always says so: "Placed by the AI on Modal, <date>, <seconds> s (stored real result, replayed: no Modal key on this machine)". A photo with no stored result is **not** given a verdict; the page says "Demo mode only replays real results for the sample photos in demo/try-these/. Set AI_BACKEND=modal to run the model."
+- **`demo` (the default; no account needed):** the app replays the **stored results of real runs** of the same job, kept in `demo/results/<package_id>/<image_sha256>.json`. The page always says so: "Placed by the AI on Modal, <date>, <seconds> s (stored real result, replayed in demo mode (AI_BACKEND=demo))", with "; no Modal key on this machine" added only when the machine has no Modal token. A photo with no stored result is **not** given a verdict; the page says "Demo mode only replays real results for the sample photos in demo/try-these/. Set AI_BACKEND=modal to run the model."
 - **`modal`:** the app calls the deployed function `place_memory` of the Modal app `memory-room-roompack` and stores what it returns. Set it up with:
 
   ```powershell

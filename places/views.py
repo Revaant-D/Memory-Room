@@ -3,6 +3,7 @@ so another person's place, version or memory is a 404, never a 403 that
 would confirm it exists."""
 
 import math
+import os
 import re
 from datetime import datetime
 from pathlib import Path
@@ -334,6 +335,7 @@ def video_detail(request, pk):
         "done": sum(1 for j in frame_jobs.values() if j.status in ("done", "failed")),
         "waiting": waiting, "version": any_job.version if any_job else None,
         "replayed": any(j.backend == "demo" for j in frame_jobs.values()),
+        "replay_note": replay_note(),
         "arrive": next((r["memory"].pk for r in rows if r["status"] in ("placed", "pinned")), None),
     })
 
@@ -453,6 +455,20 @@ def try_these_image(request, name):
     return response
 
 
+def modal_key_present():
+    """Whether this machine has a Modal token: the environment's MODAL_TOKEN_ID and
+    MODAL_TOKEN_SECRET, or the modal CLI's ~/.modal.toml."""
+    if os.environ.get("MODAL_TOKEN_ID") and os.environ.get("MODAL_TOKEN_SECRET"):
+        return True
+    return (Path.home() / ".modal.toml").is_file()
+
+
+def replay_note():
+    """Why a result is replayed, truthfully: demo mode; and no Modal key only when there is none."""
+    note = "stored real result, replayed in demo mode (AI_BACKEND=demo)"
+    return note if modal_key_present() else note + "; no Modal key on this machine"
+
+
 def provenance(job):
     """Who placed it (or refused it) and how, in the words the page shows (never hiding a replay)."""
     result = job.result or {}
@@ -474,7 +490,7 @@ def provenance(job):
             parts.append(f"{when.day} {when:%b %Y}")
         if took:
             parts.append(took)
-        return ", ".join(parts) + " (stored real result, replayed: no Modal key on this machine)"
+        return ", ".join(parts) + f" ({replay_note()})"
     return f"{verb} by the AI on Modal just now" + (f", {took}" if took else "")
 
 
@@ -493,6 +509,7 @@ def job_detail(request, pk):
         thing_label = ((job.result or {}).get("thing") or {}).get("label") or job.input.get("thing_id")
     return render(request, "places/job_detail.html", {
         "thing_label": thing_label,
+        "replay_note": replay_note() if job.backend == "demo" else "",
         "job": job,
         "version": job.version,
         "place": job.version.place,

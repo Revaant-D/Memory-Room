@@ -297,3 +297,10 @@ Append-only. Newest entry at the bottom. Shape: see README §4. Only lane B writ
 - Calls I made: a date, not a time (CONTRACT's `built_from.taken_at` is a date); the field is an addition to the input (unknown fields are ignored), so CONTRACT's input block may gain it when A next edits it.
 - REQUEST to A: add `"taken_at": null | "<ISO date>"` to CONTRACT's `build_thing` input when convenient.
 - Next: queue empty. READY TO MERGE.
+
+## 2026-12-07 20:14 · B20: the replay note gives the true reason · DONE
+- What: one helper, `views.replay_note()`: "stored real result, **replayed in demo mode (AI_BACKEND=demo)**", plus "; no Modal key on this machine" **only** when `views.modal_key_present()` finds none (`MODAL_TOKEN_ID` and `MODAL_TOKEN_SECRET` in the environment, or the modal CLI's `~/.modal.toml`). Used on every page with the note: the photo job page (`provenance`), the video page, the close-ups job page. README and README_AI quote the new wording. The phrase "stored real result, replayed" is kept, so the browser tests' checks still hold.
+- Commit: b0c8f1d.  Tests: `manage.py test` → 294 run, OK (5 new, red first: key detection from the environment and from `~/.modal.toml`; the photo page with and without a key; the video page; the close-ups page both ways).
+- Calls I made: "no Modal key" is an addition to the demo reason, not a replacement (demo mode is always the reason the app replays).
+- REQUEST to A: none.
+- Next: queue empty. READY TO MERGE.
