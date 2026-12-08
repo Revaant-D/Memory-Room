@@ -562,3 +562,8 @@ $env:ROOM_PACKAGES_SOURCE = "C:\Users\revaa\MemoryRoom\sprint\packages"
 - What: on the lead's word, merged `sprint/b-app` up to `97c1f65` (`abf3323`: B23 part 1, the painted room in README, README_AI and evaluation test 16; lane A checked its numbers against its own runs: they match) and `sprint/q-closeup` up to `d724d2b` (`a6f78c1`: the close-up start command samples at most 80 frames, the lead's Modal budget; no new licence-grep hits). Authors all the builder's.
 - Tests: **Django 302 OK** (both); **AI 501 OK** (Q). Documents and a Modal-side default only, so no browser run.
 - Still no new photos from the builder (A13 rounds, A10b, A12).
+
+## 2026-12-08 13:31 · Checkpoint 3 prep: the fresh clone passes (Python 3.12.12) · DONE (before M3's file copy)
+- What: `tests/e2e/fresh_clone.py` (lane C's) on `shell-and-things` at `f65dcb7`: a fresh clone set up from the README alone with **Python 3.12.12** (the launcher's `Astral\CPython3.12.12`), every step OK: clone 7.7 s, venv 12.5 s, `pip install -r requirements.txt` 42 s, migrate 2.7 s, `load_demo` 2.7 s, **Django 302 OK** (22 s), the server on 8803, Chrome, demo login, the Sample room journey 4.4 s. (BROWSER RUN on the board.)
+- Note: this clone has the sample room only; the real room's files go into `demo/` at M3 (after the builder answers the desk-video and blur questions; the lead recommends no video, the built desk in the demo package directly). The fresh clone runs again after that copy.
+- A12 cut (the lead, 13:00): no bed or dresser footage; they stay labelled close-up stand-ins. NEXT-A updated.
