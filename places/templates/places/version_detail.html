@@ -18,7 +18,7 @@
   <main class="column column--room">
     <a class="back" href="{{ place.get_absolute_url }}">{{ place.name }}</a>
     <h1>{{ version.label }}</h1>
-    <p class="meta">{{ version.get_source_display }} · {{ version.get_status_display }}</p>
+    <p class="meta">{{ version.get_source_display }} · {{ version.get_status_display }}{% if not protected %} · <a class="quiet danger" href="{% url 'version_delete' version.pk %}">Delete this version</a>{% endif %}</p>
     {% if replayed_from %}
       <p class="notice">This room is <strong>replayed, built offline</strong>: it is the room built from {{ replayed_from }}, attached by demo mode. It wasn't built from the photos uploaded for this version; building a room from the website isn't available yet.</p>
     {% endif %}

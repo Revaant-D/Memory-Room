@@ -28,6 +28,16 @@ services:
         value: demo
       - key: DEMO_LOGIN
         value: "1"
+      # Everyone shares the demo user here: its rooms can't be renamed, edited or deleted (U9).
+      - key: DEMO_PROTECTED
+        value: "1"
+      # A free instance: uploads stay small (100 MB room video, 50 MB memory video, 100 MB close-ups).
+      - key: MAX_VIDEO_BYTES
+        value: "104857600"
+      - key: MAX_MEMORY_VIDEO_BYTES
+        value: "52428800"
+      - key: MAX_CLOSEUP_VIDEO_BYTES
+        value: "104857600"
       - key: ROOM_PACKAGES_SOURCE
         value: /tmp/memory-room-none
       - key: TRY_THESE_DIR

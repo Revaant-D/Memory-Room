@@ -125,19 +125,9 @@ class Place(models.Model):
         (unless another place's version uses the same package folder)."""
         for memory in self.memories.all():
             memory.delete_files()
-        for capture in CaptureFile.objects.filter(version__place=self):
-            capture.delete_file()
-        for closeup in CloseupFile.objects.filter(version__place=self):
-            closeup.delete_file()
-        for built in BuiltThing.objects.filter(version__place=self):
-            built.delete_file()
-        media = Path(settings.MEDIA_ROOT).resolve()
-        for package_dir in set(self.versions.exclude(package_dir="").values_list("package_dir", flat=True)):
-            if Version.objects.filter(package_dir=package_dir).exclude(place=self).exists():
-                continue
-            folder = (media / package_dir).resolve()
-            if folder != media and media in folder.parents and folder.is_dir():
-                shutil.rmtree(folder, ignore_errors=True)
+        versions = list(self.versions.all())
+        for version in versions:
+            version.delete_files(keep_package_if_used_by=Version.objects.exclude(place=self))
 
 
 class Version(models.Model):
@@ -165,6 +155,26 @@ class Version(models.Model):
 
     def get_absolute_url(self):
         return reverse("version_detail", args=[self.pk])
+
+    def delete_files(self, keep_package_if_used_by=None):
+        """Remove this version's files: the photos and videos uploaded to build it, its
+        close-ups and built things, and its package folder unless another version uses it
+        (by default any other version; a place's delete passes the other places' versions)."""
+        for capture in self.capture_files.all():
+            capture.delete_file()
+        for closeup in self.closeups.all():
+            closeup.delete_file()
+        for built in self.built_things.all():
+            built.delete_file()
+        if not self.package_dir:
+            return
+        others = Version.objects.exclude(pk=self.pk) if keep_package_if_used_by is None else keep_package_if_used_by
+        if others.filter(package_dir=self.package_dir).exists():
+            return
+        media = Path(settings.MEDIA_ROOT).resolve()
+        folder = (media / self.package_dir).resolve()
+        if folder != media and media in folder.parents and folder.is_dir():
+            shutil.rmtree(folder, ignore_errors=True)
 
     @property
     def package_path(self):

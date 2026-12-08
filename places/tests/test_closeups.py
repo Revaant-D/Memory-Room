@@ -136,7 +136,7 @@ class UploadTests(CloseupTestBase):
         self.assertFalse(Job.objects.exists())
 
     @override_settings(MAX_CLOSEUP_VIDEO_SECONDS=3)
-    def test_too_long_a_video(self):
+    def test_too_long_a_video(self):  # checked from the header at upload, before anything is stored
         response = self.client.post(self.url, {"video": self.video(seconds=5)})
         self.assertContains(response, "The limit is 3 seconds")
         self.assertFalse(Job.objects.exists())
@@ -146,6 +146,56 @@ class UploadTests(CloseupTestBase):
             self.client.post(self.url, {"video": self.video(seconds=2)})
             response = self.client.post(self.url, {"video": self.video(seconds=2)})
         self.assertEqual(response.status_code, 429)
+
+
+class BiggerCaptureTests(CloseupTestBase):
+    """B16b: the builder's real desk video (110 s, 4K, HEVC, 835 MB) fits; a video can bring
+    up to 10 wide photos; the person is never asked to trim."""
+
+    def test_the_limits_fit_a_real_close_up_video(self):
+        from django.conf import settings
+        self.assertEqual(settings.MAX_CLOSEUP_VIDEO_SECONDS, 180)
+        self.assertEqual(settings.MAX_CLOSEUP_VIDEO_BYTES, 1024 * 1024 * 1024)
+        self.assertEqual(settings.CLOSEUP_WIDE_PHOTOS_MAX, 10)
+        self.assertContains(self.client.get(self.url), "up to 180 seconds")
+
+    def test_a_video_with_wide_photos_in_one_submission(self):
+        upload = self.video(seconds=2)
+        source = hashlib.sha256(upload.read()).hexdigest()
+        upload.seek(0)
+        wides = [SimpleUploadedFile(f"w{i}.jpg", photo_bytes(i)) for i in range(3)]
+        self.client.post(self.url, {"video": upload, "photos": wides})
+        job = Job.objects.get(kind="build_thing")
+        self.assertEqual(job.input["source_sha256"], source)  # the video's, with photos too
+        shas = job.input["frame_sha256s"]
+        self.assertEqual(len(shas), 4 + 3)  # the video's frames first, then the photos as they are
+        self.assertEqual(shas[-3:], [hashlib.sha256(photo_bytes(i)).hexdigest() for i in range(3)])
+        self.assertEqual(JobStart.objects.count(), 1)
+
+    def test_at_most_ten_wide_photos_with_a_video(self):
+        wides = [SimpleUploadedFile(f"w{i}.jpg", photo_bytes(i)) for i in range(11)]
+        response = self.client.post(self.url, {"video": self.video(seconds=2), "photos": wides})
+        self.assertContains(response, "at most 10 photos with a video")
+        self.assertFalse(Job.objects.exists())
+
+    def test_the_desk_tile_sends_the_video_and_its_wide_photos(self):
+        self.try_these.mkdir()
+        make_video(self.try_these / "closeup-bed.mp4", seconds=2)
+        for i in (1, 2):
+            (self.try_these / f"closeup-bed-wide-{i}.jpg").write_bytes(photo_bytes(i))
+        self.client.post(self.url, {"try_this": "closeup-bed.mp4"})
+        job = Job.objects.get(kind="build_thing")
+        self.assertEqual(job.input["source_sha256"],
+                         hashlib.sha256((self.try_these / "closeup-bed.mp4").read_bytes()).hexdigest())
+        self.assertEqual(job.input["frame_sha256s"][-2:], [hashlib.sha256(photo_bytes(i)).hexdigest() for i in (1, 2)])
+        self.assertEqual(CloseupFile.objects.filter(job=job, kind="photo").count(), 2)
+
+    def test_an_unreadable_video_fails_the_job_plainly(self):
+        junk = SimpleUploadedFile("x.mp4", b"\x00\x00\x00\x18ftypmp42" + b"\x00" * 200)
+        response = self.client.post(self.url, {"video": junk})
+        self.assertEqual(response.status_code, 200)  # refused at upload: its length can't be read
+        self.assertContains(response, "couldn&#x27;t be read")
+        self.assertFalse(Job.objects.exists())
 
 
 class DemoResultTests(CloseupTestBase):
@@ -268,3 +318,76 @@ class TileAndCommandTests(CloseupTestBase):
         expected = [f.sha256 for f in videos.sample_frames(path, per_second=2, max_frames=40, max_seconds=60)]
         self.assertEqual([hashlib.sha256(p.read_bytes()).hexdigest() for p in written], expected)
         self.assertIn(hashlib.sha256(path.read_bytes()).hexdigest(), stdout.getvalue())  # the source_sha256
+
+
+class CommandWithPhotosTests(CloseupTestBase):
+    def test_the_command_writes_a_video_and_photos_submission_like_the_app(self):
+        self.try_these.mkdir()
+        video = self.try_these / "closeup-bed.mp4"
+        make_video(video, seconds=2)
+        wides = []
+        for i in (1, 2):
+            wide = self.try_these / f"closeup-bed-wide-{i}.jpg"
+            wide.write_bytes(photo_bytes(i))
+            wides.append(str(wide))
+        out = self.media_root / "_frames2"
+        call_command("closeup_frames", str(video), "--photos", *wides, "--out", str(out), stdout=io.StringIO())
+        self.client.post(self.url, {"try_this": "closeup-bed.mp4"})
+        job = Job.objects.get(kind="build_thing")
+        written = [hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted(out.glob("*.jpg"))]
+        self.assertEqual(written, job.input["frame_sha256s"])
+
+
+class SecurityPassTests(CloseupTestBase):
+    """B18: a security pass over the close-ups page and the build_thing job."""
+
+    def upload(self):
+        upload = self.video(seconds=2)
+        source = hashlib.sha256(upload.read()).hexdigest()
+        upload.seek(0)
+        return source, upload
+
+    def test_a_backend_message_with_detail_is_replaced_by_ours(self):
+        for leaked in ("Traceback (most recent call last): File /root/app/closeup.py",
+                       r"too few views in C:\Users\someone\frames", "x" * 400):
+            with self.subTest(leaked=leaked[:20]):
+                Job.objects.all().delete()
+                source, upload = self.upload()
+                self.store(source, {"ok": False, "backend": "modal", "error_code": "too_few_views", "message": leaked})
+                page = self.client.post(self.url, {"video": upload}, follow=True)
+                self.assertNotContains(page, leaked[:30])
+                self.assertContains(page, "Walk slowly all the way round it")
+
+    def test_a_plain_capture_message_is_kept(self):
+        source, upload = self.upload()
+        self.store(source, {"ok": False, "backend": "modal", "error_code": "too_few_views",
+                            "message": "Walk all the way round the bed, slowly."})
+        page = self.client.post(self.url, {"video": upload}, follow=True)
+        self.assertContains(page, "Walk all the way round the bed, slowly.")
+
+    @override_settings(MAX_PHOTO_PIXELS=100 * 100)
+    def test_a_video_too_many_pixels_a_frame_is_refused_before_decoding(self):
+        response = self.client.post(self.url, {"video": self.video(seconds=2)})  # 160 x 120 > 100 x 100
+        self.assertContains(response, "too many pixels")
+        self.assertFalse(Job.objects.exists())
+
+    def test_an_unsafe_package_id_never_reaches_a_path(self):
+        (self.package / "room.json").write_text(json.dumps({
+            "contract": "room-package/1.1", "package_id": "../../outside", "memories": [],
+            "things": [dict(BED_STAND_IN)],
+            "capture_requests": [{"id": "req-bed", "target": "thing:bed", "reason": "x", "status": "open"}]}))
+        outside = self.media_root / "outside" / "things"
+        outside.mkdir(parents=True)
+        source, upload = self.upload()
+        (outside / f"{source}.json").write_text(json.dumps(built_result()))
+        with override_settings(DEMO_RESULTS_DIR=str(self.media_root / "a" / "b")):
+            self.client.post(self.url, {"video": upload})
+        self.assertEqual(Job.objects.get(kind="build_thing").error_code, "no_stored_result")
+        self.assertFalse(BuiltThing.objects.exists())
+
+
+class MemoryVideoPixelTests(CloseupTestBase):
+    @override_settings(MAX_PHOTO_PIXELS=100 * 100)
+    def test_a_memory_video_too_many_pixels_a_frame_is_refused(self):
+        response = self.client.post(f"/versions/{self.version.pk}/memories/add/", {"video": self.video(seconds=2)})
+        self.assertContains(response, "too many pixels")

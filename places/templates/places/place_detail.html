@@ -8,8 +8,10 @@
     <h1>{{ place.name }}</h1>
     <p class="row-actions">
       <a class="quiet" href="{% url 'place_data' place.pk %}">Memories and versions in numbers</a>
-      <a class="quiet" href="{% url 'place_rename' place.pk %}">Rename</a>
-      <a class="quiet danger" href="{% url 'place_delete' place.pk %}">Delete</a>
+      {% if not protected %}
+        <a class="quiet" href="{% url 'place_rename' place.pk %}">Rename</a>
+        <a class="quiet danger" href="{% url 'place_delete' place.pk %}">Delete</a>
+      {% endif %}
     </p>
 
     <h2>Versions</h2>
@@ -47,10 +49,12 @@
                 {% endif %}
               {% endfor %}
             </div>
-            <span class="row-actions">
-              <a class="quiet" href="{% url 'memory_edit' memory.pk %}">Edit</a>
-              <a class="quiet danger" href="{% url 'memory_delete' memory.pk %}">Delete</a>
-            </span>
+            {% if not protected %}
+              <span class="row-actions">
+                <a class="quiet" href="{% url 'memory_edit' memory.pk %}">Edit</a>
+                <a class="quiet danger" href="{% url 'memory_delete' memory.pk %}">Delete</a>
+              </span>
+            {% endif %}
           </li>
         {% endfor %}
       </ul>

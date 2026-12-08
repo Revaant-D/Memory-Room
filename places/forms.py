@@ -90,7 +90,8 @@ class CloseupForm(forms.Form):
         super().__init__(*args, **kwargs)
         self.fields["video"].help_text = f"MP4 or MOV, up to {settings.MAX_CLOSEUP_VIDEO_SECONDS} seconds."
         self.fields["photos"].help_text = (
-            f"JPEG, PNG or WebP, {settings.CLOSEUP_PHOTOS_MIN} to {settings.CLOSEUP_PHOTOS_MAX} of them.")
+            f"JPEG, PNG or WebP: {settings.CLOSEUP_PHOTOS_MIN} to {settings.CLOSEUP_PHOTOS_MAX} of them on their own, "
+            f"or up to {settings.CLOSEUP_WIDE_PHOTOS_MAX} wide shots with a video.")
 
     def clean_video(self):
         video = self.cleaned_data.get("video")
@@ -110,8 +111,6 @@ class CloseupForm(forms.Form):
 
     def clean_photos(self):
         photos = self.cleaned_data.get("photos") or []
-        if photos and len(photos) < settings.CLOSEUP_PHOTOS_MIN:
-            raise forms.ValidationError(f"Add at least {settings.CLOSEUP_PHOTOS_MIN} photos, from all round it.")
         if len(photos) > settings.CLOSEUP_PHOTOS_MAX:
             raise forms.ValidationError(f"Add at most {settings.CLOSEUP_PHOTOS_MAX} photos.")
         for photo in photos:
@@ -122,10 +121,13 @@ class CloseupForm(forms.Form):
         cleaned = super().clean()
         if self.errors:
             return cleaned
-        if cleaned.get("video") and cleaned.get("photos"):
-            raise forms.ValidationError("Choose a video or photos, not both.")
-        if not cleaned.get("video") and not cleaned.get("photos"):
+        video, photos = cleaned.get("video"), cleaned.get("photos") or []
+        if not video and not photos:
             raise forms.ValidationError("Choose a video or photos.")
+        if video and len(photos) > settings.CLOSEUP_WIDE_PHOTOS_MAX:
+            self.add_error("photos", f"Add at most {settings.CLOSEUP_WIDE_PHOTOS_MAX} photos with a video.")
+        if not video and len(photos) < settings.CLOSEUP_PHOTOS_MIN:
+            self.add_error("photos", f"Add at least {settings.CLOSEUP_PHOTOS_MIN} photos, from all round it.")
         return cleaned
 
 

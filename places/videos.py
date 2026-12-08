@@ -41,6 +41,16 @@ class BadVideo(ValueError):
     """The video can't be used; the message is for the person."""
 
 
+def check_frame_size(cv2, capture):
+    """Refuse a video whose frames have more pixels than a photo may (MAX_PHOTO_PIXELS), from
+    its header, before any frame is decoded: a small file can declare a huge frame."""
+    width = capture.get(cv2.CAP_PROP_FRAME_WIDTH) or 0
+    height = capture.get(cv2.CAP_PROP_FRAME_HEIGHT) or 0
+    if width * height > settings.MAX_PHOTO_PIXELS:
+        raise BadVideo(f"This video has too many pixels a frame ({width * height / 1e6:.0f} megapixels). "
+                       f"The limit is {settings.MAX_PHOTO_PIXELS / 1e6:.0f}.")
+
+
 @dataclass
 class Frame:
     index: int
@@ -85,6 +95,7 @@ def sample_frames(path, per_second=1.0, max_frames=None, max_seconds=None):
         count = capture.get(cv2.CAP_PROP_FRAME_COUNT) or 0
         if not 0 < fps < 1000:
             raise BadVideo("This video couldn't be read: it has no frame rate.")
+        check_frame_size(cv2, capture)
         if count / fps > limit + 0.5:
             raise BadVideo(f"This video is {count / fps:.0f} seconds long. The limit is {limit} seconds.")
         stride = max(1, round(fps / (CANDIDATES_PER_SECOND * per_second)))
@@ -134,10 +145,27 @@ def sample_frames(path, per_second=1.0, max_frames=None, max_seconds=None):
     return frames
 
 
-def sample_uploaded(uploaded, **options):
-    """sample_frames for an uploaded file (OpenCV needs a path on disk)."""
+def probe_seconds(path):
+    """The video's length in seconds, from its header (nothing decoded). Raises BadVideo."""
+    import cv2
+
+    capture = cv2.VideoCapture(str(path))
+    try:
+        opened = capture.isOpened()
+        fps = (capture.get(cv2.CAP_PROP_FPS) or 0) if opened else 0
+        count = (capture.get(cv2.CAP_PROP_FRAME_COUNT) or 0) if opened else 0
+        if not 0 < fps < 1000 or count <= 0:
+            raise BadVideo("This video couldn't be read. Upload an MP4 or MOV video from a phone or camera.")
+        check_frame_size(cv2, capture)
+    finally:
+        capture.release()
+    return count / fps
+
+
+def with_path(uploaded, function):
+    """function(path) for an uploaded file, writing it to a temporary file if it isn't on disk."""
     if hasattr(uploaded, "temporary_file_path"):
-        return sample_frames(uploaded.temporary_file_path(), **options)
+        return function(uploaded.temporary_file_path())
     suffix = Path(uploaded.name or "").suffix.lower() if Path(uploaded.name or "").suffix.lower() in (".mp4", ".mov") else ".mp4"
     handle, name = tempfile.mkstemp(suffix=suffix)
     try:
@@ -145,7 +173,12 @@ def sample_uploaded(uploaded, **options):
             uploaded.seek(0)
             for chunk in uploaded.chunks():
                 out.write(chunk)
-        return sample_frames(name, **options)
+        return function(name)
     finally:
         uploaded.seek(0)
         os.unlink(name)
+
+
+def sample_uploaded(uploaded, **options):
+    """sample_frames for an uploaded file (OpenCV needs a path on disk)."""
+    return with_path(uploaded, lambda path: sample_frames(path, **options))

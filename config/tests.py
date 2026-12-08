@@ -162,3 +162,7 @@ class DeployHelperTests(SimpleTestCase):
         self.assertIn("--workers 1", text)  # jobs are tracked in one process
         # The viewer's developer page and its tests aren't published (cross-review B, X4).
         self.assertIn("collectstatic --noinput --ignore dev.html --ignore tests", text)
+        # The public demo: the shared demo user can't delete or rename (U9), and uploads stay small.
+        for line in ("key: DEMO_PROTECTED", "key: MAX_VIDEO_BYTES", "key: MAX_MEMORY_VIDEO_BYTES",
+                     "key: MAX_CLOSEUP_VIDEO_BYTES"):
+            self.assertIn(line, text)
