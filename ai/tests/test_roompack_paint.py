@@ -13,7 +13,7 @@ from trimesh.visual.texture import TextureVisuals
 
 from roompack.check import check_glb
 from roompack.outline import surfaces_from_outline
-from roompack.paint import id_numbers, jpeg_textures, occluder_boxes, segment_hits_boxes, surface_grid, things_with_built_boxes
+from roompack.paint import extra_samples, id_numbers, jpeg_textures, occluder_boxes, segment_hits_boxes, surface_grid, things_with_built_boxes
 
 
 def textured_glb():
@@ -126,6 +126,33 @@ class OccluderTest(unittest.TestCase):
         self.assertTrue(np.allclose(half, [0.58, 0.43, 0.58]))
         self.assertEqual(id_numbers("desk=0.06, bed=0.1"), {"desk": 0.06, "bed": 0.1})
         self.assertEqual(id_numbers(""), {})
+
+class ExtraPhotoTest(unittest.TestCase):
+    """A10b: a placed extra photo has no depth, so it only paints where it agrees with the capture photos."""
+
+    def setUp(self):
+        xs, ys = np.meshgrid(np.linspace(-0.5, 0.5, 20), np.linspace(-0.5, 0.5, 20))
+        self.X = np.c_[xs.ravel(), ys.ravel(), np.full(xs.size, 2.0)]       # a wall 2 m ahead
+        self.normal = np.array([0.0, 0.0, -1.0])                              # facing the camera
+        self.e = {"c2w": np.eye(4), "K": np.array([[500.0, 0, 320], [0, 500.0, 240], [0, 0, 1]]), "k1": 0.0,
+                  "img": np.full((480, 640, 3), 100, np.uint8), "cam": np.zeros(3)}
+
+    def test_it_sees_the_wall_in_front_of_it(self):
+        idx, wgt, col = extra_samples(self.X, self.normal, self.e)
+        self.assertEqual(len(idx), len(self.X))
+        self.assertTrue(np.allclose(col, 100))
+
+    def test_only_texels_that_agree_with_the_capture_photos(self):
+        ref = np.full((len(self.X), 3), 100.0)
+        ref[: len(self.X) // 2] = 200.0                       # something else there (say, a chair)
+        seen = np.ones(len(self.X), bool)
+        seen[-10:] = False                                    # never seen by the capture photos
+        idx, _, _ = extra_samples(self.X, self.normal, self.e, ref=(ref, seen), tol=40)
+        self.assertEqual(sorted(idx.tolist()), list(range(len(self.X) // 2, len(self.X) - 10)))
+
+    def test_a_box_in_front_blocks_it(self):
+        boxes = occluder_boxes([{"id": "t", "box": {"center": [0, 0, 1.0], "size": [3, 3, 0.2], "yaw_deg": 0}}], margin=0)
+        self.assertIsNone(extra_samples(self.X, self.normal, self.e, self.X, boxes))
 
 
 def read_glb_json_bytes(glb):
