@@ -84,8 +84,8 @@ function surfaceMeshes(shell, surfaces) {
 function createScene() {
     const scene = new THREE.Scene();
     scene.background = new THREE.Color("#222b37");
-    scene.add(new THREE.HemisphereLight(0xf1f6ff, 0x909096, 2.4));
-    const light = new THREE.DirectionalLight(0xfff4e3, 2);
+    scene.add(new THREE.HemisphereLight(0xffffff, 0xcccccc, 2.1));
+    const light = new THREE.DirectionalLight(0xffffff, 0.65);
     light.position.set(-3, 7, 4);
     scene.add(light);
     return scene;
@@ -192,6 +192,7 @@ export function mountRoomViewer(element, {
     root.setAttribute("aria-label", "3D room viewer");
     const message = describe(root, "p", "rv-message", "Loading room…");
     message.setAttribute("role", "status");
+    const builtCaption = describe(root, "div", "rv-built-caption");
     const canvas = describe(root, "canvas", "rv-canvas", "");
     canvas.setAttribute("aria-label", "3D room");
     canvas.hidden = true;
@@ -377,7 +378,8 @@ export function mountRoomViewer(element, {
     }
 
     function resize() {
-        const rect = root.getBoundingClientRect();
+        const rect = canvas.getBoundingClientRect();
+        if (!rect.width || !rect.height) return;
         width = Math.max(rect.width, 1);
         height = Math.max(rect.height, 1);
         resizeRenderer();
@@ -949,7 +951,7 @@ export function mountRoomViewer(element, {
     }
 
     const observer = new ResizeObserver(resize);
-    observer.observe(root);
+    observer.observe(canvas);
 
     function removePackage(pkg) {
         pkg.model.removeFromParent();
@@ -1028,7 +1030,7 @@ export function mountRoomViewer(element, {
             resetArrival();
             previous = active;
             const mapping = previous && viewMapping(previous, next);
-            next.annotations = roomAnnotations(root, next);
+            next.annotations = roomAnnotations(root, next, builtCaption);
             next.thingView = roomThings(root, next);
             root.dataset.things = next.thingView.count;
             root.dataset.builtThings = next.builtThings.size;

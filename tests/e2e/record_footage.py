@@ -215,7 +215,14 @@ class Demo:
         covers_page = self.viewer.evaluate("""root => [
             [1, 1], [innerWidth - 2, 1], [1, innerHeight - 2], [innerWidth - 2, innerHeight - 2]
         ].every(([x, y]) => root.contains(document.elementFromPoint(x, y)))""")
-        if bounds != viewport or not covers_page:
+        expected_canvas = viewport.copy()
+        caption = self.viewer.locator(".rv-built-caption")
+        if caption.is_visible():
+            strip = caption.bounding_box()
+            if strip["width"] != WIDTH or strip["y"] + strip["height"] != HEIGHT:
+                raise RuntimeError(f"The built caption must sit at the bottom of the viewer: {strip}")
+            expected_canvas["height"] = strip["y"]
+        if self.viewer.bounding_box() != viewport or bounds != expected_canvas or not covers_page:
             raise RuntimeError(f"The viewer must cover the entire recording viewport: {bounds}")
 
     def camera(self, walk=False):
