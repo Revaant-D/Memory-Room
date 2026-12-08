@@ -293,3 +293,19 @@ Append-only. Newest entry at the bottom. Shape: see README §4. Only lane C writ
 - Calls I made: Chose neutral hemisphere lighting and a softer directional light. The photo textures retain their colours and objects retain depth cues.
 - REQUEST to A: Notify C when A10 and A12 are installed. Final F6 verification and the polished-room F4 recordings depend on them.
 - Next: Check each package on delivery, then refresh every shot after A12. F2 morning and pre-push repeats are still due.
+
+## 2026-12-08 09:04-06:00 · G2 version deletion · READY TO MERGE
+- What: Deleting a version preserves packages referenced by surviving memory pictures, thumbnails or originals. A queued or running job redirects deletion back to the version with a plain message.
+- Commit: 2c6399d. Both regressions failed before the fix. Django 302, viewer 26 and real-fixture Chrome 13 passed.
+- How to see it: Run manage.py test places.tests.test_version_delete. Both active states, all three file fields, a similarly named package and a finished job are covered.
+- Calls I made: Place deletion excludes memories being deleted with the place. Version deletion checks all surviving memories across places. The active-job check and deletion share a transaction.
+- REQUEST to A: Merge 2c6399d; G2 is ready.
+- Next: F6 check of A10 on the live package. A12 still awaits the bed and dresser.
+
+## 2026-12-08 09:06-06:00 · F6 live A10 check and desk recording rehearsal · A10 VERIFIED; A12 BLOCKED
+- What: Checked the installed sharper painted shell and the actual stored textured desk through the authenticated app. The bed and dresser remain stand-ins. Scoped the recorder to the desk among three close-up links.
+- Commit: 95ef969. Viewer 26, real-fixture Chrome 13 and a separate 12.00 s full-frame desk recording passed.
+- How to see it: Private sprint/e2e/F6-A10-{before,after}-{overview,desk}.png. Images compare the previous and current lights on the same installed A10 package.
+- Calls I made: Used disposable databases. Kept the A10 rehearsal separate from the published shot list while awaiting the other two objects. Grey occluded regions stayed visible in the painted shell.
+- REQUEST to A: Merge 95ef969 with G2 and notify C on A12 delivery.
+- Next: Complete F6 on the installed bed and dresser, then re-record all F4 shots. Fresh-clone checks follow the integration milestones.

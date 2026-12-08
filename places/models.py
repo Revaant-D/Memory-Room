@@ -127,7 +127,8 @@ class Place(models.Model):
             memory.delete_files()
         versions = list(self.versions.all())
         for version in versions:
-            version.delete_files(keep_package_if_used_by=Version.objects.exclude(place=self))
+            version.delete_files(keep_package_if_used_by=Version.objects.exclude(place=self),
+                                 surviving_memories=Memory.objects.exclude(place=self))
 
 
 class Version(models.Model):
@@ -156,10 +157,9 @@ class Version(models.Model):
     def get_absolute_url(self):
         return reverse("version_detail", args=[self.pk])
 
-    def delete_files(self, keep_package_if_used_by=None):
+    def delete_files(self, keep_package_if_used_by=None, surviving_memories=None):
         """Remove this version's files: the photos and videos uploaded to build it, its
-        close-ups and built things, and its package folder unless another version uses it
-        (by default any other version; a place's delete passes the other places' versions)."""
+        close-ups and built things. Keep packages used by surviving versions or memories."""
         for capture in self.capture_files.all():
             capture.delete_file()
         for closeup in self.closeups.all():
@@ -170,6 +170,11 @@ class Version(models.Model):
             return
         others = Version.objects.exclude(pk=self.pk) if keep_package_if_used_by is None else keep_package_if_used_by
         if others.filter(package_dir=self.package_dir).exists():
+            return
+        memories = Memory.objects.all() if surviving_memories is None else surviving_memories
+        prefix = self.package_dir.rstrip("/") + "/"
+        if memories.filter(models.Q(file__startswith=prefix) | models.Q(thumb__startswith=prefix)
+                           | models.Q(original__startswith=prefix)).exists():
             return
         media = Path(settings.MEDIA_ROOT).resolve()
         folder = (media / self.package_dir).resolve()

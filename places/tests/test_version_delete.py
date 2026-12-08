@@ -1,6 +1,5 @@
 """B17: a version can be deleted on its own: its files, placements and jobs go; the
-room's memories stay (they belong to the room); the package folder goes only if no
-other version uses it."""
+room's memories stay (they belong to the room); referenced packages stay on disk."""
 
 import json
 from pathlib import Path
@@ -28,6 +27,9 @@ class VersionDeleteTests(TempMediaMixin, TestCase):
         self.client.login(username="ana", password=PASSWORD)
 
     def test_asks_first_then_deletes_the_version_and_its_files(self):
+        self.version.jobs.create(kind="build_room", status="done")
+        self.memory.thumb.name = self.version.package_dir + "-older/thumb.jpg"
+        self.memory.save(update_fields=["thumb"])
         self.assertContains(self.client.get(self.url), "The memories themselves stay in the room")
         capture_path = Path(self.capture.file.path)
         response = self.client.post(self.url)
@@ -42,6 +44,32 @@ class VersionDeleteTests(TempMediaMixin, TestCase):
         Version.objects.create(place=self.place, label="replayed", status="ready", package_dir=self.version.package_dir)
         self.client.post(self.url)
         self.assertTrue(self.package.exists())
+
+    def test_keeps_files_referenced_by_surviving_memories(self):
+        for field in ("file", "thumb", "original"):
+            with self.subTest(field=field):
+                package = f"packages/example-{field}"
+                version = Version.objects.create(place=self.place, label=field, package_dir=package)
+                image = self.media_root / package / "memories" / "picture.jpg"
+                image.parent.mkdir(parents=True)
+                image.write_bytes(b"picture")
+                setattr(self.memory, field, image.relative_to(self.media_root).as_posix())
+                self.memory.save(update_fields=[field])
+                self.client.post(f"/versions/{version.pk}/delete/")
+                self.assertFalse(Version.objects.filter(pk=version.pk).exists())
+                self.assertTrue(image.is_file())
+
+    def test_active_jobs_keep_the_version_and_its_files(self):
+        job = self.version.jobs.create(kind="build_thing")
+        for status in ("queued", "running"):
+            with self.subTest(status=status):
+                job.status = status
+                job.save(update_fields=["status"])
+                response = self.client.post(self.url, follow=True)
+                self.assertRedirects(response, self.version.get_absolute_url())
+                self.assertContains(response, "Wait for the job to finish")
+                self.assertTrue(Path(self.capture.file.path).is_file())
+                self.assertTrue(self.package.is_dir())
 
     def test_the_version_page_links_to_it(self):
         self.assertContains(self.client.get(f"/versions/{self.version.pk}/"), self.url)
