@@ -1,6 +1,7 @@
 ﻿import * as THREE from "three";
 import { clamp, levelLabel } from "./roommath.js";
 import { describe } from "./viewer-dom.js";
+import { builtThingLabel, captureRequestFor, closeupLink } from "./thing-matching.js";
 
 function captureCameras(cameras) {
     const positions = [];
@@ -23,7 +24,7 @@ function captureCameras(cameras) {
     return new THREE.Points(geometry, material);
 }
 
-export function roomAnnotations(root, { room, model }) {
+export function roomAnnotations(root, { room, model, builtThings }) {
     const overlay = describe(root, "div", "rv-annotations");
     const divider = describe(overlay, "div", "rv-pane-divider");
     divider.hidden = true;
@@ -43,13 +44,17 @@ export function roomAnnotations(root, { room, model }) {
     const standIns = [];
     for (const thing of room.things) {
         if (thing.status !== "stand_in") continue;
-        const name = (thing.label || "Object") + " · Stand-in · needs a close-up";
+        const request = captureRequestFor(thing, room.capture_requests);
+        const name = (thing.label || "Object") + " · Stand-in" + (thing.needs_closeup ? " · needs a close-up" : "");
         const label = describe(overlay, "span", "rv-stand-in", name);
-        if (!thing.box) {
+        if (request || !thing.box) {
             label.classList.add("rv-static-stand-in");
             info.append(label);
-            continue;
+            if (request?.reason) describe(label, "span", "rv-closeup-reason", request.reason);
+            const href = closeupLink(request?.add_url, document.baseURI);
+            if (href) describe(label, "a", "rv-add-closeups", "Add close-ups").href = href;
         }
+        if (!thing.box) continue;
         const { center, size, yaw_deg } = thing.box;
         const shape = new THREE.BoxGeometry(...size);
         const edges = new THREE.EdgesGeometry(shape);
@@ -60,7 +65,11 @@ export function roomAnnotations(root, { room, model }) {
         outline.position.fromArray(center);
         outline.rotation.y = THREE.MathUtils.degToRad(yaw_deg);
         model.add(outline);
-        standIns.push({ outline, label, anchor: new THREE.Vector3(center[0], center[1] + size[1] / 2 + 0.06, center[2]) });
+        standIns.push({ outline, label: request ? undefined : label,
+            anchor: new THREE.Vector3(center[0], center[1] + size[1] / 2 + 0.06, center[2]) });
+    }
+    for (const { thing } of builtThings.values()) {
+        describe(info, "p", "rv-built-thing", (thing.label || "Object") + " · " + builtThingLabel(thing));
     }
     const projected = new THREE.Vector3();
     const hits = [];
@@ -81,6 +90,7 @@ export function roomAnnotations(root, { room, model }) {
         divider.hidden = !second;
         divider.classList.toggle("rv-pane-divider-stacked", Boolean(stacked));
         for (const { label, anchor } of standIns) {
+            if (!label) continue;
             projected.copy(anchor).project(camera);
             let visible = !stepped && projected.z > -1 && projected.z < 1
                 && Math.abs(projected.x) < 0.99 && Math.abs(projected.y) < 0.99;

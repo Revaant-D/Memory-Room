@@ -17,7 +17,7 @@ function url(value, base) {
 }
 
 export function validateRoomPackage(room, base, warn = console.warn) {
-    if (room?.contract !== "room-package/1") throw new Error("Unsupported room package");
+    if (!["room-package/1", "room-package/1.1"].includes(room?.contract)) throw new Error("Unsupported room package");
     const checks = {
         version: text(room.version?.label),
         frame: text(room.frame?.id),
