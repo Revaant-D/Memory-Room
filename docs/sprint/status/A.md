@@ -586,3 +586,8 @@ $env:ROOM_PACKAGES_SOURCE = "C:\Users\revaa\MemoryRoom\sprint\packages"
 - What: on the lead's word, merged `sprint/b-app` up to `f903b69` (B24: README, deployment and the rubric check say the web app is deployed locally, the hosted demo prepared but not deployed; documents only). Lane Q's two new commits are merges of `shell-and-things` into its branch with no change of their own, so nothing to merge. Authors all the builder's.
 - Tests: **Django 302 OK**.
 - M3 still waits for the builder's answers (desk video, blur); staged and dry-run tested (14:00).
+
+## 2026-12-08 15:03 · Merged the rest of B24 · DONE
+- What: `sprint/b-app` up to `57b2885` (B24's remainder, READY TO MERGE on the board at 14:45: README and deployment say the submission runs locally in demo mode and why the prepared hosted demo wasn't deployed; documents only). Authors the builder's.
+- Tests: **Django 302 OK**.
+- M3 still waits for the builder's answers (desk video, blur); staged and dry-run tested (14:00). Freeze 5 PM.
