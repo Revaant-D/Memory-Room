@@ -8,7 +8,7 @@ How the AI in Memory Room works, which models it uses and why, how its input is 
 
 Two jobs, both on [Modal](https://modal.com) (serverless GPU/CPU), both outside the Django process:
 
-1. **Build the room** (offline for this submission): about 70 phone photos of a room → where each photo was taken (camera poses), the room's shape (walls, floor, ceiling) as a grey 3D shell, and the room's features stored for later placement. Code: `ai/stage1/` (the cameras) and `ai/roompack/` (the room package the app and viewer read; format in [`docs/sprint/CONTRACT.md`](docs/sprint/CONTRACT.md)). **How long it takes** (measured on one room, 71 photos, 30 Nov, from stage 1's records): **282 s of GPU** on one Modal L4 (MapAnything pass 1 101 s, matching 97 s, pass 2 84 s) and **about 175 s of CPU** (re-solve 51 s, independent solve 15 s, levelling and walls 104 s, depth check 5 s, camera clue 1 s), so about 8 minutes of work; waits of 10–30 minutes for an L4 that day are not included. Then on the laptop, with no GPU: `roompack.build` a few seconds, `roompack.addmemories` about 35 s, `roompack.paint` about 3 minutes. Cost: about $0.06 of L4 time at list price, about $0.20 a room at the 3.3× our Modal bills have run (estimate).
+1. **Build the room** (offline for this submission): about 70 phone photos of a room → where each photo was taken (camera poses), the room's shape (walls, floor, ceiling) as a 3D shell, painted with the same photos' colours, and the room's features stored for later placement. Code: `ai/stage1/` (the cameras) and `ai/roompack/` (the room package the app and viewer read; format in [`docs/sprint/CONTRACT.md`](docs/sprint/CONTRACT.md)). **How long it takes** (measured on one room, 71 photos, 30 Nov, from stage 1's records): **282 s of GPU** on one Modal L4 (MapAnything pass 1 101 s, matching 97 s, pass 2 84 s) and **about 175 s of CPU** (re-solve 51 s, independent solve 15 s, levelling and walls 104 s, depth check 5 s, camera clue 1 s), so about 8 minutes of work; waits of 10–30 minutes for an L4 that day are not included. Then on the laptop, with no GPU: `roompack.build` a few seconds, `roompack.addmemories` about 35 s, `roompack.paint` about 3 minutes. Cost: about $0.06 of L4 time at list price, about $0.20 a room at the 3.3× our Modal bills have run (estimate).
 2. **Place a memory** (`place_memory`, started from the website for every photo added): one photo → where in the room it was taken (a 6-degree-of-freedom camera pose plus its field of view), or a refusal with a reason. Code: `ai/roompack/place.py` and `ai/roompack/modal_app.py` (Modal app `memory-room-roompack`).
 
 ## The models
@@ -28,7 +28,7 @@ Two jobs, both on [Modal](https://modal.com) (serverless GPU/CPU), both outside 
 
 ## The room's things as separate objects (review copy)
 
-The live rooms show furniture as labelled stand-in boxes. Lane A's object step makes each piece of furniture its own grey solid; it is a **review copy** until the builder decides (Tuesday morning), so nothing below is in the rooms a grader opens.
+The live rooms show furniture as labelled stand-in boxes that ask for close-ups. Lane A's object step made each piece of furniture its own grey solid. **The builder decided not to present those grey shapes** (8 Dec, 03:00), so nothing below is in the rooms a grader opens; it is kept as what was tried.
 
 **How it works** (`ai/roompack/sam_app.py`, `ai/roompack/objects.py`):
 
@@ -50,6 +50,20 @@ The live rooms show furniture as labelled stand-in boxes. Lane A's object step m
 Sizes of the big ones, pieces joined, against an estimate by eye: the desk's footprint within 20 cm and its top about 7 cm low; the dresser within 10 cm; the bed about 25 cm short. In plain terms: nothing invented and nothing joined to its neighbour, but the big things came in pieces and small floor things were missed. Lane A has tuned it since (by 17:19: the bed and the desk come out whole, 20 objects, thin things such as the chair rescued from depth the confidence cut dropped); that version is **not scored yet**.
 
 **Cost:** about 600 GPU-seconds of L4 over two runs, about **$0.10** at list price, about $0.35 at the 3.3× our bills have run (estimate; Modal's Usage page is the real figure).
+
+## The painted room
+
+The 29 Nov room's walls, floor and ceiling are painted from the 70 capture photos (lane A, `ai/roompack/paint.py`; offline on the laptop, CPU only, no AI model and no GPU). The shell's level is `painted` in CONTRACT terms: real photo pixels only, holes left visible.
+
+1. **Texels:** each surface gets a grid of texels, 2.5 mm on the walls and 3 mm on the floor and ceiling: **9.4 million texels**, a 0.9 MB glb.
+2. **Which photos see a texel:** each photo's camera from stage 1 is projected onto the texel; the photo is skipped where stage 1's MapAnything depth says something stands in front, or where the line from the camera to the texel passes through a thing's box (grown 3 cm). So the furniture isn't smeared onto the walls and floor: the desk's box is its built box (its top and 35 cm above it, so the floor between its legs is still painted), and the bed's box is grown 8 cm more for its blanket.
+3. **Even colour:** one colour gain per photo, solved from where photos overlap (the 70 together, outliers ignored; gains 0.73–1.33).
+4. **The blend:** a two-band blend: the shading (above about 20 cm) averages every photo that sees the texel, and the detail comes from the best photo, so exposure steps fade and detail stays. Straight-on and close views weigh more.
+5. **Holes stay visible:** a texel no photo sees cleanly stays plain grey.
+
+**The real numbers** (lane A, 8 Dec, `docs/sprint/status/A.md`): about **4 minutes a paint** on the laptop; coverage **floor 72%, ceiling 100%, walls 61–100%** (the walls behind the bed 61%). Feathering each photo's edge was tried and left off: the ceiling barely changed and one wall blurred.
+
+**Limits seen:** the floor under the bed, dresser and desk and the walls behind the bed and dresser stay grey (no photo sees past the furniture; the stand-ins are see-through, so some of it shows); the ceiling shows hard-edged patches where each photo's view ends; thin streaks at the bed's floor edge. The 18 Nov version stays grey, because painting it from 29 Nov photos would make Compare show 29 Nov's walls as 18 Nov's.
 
 ## Close-ups build a thing
 
