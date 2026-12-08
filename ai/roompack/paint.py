@@ -49,7 +49,9 @@ FLAT_STEP = 0.005      # texel size on floor and ceiling
 SHARPEN = 8            # weight exponent: higher favours the single best photo more
 EDGE_PX = 120          # weight falls off within this many pixels of a photo's edge
 MAX_TEX = 2048
-HOLE = np.array([150.0, 150.0, 150.0])  # unseen texels: plain grey, visibly not painted
+HOLE = np.array([150.0, 150.0, 150.0])
+EXTRA_TOL = 40.0       # an extra photo's colour must agree with the capture photos' within this (0-255)
+EXTRA_BOOST = 1.0      # weight factor for extra photos against the capture photos  # unseen texels: plain grey, visibly not painted
 
 
 def log(msg):
@@ -193,10 +195,11 @@ def bilinear(img, u, v):
     return (a * (1 - fu) + b * fu) * (1 - fv) + (c * (1 - fu) + d * fu) * fv
 
 
-def view_samples(X, normal, v, D, depth, img, occ=None):
+def view_samples(X, normal, v, D, depth, img, occ=None, unknown_weight=0.4):
     """For texels X (N x 3, levelled) and photo v: indices seen, their weights and colours.
     `occ` = (texels in the package frame, cameras in the package frame, occluder boxes): a texel is
-    skipped where a thing's box stands between the photo and it (A10)."""
+    skipped where a thing's box stands between the photo and it (A10). `depth` None: the photo has
+    no depth map (a placed extra photo, A10b); its texels weigh `unknown_weight`."""
     K, k1 = D["K"], D["k1"]
     h, w = img.shape[:2]
     u, vv, z, P = project(X, D["c2w"][v], K, k1)
@@ -209,27 +212,45 @@ def view_samples(X, normal, v, D, depth, img, occ=None):
     dist = np.linalg.norm(ray, axis=1)
     cos = (ray @ normal) / dist
     keep = cos > 0.2
-    Kv = D["K_view"]
-    pu = np.round(Kv[0, 0] * P[:, 0] / z + Kv[0, 2]).astype(int)
-    pv = np.round(Kv[1, 1] * P[:, 1] / z + Kv[1, 2]).astype(int)
-    Hh, Ww = depth.shape[1:]
-    inview = (pu >= 0) & (pu < Ww) & (pv >= 0) & (pv < Hh)
-    dz = np.zeros_like(z)
-    dz[inview] = depth[v][pv[inview], pu[inview]]
-    known = inview & (dz > 0)
-    tol = np.maximum(0.12, 0.05 * z)
-    keep &= ~(known & (dz < z - tol))
+    if depth is not None:
+        Kv = D["K_view"]
+        pu = np.round(Kv[0, 0] * P[:, 0] / z + Kv[0, 2]).astype(int)
+        pv = np.round(Kv[1, 1] * P[:, 1] / z + Kv[1, 2]).astype(int)
+        Hh, Ww = depth.shape[1:]
+        inview = (pu >= 0) & (pu < Ww) & (pv >= 0) & (pv < Hh)
+        dz = np.zeros_like(z)
+        dz[inview] = depth[v][pv[inview], pu[inview]]
+        known = inview & (dz > 0)
+        tol = np.maximum(0.12, 0.05 * z)
+        keep &= ~(known & (dz < z - tol))
+    else:
+        known = np.zeros(len(z), bool)
     if occ is not None and occ[2]:
         Xp, cams, boxes = occ
         keep &= ~segment_hits_boxes(cams[v], Xp[idx], boxes)
     if not keep.any():
         return None
     edge = np.minimum.reduce([u, w - 1 - u, vv, h - 1 - vv]) / EDGE_PX
-    wgt = (cos ** 2) / dist * np.clip(edge, 0.05, 1.0) * np.where(known, 1.0, 0.4)
+    wgt = (cos ** 2) / dist * np.clip(edge, 0.05, 1.0) * np.where(known, 1.0, unknown_weight)
     return idx[keep], wgt[keep], bilinear(img, u[keep], vv[keep])
 
 
-def blend(X, normal, D, depth, images, gains, occ=None):
+def extra_samples(X, normal, e, Xp=None, boxes=(), ref=None, gain=1.0, tol=None):
+    """A placed extra photo `e` (see placed_views): its samples, without depth; where `ref` (colours,
+    seen) is given, only texels the capture photos saw and whose colour agrees within `tol` (the
+    photo has no depth, so this keeps what stands in front of the wall out)."""
+    Dx = {"K": e["K"], "k1": e["k1"], "c2w": [e["c2w"]]}
+    occ = (Xp, [e["cam"]], boxes) if boxes else None
+    r = view_samples(X, normal, 0, Dx, None, e["img"], occ, unknown_weight=1.0)
+    if r is None or ref is None:
+        return r
+    idx, wgt, col = r
+    ref_col, ref_seen = ref
+    good = ref_seen[idx] & (np.abs(col * gain - ref_col[idx]).mean(axis=1) < (tol or EXTRA_TOL))
+    return (idx[good], wgt[good], col[good]) if good.any() else None
+
+
+def blend(X, normal, D, depth, images, gains, occ=None, extras=(), extra_gains=None, ref=None):
     N = len(X)
     acc, wsum = np.zeros((N, 3)), np.zeros(N)
     for v, img in enumerate(images):
@@ -240,10 +261,76 @@ def blend(X, normal, D, depth, images, gains, occ=None):
         ws = wgt ** SHARPEN
         acc[idx] += ws[:, None] * col * gains[v]
         wsum[idx] += ws
+    for i, e in enumerate(extras):
+        g = extra_gains[i] if extra_gains is not None else 1.0
+        r = extra_samples(X, normal, e, occ[0] if occ else None, occ[2] if occ else (), ref, g)
+        if r is None:
+            continue
+        idx, wgt, col = r
+        ws = (wgt * EXTRA_BOOST) ** SHARPEN
+        acc[idx] += ws[:, None] * col * g
+        wsum[idx] += ws
     seen = wsum > 0
     out = np.tile(HOLE, (N, 1))
     out[seen] = acc[seen] / wsum[seen, None]
     return out, seen
+
+
+def extra_gains_for(surfs, blends, extras, boxes=()):
+    """One gain per colour per extra photo, against the capture photos' blend (as estimate_gains)."""
+    gains = np.ones((len(extras), 3))
+    for i, e in enumerate(extras):
+        ratios = []
+        for s, (col, seen) in zip(surfs, blends):
+            r = extra_samples(s["Xl"], s["nl"], e, s["Xp"], boxes)
+            if r is None:
+                continue
+            idx, wgt, c = r
+            good = seen[idx] & (c.min(1) > 20) & (c.max(1) < 240)
+            if good.sum() < 50:
+                continue
+            ratios.append(col[idx[good]] / np.maximum(c[good], 1))
+        if ratios:
+            gains[i] = np.clip(np.median(np.concatenate(ratios), axis=0), 0.5, 2.0)
+    return gains
+
+
+def placed_views(results_dir, folders, M, min_inliers=300):
+    """Extra photos placed by lane P's place_memory (A10b): every stored result in `results_dir` that
+    placed a photo found in `folders`, with at least `min_inliers`. The camera comes from the result's
+    `resolve_c2w` (stage 1's frame) moved to the levelled frame; the lens is the result's own, for the
+    picture as sent (place.prepare_photo's upright 2048 px copy)."""
+    from .place import prepare_photo
+    import io as _io
+    L = B.record_matrix(B.load_records()["record"])
+    found = {}
+    for folder in folders:
+        for f in Path(folder).glob("*"):
+            if f.suffix.lower() in (".jpg", ".jpeg", ".png"):
+                found.setdefault(f.name, f)
+    out = []
+    for f in sorted(Path(results_dir).glob("*.json")):
+        try:
+            r = json.loads(f.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        pl = r.get("placement") or {}
+        name = (r.get("recorded") or {}).get("file")
+        if not r.get("ok") or pl.get("status") != "placed" or name not in found or "resolve_c2w" not in pl:
+            continue
+        if (pl.get("quality") or {}).get("inliers", 0) < min_inliers:
+            continue
+        data, (w, h), _ = prepare_photo(found[name].read_bytes())
+        lens = pl["lens"]
+        if (w, h) != (lens["width"], lens["height"]):
+            continue
+        c2w = L @ np.asarray(pl["resolve_c2w"], float).reshape(4, 4)
+        f_px = float(lens["f_px"])
+        out.append({"name": name, "c2w": c2w, "K": np.array([[f_px, 0, w / 2], [0, f_px, h / 2], [0, 0, 1.0]]),
+                    "k1": float(lens.get("k1", 0.0)), "img": np.asarray(Image.open(_io.BytesIO(data)).convert("RGB")),
+                    "cam": B.apply(np.linalg.inv(M), c2w[:3, 3][None])[0],
+                    "inliers": int(pl["quality"]["inliers"])})
+    return out
 
 
 def estimate_gains(surfs, blends, D, depth, images, cams=None, boxes=()):
@@ -267,7 +354,7 @@ def estimate_gains(surfs, blends, D, depth, images, cams=None, boxes=()):
 
 # ---------------------------------------------------------------- the package
 
-def paint(package=PACKAGE, out=OUT, thin=1, things=None, top_only=None, on_top=None, grow=None):
+def paint(package=PACKAGE, out=OUT, thin=1, things=None, top_only=None, on_top=None, grow=None, extras=()):
     """`things`: the things whose boxes block the photos (default: the package's own); `top_only`:
     thing id -> slab thickness (see occluder_boxes)."""
     package = Path(package)
@@ -294,7 +381,10 @@ def paint(package=PACKAGE, out=OUT, thin=1, things=None, top_only=None, on_top=N
     first = [blend(x["Xl"], x["nl"], D, depth, images, ones, occ(x)) for x in surfs]
     log("first blend done; evening out exposure")
     gains = estimate_gains(surfs, first, D, depth, images, cams, boxes)
-    final = [blend(x["Xl"], x["nl"], D, depth, images, gains, occ(x)) for x in surfs]
+    eg = extra_gains_for(surfs, first, extras, boxes) if extras else None
+    if extras:
+        log(f"{len(extras)} extra placed photos: {[e['name'] for e in extras]}; gains {np.round(eg, 2).tolist()}")
+    final = [blend(x["Xl"], x["nl"], D, depth, images, gains, occ(x), extras, eg, f) for x, f in zip(surfs, first)]
     log("final blend done")
 
     folder = Path(out) / room["package_id"]
@@ -401,11 +491,19 @@ def main(argv=None):
     ap.add_argument("--on-top", default="desk=0.35",
                     help="id=height,...: what stands on a thing (not part of its built mesh) also blocks")
     ap.add_argument("--grow", default="bed=0.08", help="id=metres,...: extra margin (a bed's blanket)")
+    ap.add_argument("--extra-photos", nargs="*", default=[],
+                    help="folders of extra photos placed by place_memory (A10b); their stored results are read "
+                         "from --results/<package_id>/")
+    ap.add_argument("--min-inliers", type=int, default=300)
     args = ap.parse_args(argv)
     room = json.loads((Path(args.package) / "room.json").read_text(encoding="utf-8"))
     things = things_with_built_boxes(room, Path(args.results) / room["package_id"] / "things")
+    extras = []
+    if args.extra_photos:
+        M = levelled_from_package(room["package_id"])
+        extras = placed_views(Path(args.results) / room["package_id"], args.extra_photos, M, args.min_inliers)
     folder, _ = paint(args.package, args.out, things=things, top_only=id_numbers(args.top_only),
-                      on_top=id_numbers(args.on_top), grow=id_numbers(args.grow))
+                      on_top=id_numbers(args.on_top), grow=id_numbers(args.grow), extras=extras)
     from .check import check_package
     errors, _ = check_package(folder)
     print("check:", "OK" if not errors else errors)
