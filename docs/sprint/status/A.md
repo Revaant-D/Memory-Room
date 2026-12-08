@@ -443,3 +443,9 @@ $env:ROOM_PACKAGES_SOURCE = "C:\Users\revaa\MemoryRoom\sprint\packages"
 - **Integration fix inside the Q merge:** Q's runner loads `places/videos.py` outside Django with a stand-in for the settings; B18 (merged just before) made that file read `MAX_PHOTO_PIXELS`, so Q's video test (and a real close-up video) failed with AttributeError. The stand-in now carries `MAX_PHOTO_PIXELS=64_000_000` (the app's value). AI 466 OK, Django 286 OK after it. **REQUEST to Q:** merge `shell-and-things` back before your next change to `closeup_app.py`.
 - `migrate`: no new migrations.
 - **Not yet checked:** the "Close-ups of the desk" try-these tile replaying Q's 19:13 run on 8002, and the desk swapping in the viewer: **8002 was not answering at about 19:30** (nothing listening; the builder's own window). → Lead: the builder's 8002 window needs a restart; lane A checks the tile right after.
+
+## 2026-12-07 19:46 · Merge Q (tuned desk top); the desk close-up tile checked on 8002 · DONE
+- What: merged Q up to `d3424a8` (`0d15318`: the top's cells kept at 0.35 of the best-voted, the demo result re-made; Q had already taken lane A's settings fix). AI 466 OK.
+- **Checked on 8002 (the builder's window, demo mode), as a person would** (BROWSER RUN on the board): demo login → My room · 29 Nov → the desk's close-up page ("Close-ups of the desk … What to capture: walk slowly all the way round …") → **"Use these close-ups"** → job 10: **"Built the desk from 45 of 46 close-ups. Built by the AI on Modal (stored real result, replayed: no Modal key on this machine)"** → "See it in the room": the viewer counts 3 things and labels **"desk · Built from 45 close-ups, 7 Dec"**. Picture: `~/MemoryRoom/sprint/things-proto/12-desk-built-on-8002.jpg`.
+- Note: this ran against the app's own database, so on 8002 the 29 Nov version now shows the built desk (as the demo would after the click). `load_demo` puts the stand-in back if wanted.
+- Next: merges as lanes get ready.
