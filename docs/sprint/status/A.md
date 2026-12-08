@@ -577,3 +577,7 @@ $env:ROOM_PACKAGES_SOURCE = "C:\Users\revaa\MemoryRoom\sprint\packages"
 - What: on the lead's word, merged `sprint/b-app` up to `fbdbb0b` (B23 part 2: how the presented room was made and what one's own would take, Modal's billed figures; documents only; lane A's part of it matches its runs) and `sprint/q-closeup` up to `0ca7324` (Q's status: Q9 cut, nothing running). Authors all the builder's.
 - Tests: **Django 302 OK** (B; documents only). Q: a status file only.
 - M3 still waits for the builder's answers (desk video, blur).
+
+## 2026-12-08 14:00 · M3 dry run: a staged demo/ passes e2e · DONE (prep; nothing in git changed)
+- What: staged what M3 would add, in a scratch folder (not in git): both live packages (the 29 Nov one with the built desk put in by `put_built`; `roompack.check` OK on both; 15 MB), `try-these` without the desk video and its wide photos (the desk arrives built; 20 MB, of which the 18 Nov video is 15 MB), and `demo/results` as already in git (the picture-free versions, 100 KB). **e2e against it: 13 run, 12 OK, 1 skipped** (the desk close-up tile, which needs the video; expected with the lead's no-video recommendation). BROWSER RUN on the board.
+- So M3, once the builder answers, is: copy these into `demo/` (about 35 MB), blur or not per the answer, the tests, the fresh clone again, the authors check, tag `sprint-final`.
