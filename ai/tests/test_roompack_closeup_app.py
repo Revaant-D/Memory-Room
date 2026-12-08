@@ -287,6 +287,7 @@ class Laptop(unittest.TestCase):
             stored = closeup_app.store_result(real, tmp / "results")
             self.assertEqual(stored, tmp / "results" / "p1" / "things" / ("b" * 64 + ".json"))
             self.assertEqual(json.loads(stored.read_text())["recorded"]["file"], real.name)
+            self.assertIn("frame_sha256s", json.loads(stored.read_text())["recorded"])  # lane C: kept with offline results
             rechecked = closeup_app.save_result({"ok": True, "backend": "modal", "log": "job line" + closeup_app.RECHECK
                                                  + "\n  same maths"}, job, "t4", ["clip.mp4"], where=tmp)
             d = json.loads(closeup_app.store_result(rechecked, tmp / "results").read_text())

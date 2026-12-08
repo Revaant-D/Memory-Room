@@ -49,6 +49,62 @@ class Poses(unittest.TestCase):
         np.testing.assert_allclose(t2, t, atol=1e-9)
 
 
+class DeskOnly(unittest.TestCase):
+    def test_what_stands_on_it_and_floor_patches_go_holes_fill(self):
+        import trimesh
+
+        top = trimesh.creation.box(extents=[1.0, 0.03, 0.6])
+        top.apply_translation([1.0, 0.735, 0.0])
+        leg = trimesh.creation.box(extents=[0.04, 0.72, 0.04])
+        leg.apply_translation([0.55, 0.36, -0.27])
+        laptop = trimesh.creation.box(extents=[0.3, 0.2, 0.25])
+        laptop.apply_translation([1.0, 0.85, 0.0])
+        floor = trimesh.creation.box(extents=[0.3, 0.01, 0.3])
+        floor.apply_translation([1.0, 0.005, 0.5])
+        m = trimesh.util.concatenate([top.subdivide_to_size(0.008), leg, laptop, floor])  # as dense as a stereo mesh
+        m.visual.vertex_colors = np.tile([150, 120, 90, 255], (len(m.vertices), 1))
+        rect = ([1.0, 0.75, 0.0], [1.0, 0.0, 0.6], 0.0)
+        d, info = mvs.desk_only(m, rect)
+        self.assertAlmostEqual(info["h_top"], 0.75, delta=0.006)
+        self.assertLess(d.vertices[:, 1].max(), 0.77)        # the laptop is gone
+        self.assertGreater(d.vertices[:, 1].min(), -0.001)
+        self.assertFalse(((d.vertices[:, 2] > 0.4) & (d.vertices[:, 1] < 0.02)).any())  # the floor patch is gone
+        self.assertTrue((d.vertices[:, 1] < 0.1).any())      # the leg stays
+        under = trimesh.creation.box(extents=[0.9, 0.01, 0.5])  # the floor right under the desk, touching a leg
+        under.apply_translation([1.0, 0.005, 0.0])
+        d2, _ = mvs.desk_only(trimesh.util.concatenate([m, under]), rect)
+        self.assertFalse(((d2.vertices[:, 1] < 0.015) & (np.abs(d2.vertices[:, 0] - 1.0) < 0.3)).any())
+        f, share = mvs.fill_top_holes(d, ([1.0, 0.75, 0.0], [1.0, 0.0, 0.6], 0.0), 0.75)
+        self.assertLess(share, 0.2)
+        self.assertGreaterEqual(len(f.faces), len(d.faces))
+
+
+class Glb(unittest.TestCase):
+    def test_every_part_gets_a_non_metallic_material(self):
+        import json
+        import struct
+
+        import trimesh
+        from trimesh.visual.material import PBRMaterial
+        from trimesh.visual.texture import TextureVisuals
+
+        a = trimesh.creation.box()
+        a.visual = TextureVisuals(uv=np.zeros((len(a.vertices), 2)), material=PBRMaterial(metallicFactor=1.0))
+        b = trimesh.creation.box()
+        b.apply_translation([2, 0, 0])
+        b.visual.vertex_colors = np.tile([10, 200, 10, 255], (len(b.vertices), 1))
+        sc = trimesh.Scene()
+        sc.add_geometry(a, node_name="desk", geom_name="desk")
+        sc.add_geometry(b, node_name="desk-top-filled", geom_name="desk-top-filled", parent_node_name="desk")
+        data = mvs.glb_non_metallic(sc.export(file_type="glb"))
+        n = struct.unpack_from("<I", data, 12)[0]
+        doc = json.loads(data[20:20 + n])
+        self.assertEqual(struct.unpack_from("<I", data, 8)[0], len(data))
+        for mesh in doc["meshes"]:
+            for prim in mesh["primitives"]:
+                self.assertEqual(doc["materials"][prim["material"]]["pbrMetallicRoughness"]["metallicFactor"], 0.0)
+
+
 class LicenceRule(unittest.TestCase):
     def test_no_image_and_no_official_colmap(self):
         src = (HERE.parent / "roompack" / "closeup_geom.py").read_text()

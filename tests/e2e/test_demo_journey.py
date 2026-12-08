@@ -331,7 +331,8 @@ class DemoJourney(BrowserJourney):
             page.get_by_role("link", name="See it in the room", exact=True).click()
         self.assertTrue(glb.value.ok, f"The built desk GLB returned HTTP {glb.value.status}.")
         self.assertEqual(glb.value.headers["content-type"], "model/gltf-binary")
-        expect(viewer).to_have_attribute("data-thing-reveal", "complete")
+        # a textured desk (29 MB, PNG texture) takes longer than the 5 s default to load and reveal
+        expect(viewer).to_have_attribute("data-thing-reveal", "complete", timeout=60_000)
         expect(viewer).to_have_attribute("data-built-things", "1")
         expect(viewer.locator(".rv-built-thing")).to_contain_text(f"Built from {counts['used']} close-ups")
         expect(stand_in).to_have_count(0)

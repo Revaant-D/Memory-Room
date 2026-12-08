@@ -47,17 +47,12 @@ def umeyama(src, dst):
     return s, R, md - s * R @ ms
 
 
-def align_and_cut(base: Path, model: str, box: dict, package_id: str = "builder-room-2026-11-29",
-                  lookup=None) -> dict:
+def similarity_from_photos(base: Path, model: str, package_id: str = "builder-room-2026-11-29", lookup=None):
     """The wide photos placed by lane P's place_memory -> the similarity from COLMAP's frame to the package
-    (camera centres, Umeyama, with the worst dropped while it disagrees) -> each mesh and the fused points moved
-    into the package and cut to the thing's box: "thing" (floor to just above its top) and "around" (its
-    surroundings, what stands on it too). Returns the cut meshes as PLY bytes, with the fit."""
+    (camera centres, Umeyama, with the worst dropped while it disagrees). Returns (4 x 4 M or None, fit)."""
     import base64
-    import io
 
     import numpy as np
-    import trimesh
 
     from roompack import closeup
 
@@ -90,7 +85,7 @@ def align_and_cut(base: Path, model: str, box: dict, package_id: str = "builder-
         else:
             report.append(f"{name}: not placed ({r.get('error_code') if isinstance(r, dict) else type(r).__name__})")
     if len(src) < 3:
-        return {"ok": False, "report": report, "why": f"only {len(src)} photos placed"}
+        return None, {"report": report, "why": f"only {len(src)} photos placed"}
     src, dst = np.array(src), np.array(dst)
     keep = list(range(len(src)))
     while True:
@@ -105,6 +100,25 @@ def align_and_cut(base: Path, model: str, box: dict, package_id: str = "builder-
     M[:3, 3] = t
     fit = {"photos_placed": len(src), "kept": len(keep), "rms_cm": round(100 * float(np.sqrt((res ** 2).mean())), 2),
            "scale": s, "report": report}
+    return M, fit
+
+
+def align_and_cut(base: Path, model: str, box: dict, package_id: str = "builder-room-2026-11-29",
+                  lookup=None) -> dict:
+    """similarity_from_photos, then each mesh and the fused points moved into the package and cut to the thing's
+    box: "thing" (floor to just above its top) and "around" (its surroundings, what stands on it too). Returns
+    the cut meshes as PLY bytes, with the fit."""
+    import io
+
+    import numpy as np
+    import trimesh
+
+    from roompack import closeup
+
+    base = Path(base)
+    M, fit = similarity_from_photos(base, model, package_id, lookup)
+    if M is None:
+        return {"ok": False, "report": fit["report"], "why": fit["why"]}
     rect = (box["center"], box["size"], box["yaw_deg"])
     top = box["center"][1] + box["size"][1] / 2
     out = {"ok": True, "fit": fit, "meshes": {}}
@@ -218,11 +232,15 @@ def glb_non_metallic(data: bytes) -> bytes:
 
     n = struct.unpack_from("<I", data, 12)[0]
     doc = json.loads(data[20:20 + n])
-    if not doc.get("materials"):
-        doc["materials"] = [{}]
-        for mesh in doc.get("meshes", []):
-            for prim in mesh.get("primitives", []):
-                prim["material"] = 0
+    doc.setdefault("materials", [])
+    plain = None
+    for mesh in doc.get("meshes", []):
+        for prim in mesh.get("primitives", []):
+            if "material" not in prim:  # a part without one (vertex colours): give it a plain non-metallic one
+                if plain is None:
+                    doc["materials"].append({})
+                    plain = len(doc["materials"]) - 1
+                prim["material"] = plain
     for m in doc["materials"]:
         pbr = m.setdefault("pbrMetallicRoughness", {})
         pbr["metallicFactor"] = 0.0
@@ -246,7 +264,8 @@ def stereo_thing_glb(ply: Path, thing_id: str = "desk") -> tuple:
     return glb_non_metallic(scene.export(file_type="glb", include_normals=True)), mesh.vertices
 
 
-def store_stereo_test(run: str, results_dir: Path | None = None) -> Path:
+def store_stereo_test(run: str, results_dir: Path | None = None, mesh_file: str = "thing-meshed-poisson.ply",
+                      note: str | None = None, guessed: str | None = None, glb_file: str | None = None) -> Path:
     """The stereo desk as the stored demo result for the desk tile, as a TEST on the builder's word (23:4x),
     labelled so in fit and recorded; the stored result it replaces is copied aside first."""
     import base64
@@ -263,20 +282,30 @@ def store_stereo_test(run: str, results_dir: Path | None = None) -> Path:
     shutil.copy2(target, backup)
     fit_src = json.loads((OUT / run / "fit.json").read_text())
     f = fit_src.get("fit", fit_src)
-    glb, V = stereo_thing_glb(OUT / run / "thing-meshed-poisson.ply")
+    if glb_file:  # a finished glb (closeup_texture): its vertices give the box
+        import numpy as np
+        import trimesh
+
+        glb = (OUT / run / glb_file).read_bytes()
+        sc = trimesh.load(OUT / run / glb_file, force="scene")
+        V = np.concatenate([g.vertices for g in sc.dump()])
+    else:
+        glb, V = stereo_thing_glb(OUT / run / mesh_file)
     center, size, yaw = closeup.min_area_box(V)
     sparse = fit_src.get("sparse") or {}
     thing = {"id": "desk", "label": "desk", "kind": "mesh", "status": "built",
              "box": {"center": [round(c, 4) for c in center], "size": [round(s, 4) for s in size], "yaw_deg": round(yaw, 3)},
              "file": "things/desk.glb", "needs_closeup": False,
-             "built_from": {"frames": 66, "used": int(next(iter((sparse.get("registered") or {"0": 56}).values()))),
+             "built_from": {"frames": int(str(sparse.get("log", ["frames: 66"])[0]).split("of")[-1].split("(")[0] or 66)
+                            if str((sparse.get("log") or [""])[0]).startswith("frames:") else 66,
+                            "used": int(next(iter((sparse.get("registered") or {"0": 56}).values()))),
                             "taken_at": "2026-12-07"}}
     out = {"ok": True, "backend": "modal", "thing": thing, "glb_b64": base64.b64encode(glb).decode(),
            "fit": {"method": "placed_frames", "frames_placed": f.get("kept", f.get("photos_placed")),
                    "rms_cm": f.get("rms_cm"), "scale": f.get("scale"),
-                   "note": "TEST (the builder, 23:4x): COLMAP stereo, built from source without SiftGPU, LSD or CGAL; "
-                           "in its own colours; legs only where seen; what stands on the desk is included.",
-                   "guessed": "Nothing is filled in: parts the close-ups didn't see are missing (most of the legs)."},
+                   "note": note or ("TEST (the builder, 23:4x): COLMAP stereo, built from source without SiftGPU, LSD or CGAL; "
+                                    "in its own colours; legs only where seen; what stands on the desk is included."),
+                   "guessed": guessed or "Nothing is filled in: parts the close-ups didn't see are missing (most of the legs)."},
            "seconds": round(float((fit_src.get("dense") or {}).get("seconds", 0)) + float(sparse.get("seconds", 0)), 1),
            "log": f"clean COLMAP stereo run `{run}` on Modal (memory-room-closeup-clean); see fit.json",
            "recorded": {"from": f"a real run of the clean COLMAP stereo pipeline on Modal (`{run}`), stored as a TEST "
@@ -288,3 +317,87 @@ def store_stereo_test(run: str, results_dir: Path | None = None) -> Path:
     target.write_text(json.dumps(out))
     return target
 
+
+
+def desk_only(mesh, rect, above=0.012, min_share=0.02, floor_band=0.02):
+    """The thing itself from a stereo mesh in package coordinates (CONTRACT: never what stands on it): the
+    top's surface is the lowest strong layer of upward-facing vertices over the middle of its rectangle (2 mm
+    bins, 0.3 to 1.3 m; what lies on it is higher); faces with a vertex more than `above` over it go, and
+    faces lying within floor_band of the floor (the floor under it, touching its legs); then
+    pieces that never rise 15 cm off the floor go (a stray floor patch), and small flat ones (tall ones stay:
+    a leg). Papers lying flat can't be told from the top by shape and stay. Returns (mesh, info)."""
+    import numpy as np
+
+    from roompack import closeup
+
+    V = np.asarray(mesh.vertices)
+    c, size, yaw = rect
+    up = np.asarray(mesh.vertex_normals)[:, 1] > 0.8  # surfaces facing up: not the board's underside
+    middle = closeup.in_rect(V, (c, [size[0] * 0.6, 0, size[2] * 0.6], yaw)) & (V[:, 1] > 0.3) & (V[:, 1] < 1.3) & up
+    hist, edges = np.histogram(V[middle, 1], bins=np.arange(0.3, 1.3, 0.002))
+    smooth = np.convolve(hist, np.ones(5), "same")
+    # the lowest strong horizontal layer: things lie on the top, so their layers are higher
+    peaks = [i for i in range(1, len(smooth) - 1)
+             if smooth[i] >= smooth[i - 1] and smooth[i] >= smooth[i + 1] and smooth[i] >= 0.3 * smooth.max()]
+    k = peaks[0] if peaks else int(np.argmax(smooth))
+    h_top = float(edges[k] + 0.001)
+    fy0 = V[mesh.faces][:, :, 1]
+    keep = (fy0 <= h_top + above).all(1) & (fy0.max(1) > floor_band)  # not on it, not the floor under it
+    mesh.metadata = {}  # trimesh copies it into every piece: a PLY's raw arrays, gigabytes for a big mesh
+    cut = mesh.submesh([np.flatnonzero(keep)], append=True)
+    import trimesh
+    from scipy import sparse
+
+    # pieces by face labels (one pass; trimesh's split copies the mesh once per piece)
+    adj = cut.face_adjacency
+    n = len(cut.faces)
+    graph = sparse.coo_matrix((np.ones(len(adj)), (adj[:, 0], adj[:, 1])), shape=(n, n))
+    count, label = sparse.csgraph.connected_components(graph, directed=False)
+    fy = np.asarray(cut.vertices)[cut.faces][:, :, 1]
+    top_y = np.full(count, -np.inf)
+    low_y = np.full(count, np.inf)
+    np.maximum.at(top_y, label, fy.max(1))
+    np.minimum.at(low_y, label, fy.min(1))
+    sizes = np.bincount(label, minlength=count)
+    good = (top_y > 0.15) & ((sizes >= min_share * n) | (top_y - low_y >= 0.1))  # not a floor patch; big, or tall
+    out = cut.submesh([np.flatnonzero(good[label])], append=True)
+    parts_dropped = int(count - good.sum())
+    return out, {"h_top": round(h_top, 3), "faces_before": int(len(mesh.faces)), "faces_after": int(len(out.faces)),
+                 "pieces_dropped": parts_dropped}
+
+
+def fill_top_holes(mesh, rect, h_top, cell=0.01, near=0.015):
+    """Fill the holes in a flat top (where things stood and the wood under them was never seen) with a flat
+    patch at the top's height, in the top's median colour; a guess, so the share filled is returned for the
+    label. Returns (mesh, share of the top's rectangle filled)."""
+    import numpy as np
+    import trimesh
+
+    from roompack import closeup
+
+    c, size, yaw = rect
+    R = closeup.rot_y(np.radians(yaw))[:3, :3]
+    V = np.asarray(mesh.vertices)
+    loc = (V - np.asarray(c, float)) @ R
+    on_top = (np.abs(V[:, 1] - h_top) < near) & (np.abs(loc[:, 0]) <= size[0] / 2) & (np.abs(loc[:, 2]) <= size[2] / 2)
+    nx, nz = int(np.ceil(size[0] / cell)), int(np.ceil(size[2] / cell))
+    grid = np.zeros((nx, nz), bool)
+    ix = np.clip(((loc[on_top, 0] + size[0] / 2) / cell).astype(int), 0, nx - 1)
+    iz = np.clip(((loc[on_top, 2] + size[2] / 2) / cell).astype(int), 0, nz - 1)
+    grid[ix, iz] = True
+    holes = np.argwhere(~grid)
+    if len(holes) == 0:
+        return mesh, 0.0
+    vc = np.asarray(mesh.visual.vertex_colors)[on_top] if getattr(mesh.visual, "vertex_colors", None) is not None else None
+    colour = np.median(vc, axis=0).astype(np.uint8) if vc is not None and len(vc) else np.array([180, 170, 160, 255], np.uint8)
+    quads = []
+    for i, k in holes:
+        x0, z0 = i * cell - size[0] / 2, k * cell - size[2] / 2
+        quads.append([[x0, 0, z0], [x0 + cell, 0, z0], [x0 + cell, 0, z0 + cell], [x0, 0, z0 + cell]])
+    q = np.asarray(quads, float) @ R.T + np.array([c[0], h_top, c[2]])
+    verts = q.reshape(-1, 3)
+    base = np.arange(len(holes)) * 4
+    faces = np.concatenate([np.stack([base, base + 2, base + 1], 1), np.stack([base, base + 3, base + 2], 1)])
+    patch = trimesh.Trimesh(verts, faces, process=False)
+    patch.visual.vertex_colors = np.tile(colour, (len(verts), 1))
+    return trimesh.util.concatenate([mesh, patch]), round(float(len(holes) / grid.size), 3)
