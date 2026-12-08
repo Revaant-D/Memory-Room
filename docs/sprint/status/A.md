@@ -481,3 +481,9 @@ $env:ROOM_PACKAGES_SOURCE = "C:\Users\revaa\MemoryRoom\sprint\packages"
 - Tests: **AI 481, Django 300, viewer 26, e2e 13 OK** (BROWSER RUN on the board while it ran).
 - For the lead: a 29 MB desk loads slowly in the demo too; a JPEG texture or a smaller one (Q's call) would cut it.
 - Commit: 4432ebd and this entry.
+
+## 2026-12-08 02:55 · Merge Q8 (the desk loads fast) and B22 (documents for the stereo desk); the desk test's wait back down · DONE
+- What: on the lead's word, merged `sprint/q-closeup` up to `fee5a49` (`a462e48`: Q8, the stored desk's texture re-encoded as a 4096 px JPEG, glb 28.3 → 7.9 MB, geometry unchanged; licence grep as before, clean) and `sprint/b-app` up to `dd384dd` (`8185af4`: B22, README_AI, deployment and evaluation describe the 166-frame stereo desk). Authors: all the builder's.
+- **The desk's real reveal time: 3.6 s** (measured in the full e2e run on the Q8 merge, from the "See it in the room" response to `data-thing-reveal="complete"`; was over 5 s with the 29 MB glb). The e2e wait is back down from 60 s to 15 s (room for a busy laptop); the desk test passed alone with it (41 s for the whole test).
+- Tests: **AI 482, Django 300 OK** (Q8 trial merge); **e2e 13 OK** (BROWSER RUN on the board); Django 300 OK on the B22 trial merge (documents only); viewer unchanged (26 at 02:2x).
+- Commit: a462e48, 8185af4, and this entry with the test's wait.
