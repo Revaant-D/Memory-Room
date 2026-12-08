@@ -18,6 +18,12 @@ const walkKeys = new Map([
     ["arrowup", [0, -1]], ["arrowleft", [-1, 0]],
     ["arrowdown", [0, 1]], ["arrowright", [1, 0]],
 ]);
+const renderQuality = {
+    slowFrameMs: 50,
+    slowFrameCount: 8,
+    idleMs: 350,
+    walkScale: 0.65,
+};
 const cssUrl = new URL("./roomviewer.css", import.meta.url).href;
 
 function disposeModel(model) {
@@ -209,6 +215,10 @@ export function mountRoomViewer(element, {
     let height = 1;
     let frame = 0;
     let previousTime = 0;
+    let lastPaint;
+    let slowFrames = 0;
+    let renderScale = 1;
+    let fullQualityTimer;
     let disposed = false;
     let step;
     let clipPlayback;
@@ -239,6 +249,7 @@ export function mountRoomViewer(element, {
         const seconds = previousTime ? Math.min((time - previousTime) / 1000, 0.05) : 0;
         previousTime = time;
         if (!active) return;
+        adjustRenderQuality(time);
         if (clipPlayback?.running) {
             advanceClip(time);
         } else if (step) {
@@ -332,11 +343,49 @@ export function mountRoomViewer(element, {
         const rect = root.getBoundingClientRect();
         width = Math.max(rect.width, 1);
         height = Math.max(rect.height, 1);
-        const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
-        if (renderer.getPixelRatio() !== pixelRatio) renderer.setPixelRatio(pixelRatio);
-        renderer.setSize(width, height, false);
+        resizeRenderer();
         memories.positionList();
         lens();
+    }
+
+    function resizeRenderer() {
+        const pixelRatio = Math.min(window.devicePixelRatio || 1, 2) * renderScale;
+        if (renderer.getPixelRatio() !== pixelRatio) renderer.setPixelRatio(pixelRatio);
+        renderer.setSize(width, height, false);
+    }
+
+    function restoreRenderQuality() {
+        clearTimeout(fullQualityTimer);
+        fullQualityTimer = undefined;
+        slowFrames = 0;
+        lastPaint = undefined;
+        if (renderScale === 1) return;
+        renderScale = 1;
+        resizeRenderer();
+        invalidate();
+    }
+
+    function adjustRenderQuality(time) {
+        if (mode !== "walk" || step || comparison) {
+            restoreRenderQuality();
+            return;
+        }
+        const elapsed = time - (lastPaint ?? time);
+        lastPaint = time;
+        if (elapsed > renderQuality.slowFrameMs && elapsed < renderQuality.idleMs) {
+            slowFrames++;
+        } else {
+            slowFrames = 0;
+        }
+        if (renderScale === 1 && slowFrames >= renderQuality.slowFrameCount) {
+            // Reduce only the framebuffer resolution while the hardware struggles to keep up.
+            renderScale = renderQuality.walkScale;
+            resizeRenderer();
+        }
+        if (renderScale < 1) {
+            clearTimeout(fullQualityTimer);
+            fullQualityTimer = setTimeout(restoreRenderQuality, renderQuality.idleMs);
+        }
     }
 
     function selectMode(next) {
@@ -969,6 +1018,7 @@ export function mountRoomViewer(element, {
         lifetime.abort();
         observer.disconnect();
         orbit.dispose();
+        clearTimeout(fullQualityTimer);
         cancelAnimationFrame(frame);
         traces.clear();
         if (active) removePackage(active);

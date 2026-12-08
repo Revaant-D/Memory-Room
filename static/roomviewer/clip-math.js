@@ -20,11 +20,8 @@ export function clipTimeline(memories, id) {
     return { frames, total: candidates.length };
 }
 
-export function clipSummary(timeline, hasVideo) {
-    const count = timeline.frames.length;
-    // The app's video entry can omit refused frames from its room manifest.
-    if (hasVideo) return `${count} placed ${count === 1 ? "frame" : "frames"}`;
-    return `${count} of ${timeline.total} frames placed`;
+export function clipSummary(timeline) {
+    return `${timeline.frames.length} of ${timeline.total} frames placed`;
 }
 
 function lerp(a, b, t) {

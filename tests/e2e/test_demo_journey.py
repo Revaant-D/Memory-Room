@@ -39,7 +39,7 @@ class BrowserJourney(StaticLiveServerTestCase):
         call_command("load_demo", stdout=StringIO())
         self.page_errors = []
 
-    def start_browser(self):
+    def start_browser(self, **page_options):
         playwright = self.enterContext(sync_playwright())
         browser = playwright.chromium.launch(
             channel="chrome",
@@ -47,7 +47,7 @@ class BrowserJourney(StaticLiveServerTestCase):
             args=CHROME_ARGS,
         )
         self.addCleanup(browser.close)
-        self.page = browser.new_page(base_url=self.live_server_url, **PAGE_OPTIONS)
+        self.page = browser.new_page(base_url=self.live_server_url, **(PAGE_OPTIONS | page_options))
         self.page.set_default_timeout(10_000)
         self.page_errors = browser_errors(self.page)
 
@@ -178,8 +178,8 @@ class DemoJourney(BrowserJourney):
         expect(viewer.locator(".rv-level")).to_be_visible()
         return viewer
 
-    def open_my_room(self, *, screenshots=False):
-        self.start_browser()
+    def open_my_room(self, *, screenshots=False, page_options=None):
+        self.start_browser(**(page_options or {}))
         page = self.page
         page.goto("/", wait_until="domcontentloaded")
         page.get_by_role("button", name="Log in as the demo user").click()
@@ -307,6 +307,66 @@ class DemoJourney(BrowserJourney):
         expect(viewer).to_have_attribute("data-mode", "walk")
         expect(viewer).to_have_attribute("data-memory-arrival", "settled")
         expect(viewer).to_have_attribute("data-memory-active", photo["id"])
+
+    def test_phone_touch_trace_pinch_and_controls(self):
+        viewer = self.open_my_room(page_options={
+            "viewport": {"width": 390, "height": 844}, "is_mobile": True,
+            "has_touch": True, "device_scale_factor": 2, "reduced_motion": "no-preference",
+        })
+        page = self.page
+        room = self.manifest()
+        if room["things_file"]:
+            expect(viewer).to_have_attribute("data-things", re.compile(r"[1-9]\d*"))
+        photo = next(item for item in room["memories"]
+                     if item["kind"] == "photo" and item["placement"]["status"] == "placed")
+        viewer.get_by_role("button", name="Skip intro").evaluate(
+            "button => { if (!button.closest('[hidden]')) button.click(); }")
+        viewer.scroll_into_view_if_needed()
+        viewer.locator(f'[data-memory-trace="{photo["id"]}"]').tap()
+        expect(viewer).to_have_attribute("data-mode", "walk")
+        expect(viewer).to_have_attribute("data-memory-arrival", "moving")
+        expect(viewer).to_have_attribute("data-memory-arrival", "settled")
+        expect(viewer).to_have_attribute("data-memory-active", photo["id"])
+        pill = viewer.get_by_role("region", name="Nearby memory")
+        step_in = pill.get_by_role("button", name="Step in")
+        expect(step_in).to_be_in_viewport(ratio=1)
+        expect(pill).to_be_in_viewport(ratio=1)
+
+        canvas = viewer.get_by_label("3D room", exact=True)
+        page.evaluate("""async () => {
+            const { Camera } = await import("three");
+            const update = Camera.prototype.updateMatrixWorld;
+            Camera.prototype.updateMatrixWorld = function (...args) {
+                if (this.isPerspectiveCamera && !window.phoneCamera) {
+                    window.phoneCamera = this;
+                    Camera.prototype.updateMatrixWorld = update;
+                }
+                return update.apply(this, args);
+            };
+            document.querySelector(".rv-canvas").dispatchEvent(new WheelEvent("wheel"));
+        }""")
+        page.wait_for_function("window.phoneCamera")
+        before = page.evaluate("window.phoneCamera.fov")
+        cdp = page.context.new_cdp_session(page)
+        box = canvas.bounding_box()
+        x = box["x"] + box["width"] / 2
+        y = box["y"] + box["height"] * 0.45
+
+        def pinch(event, span=None):
+            points = [] if span is None else [{"x": x + side * span, "y": y, "id": index}
+                                              for index, side in enumerate((-1, 1))]
+            cdp.send("Input.dispatchTouchEvent", {"type": event, "touchPoints": points})
+
+        pinch("touchStart", 25)
+        pinch("touchMove", 65)
+        pinch("touchEnd")
+        page.wait_for_function("before => window.phoneCamera.fov < before - 2", arg=before)
+        step_in.tap()
+        expect(viewer).to_have_attribute("data-memory", photo["id"])
+        buttons = viewer.locator(".rv-memory-actions button:visible")
+        self.assertGreater(buttons.count(), 0)
+        for control in buttons.all():
+            expect(control).to_be_in_viewport(ratio=1)
 
     def test_upload_replays_a_real_result_and_opens_the_new_photo(self):
         try_these = Path(settings.TRY_THESE_DIR)
