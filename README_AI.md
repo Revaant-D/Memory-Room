@@ -70,6 +70,7 @@ The 29 Nov room's walls, floor and ceiling are painted from the 70 capture photo
 3. **Even colour:** one colour gain per photo, solved from where photos overlap (the 70 together, outliers ignored; gains 0.73–1.33).
 4. **The blend:** a two-band blend: the shading (above about 20 cm) averages every photo that sees the texel, and the detail comes from the best photo, so exposure steps fade and detail stays. Straight-on and close views weigh more.
 5. **Holes stay visible:** a texel no photo sees cleanly stays plain grey.
+6. **Blurred for privacy (the repository's copy):** a few patches (the whiteboard's writing, the photos on the wall, papers and a parcel's label on the floor) are pixelated and blurred by `roompack.blur`, and so are the private parts of the memory pictures (other people's faces, a laptop screen, notes); the room's notes say so, since a blurred patch isn't what the photos saw.
 
 **The real numbers** (lane A, 8 Dec, `docs/sprint/status/A.md`): about **4 minutes a paint** on the laptop; coverage **floor 72%, ceiling 100%, walls 61–100%** (the walls behind the bed 61%). Feathering each photo's edge was tried and left off: the ceiling barely changed and one wall blurred.
 
