@@ -290,10 +290,11 @@ def store_stereo_test(run: str, results_dir: Path | None = None) -> Path:
 
 
 
-def desk_only(mesh, rect, above=0.012, min_share=0.02):
+def desk_only(mesh, rect, above=0.012, min_share=0.02, floor_band=0.02):
     """The thing itself from a stereo mesh in package coordinates (CONTRACT: never what stands on it): the
     top's surface is the lowest strong layer of upward-facing vertices over the middle of its rectangle (2 mm
-    bins, 0.3 to 1.3 m; what lies on it is higher); faces with a vertex more than `above` over it go; then
+    bins, 0.3 to 1.3 m; what lies on it is higher); faces with a vertex more than `above` over it go, and
+    faces lying within floor_band of the floor (the floor under it, touching its legs); then
     pieces that never rise 15 cm off the floor go (a stray floor patch), and small flat ones (tall ones stay:
     a leg). Papers lying flat can't be told from the top by shape and stay. Returns (mesh, info)."""
     import numpy as np
@@ -311,20 +312,29 @@ def desk_only(mesh, rect, above=0.012, min_share=0.02):
              if smooth[i] >= smooth[i - 1] and smooth[i] >= smooth[i + 1] and smooth[i] >= 0.3 * smooth.max()]
     k = peaks[0] if peaks else int(np.argmax(smooth))
     h_top = float(edges[k] + 0.001)
-    keep = (V[mesh.faces][:, :, 1] <= h_top + above).all(1)
+    fy0 = V[mesh.faces][:, :, 1]
+    keep = (fy0 <= h_top + above).all(1) & (fy0.max(1) > floor_band)  # not on it, not the floor under it
+    mesh.metadata = {}  # trimesh copies it into every piece: a PLY's raw arrays, gigabytes for a big mesh
     cut = mesh.submesh([np.flatnonzero(keep)], append=True)
-    parts = cut.split(only_watertight=False)
-    def keep_piece(p):
-        ys = p.vertices[:, 1]
-        if ys.max() <= 0.15:
-            return False  # a patch on the floor
-        return len(p.faces) >= min_share * len(cut.faces) or np.ptp(ys) >= 0.1  # big, or tall (a leg)
-    big = [p for p in parts if keep_piece(p)]
     import trimesh
+    from scipy import sparse
 
-    out = trimesh.util.concatenate(big) if big else cut
+    # pieces by face labels (one pass; trimesh's split copies the mesh once per piece)
+    adj = cut.face_adjacency
+    n = len(cut.faces)
+    graph = sparse.coo_matrix((np.ones(len(adj)), (adj[:, 0], adj[:, 1])), shape=(n, n))
+    count, label = sparse.csgraph.connected_components(graph, directed=False)
+    fy = np.asarray(cut.vertices)[cut.faces][:, :, 1]
+    top_y = np.full(count, -np.inf)
+    low_y = np.full(count, np.inf)
+    np.maximum.at(top_y, label, fy.max(1))
+    np.minimum.at(low_y, label, fy.min(1))
+    sizes = np.bincount(label, minlength=count)
+    good = (top_y > 0.15) & ((sizes >= min_share * n) | (top_y - low_y >= 0.1))  # not a floor patch; big, or tall
+    out = cut.submesh([np.flatnonzero(good[label])], append=True)
+    parts_dropped = int(count - good.sum())
     return out, {"h_top": round(h_top, 3), "faces_before": int(len(mesh.faces)), "faces_after": int(len(out.faces)),
-                 "pieces_dropped": int(len(parts) - len(big))}
+                 "pieces_dropped": parts_dropped}
 
 
 def fill_top_holes(mesh, rect, h_top, cell=0.01, near=0.015):

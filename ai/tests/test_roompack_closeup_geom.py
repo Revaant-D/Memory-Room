@@ -70,6 +70,10 @@ class DeskOnly(unittest.TestCase):
         self.assertGreater(d.vertices[:, 1].min(), -0.001)
         self.assertFalse(((d.vertices[:, 2] > 0.4) & (d.vertices[:, 1] < 0.02)).any())  # the floor patch is gone
         self.assertTrue((d.vertices[:, 1] < 0.1).any())      # the leg stays
+        under = trimesh.creation.box(extents=[0.9, 0.01, 0.5])  # the floor right under the desk, touching a leg
+        under.apply_translation([1.0, 0.005, 0.0])
+        d2, _ = mvs.desk_only(trimesh.util.concatenate([m, under]), rect)
+        self.assertFalse(((d2.vertices[:, 1] < 0.015) & (np.abs(d2.vertices[:, 0] - 1.0) < 0.3)).any())
         f, share = mvs.fill_top_holes(d, ([1.0, 0.75, 0.0], [1.0, 0.0, 0.6], 0.0), 0.75)
         self.assertLess(share, 0.2)
         self.assertGreaterEqual(len(f.faces), len(d.faces))
