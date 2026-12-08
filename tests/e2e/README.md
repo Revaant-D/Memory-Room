@@ -19,3 +19,5 @@ The environment variables point to private sprint fixtures. When the fixtures sh
 Run `python tests/e2e/fresh_clone.py` from the browser test environment to time the README setup against a temporary local clone of `shell-and-things`. It installs the app into a new virtual environment, runs the Django tests, and checks the Sample room in Chrome on port 8803. It prints the first failed step and removes the clone when finished.
 
 For the demo footage, run `python tests/e2e/record_footage.py --ffmpeg <path-to-ffmpeg>` from the browser test environment. Keep FFmpeg in a scratch environment or use an installed binary. The defaults use the real demo on port 8002 and the coloured object review on port 8805. The script writes silent 1080p MP4s and `SHOTS.md` outside git under `~/MemoryRoom/sprint/video-clips/`. Use `--shots 01 02` to record individual clips. Shots 07 and 08 submit the indicated demo photo tiles in the connected app.
+
+The viewer shots open with `?present=1` to fill the recording viewport. Use `--shots 11` after the current room version has the real built desk to record its reveal.

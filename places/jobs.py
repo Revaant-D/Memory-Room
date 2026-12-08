@@ -27,6 +27,7 @@ import base64
 import binascii
 import io
 import json
+import re
 import logging
 import math
 import threading
@@ -70,6 +71,29 @@ MESSAGES = {
 # Jobs being run by this process. A job marked running that isn't here was
 # left behind by a server that stopped (see fail_if_orphaned).
 _ACTIVE = set()
+
+
+PLAIN_MESSAGE_MAX = 200
+_DETAIL_MARKERS = ("/", "\\", "Traceback", "Error", "Exception", "File ")
+
+
+def plain_message(text):
+    """A job's own message, if it reads as plain words for the person; else None, and the
+    caller uses ours. Paths, tracebacks and long text never reach a page (security pass B18)."""
+    if not isinstance(text, str) or not text.strip() or len(text) > PLAIN_MESSAGE_MAX:
+        return None
+    if any(marker in text for marker in _DETAIL_MARKERS):
+        return None
+    return text.strip()
+
+
+SAFE_PACKAGE_ID = re.compile(r"^[A-Za-z0-9_.-]{1,120}$")
+
+
+def safe_package_id(value):
+    """A package id fit to be a folder name under DEMO_RESULTS_DIR (no "..", no separators)."""
+    value = str(value or "")
+    return value if SAFE_PACKAGE_ID.match(value) and ".." not in value else None
 
 
 class JobLimitReached(Exception):
@@ -304,10 +328,10 @@ def call_backend(job):
 
 def demo_place_memory(payload):
     """Replay the stored result of a real run, or say there is none."""
-    folder = Path(settings.DEMO_RESULTS_DIR) / str(payload["package_id"])
-    path = folder / f"{payload['image_sha256']}.json"
+    package_id = safe_package_id(payload["package_id"])
     sha = str(payload["image_sha256"])
-    if not sha.isalnum() or not path.is_file():
+    path = Path(settings.DEMO_RESULTS_DIR) / str(package_id) / f"{sha}.json"
+    if package_id is None or not sha.isalnum() or not path.is_file():
         return {"ok": False, "backend": "demo", "error_code": "no_stored_result", "message": MESSAGES["no_stored_result"]}
     try:
         result = json.loads(path.read_text(encoding="utf-8"))
@@ -319,21 +343,27 @@ def demo_place_memory(payload):
     return result
 
 
-def modal_place_memory(payload):
+def call_modal(app, function_name, payload):
+    """Run a deployed Modal function. Any failure to reach it (modal not installed, no token,
+    the app not deployed, a timeout, the network) comes back as backend_down, never an
+    exception; the details go to the log, never to the person."""
     try:
         import modal  # imported here so the app runs without modal installed
     except ImportError:
         log.error("AI_BACKEND=modal but the modal package isn't installed (pip install -r requirements-modal.txt)")
         return {"ok": False, "backend": "modal", "error_code": "backend_down", "message": MESSAGES["backend_down"]}
     try:
-        function = modal.Function.from_name(MODAL_APP, "place_memory")
-        result = function.remote(payload)
+        result = modal.Function.from_name(app, function_name).remote(payload)
     except Exception:  # noqa: BLE001
         log.exception("Modal call failed")
         return {"ok": False, "backend": "modal", "error_code": "backend_down", "message": MESSAGES["backend_down"]}
     if isinstance(result, dict):
         result.setdefault("backend", "modal")
     return result
+
+
+def modal_place_memory(payload):
+    return call_modal(MODAL_APP, "place_memory", payload)
 
 
 # --- Checking and storing the result -----------------------------------------
@@ -376,8 +406,8 @@ def _store(job, result):
             job.result = result
             # Our own words for these: no_stored_result is ours, and the job's no_room_cache
             # message names the packages that have caches (other people's rooms).
-            message = result.get("message") if code not in ("no_stored_result", "no_room_cache") else None
-            _finish(job, "failed", error_code=code, message=message if isinstance(message, str) and message else None)
+            message = plain_message(result.get("message")) if code not in ("no_stored_result", "no_room_cache") else None
+            _finish(job, "failed", error_code=code, message=message)
             return
         check_placement(result.get("placement"))
         picture = decode_picture(result.get("picture_b64"))

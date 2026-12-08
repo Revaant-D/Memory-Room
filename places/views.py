@@ -3,6 +3,7 @@ so another person's place, version or memory is a 404, never a 403 that
 would confirm it exists."""
 
 import math
+import os
 import re
 from datetime import datetime
 from pathlib import Path
@@ -38,6 +39,15 @@ def home(request):
     return render(request, "places/home.html", {"places": places})
 
 
+def demo_protected(user):
+    """True when this is the shared demo user on a public demo (DEMO_PROTECTED)."""
+    return bool(settings.DEMO_PROTECTED) and getattr(user, "username", None) == settings.DEMO_USERNAME
+
+
+def protected_response(request, back):
+    return render(request, "places/demo_protected.html", {"back": back}, status=403)
+
+
 @login_required
 @require_http_methods(["GET", "POST"])
 def place_create(request):
@@ -58,13 +68,16 @@ def place_detail(request, pk):
     memories = list(place.memories.prefetch_related("placements__version", "jobs__version"))
     for memory in memories:
         memory.badges = stats.status_badges(memory)
-    return render(request, "places/place_detail.html", {"place": place, "versions": versions, "memories": memories})
+    return render(request, "places/place_detail.html", {"place": place, "versions": versions, "memories": memories,
+                                                        "protected": demo_protected(request.user)})
 
 
 @login_required
 @require_http_methods(["GET", "POST"])
 def place_rename(request, pk):
     place = get_object_or_404(Place.objects.owned_by(request.user), pk=pk)
+    if demo_protected(request.user):
+        return protected_response(request, place.get_absolute_url())
     form = PlaceForm(request.POST or None, instance=place)
     if request.method == "POST" and form.is_valid():
         form.save()
@@ -77,6 +90,8 @@ def place_rename(request, pk):
 @require_http_methods(["GET", "POST"])
 def place_delete(request, pk):
     place = get_object_or_404(Place.objects.owned_by(request.user), pk=pk)
+    if demo_protected(request.user):
+        return protected_response(request, place.get_absolute_url())
     if request.method == "POST":
         place.delete_files()
         name = place.name
@@ -87,6 +102,27 @@ def place_delete(request, pk):
         "what": place.name,
         "consequence": "Its versions, memories and placements are deleted too. This can't be undone.",
         "back": place.get_absolute_url(),
+    })
+
+
+@login_required
+@require_http_methods(["GET", "POST"])
+def version_delete(request, pk):
+    version = get_object_or_404(Version.objects.owned_by(request.user).select_related("place"), pk=pk)
+    place = version.place
+    if demo_protected(request.user):
+        return protected_response(request, version.get_absolute_url())
+    if request.method == "POST":
+        version.delete_files()
+        label = version.label
+        version.delete()
+        messages.success(request, f"Deleted {label}.")
+        return redirect(place)
+    return render(request, "places/confirm_delete.html", {
+        "what": f"{place.name}: {version.label}",
+        "consequence": ("Its room, the photos or video it was built from, and where each memory sits in it are "
+                        "deleted. The memories themselves stay in the room. This can't be undone."),
+        "back": version.get_absolute_url(),
     })
 
 
@@ -103,6 +139,7 @@ def version_detail(request, pk):
         arrive = ""
     return render(request, "places/version_detail.html", {
         "version": version, "place": version.place, "replayed_from": replayed_from, "arrive": arrive,
+        "protected": demo_protected(request.user),
     })
 
 
@@ -140,10 +177,13 @@ def version_add(request, pk):
 @require_http_methods(["GET", "POST"])
 def memory_edit(request, pk):
     memory = get_object_or_404(Memory.objects.owned_by(request.user).select_related("place"), pk=pk)
+    if demo_protected(request.user):
+        return protected_response(request, memory.place.get_absolute_url())
     form = MemoryDetailsForm(request.POST or None, instance=memory)
     if request.method == "POST" and form.is_valid():
         if "taken_at" in form.changed_data:
             form.instance.taken_on_date_only = False  # the person gave a time
+            form.instance.taken_at_offset_min = None  # in the site's time zone, like the form
         form.save()
         messages.success(request, "Saved.")
         return redirect(memory.place)
@@ -155,6 +195,8 @@ def memory_edit(request, pk):
 def memory_delete(request, pk):
     memory = get_object_or_404(Memory.objects.owned_by(request.user).select_related("place"), pk=pk)
     place = memory.place
+    if demo_protected(request.user):
+        return protected_response(request, place.get_absolute_url())
     if request.method == "POST":
         if memory.kind == "video":
             for frame in clip_frames(memory):
@@ -293,6 +335,7 @@ def video_detail(request, pk):
         "done": sum(1 for j in frame_jobs.values() if j.status in ("done", "failed")),
         "waiting": waiting, "version": any_job.version if any_job else None,
         "replayed": any(j.backend == "demo" for j in frame_jobs.values()),
+        "replay_note": replay_note(),
         "arrive": next((r["memory"].pk for r in rows if r["status"] in ("placed", "pinned")), None),
     })
 
@@ -320,7 +363,11 @@ def closeup_add(request, pk, thing_id):
         if "try_this" in request.POST:
             if request.POST["try_this"] not in tiles:
                 return HttpResponseBadRequest("Those sample close-ups don't exist.")
-            video = SimpleUploadedFile(tile, (Path(settings.TRY_THESE_DIR) / tile).read_bytes())
+            folder = Path(settings.TRY_THESE_DIR)
+            video = SimpleUploadedFile(tile, (folder / tile).read_bytes())
+            # The wide shots that anchor it in the room: closeup-<thing>-wide-*.jpg, in name order.
+            photos = [SimpleUploadedFile(p.name, p.read_bytes())
+                      for p in sorted(folder.glob(f"closeup-{thing_id}-wide-*.jpg"))][:settings.CLOSEUP_WIDE_PHOTOS_MAX]
         else:
             form = context["form"] = CloseupForm(request.POST, request.FILES)
             if form.is_valid():
@@ -408,6 +455,20 @@ def try_these_image(request, name):
     return response
 
 
+def modal_key_present():
+    """Whether this machine has a Modal token: the environment's MODAL_TOKEN_ID and
+    MODAL_TOKEN_SECRET, or the modal CLI's ~/.modal.toml."""
+    if os.environ.get("MODAL_TOKEN_ID") and os.environ.get("MODAL_TOKEN_SECRET"):
+        return True
+    return (Path.home() / ".modal.toml").is_file()
+
+
+def replay_note():
+    """Why a result is replayed, truthfully: demo mode; and no Modal key only when there is none."""
+    note = "stored real result, replayed in demo mode (AI_BACKEND=demo)"
+    return note if modal_key_present() else note + "; no Modal key on this machine"
+
+
 def provenance(job):
     """Who placed it (or refused it) and how, in the words the page shows (never hiding a replay)."""
     result = job.result or {}
@@ -429,7 +490,7 @@ def provenance(job):
             parts.append(f"{when.day} {when:%b %Y}")
         if took:
             parts.append(took)
-        return ", ".join(parts) + " (stored real result, replayed: no Modal key on this machine)"
+        return ", ".join(parts) + f" ({replay_note()})"
     return f"{verb} by the AI on Modal just now" + (f", {took}" if took else "")
 
 
@@ -448,6 +509,7 @@ def job_detail(request, pk):
         thing_label = ((job.result or {}).get("thing") or {}).get("label") or job.input.get("thing_id")
     return render(request, "places/job_detail.html", {
         "thing_label": thing_label,
+        "replay_note": replay_note() if job.backend == "demo" else "",
         "job": job,
         "version": job.version,
         "place": job.version.place,

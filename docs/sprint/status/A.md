@@ -431,3 +431,30 @@ $env:ROOM_PACKAGES_SOURCE = "C:\Users\revaa\MemoryRoom\sprint\packages"
 - Tests on that tree (BROWSER RUN marked on the board): viewer 26 OK; Django 256 OK; **e2e 11 OK** (with the live packages).
 - Calls I made: none.
 - Next: merge Q when it says READY TO MERGE.
+
+## 2026-12-07 19:05 · Merges (B19 memories keep their UTC offset, migration 0007; C E1b full-frame recording); 8002 restarted · DONE
+- What: trial-merged and committed B up to `8a1bf85` (`b9377a5`; Django 265 OK, no missing migrations) and C up to `d750b08` (`b4dfba9`; BROWSER RUN on the board while e2e ran). Applied migration 0007 and started 8002 with the three sprint folders (it had been stopped for low memory): `/`, `/versions/3/`, Add a photo, "In numbers", the desk's close-up page all 200.
+- Tests: viewer 26 OK; Django 265 OK; **e2e 12 OK**.
+- **The desk box, for lane Q (the lead's question):** not 90° off. `roompack.objects`' box puts its first size along the footprint's long axis: **1.03 m long** (Q's 1.05 agrees), **0.72 m deep** (Q: 0.57; the footprint takes in what stands in front of and on the desk's edge, seen from above), **0.60 m tall** between the voxel centres (the live stand-in, grown to the voxels' faces: 0.68 m; Q: 0.79, which is nearer a real desk). The yaw (−13.6°) is the long axis's angle and is skewed by the same extra footprint; the desk stands along the wall, so about 0° is likely. Trust Q's placed frames where they agree.
+- Next: merge Q when ready.
+
+## 2026-12-07 19:31 · Merges (B: B16b, B7 ready, B17 rubric check, B18 security pass; Q: Q1–Q2 close-ups build a thing) · DONE (the tile check waits on 8002)
+- What: merged B up to `8b2ffeb` (`2b94246`; Django 286 OK, no missing migrations, e2e 12 OK with BROWSER RUN on the board) and Q up to `66480d9` (`8666ea8`: `ai/roompack/closeup.py`, `closeup_app.py` and their tests; only code, no pictures or room data in git).
+- **Integration fix inside the Q merge:** Q's runner loads `places/videos.py` outside Django with a stand-in for the settings; B18 (merged just before) made that file read `MAX_PHOTO_PIXELS`, so Q's video test (and a real close-up video) failed with AttributeError. The stand-in now carries `MAX_PHOTO_PIXELS=64_000_000` (the app's value). AI 466 OK, Django 286 OK after it. **REQUEST to Q:** merge `shell-and-things` back before your next change to `closeup_app.py`.
+- `migrate`: no new migrations.
+- **Not yet checked:** the "Close-ups of the desk" try-these tile replaying Q's 19:13 run on 8002, and the desk swapping in the viewer: **8002 was not answering at about 19:30** (nothing listening; the builder's own window). → Lead: the builder's 8002 window needs a restart; lane A checks the tile right after.
+
+## 2026-12-07 19:46 · Merge Q (tuned desk top); the desk close-up tile checked on 8002 · DONE
+- What: merged Q up to `d3424a8` (`0d15318`: the top's cells kept at 0.35 of the best-voted, the demo result re-made; Q had already taken lane A's settings fix). AI 466 OK.
+- **Checked on 8002 (the builder's window, demo mode), as a person would** (BROWSER RUN on the board): demo login → My room · 29 Nov → the desk's close-up page ("Close-ups of the desk … What to capture: walk slowly all the way round …") → **"Use these close-ups"** → job 10: **"Built the desk from 45 of 46 close-ups. Built by the AI on Modal (stored real result, replayed: no Modal key on this machine)"** → "See it in the room": the viewer counts 3 things and labels **"desk · Built from 45 close-ups, 7 Dec"**. Picture: `~/MemoryRoom/sprint/things-proto/12-desk-built-on-8002.jpg`.
+- Note: this ran against the app's own database, so on 8002 the 29 Nov version now shows the built desk (as the demo would after the click). `load_demo` puts the stand-in back if wanted.
+- Next: merges as lanes get ready.
+
+## 2026-12-07 20:14 · Merge B (close-ups carry their date); contract room-package/1.2 · DONE
+- What: merged B up to `ae47639` (`7b52949`: a close-up job carries the close-ups' date, from a video's header or a photo's EXIF, never invented). Django 289 OK, no missing migrations; the close-up runner's tests 20 OK. **CONTRACT → room-package/1.2** (`00a06ff`): `build_thing`'s input gains `taken_at` (ISO date or null), echoed in `thing.built_from.taken_at`; no existing field changes. NEXT-A: the objects and A8 items ticked (the boxes are live).
+- Not merged: Q (`73aeeca`, work in progress: COLMAP dense stereo for the desk).
+- Next: merges as lanes get ready; M3 prep (Tue).
+
+## 2026-12-07 20:21 · Merge B20 (a truthful replay note) · DONE
+- What: merged B up to `91c2432` (`27b0dd5`: the replay note gives the true reason, demo mode, and mentions a missing Modal key only when that is the reason). Django 294 OK; **e2e 12 OK** (BROWSER RUN on the board).
+- Added to NEXT-A (the lead, 20:20, the builder's licence rules): never merge Q code using the official COLMAP Docker image, SiftGPU, LSD or CGAL's Delaunay mesher; grep each Q merge for them first.

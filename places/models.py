@@ -15,6 +15,7 @@ once, and the API merges the database's list back into ``room.json``.
 """
 
 import shutil
+from datetime import timedelta, timezone as dt_timezone
 import uuid
 from pathlib import Path
 
@@ -22,6 +23,7 @@ from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import models
 from django.urls import reverse
+from django.utils import timezone
 
 
 class OwnedQuerySet(models.QuerySet):
@@ -123,19 +125,9 @@ class Place(models.Model):
         (unless another place's version uses the same package folder)."""
         for memory in self.memories.all():
             memory.delete_files()
-        for capture in CaptureFile.objects.filter(version__place=self):
-            capture.delete_file()
-        for closeup in CloseupFile.objects.filter(version__place=self):
-            closeup.delete_file()
-        for built in BuiltThing.objects.filter(version__place=self):
-            built.delete_file()
-        media = Path(settings.MEDIA_ROOT).resolve()
-        for package_dir in set(self.versions.exclude(package_dir="").values_list("package_dir", flat=True)):
-            if Version.objects.filter(package_dir=package_dir).exclude(place=self).exists():
-                continue
-            folder = (media / package_dir).resolve()
-            if folder != media and media in folder.parents and folder.is_dir():
-                shutil.rmtree(folder, ignore_errors=True)
+        versions = list(self.versions.all())
+        for version in versions:
+            version.delete_files(keep_package_if_used_by=Version.objects.exclude(place=self))
 
 
 class Version(models.Model):
@@ -163,6 +155,26 @@ class Version(models.Model):
 
     def get_absolute_url(self):
         return reverse("version_detail", args=[self.pk])
+
+    def delete_files(self, keep_package_if_used_by=None):
+        """Remove this version's files: the photos and videos uploaded to build it, its
+        close-ups and built things, and its package folder unless another version uses it
+        (by default any other version; a place's delete passes the other places' versions)."""
+        for capture in self.capture_files.all():
+            capture.delete_file()
+        for closeup in self.closeups.all():
+            closeup.delete_file()
+        for built in self.built_things.all():
+            built.delete_file()
+        if not self.package_dir:
+            return
+        others = Version.objects.exclude(pk=self.pk) if keep_package_if_used_by is None else keep_package_if_used_by
+        if others.filter(package_dir=self.package_dir).exists():
+            return
+        media = Path(settings.MEDIA_ROOT).resolve()
+        folder = (media / self.package_dir).resolve()
+        if folder != media and media in folder.parents and folder.is_dir():
+            shutil.rmtree(folder, ignore_errors=True)
 
     @property
     def package_path(self):
@@ -224,6 +236,10 @@ class Memory(models.Model):
     # True when only the day is known (e.g. "2026-11-18" in a package): taken_at
     # is then midnight in the site's time zone, and only the date is shown.
     taken_on_date_only = models.BooleanField(default=False)
+    # The UTC offset where it was taken, in minutes east of UTC (-360 for "-06:00"), from
+    # the package's taken_at or the photo's EXIF OffsetTimeOriginal; null when unknown,
+    # and then the site's time zone is used. taken_at itself is stored in UTC.
+    taken_at_offset_min = models.SmallIntegerField(null=True, blank=True)
     title = models.CharField(max_length=200, blank=True)
     created = models.DateTimeField(auto_now_add=True)
 
@@ -241,6 +257,21 @@ class Memory(models.Model):
 
     def __str__(self):
         return self.title or f"Memory {self.pk}"
+
+    @property
+    def taken_at_local(self):
+        """taken_at in its own offset (or the site's time zone when the offset is unknown)."""
+        if self.taken_at is None:
+            return None
+        if self.taken_at_offset_min is not None:
+            return self.taken_at.astimezone(dt_timezone(timedelta(minutes=self.taken_at_offset_min)))
+        return timezone.localtime(self.taken_at)
+
+    @property
+    def taken_at_wall(self):
+        """The clock time where it was taken, without a zone, so pages show it unconverted."""
+        local = self.taken_at_local
+        return local.replace(tzinfo=None) if local else None
 
     @property
     def shown_file(self):

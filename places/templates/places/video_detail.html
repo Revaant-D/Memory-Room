@@ -15,7 +15,7 @@
     <p class="status" role="status">{{ done }} of {{ total }} frames done{% if version %}, in {{ version.label }}{% endif %}.</p>
   {% else %}
     <h1>Placed {{ placed }} of {{ total }} frame{{ total|pluralize }}</h1>
-    <p class="meta">{{ video }}{% if version %} · {{ version.label }}{% endif %}. The AI placed about one frame a second of this video, each on its own.{% if replayed %} Demo mode: each frame's answer is a stored real result, replayed; a frame without one isn't placed.{% endif %}</p>
+    <p class="meta">{{ video }}{% if version %} · {{ version.label }}{% endif %}. The AI placed about one frame a second of this video, each on its own.{% if replayed %} Each frame's answer is a {{ replay_note }}; a frame without one isn't placed.{% endif %}</p>
   {% endif %}
   {% if placed and version %}
     <p class="actions"><a class="act" href="{{ version.get_absolute_url }}{% if arrive %}?memory={{ arrive }}{% endif %}">See it in the room</a></p>

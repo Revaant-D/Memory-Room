@@ -258,7 +258,9 @@ def app_sampler():
         except ImportError:
             django = types.ModuleType("django")
             conf = types.ModuleType("django.conf")
-            conf.settings = types.SimpleNamespace()
+            # the app's settings that places/videos.py reads (config/settings.py; B18 added the
+            # pixel limit, merged by lane A at 19:28)
+            conf.settings = types.SimpleNamespace(MAX_PHOTO_PIXELS=64_000_000)
             django.conf = conf
             sys.modules.setdefault("django", django)
             sys.modules.setdefault("django.conf", conf)

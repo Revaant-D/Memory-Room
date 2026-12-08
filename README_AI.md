@@ -115,7 +115,7 @@ Anything else is refused as `bad_result` and nothing is stored. The person sees:
 | **unplaced** | the AI couldn't find where it was taken | in a list beside the room, never in the room |
 | a refusal | `not_this_room` and the others | "Not placed", with the reason in plain words |
 
-**Demo mode** replays stored results of real job runs, and the page says so every time ("Placed by the AI on Modal, <date>, <seconds> s (stored real result, replayed: no Modal key on this machine)"). A photo with no stored result gets `no_stored_result`, which is never presented as the AI's verdict. A stored result made by a research script instead of the job would be labelled "research script (report 28)".
+**Demo mode** replays stored results of real job runs, and the page says so every time ("Placed by the AI on Modal, <date>, <seconds> s (stored real result, replayed in demo mode (AI_BACKEND=demo))", with "; no Modal key on this machine" added only when the machine has no Modal token). A photo with no stored result gets `no_stored_result`, which is never presented as the AI's verdict. A stored result made by a research script instead of the job would be labelled "research script (report 28)".
 
 ## Limitations and safety
 

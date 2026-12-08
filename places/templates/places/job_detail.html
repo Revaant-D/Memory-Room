@@ -19,7 +19,7 @@
       <p class="status" role="status">The AI is building the {{ thing_label }} from your close-ups, in {{ version.label }}.</p>
     {% elif job.status == "done" %}
       <h1>Built the {{ thing_label }} from {{ job.result.thing.built_from.used }} of {{ job.result.thing.built_from.frames }} close-ups</h1>
-      {% if job.backend == "demo" %}<p class="meta">Built by the AI on Modal (stored real result, replayed: no Modal key on this machine).</p>{% endif %}
+      {% if job.backend == "demo" %}<p class="meta">Built by the AI on Modal ({{ replay_note }}).</p>{% endif %}
       <p class="actions"><a class="act" href="{{ version.get_absolute_url }}?thing={{ job.input.thing_id }}">See it in the room</a></p>
     {% else %}
       <h1>The {{ thing_label }} wasn't built</h1>

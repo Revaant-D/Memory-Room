@@ -8,8 +8,10 @@
     <h1>{{ place.name }}</h1>
     <p class="row-actions">
       <a class="quiet" href="{% url 'place_data' place.pk %}">Memories and versions in numbers</a>
-      <a class="quiet" href="{% url 'place_rename' place.pk %}">Rename</a>
-      <a class="quiet danger" href="{% url 'place_delete' place.pk %}">Delete</a>
+      {% if not protected %}
+        <a class="quiet" href="{% url 'place_rename' place.pk %}">Rename</a>
+        <a class="quiet danger" href="{% url 'place_delete' place.pk %}">Delete</a>
+      {% endif %}
     </p>
 
     <h2>Versions</h2>
@@ -39,7 +41,7 @@
             {% endif %}
             <div class="list__main">
               <span class="list__name">{% if memory.kind == "video" %}<a href="{% url 'video_detail' memory.pk %}">{{ memory }}</a>{% else %}{{ memory }}{% endif %}</span>
-              <span class="meta">{{ memory.get_kind_display }}{% if memory.taken_at %} · {% if memory.taken_on_date_only %}{{ memory.taken_at|date:"j M Y" }}{% else %}{{ memory.taken_at|date:"j M Y, H:i" }}{% endif %}{% endif %}</span>
+              <span class="meta">{{ memory.get_kind_display }}{% if memory.taken_at %} · {% if memory.taken_on_date_only %}{{ memory.taken_at|date:"j M Y" }}{% else %}{{ memory.taken_at_wall|date:"j M Y, H:i" }}{% endif %}{% endif %}</span>
               {% for badge in memory.badges %}
                 <span class="badge badge--{{ badge.status }}">{{ badge.text }}</span>
                 {% if badge.status == "unplaced" %}
@@ -47,10 +49,12 @@
                 {% endif %}
               {% endfor %}
             </div>
-            <span class="row-actions">
-              <a class="quiet" href="{% url 'memory_edit' memory.pk %}">Edit</a>
-              <a class="quiet danger" href="{% url 'memory_delete' memory.pk %}">Delete</a>
-            </span>
+            {% if not protected %}
+              <span class="row-actions">
+                <a class="quiet" href="{% url 'memory_edit' memory.pk %}">Edit</a>
+                <a class="quiet danger" href="{% url 'memory_delete' memory.pk %}">Delete</a>
+              </span>
+            {% endif %}
           </li>
         {% endfor %}
       </ul>

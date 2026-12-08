@@ -13,6 +13,7 @@ urlpatterns = [
     path("places/<int:pk>/delete/", views.place_delete, name="place_delete"),
     path("places/<int:pk>/versions/add/", views.version_add, name="version_add"),
     path("versions/<int:pk>/", views.version_detail, name="version_detail"),
+    path("versions/<int:pk>/delete/", views.version_delete, name="version_delete"),
     path("versions/<int:pk>/memories/add/", views.memory_add, name="memory_add"),
     path("jobs/<int:pk>/", views.job_detail, name="job_detail"),
     path("try-these/<str:name>", views.try_these_image, name="try_these_image"),
