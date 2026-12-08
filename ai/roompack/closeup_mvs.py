@@ -357,3 +357,59 @@ def compare_sheet(run: str, blob_glb: Path, box: dict, out: Path) -> Path:
             sheet.paste(im, (c * W, r * H))
     sheet.save(out, quality=90)
     return out
+
+
+# ---------------------------------------------------------------- deployed runs that survive the laptop
+# (20:59: the laptop ran out of memory, the client was killed and Modal cancelled the dense call with it)
+#   modal deploy -m roompack.closeup_mvs
+#   python -m roompack.closeup_mvs start <run>      spawns `dense` on the deployed app; the call id is kept
+#   python -m roompack.closeup_mvs finish <run>     waits for it, places and cuts, saves, draws the comparison
+
+CALLS = OUT / "calls"
+
+
+def _start(run: str, stereo_side: int = MAX_STEREO_SIDE) -> str:
+    fn = modal.Function.from_name(APP_NAME, "dense")
+    call = fn.spawn(run, stereo_side)
+    CALLS.mkdir(parents=True, exist_ok=True)
+    (CALLS / f"{run}.txt").write_text(call.object_id)
+    return call.object_id
+
+
+def _finish(run: str, wait: float = 0) -> int:
+    import json
+
+    call = modal.FunctionCall.from_id((CALLS / f"{run}.txt").read_text().strip())
+    try:
+        d = call.get(timeout=wait)
+    except TimeoutError:
+        print("dense: still running")
+        return 3
+    print("\n".join(d["log"]), f"\ndense: {d['seconds']} s, registered {d['registered']}", flush=True)
+    box = json.loads((HOME / "sprint" / "results" / "builder-room-2026-11-29" / "things" /
+                      "1d7f027cae3b48db97b875d87d67ea94bbba0ce2e2f7e5070b822e693c6e9fa8.json").read_text())["thing"]["box"]
+    r = modal.Function.from_name(APP_NAME, "align_and_cut").remote(run, d["model"], box)
+    where = OUT / run
+    where.mkdir(parents=True, exist_ok=True)
+    print("\n".join(r.get("fit", {}).get("report", r.get("report", []))))
+    if not r["ok"]:
+        print("not aligned:", r["why"])
+        return 1
+    print({k: v for k, v in r["fit"].items() if k != "report"})
+    for name, data in r["meshes"].items():
+        (where / name).write_bytes(data)
+        print(f"saved {where / name} ({len(data) // 1024} KB)")
+    (where / "fit.json").write_text(json.dumps({**r["fit"], "dense": d}, indent=1, default=str))
+    blob = HOME / "sprint" / "closeup" / "20261207-193208-demo-desk.glb"
+    print("compare:", compare_sheet(run, blob, box, where / "compare.jpg"))
+    return 0
+
+
+if __name__ == "__main__":
+    import sys
+
+    cmd, run = sys.argv[1], sys.argv[2]
+    if cmd == "start":
+        print("spawned dense:", _start(run))
+    elif cmd == "finish":
+        sys.exit(_finish(run, float(sys.argv[3]) if len(sys.argv) > 3 else 0))
