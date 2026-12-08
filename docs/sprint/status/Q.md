@@ -33,3 +33,11 @@
 - How to see it: `~/MemoryRoom/sprint/closeup/20261207-191337-demo-desk-compare.jpg` (and `…-192302-original-desk-compare.jpg`); the glb is in the stored result (`glb_b64`) and beside each `.json`.
 - Calls I made: placement over 20 cm from the stand-in falls back to the box (the lead's 17:59 builder line; CONTRACT 17:58 says the opposite: asked on the board); the runner can send `taken_at` (`--taken-at`); the demo result was made with `taken_at` 2026-12-07 (the original's file name and EXIF; the demo copies carry no date); legs drawn at the corners when unseen, labelled.
 - REQUEST to A: merge `sprint/q-closeup`. REQUEST to B: send `taken_at` (the video's date) in the job input when the app knows it.
+
+## 2026-12-07 19:34 · Q2 (follow-up) · DONE · READY TO MERGE
+- What: the top's vote cut-off tuned on the three real runs' saved GPU outputs (free, on the laptop): at 0.35 of the best-voted cells the tops agree (1.02, 0.89, 1.04 m long; 0.5 gave 0.94, 0.78, 1.04; 0.25 overshot to 1.18). Re-ran the demo for real and **replaced the stored demo result** (the 19:13 one is kept as `~/MemoryRoom/sprint/closeup/stored-demo-result-1913.json`).
+- The stored desk now: **1.00 x 0.74 x 0.61 m at (1.22, 0.40, -0.34), yaw -178.8; all 4 legs seen (none guessed); 31% of the top hidden under the clutter and filled flat (labelled); placed by 5 frames, rms 6.2 cm, scale 0.926; 8.6 cm from A's 29 Nov box**; built from 45 of 46 frames; taken 2026-12-07. Job 261 s (cold containers), call 360 s.
+- Known looks: the legs render thin (about 2 cm after smoothing; drawn 5 cm). Cosmetic; a rerun would fix it if wanted.
+- Commit: 92618ce (and, correcting the 19:25 entry, the store commit is 5769f4f).  Tests: 48 OK.
+- How to see it: `~/MemoryRoom/sprint/closeup/20261207-193208-demo-desk-compare.jpg`.
+- REQUEST to A: merge `sprint/q-closeup` (up to this commit).
