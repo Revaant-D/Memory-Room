@@ -552,3 +552,8 @@ $env:ROOM_PACKAGES_SOURCE = "C:\Users\revaa\MemoryRoom\sprint\packages"
   - Backup `~/MemoryRoom/sprint/packages-backup-1208-0915/`; `roompack.check` OK; `load_demo` re-run.
 - **Merged C's G2** up to `7dce1d3` (`see the merge commit`): ultra review 2's two app fixes (a version delete keeps package files that surviving memories use; delete refused while a job is queued or running) and the footage script picking the desk. Tests: **Django 302, viewer 26, e2e 13 OK** (BROWSER RUN on the board), with the A13 painting live; **AI 500 OK** (A13).
 - Next: photo rounds when the builder's photos land (place, repaint, swap only if better).
+
+## 2026-12-08 09:59 · A13: feathering tried and left off · DONE
+- What: tried fading each photo out over 15 cm before the end of what it sees (the picture's edge or something in front), against the ceiling's hard-edged patches (`dca0239`, `feather`, tested). Result: the ceiling barely changes, and wall 5 gets a blurry dark ghost at its top and a smudge by the door frame (`~/MemoryRoom/sprint/painted/20261208-a13-feather-tried-not-used.jpg`). **Not used** (`FEATHER_M = 0`); A13's first round stays live. The ceiling's patches need the builder's ceiling photos.
+- Still no new photos (09:50): `room-photos-1208/`, `room-details-1208/` empty.
+- Tests: paint tests 19 OK.
