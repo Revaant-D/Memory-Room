@@ -71,6 +71,10 @@ Details for each are in lane-B.md and PLAN.md. Tick an item off by editing it to
   6. **A try-these tile,** "Close-ups of the desk", for `closeup-desk.mp4` in `TRY_THESE_DIR` (the lead adds the file once the builder records it).
   - Tests for each step: privacy (another user gets 404 for the glb and the page), and the merged `room.json`.
   - Write READY TO MERGE after the sample-room path works, so lane C can test against it.
+- [ ] **B19, FIRST (from the lead, 7 Dec 18:50; lane C's blocker): the app loses a memory's UTC offset.** The package has `"taken_at": "2026-11-30T01:05:58-06:00"`, but the merged `room.json` gives it back in UTC, so the viewer's date pill reads "7:05 am" for a photo taken at 1:05 am. Keep the original offset:
+  - store it with the memory (for example a `taken_at_offset_min` field, or the original string), and serialize `taken_at` in the API and the merged `room.json` **with its own offset**, exactly as the package or the upload's EXIF had it (EXIF `OffsetTimeOriginal`, when present);
+  - with no offset known, use the place's local time zone setting, not UTC.
+  - A test with the -06:00 photo, checking the round trip. READY TO MERGE, and tell lane C on the board.
 - [ ] **B16b, first (from the lead, 7 Dec 18:45): the builder's real desk video doesn't fit B16's limits. Raise them; the person is never asked to trim.** The original is 110 s, 4K, 60 fps, HEVC, 835 MB.
   - **Video:** up to 3 min and up to 1 GB, both as settings. Accept HEVC/H.265 too: it is only sampled, never played back, and OpenCV in the main `.venv` decodes it (checked by the lead).
   - **One submission can carry a video plus up to 10 photos** (the wide shots that anchor it in the room). Their frames are appended after the video's, and `source_sha256` stays the video's (CONTRACT, 18:45).
