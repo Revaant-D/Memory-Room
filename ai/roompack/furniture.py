@@ -7,7 +7,7 @@ The builder looked at the four styles for the separate objects (rough, smooth, h
 "Box, grey, no small things". So, in each live package:
 
 - **the bed and the dresser** become boxes at their measured place and size (`roompack.objects`'
-  oriented boxes, carried down to the floor), `kind: box`, `status: seen`, drawn in `things.glb`
+  oriented boxes, carried down to the floor), `kind: mesh`, `status: seen`, drawn in `things.glb`
   in the shell's own grey, each as a node named by its id (CONTRACT);
 - **the desk** stays a stand-in box (`status: stand_in`, `needs_closeup: true`, drawn by the viewer,
   not in the glb) with the close-up request `req-desk`, so the close-up job (`build_thing`, lane Q)
@@ -74,7 +74,9 @@ def live_furniture(package, objects_json, borrowed_from=None):
         if tid in found:
             box = floor_box(found[tid]["box"], floor_y)
             scene.add_geometry(box_mesh(box), node_name=tid, geom_name=tid)
-            things.append({"id": tid, "label": tid, "kind": "box", "status": "seen", "box": box,
+            # kind "mesh": the box is its own node in things.glb (the viewer outlines and hovers
+            # each such node); its measured box travels in `box` as well
+            things.append({"id": tid, "label": tid, "kind": "mesh", "status": "seen", "box": box,
                            "file": "things.glb", "needs_closeup": False})
     for tid in STAND_IN:
         if tid in found:

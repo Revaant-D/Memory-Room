@@ -43,7 +43,7 @@ class LiveFurnitureTest(unittest.TestCase):
         errors, _ = check_package(self.pkg)
         self.assertEqual(errors, [])
         by = {t["id"]: t for t in r["things"]}
-        self.assertEqual(by["bed"]["kind"], "box")
+        self.assertEqual(by["bed"]["kind"], "mesh")             # its own node in things.glb
         self.assertEqual(by["bed"]["status"], "seen")
         self.assertEqual(by["desk"]["status"], "stand_in")
         self.assertTrue(by["desk"]["needs_closeup"])
