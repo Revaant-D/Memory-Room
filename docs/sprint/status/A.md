@@ -532,7 +532,7 @@ $env:ROOM_PACKAGES_SOURCE = "C:\Users\revaa\MemoryRoom\sprint\packages"
 - Found: (1) **a local path with the Windows user name** in the stored desk result's `recorded.backup`: to strip when copying into `demo/`; (2) **`closeup-desk.mp4` is 83 MB**: too heavy for the repo as it is (options in the manifest); (3) **the painted shell shows the whiteboard's handwriting, the photo collage and the papers on the floor**: the builder's call (blur those patches, or present grey). No EXIF anywhere.
 - → Lead (for the builder): these three are in `MANIFEST-2.md`'s last section for the file review before the push.
 
-## 2026-12-08 08:57 · Ultra review 2 ready to run (the schedule's Tue 9 AM) · DONE (prep)
+## 2026-12-08 08:51 · Ultra review 2 ready to run (the schedule's Tue 9 AM) · DONE (prep)
 - What: local branches for ultra review 2 (CALLS 50): `review/ultra-2-base` (`8b28752`) and `review/ultra-2` (`9fd1ec0`, the same tree as `shell-and-things` at `bfe9f01`); the diff is 30 files, 7,288 lines: the viewer and the room/AI job code the app runs, plus the offline build and painting.
 - **→ Lead (for the builder): the command is `/code-review ultra review/ultra-2-base`, typed in lane A's chat while it is on `shell-and-things`** (as review 1). The free review 2 of 3. Findings go to `docs/sprint/reviews/ultra-2.md`, fixes to the owners' queues, the rest to README limitations.
 - Still waiting for the builder's captures (A10b, A12): folders empty at 08:51.
