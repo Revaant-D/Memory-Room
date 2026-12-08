@@ -1,6 +1,6 @@
 """Close-ups at full resolution with a clean COLMAP (the builder's licence rules; NEXT-Q Q4/Q4b, CALLS 47).
 
-The probe (`roompack.closeup_mvs`) used the official `colmap/colmap` image, which bundles SiftGPU
+A first probe (since removed from the branch) used COLMAP's official Docker image, which bundles SiftGPU
 (non-commercial), LSD (AGPL) and CGAL (GPL). This module builds COLMAP 4.2.1 (BSD-3) from source in its own
 Modal image with:
 - CUDA on (PatchMatch stereo on the GPU);
@@ -225,10 +225,11 @@ def dense_clean(run: str, model: str, stereo_side: int = 2000) -> dict:
 
 @app.function(image=image, cpu=8.0, memory=64 * 1024, timeout=60 * 60, volumes={"/work": work})
 def cut_clean(run: str, model: str, box: dict) -> dict:
-    """The probe's alignment and cut (wide photos placed by lane P's job, Umeyama, the thing's box), run in
-    this clean image: only the Python logic is shared, never the official image."""
-    from roompack import closeup_mvs
-    return closeup_mvs.align_and_cut.local(run, model, box)
+    """The alignment and cut (wide photos placed by lane P's job, Umeyama, the thing's box), run in this clean
+    image (roompack.closeup_geom: plain Python, no image of its own)."""
+    from roompack import closeup_geom
+    work.reload()
+    return closeup_geom.align_and_cut(ROOT / run, model, box)
 
 
 @app.local_entrypoint()

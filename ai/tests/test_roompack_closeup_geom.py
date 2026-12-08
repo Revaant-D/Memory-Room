@@ -1,4 +1,4 @@
-"""closeup_mvs's laptop-side maths: COLMAP's poses and the similarity into the package (no Modal call)."""
+"""closeup_geom: COLMAP's poses, the similarity into the package, the coloured renders (no Modal call)."""
 import math
 import sys
 import tempfile
@@ -14,7 +14,7 @@ import numpy as np  # noqa: E402
 
 with warnings.catch_warnings():
     warnings.simplefilter("ignore", DeprecationWarning)
-    from roompack import closeup_mvs as mvs  # noqa: E402
+    from roompack import closeup_geom as mvs  # noqa: E402
 from test_roompack_closeup import look_at, random_similarity  # noqa: E402
 
 
@@ -47,6 +47,14 @@ class Poses(unittest.TestCase):
         self.assertAlmostEqual(s2, s, places=9)
         np.testing.assert_allclose(R2, R, atol=1e-9)
         np.testing.assert_allclose(t2, t, atol=1e-9)
+
+
+class LicenceRule(unittest.TestCase):
+    def test_no_image_and_no_official_colmap(self):
+        src = (HERE.parent / "roompack" / "closeup_geom.py").read_text()
+        for banned in ("modal.App", "modal.Image", "from_registry", "colmap/colmap", "delaunay"):
+            self.assertNotIn(banned, src)
+        self.assertFalse((HERE.parent / "roompack" / "closeup_mvs.py").exists())
 
 
 class Render(unittest.TestCase):
