@@ -245,3 +245,11 @@ Append-only. Newest entry at the bottom. Shape: see README §4. Only lane C writ
 - Calls I made: Reviewed integration 09f5043. Kept all findings and suggested changes in the review file.
 - REQUEST to A: Merge the review and route findings to A, B and Q.
 - Next: F2 fresh clone.
+
+## 2026-12-07 22:58-06:00 · F2 fresh clone · DONE
+- What: Ran tests/e2e/fresh_clone.py from the current integration commit 09f5043 with Python 3.12.12. No README setup step failed. Django passed 294 tests. Chrome signed in, stepped into a sample memory and compared room versions.
+- Commit: No code change needed. Clone 5.99 s, virtual environment 14.25 s, install 43.48 s, migrate 2.51 s, load_demo 2.16 s, Django suite 16.70 s, server startup 1.36 s, Chrome startup 0.40 s, sign-in 2.21 s, Sample room journey 4.08 s.
+- How to see it: Run tests/e2e/fresh_clone.py from the browser test environment.
+- Calls I made: Used only repository sample data. Real-room steps depend on external fixtures and are separate from this fresh-clone check.
+- REQUEST to A: None. B: setup steps 1 to 3 were green.
+- Next: F3 now. Repeat F2 Tuesday after the morning merge and just before the noon push.
