@@ -153,6 +153,19 @@ class RunJob(unittest.TestCase):
         np.testing.assert_allclose(again["thing"]["box"]["center"], out["thing"]["box"]["center"], atol=0.01)
         self.assertEqual(again["fit"]["method"], out["fit"]["method"])
 
+    def test_anchor_photos_are_placed_first_as_sent(self):
+        gpu = FakeGpu(placed=range(17))
+        job = self.job()
+        photo = jpeg_b64(300, 400)
+        job["frames_b64"] = job["frames_b64"][:15] + [photo]  # 15 video frames, then 1 anchor photo
+        out = self.run_with(gpu, job)
+        self.assertTrue(out["ok"], out.get("log"))
+        self.assertEqual(gpu.place_jobs[0]["memory_id"], "closeup-desk-15")
+        self.assertEqual(gpu.place_jobs[0]["image_b64"], photo)  # the photo as sent, not the crop
+        self.assertEqual(len(gpu.place_jobs), 1 + cu.WIDEST_WITH_ANCHORS)
+        self.assertIn("1 anchor photos", out["log"])
+        self.assertEqual(len(out["thing"]["built_from"]["taken_at"]), 10)
+
     def test_bad_frames(self):
         job = {**self.job(), "frames_b64": ["!!", base64.b64encode(b"not a picture").decode()]}
         out = self.run_with(FakeGpu(), job)
@@ -247,8 +260,20 @@ class Laptop(unittest.TestCase):
             w.release()
             job = closeup_app.job_for([video])
             self.assertEqual(len(job["frames_b64"]), 10)  # about 2 a second
+            # a video plus photos: the video's frames first, then the photos as they are; the video's sha
+            job2 = closeup_app.job_for([video, tmp / "p1.jpg", tmp / "p2.jpg"])
+            self.assertEqual(job2["frames_b64"][:10], job["frames_b64"])
+            self.assertEqual(base64.b64decode(job2["frames_b64"][10]), (tmp / "p1.jpg").read_bytes())
+            self.assertEqual(job2["source_sha256"], job["source_sha256"])
             self.assertEqual(job["source_sha256"], hashlib.sha256(video.read_bytes()).hexdigest())
             self.assertIsNone(job["focal_35mm"])
+
+    def test_the_app_sampler_is_lane_bs_own(self):
+        sampler = closeup_app.app_sampler()
+        if sampler is None:
+            self.skipTest("the app's code isn't beside this file")
+        self.assertEqual(sampler.__name__, "sample_frames")
+        self.assertTrue(sampler.__code__.co_filename.replace("\\", "/").endswith("places/videos.py"))
 
     def test_store_only_real_runs(self):
         with tempfile.TemporaryDirectory() as tmp:

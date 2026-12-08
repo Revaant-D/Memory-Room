@@ -242,29 +242,69 @@ def sample_video(path: Path, per_second: float = 2.0, most: int = closeup.MAX_FR
     return out
 
 
+def app_sampler():
+    """Lane B's own video sampler (places.videos.sample_frames, what the app runs), imported read-only with a
+    stand-in for its one Django import (settings, used only for defaults; every option is passed here).
+    None when the app's code isn't beside this file."""
+    import importlib.util
+    import types
+
+    src = Path(__file__).resolve().parents[2] / "places" / "videos.py"
+    if not src.exists():
+        return None
+    if "django.conf" not in sys.modules:
+        try:
+            import django.conf  # noqa: F401
+        except ImportError:
+            django = types.ModuleType("django")
+            conf = types.ModuleType("django.conf")
+            conf.settings = types.SimpleNamespace()
+            django.conf = conf
+            sys.modules.setdefault("django", django)
+            sys.modules.setdefault("django.conf", conf)
+    spec = importlib.util.spec_from_file_location("app_videos", src)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module.sample_frames
+
+
+APP_PER_SECOND, APP_MAX_FRAMES, APP_MAX_SECONDS = 2, 40, 120  # config/settings.py CLOSEUP_*; the demo video is 110 s
+
+
 def job_for(paths, thing_id="desk", package_id="builder-room-2026-11-29") -> dict:
-    """CONTRACT's build_thing input from a video, a folder of photos, or photos."""
+    """CONTRACT's build_thing input as the app builds it: a video's frames (sampled by lane B's own
+    sampler when it's here, else sample_video), then the photos as they are; or a folder of photos.
+    source_sha256 is the video's, or the first photo's."""
     paths = [Path(p) for p in paths]
     if len(paths) == 1 and paths[0].is_dir():
         paths = sorted(p for p in paths[0].iterdir() if p.suffix.lower() in (".jpg", ".jpeg", ".png"))
-    if len(paths) == 1 and paths[0].suffix.lower() in VIDEO_ENDINGS:
-        frames = sample_video(paths[0])
-    else:
-        if len(paths) > closeup.MAX_FRAMES:  # evenly spread
-            paths = [paths[int(i * len(paths) / closeup.MAX_FRAMES)] for i in range(closeup.MAX_FRAMES)]
-        frames = [p.read_bytes() for p in paths]
+    videos = [p for p in paths if p.suffix.lower() in VIDEO_ENDINGS]
+    photos = [p for p in paths if p.suffix.lower() not in VIDEO_ENDINGS]
+    frames = []
+    if videos:
+        sampler = app_sampler()
+        if sampler is not None:
+            frames = [f.jpeg for f in sampler(videos[0], per_second=APP_PER_SECOND, max_frames=APP_MAX_FRAMES,
+                                              max_seconds=APP_MAX_SECONDS)]
+        else:
+            frames = sample_video(videos[0])
+        photos = photos[:closeup.MAX_INPUT - closeup.MAX_FRAMES]
+    elif len(photos) > closeup.MAX_FRAMES:  # evenly spread
+        photos = [photos[int(i * len(photos) / closeup.MAX_FRAMES)] for i in range(closeup.MAX_FRAMES)]
+    frames += [p.read_bytes() for p in photos]
     focal = None
-    if paths and paths[0].suffix.lower() not in VIDEO_ENDINGS:
+    if not videos and photos:
         from roompack.place import BadImage, prepare_photo
 
         try:
             focal = prepare_photo(frames[0])[2]
         except BadImage:
             focal = None
+    source = videos[0] if videos else photos[0]
     return {"job": "build_thing", "package_id": package_id, "thing_id": thing_id,
             "frames_b64": [base64.b64encode(f).decode() for f in frames],
             "frame_sha256s": [hashlib.sha256(f).hexdigest() for f in frames],
-            "source_sha256": hashlib.sha256(paths[0].read_bytes()).hexdigest(),
+            "source_sha256": hashlib.sha256(source.read_bytes()).hexdigest(),
             "focal_35mm": focal}
 
 

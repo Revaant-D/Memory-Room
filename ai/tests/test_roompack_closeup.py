@@ -131,13 +131,35 @@ class Frames(unittest.TestCase):
         Image.new("RGB", (w, h), (120, 80, 40)).save(out, "JPEG")
         return base64.b64encode(out.getvalue()).decode()
 
-    def test_decode_keeps_the_common_shape_and_shrinks(self):
-        frames, notes = cu.decode_frames([self.jpeg(1920, 1080)] * 3 + [self.jpeg(800, 600), "not base64!"])
-        self.assertEqual(len(frames), 3)
-        self.assertEqual(frames[0]["image"].shape, (720, 1280, 3))
-        self.assertEqual([f["index"] for f in frames], [0, 1, 2])
+    def test_decode_keeps_the_common_shape_and_crops_anchor_photos(self):
+        frames, notes = cu.decode_frames([self.jpeg(1080, 1920)] * 3 + [self.jpeg(3000, 4000), "not base64!"])
+        self.assertEqual([f["index"] for f in frames], [0, 1, 2, 3])
+        self.assertEqual({f["image"].shape for f in frames}, {(1280, 720, 3)})
+        self.assertEqual([f["kind"] for f in frames], ["frame"] * 3 + ["photo"])
+        self.assertEqual(base64.b64decode(self.jpeg(3000, 4000))[:2], frames[3]["original"][:2])
         self.assertTrue(any("not read" in n for n in notes))
-        self.assertTrue(any("another shape" in n for n in notes))
+        self.assertTrue(any("centre-cropped" in n for n in notes))
+
+    def test_anchor_crop_keeps_the_centre(self):
+        from PIL import Image
+
+        im = Image.new("RGB", (300, 400), (0, 0, 0))
+        im.paste((255, 255, 255), (140, 190, 160, 210))  # a white square in the middle
+        out = io.BytesIO()
+        im.save(out, "JPEG", quality=95)
+        frames, _ = cu.decode_frames([self.jpeg(90, 160)] * 2 + [base64.b64encode(out.getvalue()).decode()])
+        a = frames[2]["image"].mean(axis=2)
+        ys, xs = np.nonzero(a > 128)
+        self.assertAlmostEqual(xs.mean(), 45, delta=2)
+        self.assertAlmostEqual(ys.mean(), 80, delta=2)
+
+    def test_taken_date(self):
+        frames = [{"date": None}, {"date": "2026-12-07"}]
+        self.assertEqual(cu.taken_date({"taken_at": "2026-12-06T10:00:00"}, frames), ("2026-12-06", "sent with the close-ups"))
+        self.assertEqual(cu.taken_date({}, frames)[0], "2026-12-07")
+        when, source = cu.taken_date({}, [{"date": None}])
+        self.assertEqual(len(when), 10)
+        self.assertIn("carry no date", source)
 
     def test_nothing_readable_is_bad_image(self):
         with self.assertRaises(cu.BadImage):
@@ -337,7 +359,9 @@ class Build(unittest.TestCase):
         self.assertEqual(out["fit"]["frames_placed"], 4)
         self.assertLess(out["fit"]["rms_cm"], 0.5)
         self.assertAlmostEqual(out["fit"]["scale"], 1 / self.sim[0], places=3)
-        self.assertEqual(out["thing"]["built_from"], {"frames": 16, "used": out["thing"]["built_from"]["used"]})
+        self.assertEqual(set(out["thing"]["built_from"]), {"frames", "used", "taken_at"})
+        self.assertEqual(out["thing"]["built_from"]["frames"], 16)
+        self.assertLess(out["fit"]["from_stand_in_cm"], 5)
         self.assertGreaterEqual(out["thing"]["built_from"]["used"], 10)
 
     def test_stand_in_box_fallback(self):
@@ -370,6 +394,21 @@ class Build(unittest.TestCase):
         self.assertTrue(occupied_between(out, 0.98, -0.33, 0.68, 0.78))   # under the laptop
         self.assertFalse(occupied_between(out, 0.98, -0.46, 0.84, 0.98))  # the laptop's screen is left out
         self.assertIn("filled in flat", out["fit"]["guessed"])
+
+    def test_a_placement_far_from_the_stand_in_falls_back(self):
+        # the builder: the desk hasn't moved, so placed frames that put it 40 cm away are wrong
+        moved = []
+        for i in (0, 5, 10, 15):
+            m = self.pkg[i].copy()
+            m[:3, 3] += [0.4, 0, 0]
+            moved.append((i, m))
+        lines = []
+        out = cu.build_from_views(self.views, self.c2w, self.masks, thing_id="desk", package_id=self.package,
+                                  placed=moved, log=lines.append)
+        self.assertEqual(out["fit"]["method"], "stand_in_box")
+        self.assertRegex(out["fit"]["why"], r"\b(39|40|41) cm from where it stood")
+        self.assertTrue(any("placement is wrong" in line for line in lines))
+        np.testing.assert_allclose(out["thing"]["box"]["center"][::2], [DESK["center"][0], DESK["center"][2]], atol=0.03)
 
     def test_too_few_views(self):
         out = cu.build_from_views(self.views[:4], self.c2w[:4], None, thing_id="desk", package_id=self.package)

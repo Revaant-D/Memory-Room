@@ -35,7 +35,8 @@ APP_NAME = "memory-room-closeup"
 FUNCTION_NAME = "build_thing"
 PLACE_APP, PLACE_FUNCTION = "memory-room-roompack", "place_memory"
 
-MAX_FRAMES = 40           # CONTRACT: the app sends at most 40 frames
+MAX_FRAMES = 40           # CONTRACT: the app sends at most 40 video frames
+MAX_INPUT = 50            # ... then up to 10 photos (CONTRACT, 18:45)
 MIN_FRAMES = 6            # fewer decodable frames: too_few_views
 MIN_VIEWS_WITH_THING = 4  # the thing must be found in at least this many frames
 FRAME_MAX_SIDE = 1280     # frames are shrunk to this before the GPU steps (MapAnything sees about 518)
@@ -46,7 +47,9 @@ WALL_TOL = 0.025          # m
 VOXEL = 0.02              # m: the solid's voxel
 REGION_VOXEL = 0.03       # m: the voxel of the thing's rough region
 CARRY_DOWN = 0.08         # m: a column that ends this close to the floor is carried down to it
-WIDEST = 5                # frames sent to place_memory
+WIDEST = 5                # frames sent to place_memory when there are no anchor photos
+WIDEST_WITH_ANCHORS = 3   # video frames placed beside the anchor photos
+MOVED_LIMIT_M = 0.20      # a placed thing further than this from its stand-in: see build_from_views
 FIT_MAX_RMS_CM = 10.0     # a placed-frames fit worse than this falls back to the stand-in box
 FIT_SCALE_RANGE = (0.75, 1.33)
 FIT_MAX_TILT_DEG = 10.0
@@ -96,34 +99,53 @@ def failure(code: str, label: str = "thing", backend: str = "modal", **extra) ->
 # ---------------------------------------------------------------- 1. frames
 
 def decode_frames(frames_b64, max_side: int = FRAME_MAX_SIDE):
-    """The frames as upright RGB uint8 arrays, at most max_side, all of one shape (the most common one:
-    MapAnything would crop mixed shapes). Returns (frames, notes); each frame is
-    {"index": its place in the input, "image": H x W x 3 uint8, "jpeg": the bytes the GPU steps get}.
-    Raises BadImage when none can be read."""
+    """The frames as upright RGB uint8 arrays, at most max_side, all of one shape: the most common one (a
+    video's frames), since MapAnything would crop mixed shapes itself. A frame of another shape (a wide
+    anchor photo sent after the video, CONTRACT 18:45) is centre-cropped to that shape's aspect and
+    resized; a centre crop keeps its camera's pose. Returns (frames, notes); each frame is
+    {"index": its place in the input, "image": H x W x 3 uint8, "jpeg": the bytes the GPU steps get,
+    "original": the bytes as sent (for place_memory), "kind": "frame" or "photo" (another shape),
+    "date": its EXIF date "YYYY-MM-DD" or None}. Raises BadImage when none can be read."""
     from PIL import Image, ImageOps, UnidentifiedImageError
 
-    frames, notes = [], []
-    for i, b64 in enumerate(list(frames_b64 or [])[:MAX_FRAMES]):
+    decoded, notes = [], []
+    for i, b64 in enumerate(list(frames_b64 or [])[:MAX_INPUT]):
         try:
             data = base64.b64decode(b64 or "", validate=True)
             with Image.open(io.BytesIO(data)) as im:
+                exif = im.getexif()
+                when = (exif.get_ifd(0x8769).get(0x9003) if exif else None) or (exif.get(306) if exif else None)
                 upright = ImageOps.exif_transpose(im).convert("RGB")
         except (binascii.Error, ValueError, UnidentifiedImageError, OSError, Image.DecompressionBombError) as problem:
             notes.append(f"frame {i} not read: {type(problem).__name__}")
             continue
         upright.thumbnail((max_side, max_side))
-        out = io.BytesIO()
-        upright.save(out, "JPEG", quality=92)
-        frames.append({"index": i, "image": np.asarray(upright, dtype=np.uint8), "jpeg": out.getvalue()})
-    if len(frames_b64 or []) > MAX_FRAMES:
-        notes.append(f"{len(frames_b64)} frames sent; the first {MAX_FRAMES} used")
-    if not frames:
+        date = str(when)[:10].replace(":", "-") if when and len(str(when)) >= 10 else None
+        decoded.append((i, upright, data, date))
+    if len(frames_b64 or []) > MAX_INPUT:
+        notes.append(f"{len(frames_b64)} frames sent; the first {MAX_INPUT} used")
+    if not decoded:
         raise BadImage("no frame could be read")
-    shapes = [f["image"].shape for f in frames]
-    common = max(set(shapes), key=shapes.count)
-    if len(set(shapes)) > 1:
-        notes.append(f"{sum(s != common for s in shapes)} frames of another shape dropped")
-    return [f for f in frames if f["image"].shape == common], notes
+    sizes = [im.size for _, im, _, _ in decoded]
+    common = max(set(sizes), key=sizes.count)
+    frames = []
+    for i, im, data, date in decoded:
+        kind = "frame"
+        if im.size != common:
+            kind = "photo"
+            W, H = im.size
+            scale = max(common[0] / W, common[1] / H)
+            cw, ch = common[0] / scale, common[1] / scale
+            left, top = (W - cw) / 2, (H - ch) / 2
+            im = im.resize(common, Image.Resampling.LANCZOS, box=(left, top, left + cw, top + ch))
+        out = io.BytesIO()
+        im.save(out, "JPEG", quality=92)
+        frames.append({"index": i, "image": np.asarray(im, dtype=np.uint8), "jpeg": out.getvalue(),
+                       "original": data, "kind": kind, "date": date})
+    n_photos = sum(f["kind"] == "photo" for f in frames)
+    if n_photos:
+        notes.append(f"{n_photos} pictures of another shape (anchor photos) centre-cropped to {common[0]}x{common[1]}")
+    return frames, notes
 
 
 def focal_to_K(focal_35mm, wh):
@@ -773,7 +795,7 @@ def choose_widest(views, k=WIDEST):
 
 
 def build_from_views(views, c2w, masks=None, *, thing_id="desk", package_id="builder-room-2026-11-29",
-                     placed=None, n_sent=None, log=None, rng=None) -> dict:
+                     placed=None, n_sent=None, log=None, rng=None, taken_at=None) -> dict:
     """Everything after the GPU steps.
 
     views: per frame {"points": H x W x 3 (close-up frame), "valid": H x W bool}.
@@ -880,6 +902,18 @@ def build_from_views(views, c2w, masks=None, *, thing_id="desk", package_id="bui
                 f"{100 * set_down['height_m']:+.1f} cm off the floor")
             fit = {"method": "placed_frames", "frames_placed": len(sim["kept"]), "rms_cm": round(sim["rms_cm"], 2),
                    "scale": round(sim["s"], 4)}
+            if stand:
+                c = min_area_box(vg @ M[:3, :3].T + M[:3, 3])[0]
+                moved = math.hypot(c[0] - stand["box"]["center"][0], c[2] - stand["box"]["center"][2])
+                fit["from_stand_in_cm"] = round(100 * moved, 1)
+                if moved > MOVED_LIMIT_M:
+                    # The builder (board, 17:59): "the desk hasn't moved, only the things on it", so a placement
+                    # this far from the 29 Nov desk is a wrong placement: say so and fit the stand-in box.
+                    # (CONTRACT 17:58 says the placed frames win; the lead is asked which rule holds.)
+                    why_not = (f"the placed frames put the {label} {100 * moved:.0f} cm from where it stood; "
+                               f"it hasn't moved, so that placement is wrong")
+                    log(why_not)
+                    M, fit = None, None
     if M is None:
         if not stand or not room:
             return failure("not_this_room", label, log_reason=why_not)
@@ -900,7 +934,7 @@ def build_from_views(views, c2w, masks=None, *, thing_id="desk", package_id="bui
              "box": {"center": [round(c, 4) for c in center], "size": [round(s, 4) for s in size],
                      "yaw_deg": round(yaw, 3)},
              "file": f"things/{thing_id}.glb", "needs_closeup": False,
-             "built_from": {"frames": int(n_sent), "used": views_with}}
+             "built_from": {"frames": int(n_sent), "used": views_with, "taken_at": taken_at}}
     return {"ok": True, "thing": thing, "glb": thing_glb(vp, faces, thing_id), "fit": fit,
             "_debug": {"occupancy": occupancy, "grid_lo": info["grid_lo"], "Rg": Rg, "og": og,
                        "package_from_gravity": M, "vertices_g": vg, "faces": faces}}
@@ -912,6 +946,20 @@ def library_versions() -> str:
     import trimesh
 
     return f"numpy {np.__version__}, scipy {scipy.__version__}, scikit-image {skimage.__version__}, trimesh {trimesh.__version__}"
+
+
+def taken_date(job, frames):
+    """The close-ups' date: the job's own `taken_at` if the app sends one, else the first EXIF date among the
+    frames, else the day the job runs (said so). Returns (YYYY-MM-DD, where it came from)."""
+    given = str(job.get("taken_at") or "")[:10]
+    if len(given) == 10:
+        return given, "sent with the close-ups"
+    dated = [f["date"] for f in frames if f.get("date")]
+    if dated:
+        return dated[0], "the pictures' own date"
+    from datetime import date
+
+    return date.today().isoformat(), "the day the job ran: the pictures carry no date"
 
 
 def run_job(job: dict, *, infer, masks_start=None, place=None, backend: str = "modal", keep=None) -> dict:
@@ -973,10 +1021,15 @@ def run_job(job: dict, *, infer, masks_start=None, place=None, backend: str = "m
 
     placed = []
     if place is not None and package_id in ROOMS:
-        widest = choose_widest(views)
+        anchors = [i for i, f in enumerate(frames) if f["kind"] == "photo"]
+        rest = [i for i, f in enumerate(frames) if f["kind"] != "photo"]
+        picked = choose_widest([views[i] for i in rest], WIDEST_WITH_ANCHORS if anchors else WIDEST)
+        widest = anchors + [rest[k] for k in picked]
+        say(f"to place: {len(anchors)} anchor photos and {len(picked)} widest frames")
         jobs = [{"job": "place_memory", "package_id": package_id, "memory_id": f"closeup-{thing_id}-{i}",
-                 "image_b64": base64.b64encode(frames[i]["jpeg"]).decode(), "image_sha256": None,
-                 "focal_35mm": job.get("focal_35mm"), "kind": "photo", "clip": None} for i in widest]
+                 "image_b64": base64.b64encode(frames[i]["original"]).decode(), "image_sha256": None,
+                 "focal_35mm": job.get("focal_35mm") if frames[i]["kind"] == "frame" else None,
+                 "kind": "photo", "clip": None} for i in widest]
         try:
             results = place(jobs)
         except Exception as problem:  # noqa: BLE001
@@ -996,7 +1049,10 @@ def run_job(job: dict, *, infer, masks_start=None, place=None, backend: str = "m
         keep({"views": views, "c2w": c2w, "view_wh": view_wh, "frame_wh": (w, h), "masks": raw_masks,
               "placed": placed, "frames_sent": len(job.get("frames_b64") or []), "thing_id": thing_id,
               "package_id": package_id})
+    taken_at, taken_from = taken_date(job, frames)
+    say(f"taken: {taken_at} ({taken_from})")
     out = build_from_views(views, c2w, masks, thing_id=thing_id, package_id=package_id, placed=placed,
+                           taken_at=taken_at,
                            n_sent=len(job.get("frames_b64") or []), log=say)
     if not out.get("ok"):
         return done({k: v for k, v in out.items() if k != "backend"})
