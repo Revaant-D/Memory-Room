@@ -24,7 +24,7 @@ function captureCameras(cameras) {
     return new THREE.Points(geometry, material);
 }
 
-export function roomAnnotations(root, { room, model, builtThings }) {
+export function roomAnnotations(root, { room, model, builtThings }, caption) {
     const overlay = describe(root, "div", "rv-annotations");
     const divider = describe(overlay, "div", "rv-pane-divider");
     divider.hidden = true;
@@ -68,9 +68,8 @@ export function roomAnnotations(root, { room, model, builtThings }) {
         standIns.push({ outline, label: request ? undefined : label,
             anchor: new THREE.Vector3(center[0], center[1] + size[1] / 2 + 0.06, center[2]) });
     }
-    for (const { thing } of builtThings.values()) {
-        describe(info, "p", "rv-built-thing", (thing.label || "Object") + " · " + builtThingLabel(thing));
-    }
+    const builtLabels = Array.from(builtThings.values(), ({ thing }) =>
+        describe(caption ?? info, "p", "rv-built-thing", (thing.label || "Object") + " · " + builtThingLabel(thing)));
     const projected = new THREE.Vector3();
     const hits = [];
     const ray = new THREE.Raycaster();
@@ -86,6 +85,10 @@ export function roomAnnotations(root, { room, model, builtThings }) {
     function draw(camera, pane, { compared, second, stacked, stepped } = {}) {
         const { x, y, width, height } = pane;
         Object.assign(overlay.style, { left: x + "px", top: y + "px", width: width + "px", height: height + "px" });
+        const labelParent = compared ? info : caption ?? info;
+        for (const label of builtLabels) {
+            if (label.parentElement !== labelParent) labelParent.append(label);
+        }
         version.hidden = !compared;
         divider.hidden = !second;
         divider.classList.toggle("rv-pane-divider-stacked", Boolean(stacked));
@@ -107,5 +110,8 @@ export function roomAnnotations(root, { room, model, builtThings }) {
             label.style.top = Math.max(40, (1 - projected.y) * height / 2) + "px";
         }
     }
-    return { prepare, draw, dispose: () => overlay.remove() };
+    return { prepare, draw, dispose() {
+        for (const label of builtLabels) label.remove();
+        overlay.remove();
+    } };
 }

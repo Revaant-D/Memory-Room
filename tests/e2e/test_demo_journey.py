@@ -320,7 +320,11 @@ class DemoJourney(BrowserJourney):
         self.assertEqual(request["status"], "open")
         stand_in = viewer.locator(".rv-stand-in").filter(has_text=request["reason"])
         expect(stand_in).to_be_visible()
-        stand_in.get_by_role("link", name="Add close-ups", exact=True).click()
+        add = stand_in.get_by_role("link", name="Add close-ups", exact=True)
+        expect(add).to_be_in_viewport()
+        viewer.get_by_role("button", name="Walk", exact=True).click()
+        expect(add).to_be_in_viewport()
+        add.click()
         expect(page.get_by_role("heading", name="Close-ups of the desk", exact=True)).to_be_visible()
         page.get_by_role("button", name="Use these close-ups", exact=True).click(timeout=120_000)
 
@@ -334,7 +338,14 @@ class DemoJourney(BrowserJourney):
         # the textured desk (7.9 MB glb, JPEG texture) revealed in 3.6 s on 8 Dec; 15 s leaves room on a busy laptop
         expect(viewer).to_have_attribute("data-thing-reveal", "complete", timeout=15_000)
         expect(viewer).to_have_attribute("data-built-things", "1")
-        expect(viewer.locator(".rv-built-thing")).to_contain_text(f"Built from {counts['used']} close-ups")
+        caption = viewer.locator(".rv-built-thing")
+        expect(caption).to_contain_text(f"Built from {counts['used']} close-ups")
+        for mode in ("overview", "walk"):
+            if mode == "walk":
+                viewer.get_by_role("button", name="Walk", exact=True).click()
+            expect(caption).to_be_in_viewport()
+            canvas = viewer.locator(".rv-canvas").bounding_box()
+            self.assertGreaterEqual(caption.bounding_box()["y"], canvas["y"] + canvas["height"])
         expect(stand_in).to_have_count(0)
         after = self.manifest()
         self.assertEqual([thing for thing in after["things"] if thing["id"] == "desk"], [expected])

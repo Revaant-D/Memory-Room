@@ -29,7 +29,7 @@ SHOTS = {
     "08": ("other-room-refusal", "The real stored refusal for a photo of another room"),
     "09": ("versions-and-compare", "Switch from 29 Nov to 18 Nov and compare from the same view"),
     "10": ("individual-things-preview", "The individual objects in colour, a review copy for the next step"),
-    "11": ("built-desk-reveal", "Fly to the desk and reveal its shape built from real close-ups"),
+    "11": ("built-desk-reveal", "Approach the desk stand-in and its Add close-ups link, reveal the textured stereo desk, then orbit it"),
 }
 
 
@@ -113,7 +113,7 @@ class Recorder:
         self.ffmpeg = ffmpeg
         self.cdp = page.context.new_cdp_session(page)
 
-    def record(self, number, action, seconds=7):
+    def record(self, number, action, seconds=7, destination=None):
         name, _ = SHOTS[number]
         print(f"{number} {name}: recording", flush=True)
         with TemporaryDirectory(prefix="memory-room-shot-") as scratch:
@@ -169,7 +169,7 @@ class Recorder:
             rendered = duration(self.ffmpeg, filmed)
             if not 5 <= rendered <= 15.03:
                 raise RuntimeError(f"{name} is {rendered:.2f} s, expected 5–15 s.")
-            shutil.copyfile(filmed, self.output / f"{number}-{name}.mp4")
+            shutil.copyfile(filmed, destination or self.output / f"{number}-{name}.mp4")
             print(f"{number} {name}: {rendered:.2f} s from {len(frames)} compositor frames", flush=True)
 
 
@@ -215,7 +215,14 @@ class Demo:
         covers_page = self.viewer.evaluate("""root => [
             [1, 1], [innerWidth - 2, 1], [1, innerHeight - 2], [innerWidth - 2, innerHeight - 2]
         ].every(([x, y]) => root.contains(document.elementFromPoint(x, y)))""")
-        if bounds != viewport or not covers_page:
+        expected_canvas = viewport.copy()
+        caption = self.viewer.locator(".rv-built-caption")
+        if caption.is_visible():
+            strip = caption.bounding_box()
+            if strip["width"] != WIDTH or strip["y"] + strip["height"] != HEIGHT:
+                raise RuntimeError(f"The built caption must sit at the bottom of the viewer: {strip}")
+            expected_canvas["height"] = strip["y"]
+        if self.viewer.bounding_box() != viewport or bounds != expected_canvas or not covers_page:
             raise RuntimeError(f"The viewer must cover the entire recording viewport: {bounds}")
 
     def camera(self, walk=False):
@@ -363,19 +370,46 @@ class Demo:
             rec(number, lambda: self.orbit(room, -31))
         elif number == "11":
             room = self.room()
-            desk = next((thing for thing in room["things"] if thing["id"] == "desk"), {})
-            if desk.get("status") != "built" or not desk.get("file"):
-                raise RuntimeError("The connected room version has no built desk from real close-ups.")
-            page.goto(with_query(page.url, thing="desk"), wait_until="domcontentloaded")
-            expect(viewer).to_have_attribute("data-thing-reveal", "flying")
-            self.check_full_frame()
+            desk = next(thing for thing in room["things"] if thing["id"] == "desk")
+            if desk["status"] != "stand_in":
+                raise RuntimeError("Shot 11 needs a fresh recording database with the desk stand-in.")
+            link = viewer.locator(".rv-stand-in").get_by_role("link", name="Add close-ups")
+            center = desk["box"]["center"]
+            self.camera(walk=True)
 
-            def reveal_desk():
-                expect(viewer).to_have_attribute("data-thing-reveal", "revealing")
-                expect(viewer).to_have_attribute("data-thing-reveal", "complete")
-                expect(viewer.locator(".rv-built-thing").filter(has_text=re.compile(r"desk", re.I))).to_be_visible()
+            self.move([center[0] + 0.48, room["eye_height"], center[2] + 2.0], target=center)
 
-            rec(number, reveal_desk)
+            def approach():
+                self.move([center[0] + 0.25, room["eye_height"], center[2] + 1.13], 2400, target=center)
+                expect(link).to_be_in_viewport()
+
+            with TemporaryDirectory(prefix="memory-room-desk-") as scratch:
+                work = Path(scratch)
+                rec(number, approach, seconds=5, destination=work / "approach.mp4")
+                link.click()
+                page.get_by_role("button", name="Use these close-ups").click(timeout=120_000)
+                result = page.get_by_role("link", name="See it in the room")
+                expect(result).to_be_visible(timeout=120_000)
+                page.goto(with_query(result.evaluate("link => link.href"), present=1), wait_until="domcontentloaded")
+                expect(viewer).to_have_attribute("data-thing-reveal", "flying", timeout=60_000)
+                self.check_full_frame()
+
+                def reveal_and_orbit():
+                    expect(viewer).to_have_attribute("data-thing-reveal", "complete", timeout=60_000)
+                    expect(viewer.locator(".rv-built-thing")).to_contain_text("Built from")
+                    self.camera()
+                    page.evaluate("args => window.shotCamera.orbit(args)",
+                                  {"target": center, "ms": 3600, "degrees": 24})
+
+                rec(number, reveal_and_orbit, seconds=7, destination=work / "reveal.mp4")
+                (work / "cuts.txt").write_text("file 'approach.mp4'\nfile 'reveal.mp4'\n", encoding="ascii")
+                joined = work / "joined.mp4"
+                subprocess.run([self.recorder.ffmpeg, "-loglevel", "error", "-f", "concat", "-safe", "0",
+                                "-i", "cuts.txt", "-c", "copy", "-movflags", "+faststart", str(joined)],
+                               cwd=work, check=True)
+                if duration(self.recorder.ffmpeg, joined) > 15.03:
+                    raise RuntimeError("Desk recording exceeds 15 seconds.")
+                shutil.copyfile(joined, self.recorder.output / "11-built-desk-reveal.mp4")
 
 
 def manifest(output, ffmpeg):
@@ -397,6 +431,8 @@ def main():
     parser.add_argument("--software-gl", action="store_true")
     parser.add_argument("--shots", nargs="+", choices=SHOTS, default=list(SHOTS)[:-1])
     args = parser.parse_args()
+    if "11" in args.shots and urlsplit(args.app).port == 8002:
+        parser.error("Shot 11 submits the close-ups tile. Use --app with a disposable recording database.")
     if not args.ffmpeg:
         parser.error("Pass --ffmpeg pointing to the imageio-ffmpeg binary from a scratch environment.")
     output = args.output.expanduser().resolve()

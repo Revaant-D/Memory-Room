@@ -269,3 +269,27 @@ Append-only. Newest entry at the bottom. Shape: see README §4. Only lane C writ
 - Calls I made: The legacy desk replay has no ordered frame hashes in its JSON or recorded metadata. Left the file intact under the approved compatibility rule. New Django Modal job results carry frame_sha256s.
 - REQUEST to A: Merge 228f8d7. Q owns the offline writer and should preserve job.frame_sha256s on future stored replays.
 - Next: F4 and F5 await the lead's final desk selection. Tuesday fresh-clone reruns remain due.
+
+## 2026-12-08 02:51-06:00 · F4 textured desk reveal · READY TO MERGE
+- What: Recorded shot 11 and updated SHOTS.md. Recorded shot 04 against the merged capture-time API.
+- Commit: 25cce5a. Viewer 26 passed. Shot 11 verified at 1920x1080 H.264, 30 fps, 12.00 s. Shot 04 showed the 1:05 am pill.
+- How to see it: See video-clips/11-built-desk-reveal.mp4 in the private sprint folder.
+- Calls I made: Used the final JPEG-textured stereo replay in a disposable database. Cut out the waiting time between submitting the real tile and opening the result.
+- REQUEST to A: Merge 25cce5a. G1 and F4 are complete on C.
+- Next: F5 visual pass.
+
+## 2026-12-08 02:58-06:00 · F5 video appearance · READY TO MERGE
+- What: Softened the furniture highlights. Built captions have a dedicated row below the 3D image. The desk stand-in link is visible in both overview and walk.
+- Commit: b134856. All 26 viewer and 13 browser tests passed (171.69 s for the browser suite). The real replay test checks both link modes and the caption bounds.
+- How to see it: Private sprint/e2e/F5-before-{overview,walk,built}.png and F5-after-{overview,walk,built}.png. Shot 11 uses the revised appearance.
+- Calls I made: Kept separate version captions in comparison mode, where memory patches are disabled. The full-frame shot includes the caption.
+- REQUEST to A: Merge b134856; mark F5 and the original grey-room F4 complete.
+- Next: F6 needs A10 and A12 for final-package verification.
+
+## 2026-12-08 02:58-06:00 · F6 lighting on current packages · READY TO MERGE; final package check BLOCKED
+- What: Verified the real textured stereo desk and the older painted-shell preview. The official A10 shell and A12 bed and dresser have not landed.
+- Commit: b134856. Viewer 26 and Chrome 13 passed. Compared matched before/after screenshots for the textured desk and the preview shell.
+- How to see it: Private sprint/e2e/F5-{before,after}-built.png and F6-{before,after}-painted-preview.png.
+- Calls I made: Chose neutral hemisphere lighting and a softer directional light. The photo textures retain their colours and objects retain depth cues.
+- REQUEST to A: Notify C when A10 and A12 are installed. Final F6 verification and the polished-room F4 recordings depend on them.
+- Next: Check each package on delivery, then refresh every shot after A12. F2 morning and pre-push repeats are still due.

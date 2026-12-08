@@ -4,6 +4,8 @@
     --rv-border: #adbdd34d;
     position: relative;
     isolation: isolate;
+    display: grid;
+    grid-template: minmax(0, 1fr) auto / minmax(0, 1fr);
     overflow: hidden;
     box-sizing: border-box;
     width: 100%;
@@ -23,6 +25,14 @@
     z-index: 1000;
 }
 body:has(.rv-presentation) { overflow: hidden; }
+/* Keep the camera and its overlays in one row, with the caption below the picture. */
+.room-viewer > :not(.rv-built-caption) { grid-area: 1 / 1 / 2 / 2; }
+.rv-built-caption {
+    grid-area: 2 / 1 / 3 / 2;
+    padding: 0.25rem 0.75rem;
+    background: var(--rv-panel);
+}
+.rv-built-caption:empty { display: none; }
 .rv-canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; touch-action: none; }
 .rv-toolbar { position: absolute; z-index: 2; margin: 0; }
 .rv-toolbar { top: 0.75rem; right: 0.75rem; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.5rem; }
