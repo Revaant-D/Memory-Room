@@ -17,6 +17,11 @@ class FallbackTests(TestCase):
         self.url = f"/memories/{self.lost.pk}/place/{self.version.pk}/"
         self.client.login(username="ana", password=PASSWORD)
 
+    def test_stale_form_preserves_new_ai_placement(self):
+        Placement.objects.filter(memory=self.lost).update(status="placed", placed_by="ai")
+        self.client.post(self.url, {"same_as": self.desk.pk})
+        self.assertEqual(Placement.objects.get(memory=self.lost).status, "placed")
+
     def test_page_offers_placed_memories(self):
         response = self.client.get(self.url)
         self.assertContains(response, "Desk")

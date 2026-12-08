@@ -24,6 +24,7 @@ import hashlib
 import json
 import logging
 import re
+import struct
 from pathlib import Path
 
 from django.conf import settings
@@ -208,7 +209,10 @@ def backend_input(job):
 
 def call_backend(job):
     if job.backend == "modal":
-        return jobs.call_modal(MODAL_APP, MODAL_FUNCTION, backend_input(job))
+        result = jobs.call_modal(MODAL_APP, MODAL_FUNCTION, backend_input(job))
+        if isinstance(result, dict):
+            result["frame_sha256s"] = job.input["frame_sha256s"]
+        return result
     sha = str(job.input.get("source_sha256") or "")
     package_id = jobs.safe_package_id(job.input.get("package_id"))
     path = Path(settings.DEMO_RESULTS_DIR) / str(package_id) / "things" / f"{sha}.json"
@@ -219,9 +223,46 @@ def call_backend(job):
     except ValueError:
         return {"ok": None, "backend": "demo"}
     if isinstance(result, dict):
+        if "frame_sha256s" in result and result["frame_sha256s"] != job.input["frame_sha256s"]:
+            return {"ok": False, "backend": "demo", "error_code": "no_stored_result"}
         result["recorded_backend"] = result.get("backend")
         result["backend"] = "demo"
     return result
+
+
+def _validate_mesh(glb, thing_id):
+    try:
+        magic, version, total, length, chunk = struct.unpack_from("<4sIII4s", glb)
+        if (magic, version, total, chunk) != (b"glTF", 2, len(glb), b"JSON") or length % 4 or 20 + length > total:
+            raise ValueError
+        doc = json.loads(glb[20:20 + length])
+        end = 20 + length
+        if end + 8 > total:
+            raise ValueError
+        size, kind = struct.unpack_from("<I4s", glb, end)
+        if kind != b"BIN\x00" or end + 8 + size != total or size < doc["buffers"][0]["byteLength"]:
+            raise ValueError
+        nodes = doc["nodes"]
+        index = doc.get("scene", 0)
+        if not isinstance(index, int) or index < 0:
+            raise ValueError
+        pending = list(doc["scenes"][index]["nodes"])
+        visited = set()
+        found = False
+        while pending:
+            i = pending.pop()
+            if not isinstance(i, int) or not 0 <= i < len(nodes) or i in visited:
+                raise ValueError
+            visited.add(i)
+            node = nodes[i]
+            pending.extend(node.get("children", []))
+            if node.get("name") == thing_id and "mesh" in node:
+                mesh = node["mesh"]
+                found = 0 <= mesh < len(doc["meshes"]) and bool(doc["meshes"][mesh]["primitives"])
+        if not found:
+            raise ValueError
+    except (ValueError, KeyError, IndexError, AttributeError, TypeError, struct.error) as error:
+        raise jobs.BadResult("unreadable built mesh") from error
 
 
 def _check(job, result):
@@ -235,8 +276,7 @@ def _check(job, result):
         glb = base64.b64decode(result.get("glb_b64") or "", validate=True)
     except (binascii.Error, ValueError):
         raise jobs.BadResult("glb_b64") from None
-    if not glb.startswith(b"glTF"):
-        raise jobs.BadResult("not a glb")
+    _validate_mesh(glb, thing["id"])
     return thing, glb
 
 
@@ -268,12 +308,18 @@ def run_build_thing(job):
         job.result = {k: v for k, v in result.items() if k != "glb_b64"} if isinstance(result, dict) else None
         jobs._finish(job, "failed", error_code="bad_result", message=MESSAGES["bad_result"])
         return
-    with transaction.atomic():
-        old = BuiltThing.objects.filter(version=job.version, thing_id=thing["id"]).first()
-        if old:
-            old.delete_file()
-            old.delete()
-        built = BuiltThing(version=job.version, thing_id=thing["id"], thing=thing, job=job)
-        built.glb.save(f"{thing['id']}.glb", ContentFile(glb), save=True)
-        job.result = {k: v for k, v in result.items() if k != "glb_b64"}
-        jobs._finish(job, "done")
+    built = BuiltThing(version=job.version, thing_id=thing["id"], thing=thing, job=job)
+    built.glb.save(f"{thing['id']}.glb", ContentFile(glb), save=False)
+    try:
+        with transaction.atomic():
+            old = BuiltThing.objects.select_for_update().filter(version=job.version, thing_id=thing["id"]).first()
+            if old:
+                old.delete()
+            built.save()
+            job.result = {k: v for k, v in result.items() if k != "glb_b64"}
+            jobs._finish(job, "done")
+            if old:
+                transaction.on_commit(old.delete_file, robust=True)
+    except Exception:
+        built.delete_file()
+        raise
