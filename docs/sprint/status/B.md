@@ -322,3 +322,10 @@ Append-only. Newest entry at the bottom. Shape: see README §4. Only lane B writ
 - Calls I made: no dollar figure for the stereo runs (the bill isn't in any status file; I won't guess an L40S price); the stand-in distance computed from box centres like the 19:32 number; the patent's end year left out (not verified).
 - REQUEST to Q (or A): Modal's billed figure for `memory-room-closeup-clean` and `-texture` on 7–8 Dec, so deployment.md can carry it. After Q8 the glb size line in README_AI ("28 MB with a PNG texture") needs the new size.
 - Next: queue empty. READY TO MERGE.
+
+## 2026-12-08 03:10 · B22 follow-up (Q8's numbers) · DONE · READY TO MERGE
+- What: README_AI's stereo-desk limits now give Q8's measured numbers: 28 MB (8192 px PNG) → 7.9 MB (4096 px JPEG); the reveal in the app's viewer 4.1 s → 3.1 s.
+- Commit: 90808d8.  Tests: `manage.py test` → 300 run, OK.
+- Calls I made: none.
+- REQUEST to A: none.
+- Next: B23 after lane A merges the polished room (about 10–11 AM). Until then, nothing queued.
