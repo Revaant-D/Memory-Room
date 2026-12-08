@@ -129,6 +129,28 @@ class Recompress(unittest.TestCase):
         self.assertEqual(g.visual.material.baseColorTexture.size, (512, 512))
 
 
+class WholeThing(unittest.TestCase):
+    def test_a_bed_keeps_its_pillows_and_loses_the_floor(self):
+        import trimesh
+
+        mattress = trimesh.creation.box(extents=[1.8, 0.5, 1.2])
+        mattress.apply_translation([2.4, 0.25, -0.5])
+        pillow = trimesh.creation.box(extents=[0.5, 0.15, 0.3])
+        pillow.apply_translation([1.8, 0.57, -0.5])  # rises above a 0.5 m stand-in top
+        floor = trimesh.creation.box(extents=[3.0, 0.01, 2.5])
+        floor.apply_translation([2.4, 0.005, -0.5])
+        far = trimesh.creation.box(extents=[0.3, 0.6, 0.3])
+        far.apply_translation([4.5, 0.3, -0.5])  # outside the stand-in
+        m = trimesh.util.concatenate([mattress, pillow, floor, far])
+        rect = ([2.4, 0.25, -0.5], [1.8, 0.5, 1.2], 0.0)
+        d, info = mvs.whole_thing(m, rect)
+        self.assertGreater(d.vertices[:, 1].max(), 0.6)         # the pillow stays
+        self.assertLess(d.vertices[:, 0].max(), 3.45)           # the far box is gone
+        self.assertEqual(info["kind"], "whole")
+        self.assertEqual(mvs.THING_KINDS["bed"], "whole")
+        self.assertEqual(mvs.THING_KINDS["dresser"], "flat_top")
+
+
 class LicenceRule(unittest.TestCase):
     def test_no_image_and_no_official_colmap(self):
         src = (HERE.parent / "roompack" / "closeup_geom.py").read_text()

@@ -119,3 +119,9 @@
 - Pictures from the viewer: `~/MemoryRoom/sprint/closeup/20261208-desk-in-app-before-after.jpg`.
 - Commit: 19bc365.  Tests: 62 OK.
 - REQUEST to A: merge; rerun your e2e desk test and say its reveal time.
+
+## 2026-12-08 05:44 · Q10 / Q11 · DONE (a negative result) · READY TO MERGE
+- What: the whole-room clean stereo scan (`room-clean-1`, started 04:28 while Q9 waited for footage): 71 capture photos, all 2,485 pairs; COLMAP split them into two models (58 and 30 photos), the 58 used; placed by 56 photos at **2.65 cm**; PatchMatch 2,069 s (L40S). Drawn from 4 views beside lane A's painted room: `~/MemoryRoom/sprint/closeup/20261208-room-scan-vs-painted.jpg`. **It is not a usable fallback:** only textured patches came out (the poster wall, the photo wall, bedding, a few wall edges); plain walls and the carpet are missing (nothing below 0.31 m). The painted room is far better.
+- Q11's fallback bed and dresser, cut from it and textured from the 71 photos, are in `~/MemoryRoom/sprint/things-scan/` (`bed.glb` 7.25 MB, `dresser.glb` 0.4 MB, each with a `.json` note) and are marked **NOT USABLE**: the bed's cut is walls plus one bedding fragment; the dresser is only its top (70% filled). Picture: `~/MemoryRoom/sprint/closeup/20261208-bed-dresser-from-room-scan.jpg`. Why: spread photos see each surface from few views and plain surfaces give stereo nothing to match; the desk worked from a 160-view walk round it. **The bed and the dresser need the builder's close-ups (Q9).**
+- Code: `start_room` (Q10), and a flat-topped thing is first cut to its own box (a whole-room mesh holds other flat tops). Commits 2c8dcc9, 6275515. Tests 63 OK.
+- Q9 is ready and still waits for footage (folders empty at 05:43); latest useful start for 10 AM about 07:30.

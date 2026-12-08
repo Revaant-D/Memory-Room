@@ -104,7 +104,7 @@ def similarity_from_photos(base: Path, model: str, package_id: str = "builder-ro
 
 
 def align_and_cut(base: Path, model: str, box: dict, package_id: str = "builder-room-2026-11-29",
-                  lookup=None) -> dict:
+                  lookup=None, above: float = 0.015, grow: float = 0.08) -> dict:
     """similarity_from_photos, then each mesh and the fused points moved into the package and cut to the thing's
     box: "thing" (floor to just above its top) and "around" (its surroundings, what stands on it too). Returns
     the cut meshes as PLY bytes, with the fit."""
@@ -129,7 +129,7 @@ def align_and_cut(base: Path, model: str, box: dict, package_id: str = "builder-
         g = trimesh.load(f, process=False)
         g.apply_transform(M)
         V = np.asarray(g.vertices)
-        for label, grow, y0, y1 in (("thing", 0.08, -0.02, top + 0.015), ("around", 0.45, -0.05, top + 0.6)):
+        for label, grow, y0, y1 in (("thing", grow, -0.02, top + above), ("around", 0.45, -0.05, top + 0.6)):
             inside = closeup.in_rect(V, rect, grow) & (V[:, 1] >= y0) & (V[:, 1] <= y1)
             if isinstance(g, trimesh.Trimesh):
                 faces = inside[g.faces].all(1)
@@ -265,7 +265,9 @@ def stereo_thing_glb(ply: Path, thing_id: str = "desk") -> tuple:
 
 
 def store_stereo_test(run: str, results_dir: Path | None = None, mesh_file: str = "thing-meshed-poisson.ply",
-                      note: str | None = None, guessed: str | None = None, glb_file: str | None = None) -> Path:
+                      note: str | None = None, guessed: str | None = None, glb_file: str | None = None,
+                      thing_id: str = "desk", source_sha: str = DEMO_SHA, frame_sha256s: list | None = None,
+                      taken_at: str = "2026-12-07") -> Path:
     """The stereo desk as the stored demo result for the desk tile, as a TEST on the builder's word (23:4x),
     labelled so in fit and recorded; the stored result it replaces is copied aside first."""
     import base64
@@ -276,10 +278,11 @@ def store_stereo_test(run: str, results_dir: Path | None = None, mesh_file: str 
     from roompack import closeup
 
     results_dir = results_dir or HOME / "sprint" / "results"
-    target = results_dir / "builder-room-2026-11-29" / "things" / f"{DEMO_SHA}.json"
-    old = json.loads(target.read_text())
-    backup = HOME / "sprint" / "closeup" / f"stored-demo-result-before-stereo-{datetime.now():%H%M}.json"
-    shutil.copy2(target, backup)
+    target = results_dir / "builder-room-2026-11-29" / "things" / f"{source_sha}.json"
+    old = json.loads(target.read_text()) if target.exists() else {}
+    backup = HOME / "sprint" / "closeup" / f"stored-demo-result-{thing_id}-before-{datetime.now():%H%M}.json"
+    if target.exists():
+        shutil.copy2(target, backup)
     fit_src = json.loads((OUT / run / "fit.json").read_text())
     f = fit_src.get("fit", fit_src)
     if glb_file:  # a finished glb (closeup_texture): its vertices give the box
@@ -293,13 +296,13 @@ def store_stereo_test(run: str, results_dir: Path | None = None, mesh_file: str 
         glb, V = stereo_thing_glb(OUT / run / mesh_file)
     center, size, yaw = closeup.min_area_box(V)
     sparse = fit_src.get("sparse") or {}
-    thing = {"id": "desk", "label": "desk", "kind": "mesh", "status": "built",
+    thing = {"id": thing_id, "label": thing_id, "kind": "mesh", "status": "built",
              "box": {"center": [round(c, 4) for c in center], "size": [round(s, 4) for s in size], "yaw_deg": round(yaw, 3)},
-             "file": "things/desk.glb", "needs_closeup": False,
+             "file": f"things/{thing_id}.glb", "needs_closeup": False,
              "built_from": {"frames": int(str(sparse.get("log", ["frames: 66"])[0]).split("of")[-1].split("(")[0] or 66)
                             if str((sparse.get("log") or [""])[0]).startswith("frames:") else 66,
                             "used": int(next(iter((sparse.get("registered") or {"0": 56}).values()))),
-                            "taken_at": "2026-12-07"}}
+                            "taken_at": taken_at}}
     out = {"ok": True, "backend": "modal", "thing": thing, "glb_b64": base64.b64encode(glb).decode(),
            "fit": {"method": "placed_frames", "frames_placed": f.get("kept", f.get("photos_placed")),
                    "rms_cm": f.get("rms_cm"), "scale": f.get("scale"),
@@ -312,7 +315,8 @@ def store_stereo_test(run: str, results_dir: Path | None = None, mesh_file: str 
                                 "on the builder's word; not a build_thing run on this tile's exact frames "
                                 "(60 frames of the 4K original + the 6 wide photos)",
                         "replaces": old.get("recorded", {}).get("file"), "backup": str(backup),
-                        "source_sha256": DEMO_SHA, "package_id": "builder-room-2026-11-29", "thing_id": "desk",
+                        "source_sha256": source_sha, "frame_sha256s": frame_sha256s,
+                        "package_id": "builder-room-2026-11-29", "thing_id": thing_id,
                         "at": datetime.now().astimezone().isoformat(timespec="seconds")}}
     target.write_text(json.dumps(out))
     return target
@@ -442,3 +446,39 @@ def glb_recompress_images(data: bytes, max_side: int = 4096, quality: int = 88) 
     js += b" " * (-len(js) % 4)
     body = struct.pack("<I", len(js)) + b"JSON" + js + struct.pack("<I", len(new_blob)) + b"BIN\0" + bytes(new_blob)
     return b"glTF" + struct.pack("<II", 2, 12 + len(body)) + body
+
+
+THING_KINDS = {"desk": "flat_top", "dresser": "flat_top", "bed": "whole"}
+# how far above the stand-in box's top the stereo cut reaches: a bed's pillows and bedding can rise above it
+THING_ABOVE = {"bed": 0.3}
+
+
+def whole_thing(mesh, rect, grow=0.10, floor_band=0.02, min_share=0.02):
+    """A thing kept whole as it is (a bed with its mattress, bedding and pillows): faces reaching outside its
+    stand-in's rectangle grown by `grow`, and faces lying within floor_band of the floor, go; then pieces that
+    never rise 15 cm off the floor, and small flat ones, go. Nothing on top is cut (loose things lying on it stay,
+    said in the label). Returns (mesh, info)."""
+    import numpy as np
+    from scipy import sparse
+
+    from roompack import closeup
+
+    mesh.metadata = {}
+    V = np.asarray(mesh.vertices)
+    fy = V[mesh.faces][:, :, 1]
+    inside = closeup.in_rect(V, rect, grow)[mesh.faces].all(1)
+    cut = mesh.submesh([np.flatnonzero(inside & (fy.max(1) > floor_band))], append=True)
+    adj = cut.face_adjacency
+    n = len(cut.faces)
+    graph = sparse.coo_matrix((np.ones(len(adj)), (adj[:, 0], adj[:, 1])), shape=(n, n))
+    count, label = sparse.csgraph.connected_components(graph, directed=False)
+    fy = np.asarray(cut.vertices)[cut.faces][:, :, 1]
+    top_y = np.full(count, -np.inf)
+    low_y = np.full(count, np.inf)
+    np.maximum.at(top_y, label, fy.max(1))
+    np.minimum.at(low_y, label, fy.min(1))
+    sizes = np.bincount(label, minlength=count)
+    good = (top_y > 0.15) & ((sizes >= min_share * n) | (top_y - low_y >= 0.1))
+    out = cut.submesh([np.flatnonzero(good[label])], append=True)
+    return out, {"kind": "whole", "faces_before": int(len(mesh.faces)), "faces_after": int(len(out.faces)),
+                 "pieces_dropped": int(count - good.sum())}
