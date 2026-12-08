@@ -225,3 +225,33 @@ def test(src_run: str = "desk-4k-1", run: str = "desk-clean-1", stereo_side: int
         print(f"saved {OUT / run / name} ({len(data) // 1024} KB)")
     (OUT / run / "fit.json").write_text(json.dumps({**r["fit"], "sparse": s, "dense": d}, indent=1, default=str))
     print(f"total {time.time() - t0:.0f} s")
+
+
+@app.function(image=image, cpu=1.0, memory=4 * 1024, timeout=6 * 60 * 60, volumes={"/work": work})
+def pipeline(src_run: str, run: str, box: dict, stereo_side: int = 2000) -> dict:
+    """The whole clean run on Modal, so nothing on the laptop has to stay up (its background processes get
+    stopped when memory is short): sparse, dense, cut; the cut meshes and the fit land on the volume in
+    /work/<run>/out/, to be fetched with `modal volume get`."""
+    import json
+    s = sparse_clean.remote(src_run, run)
+    d = dense_clean.remote(run, s["model"], stereo_side)
+    r = cut_clean.remote(run, s["model"], box)
+    work.reload()
+    out = ROOT / run / "out"
+    out.mkdir(parents=True, exist_ok=True)
+    for name, data in (r.get("meshes") or {}).items():
+        (out / name).write_bytes(data)
+    fit = {k: v for k, v in r.items() if k != "meshes"}
+    (out / "fit.json").write_text(json.dumps({**fit, "sparse": s, "dense": d}, indent=1, default=str))
+    work.commit()
+    return {"ok": r.get("ok"), "files": sorted(p.name for p in out.iterdir())}
+
+
+@app.local_entrypoint()
+def go(src_run: str = "desk-4k-1", run: str = "desk-clean-1", stereo_side: int = 2000):
+    """Start `pipeline` on Modal and return at once (run with --detach)."""
+    import json
+    box = json.loads((HOME / "sprint" / "results" / "builder-room-2026-11-29" / "things" /
+                      "1d7f027cae3b48db97b875d87d67ea94bbba0ce2e2f7e5070b822e693c6e9fa8.json").read_text())["thing"]["box"]
+    call = pipeline.spawn(src_run, run, box, stereo_side)
+    print("pipeline started:", call.object_id, flush=True)
