@@ -1,0 +1,64 @@
+"""closeup_mvs's laptop-side maths: COLMAP's poses and the similarity into the package (no Modal call)."""
+import math
+import sys
+import tempfile
+import unittest
+import warnings
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent))
+sys.path.insert(0, str(HERE))
+
+import numpy as np  # noqa: E402
+
+with warnings.catch_warnings():
+    warnings.simplefilter("ignore", DeprecationWarning)
+    from roompack import closeup_mvs as mvs  # noqa: E402
+from test_roompack_closeup import look_at, random_similarity  # noqa: E402
+
+
+def quat(R):
+    """(w, x, y, z) of a rotation matrix."""
+    w = math.sqrt(max(0.0, 1 + R[0, 0] + R[1, 1] + R[2, 2])) / 2
+    return w, (R[2, 1] - R[1, 2]) / (4 * w), (R[0, 2] - R[2, 0]) / (4 * w), (R[1, 0] - R[0, 1]) / (4 * w)
+
+
+class Poses(unittest.TestCase):
+    def test_images_txt_to_camera_to_world(self):
+        c2w = look_at([0.5, 1.2, -2.0], [0.2, 0.4, 1.0])
+        R = c2w[:3, :3].T            # world -> camera, as COLMAP stores it
+        t = -R @ c2w[:3, 3]
+        w, x, y, z = quat(R)
+        text = ("# Image list\n# header\n"
+                f"7 {w} {x} {y} {z} {t[0]} {t[1]} {t[2]} 1 photos/a.jpg\n"
+                "100.0 200.0 -1\n")
+        with tempfile.TemporaryDirectory() as tmp:
+            f = Path(tmp) / "images.txt"
+            f.write_text(text)
+            got = mvs.colmap_c2w(f)
+        np.testing.assert_allclose(got["photos/a.jpg"], c2w, atol=1e-9)
+
+    def test_umeyama(self):
+        rng = np.random.default_rng(1)
+        s, R, t = random_similarity(rng, 0.37)
+        src = rng.normal(size=(6, 3))
+        s2, R2, t2 = mvs.umeyama(src, s * src @ R.T + t)
+        self.assertAlmostEqual(s2, s, places=9)
+        np.testing.assert_allclose(R2, R, atol=1e-9)
+        np.testing.assert_allclose(t2, t, atol=1e-9)
+
+
+class Render(unittest.TestCase):
+    def test_coloured_render_uses_vertex_colours(self):
+        import trimesh
+
+        box = trimesh.creation.box(extents=[1, 0.1, 0.6])
+        box.visual.vertex_colors = np.tile([200, 30, 30, 255], (len(box.vertices), 1))
+        im = np.asarray(mvs.render_coloured(box, [0, -1, 0.01], [0, 0, 0], 1.5))
+        middle = im[170:190, 200:220].reshape(-1, 3).mean(0)
+        self.assertGreater(middle[0], 2 * middle[1])  # red, not grey
+
+
+if __name__ == "__main__":
+    unittest.main()
