@@ -83,7 +83,7 @@ Every failure becomes a job with a plain message: Modal unreachable or not insta
 
 ## A hosted demo (ready, not deployed)
 
-**Status: not deployed.** The repository wasn't pushed by the sprint's cut line (Tue 8 Dec, 2 PM), so the graded deployment is the local one above (the README's "Try it in 5 minutes", with the AI on Modal). Everything for a hosted demo is ready: the Render account exists, `render.yaml` holds every setting, and the steps below take a few clicks once the repository is on GitHub.
+**Status: not deployed for this submission.** The submission runs locally in demo mode. The hosted copy would have shown the made-up sample room only, and pushing the repository waited on the builder; it hadn't happened by the sprint's cut line (Tue 8 Dec, 2 PM), so the graded deployment is the local one above (the README's "Try it in 5 minutes", with the AI on Modal). Everything for a hosted demo is ready: the Render account exists, `render.yaml` holds every setting, and the steps below take a few clicks once the repository is on GitHub.
 
 **What is online:** the made-up sample room only, in demo mode: no Modal, no real-room files, nothing of the builder's room.
 
