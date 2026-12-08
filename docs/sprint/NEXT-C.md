@@ -11,7 +11,7 @@ Details for each are in lane-C.md and PLAN.md. Work through them in order withou
 - [x] **From A (7 Dec, 08:23): C5 is unblocked.** With `TRY_THESE_DIR=~/MemoryRoom/sprint/try-these` and `DEMO_RESULTS_DIR=~/MemoryRoom/sprint/results` (both outside git), demo mode replays real results: `held-010718.jpg` and `held-010825.jpg` → placed (with the cropped picture), `held-010630-not-placeable.jpg` → "Not placed". In the e2e test, skip with a clear message when those folders are missing (a fresh clone before Tuesday).
 - [x] **From A (7 Dec, 08:23): overlapping markers.** In the real room many markers sit on top of each other (the 18 Nov frames cluster), so a click hits the top one: the held-010825 marker couldn't be clicked at all. Give a way to reach every memory (for example a "Memories" list in the toolbar, or markers that spread apart on hover), and make the e2e test use it.
 - [x] C5: the end-to-end browser test (`tests/e2e/`, Playwright with the installed Chrome; see PLAN C5). Write READY TO MERGE.
-- [ ] **From the lead (7 Dec 16:06), first: lane B's cross-review of your code** (`docs/sprint/reviews/cross-B.md`, each finding with its failing case and the suggested fix). For each one, first check whether C7–C9 already fixed it. If so, say so in your status with the test that shows it. Otherwise fix it, with a test:
+- [x] **From the lead (7 Dec 16:06), first: lane B's cross-review of your code** (`docs/sprint/reviews/cross-B.md`, each finding with its failing case and the suggested fix). For each one, first check whether C7–C9 already fixed it. If so, say so in your status with the test that shows it. Otherwise fix it, with a test:
   - **X1** (normal): on a fresh clone every browser test skips. Add a **sample-room journey that always runs** (demo login → Sample room → step into its photo → Compare), and say in `tests/e2e/README.md` which tests need the real folders.
   - **X2** (normal): the overlay is sized from `placement.aspect` only. After `photo.decode()`, if the picture's own aspect differs by more than 1%, label it "approximate" and log it; never stretch it silently.
   - **X3** (low): a malformed `room.json` leaves the viewer half-switched or leaks the model. Check the required keys once in `loadPackage` before building anything; skip, with a console warning, any memory whose pose isn't 16 numbers.
@@ -19,7 +19,7 @@ Details for each are in lane-C.md and PLAN.md. Work through them in order withou
   - **X9** (nit): a browser check that a second user gets a clean 404 for the first user's version (probably covered by C7's privacy test; if so, just say so).
   - **X10** (nit): close the Memories list when a comparison opens.
   - Write READY TO MERGE when done.
-- [ ] **D1, the builder's "memories as you move" (from the lead, 7 Dec 16:25; heavy, the most important viewer work left).**
+- [x] **D1, the builder's "memories as you move" (from the lead, 7 Dec 16:25; heavy, the most important viewer work left).**
   - **The design:** `docs/design/2026-12-07-memories-as-you-move.md`, section "Tuesday spec", §1–§9.
   - **What the builder has already chosen:** idea D, "a trace, then the memory", and the arrival behaviour (b) + (c). The spec's other *(call)* numbers may still change when the builder approves it (target about 10 PM). So keep every threshold, colour and timing in **one exported config object**; the lead will tell you which values change.
   - **Build in the spec's §9 order, committing after each step:**
@@ -35,7 +35,7 @@ Details for each are in lane-C.md and PLAN.md. Work through them in order withou
     - Project onto `things.glb` too when a package has one.
   - **Tests:** §8's Node tests and e2e checks (test hooks on the root element). Measure memory on 20 approaches in the real room, as in C9.
   - **Write READY TO MERGE after step 1,** so the lead can show the builder early, and again at the end. If step 1 isn't green after about 4 h, write BLOCKED with what fails.
-- [ ] **D2, the things as separate objects in the viewer (from the lead, 16:25; independent of lane A's timing).**
+- [x] **D2, the things as separate objects in the viewer (from the lead, 16:25; independent of lane A's timing).**
   - **Background:** lane A is turning the furniture into individual objects: each its own `things[]` entry (`kind: mesh`, `status: seen`, `box` set) and its own node in `things.glb`, named by the thing's `id`, as CONTRACT already says. The builder rejected the joined version: "everything should be individual".
   - **Build it against a fixture first:** make your own small made-up fixture inside `static/roomviewer/tests/fixtures/`, a few boxes and hulls as separate named nodes (don't edit `demo/`: it is lane A's).
   - **Then:**
@@ -46,7 +46,7 @@ Details for each are in lane-C.md and PLAN.md. Work through them in order withou
     5. the hold-to-see-today view shows them.
   - Node tests for the matching; one e2e check on the fixture.
   - **Lane A's review copy has landed (16:46):** `~/MemoryRoom/sprint/things/` (grey, 15 objects, each its own node) and `~/MemoryRoom/sprint/things-colour/` (one colour per object). Check D2 against it in the dev page (`ROOM_PACKAGES_SOURCE` pointing there). READY TO MERGE.
-- [ ] **D3, the fresh-clone check as a script (from the lead, 16:25; saves lane A's Tuesday).** `tests/e2e/fresh_clone.py` does the following:
+- [x] **D3, the fresh-clone check as a script (from the lead, 16:25; saves lane A's Tuesday).** `tests/e2e/fresh_clone.py` does the following:
   1. clones the repository's current `shell-and-things` into a temporary folder (`git clone --branch shell-and-things <main folder>`);
   2. follows README's "Try it in 5 minutes" word for word (a new venv with Python 3.12 if it is installed, else 3.14);
   3. runs `manage.py test`, starts the server on port 8803, and runs the sample-room journey (X1) against it;
@@ -65,7 +65,7 @@ Details for each are in lane-C.md and PLAN.md. Work through them in order withou
 
 **From the lead (7 Dec 17:24): more heavy work, all in your own files. Order: top to bottom; READY TO MERGE after each.**
 
-- [ ] **E1, footage for the builder's 3-minute video (about 2 h).**
+- [x] **E1, footage for the builder's 3-minute video (about 2 h).**
   - **Make:** a Playwright script, `tests/e2e/record_footage.py`, that records clean, steady 1920×1080 clips (Playwright's video recording, or screenshots at 30 fps put together with the imageio-ffmpeg binary from a scratch venv, not a new project dependency) of each moment of the real demo on 8002:
     1. log in, and the room list;
     2. the grey room from above, slowly orbiting;
@@ -83,16 +83,46 @@ Details for each are in lane-C.md and PLAN.md. Work through them in order withou
     - The page in its normal look: no dev overlays.
   - **Output:** `~/MemoryRoom/sprint/video-clips/` (**outside git:** they show the builder's room), with a `SHOTS.md` listing each file, its length and what it shows. The builder writes the script and records the voice; these are footage they may use.
   - Commit only the script and a README note.
-- [ ] **E0, first: the date pill shows the wrong time (found by the lead, 18:12, in clip 04).** The held-back photo taken at 01:05 local (its title says "Photo from 01:05") shows as "30 Nov, 7:05 am": the time is shown in UTC, not at `taken_at`'s own offset. Show the clock time **in `taken_at`'s own UTC offset** (01:05 → "30 Nov, 1:05 am"); with no offset, show the time as written. Add a Node test for both cases, and check that "how long ago" is still right. READY TO MERGE.
-- [ ] **E3, close-ups build a thing: the viewer's part (from the lead, 7 Dec 17:50, the builder's "go, the desk"; after E1, before E2).** CONTRACT `build_thing` (room-package/1.1), the "viewer" lines. Test it on the sample room (its `bed` is a `stand_in` with `needs_closeup` and request `req-bed`).
+- [x] **E0, first: the date pill shows the wrong time (found by the lead, 18:12, in clip 04).** The held-back photo taken at 01:05 local (its title says "Photo from 01:05") shows as "30 Nov, 7:05 am": the time is shown in UTC, not at `taken_at`'s own offset. Show the clock time **in `taken_at`'s own UTC offset** (01:05 → "30 Nov, 1:05 am"); with no offset, show the time as written. Add a Node test for both cases, and check that "how long ago" is still right. READY TO MERGE.
+- [x] **E3, close-ups build a thing: the viewer's part (from the lead, 7 Dec 17:50, the builder's "go, the desk"; after E1, before E2).** CONTRACT `build_thing` (room-package/1.1), the "viewer" lines. Test it on the sample room (its `bed` is a `stand_in` with `needs_closeup` and request `req-bed`).
   1. A `stand_in` thing with `needs_closeup` shows a small label with its request's `reason`, and an **"Add close-ups"** link to the request's `add_url` (lane B adds it in the merged `room.json`; until then, hide the link when `add_url` is missing).
   2. A `built` thing loads its own `file` (one glb node named by its `id`), drawn as solid grey like the shell, with the label "Built from N close-ups" (from `built_from.used`). It replaces the thing's stand-in or blob (lane A's `things.glb` node with the same `id`, if present).
   3. `?thing=<id>`: open the room, fly to the thing, and play a short reveal (about 1 s) from the stand-in to the built shape. This is the video's shot.
   4. Node tests for the stand-in/built logic, and an e2e check on the sample once lane B's B16 is merged.
   5. E1 gains one shot: the reveal of the built desk, when lane Q's result lands (the lead tells you).
-- [ ] **E1b, re-record the footage with the room filling the frame (after E3; the lead, 18:12).** In today's clips the viewer is a small box inside the web page. For the builder's video, record each viewer shot (02–06, 07's arrival, 09, the desk reveal) with the viewer filling the whole 1920×1080 frame: the element's fullscreen, or a `?present=1` mode that hides the page around it, your choice, in your own files. Keep shot 01 (log in) and 08 (refusal) as page shots. With the date fix (E0) in, and the furniture boxes now live, the clips show the room as it really is now. Update `SHOTS.md`.
+- [x] **E1b, re-record the footage with the room filling the frame (after E3; the lead, 18:12).** In today's clips the viewer is a small box inside the web page. For the builder's video, record each viewer shot (02–06, 07's arrival, 09, the desk reveal) with the viewer filling the whole 1920×1080 frame: the element's fullscreen, or a `?present=1` mode that hides the page around it, your choice, in your own files. Keep shot 01 (log in) and 08 (refusal) as page shots. With the date fix (E0) in, and the furniture boxes now live, the clips show the room as it really is now. Update `SHOTS.md`.
   - READY TO MERGE.
-- [ ] **E2, a phone and slow-laptop check with tonight's features (about 1 h).** With D1 and the things (`ROOM_PACKAGES_SOURCE=~/MemoryRoom/sprint/things`):
+- [x] **E2, a phone and slow-laptop check with tonight's features (about 1 h).** With D1 and the things (`ROOM_PACKAGES_SOURCE=~/MemoryRoom/sprint/things`):
   - an e2e run at a 390×844 phone viewport with touch: the patches can be tapped, a tap glides you, pinch zooms, and the date pill and buttons fit the screen;
   - the browser's memory and frame time on a 60-second scripted walk in the real room, with and without the things;
   - fix what breaks, and write the numbers in your status.
+
+**From the lead (7 Dec 22:55): Codex takes more of the heavy work, because both Claude accounts keep hitting their limits and Codex hasn't (the builder). All in your own files, plus new files named below. Work top to bottom without stopping; commit and write READY TO MERGE after each.**
+
+- [ ] **F1, a cross-review of the code you didn't write, before ultra review 2 (Tue about 9 AM; about 2 h; read-only, so no other lane's file is changed).**
+  - **Read:** `places/` (the app: views, jobs, `closeups.py`, `videos.py`, forms, API, permissions), `ai/roompack/` (build, check, place, objects, `closeup*.py`) and `config/settings.py`. Read them as a grader or an attacker would.
+  - **Write** `docs/sprint/reviews/cross-C.md` (a new file; yours), with:
+    - **Checked and fine:** what holds;
+    - **Findings, ranked:** where, what, a one-line failing case, severity, and the suggested owner (B for `places/`, `config/`, `templates/`; A for `ai/roompack/` except `place.py` and `closeup*`; Q for `closeup*`; P's `place.py` goes to A).
+  - **Look especially at:**
+    - owner checks on every package, glb, memory and job URL;
+    - upload limits before decoding;
+    - path handling (no user-controlled path parts);
+    - what the demo backend replays, and when;
+    - error messages leaking detail;
+    - migrations that break on an existing database;
+    - anything a fresh clone would trip on.
+  - Don't fix other lanes' files. The lead routes the findings.
+- [ ] **F2, the fresh clone, for real (about 45 min):** run your `tests/e2e/fresh_clone.py` on the current `shell-and-things`. Fix anything in your own files; anything in the README goes as a REQUEST to B, with the exact step and error. Report each step's time. Run it again in the morning after the last merge, and before the noon push.
+- [ ] **F3, the close-ups journey end to end in the browser, on the real package (about 1 h).** An e2e test:
+  - the desk shows "Add close-ups";
+  - the "Close-ups of the desk" tile → the job page "Built the desk from N of M close-ups";
+  - "See it in the room" → the viewer shows the desk `built`, with its label, and its glb loads;
+  - the stand-in is gone.
+  Use a fresh temporary database, as `run.py` does; never 8002's. Skip with a clear message when the sprint folders are missing.
+- [ ] **F4, shot 11, the desk reveal (when the lead says lane Q's desk is final; tonight or Tue morning).** Full frame, as in E1b: fly to the stand-in with "Add close-ups", then the reveal to the built desk, then a slow orbit. Add it to `SHOTS.md`.
+- [ ] **F5, a last pass on the room's look for the video (about 1 h; your own files only):**
+  - the built desk, the furniture boxes and the walls read as one grey material, with no odd bright tops;
+  - the "Built from N close-ups, 7 Dec" label never covers a memory patch;
+  - the stand-in's "Add close-ups" link is visible in both walk and overview modes.
+  Before and after screenshots in `~/MemoryRoom/sprint/e2e/`.
