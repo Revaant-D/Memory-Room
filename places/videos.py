@@ -182,3 +182,56 @@ def with_path(uploaded, function):
 def sample_uploaded(uploaded, **options):
     """sample_frames for an uploaded file (OpenCV needs a path on disk)."""
     return with_path(uploaded, lambda path: sample_frames(path, **options))
+
+
+MP4_EPOCH_OFFSET = 2082844800  # seconds from 1904-01-01 (MP4/MOV time) to 1970-01-01
+
+
+def creation_date(path):
+    """The day an MP4/MOV video was recorded, from its header (moov > mvhd creation time),
+    as an ISO date in the site's time zone; None when the file doesn't say (0, or no mvhd).
+    Only box headers are read, so even a 1 GB file is quick."""
+    import struct
+    from datetime import datetime, timezone as dt_timezone
+
+    from django.utils import timezone
+
+    def boxes(handle, end):
+        while handle.tell() + 8 <= end:
+            start = handle.tell()
+            head = handle.read(8)
+            if len(head) < 8:
+                return
+            size, kind = struct.unpack(">I4s", head)
+            if size == 1:
+                size = struct.unpack(">Q", handle.read(8))[0]
+            elif size == 0:
+                size = end - start
+            if size < 8:
+                return
+            yield kind, start, size
+            handle.seek(start + size)
+
+    try:
+        with open(path, "rb") as handle:
+            handle.seek(0, 2)
+            end = handle.tell()
+            handle.seek(0)
+            for kind, start, size in boxes(handle, end):
+                if kind != b"moov":
+                    continue
+                handle.seek(start + 8)
+                for inner, inner_start, _ in boxes(handle, start + size):
+                    if inner != b"mvhd":
+                        continue
+                    handle.seek(inner_start + 8)
+                    version = handle.read(4)[0]
+                    raw = handle.read(8 if version == 1 else 4)
+                    seconds = struct.unpack(">Q" if version == 1 else ">I", raw)[0]
+                    if seconds <= MP4_EPOCH_OFFSET:  # 0, or before 1970: not set
+                        return None
+                    moment = datetime.fromtimestamp(seconds - MP4_EPOCH_OFFSET, tz=dt_timezone.utc)
+                    return timezone.localtime(moment).date().isoformat()
+    except (OSError, struct.error, IndexError, ValueError, OverflowError):
+        return None
+    return None

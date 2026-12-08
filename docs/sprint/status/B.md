@@ -290,3 +290,10 @@ Append-only. Newest entry at the bottom. Shape: see README §4. Only lane B writ
 - Calls I made: the message filter is conservative (it may replace a harmless message with ours, never the reverse).
 - REQUEST to A: none.
 - Next: queue empty (B7's deploy waits for the noon push). READY TO MERGE.
+
+## 2026-12-07 19:42 · Q's request: the close-ups' date in the job input · DONE
+- What: the `build_thing` input gains **`taken_at`**: an ISO date (`"2026-12-07"`) from the video's header (MP4/MOV `moov > mvhd` creation time, read box by box without decoding, shown in the site's time zone), or for photos alone from the first photo's EXIF `DateTimeOriginal` (in its own offset); **`null` when the file doesn't say**, never today's date. The lead's tile copies (`closeup-desk.mp4`, the H.264 clip) carry no date, so the tile sends `null`; Q's stored desk result already has `built_from.taken_at` 2026-12-07 from the original.
+- Commit: 2e051e3.  Tests: `manage.py test` → 289 run, OK (3 new, red first: a dated MP4 header, photos' EXIF, no date → null).
+- Calls I made: a date, not a time (CONTRACT's `built_from.taken_at` is a date); the field is an addition to the input (unknown fields are ignored), so CONTRACT's input block may gain it when A next edits it.
+- REQUEST to A: add `"taken_at": null | "<ISO date>"` to CONTRACT's `build_thing` input when convenient.
+- Next: queue empty. READY TO MERGE.

@@ -33,7 +33,8 @@ from django.urls import reverse
 
 from places import jobs
 from places.models import BuiltThing, CloseupFile, Job
-from places.videos import BadVideo, probe_seconds, sample_frames, with_path
+from places.photos import photo_taken_on
+from places.videos import BadVideo, creation_date, probe_seconds, sample_frames, with_path
 
 log = logging.getLogger("places.jobs")
 
@@ -143,13 +144,17 @@ def add_closeups(user, version, thing_id, video=None, photos=()):
             raise BadCloseups(f"This video is {seconds:.0f} seconds long. "
                               f"The limit is {settings.MAX_CLOSEUP_VIDEO_SECONDS} seconds.")
         source = _sha256(video)
+        taken_on = with_path(video, creation_date)
     else:
         source = _sha256(photos[0])
+        taken_on = photo_taken_on(photos[0])
     with transaction.atomic():
         job = Job.objects.create(
             kind="build_thing", version=version, backend=settings.AI_BACKEND,
             input={"job": "build_thing", "package_id": jobs.package_id_of(version), "thing_id": thing_id,
-                   "frame_sha256s": [], "source_sha256": source, "focal_35mm": None},
+                   "frame_sha256s": [], "source_sha256": source, "focal_35mm": None,
+                   # the close-ups' date, when the file says it (lane Q's request); never invented
+                   "taken_at": taken_on},
         )
         jobs.JobStart.objects.create(owner=version.place.owner, kind="build_thing")
         if video is not None:
