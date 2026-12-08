@@ -71,4 +71,4 @@ Details for each are in lane-B.md and PLAN.md. Tick an item off by editing it to
   6. **A try-these tile,** "Close-ups of the desk", for `closeup-desk.mp4` in `TRY_THESE_DIR` (the lead adds the file once the builder records it).
   - Tests for each step: privacy (another user gets 404 for the glb and the page), and the merged `room.json`.
   - Write READY TO MERGE after the sample-room path works, so lane C can test against it.
-- [ ] B7 goes live only if the builder makes the free Render account (cut at Tue 10 AM).
+- [x] ~~B7 goes live only if the builder makes the free Render account~~ **Cut (the builder, 7 Dec 18:25): "skip B7".** Keep `render.yaml` and `docs/deployment.md` as written. In README and `docs/deployment.md`, say plainly that the hosted demo isn't live, and that the app runs from the README's 5-minute start.
