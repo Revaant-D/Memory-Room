@@ -6,7 +6,7 @@ A Django web app for INFO 490, Project 2, by Revaant Daga (final submission, 8 D
 
 ## Try it in 5 minutes
 
-**Not hosted online:** the graded deployment is local, the web app on your machine and the AI on Modal (why: [`docs/deployment.md`](docs/deployment.md#the-graded-deployment-the-web-app-locally-the-ai-on-modal)). A hosted demo of the made-up sample room is ready to deploy (`render.yaml`) but isn't live. The full app runs on your machine from these steps (the AI runs on Modal; see [Demo mode and the real AI](#demo-mode-and-the-real-ai)).
+**Not hosted online:** the submission runs locally, in demo mode by default (the web app on your machine; the real AI on Modal when `AI_BACKEND=modal`; why: [`docs/deployment.md`](docs/deployment.md#the-graded-deployment-the-web-app-locally-the-ai-on-modal)). A hosted demo is prepared (`render.yaml` and the Blueprint steps) but was not deployed for this submission: it would have shown the made-up sample room only, and pushing the repository waited on the builder. The full app runs on your machine from these steps (the AI runs on Modal; see [Demo mode and the real AI](#demo-mode-and-the-real-ai)).
 
 **1. Install and start it** (about 2 minutes; any Python 3.12 or newer):
 
