@@ -44,4 +44,15 @@ Work through the items in order without stopping between them. Commit and write 
   1. **Try the clean build until about midnight** (Tue 00:00): COLMAP from source in Q's Modal image with CUDA, plus report 20's one-line patch in `cmake/FindDependencies.cmake` (`if(OPENGL_ENABLED OR CUDA_ENABLED)` becomes `if(OPENGL_ENABLED)`), with the GUI, OpenGL, CGAL and LSD off. Check that no SiftGPU symbol is in the binary. Use CPU SIFT, and Poisson only. The demo result comes from it.
   2. **If it isn't working by midnight, use the official `colmap/colmap` image for the class demo.** That is allowed as educational use: SiftGPU's terms allow education and research, and the GPL and AGPL parts only run on our server, unchanged and undistributed. The stored result carries `"method": "COLMAP (official image)"`. **Lane B adds to README_AI** a known limitation: "The close-up build uses COLMAP's official CUDA image, which bundles SiftGPU (non-commercial), LSD (AGPL) and CGAL (GPL). Allowed for this class project; replace with our own build (report 20's patch) before any commercial use." Lane A may then merge that code, labelled.
   - If the stereo desk is not better, keep the 19:32 desk; neither path is needed.
+- [ ] **Q5, FIRST on waking (the lead, 7 Dec 22:50): take your work back from lane A.** While account 2 was out (about 20:40–22:45), lane A's chat stood in for you on `sprint/q-closeup`, in this folder; read `status/Q.md`'s "Lane A for Q" entries.
+  - **What it did:**
+    - built and proved a clean COLMAP 4.2.1 (`ai/roompack/closeup_clean.py`; report 20's SiftGPU patch; LSD, CGAL and the GUI off; proof in `~/MemoryRoom/sprint/closeup/mvs/clean-build-proof.json`);
+    - dropped the official-image probe;
+    - started the clean pipeline end to end on Modal at 22:22: app `ap-QIIiBmLqaSSrJ3BGOFWBgO`, 60 frames plus 6 wide photos, stereo at 1600 px; results on the volume in `desk-clean-2/out/`.
+  - **Your steps:**
+    1. Read the log, then merge `shell-and-things`.
+    2. When the run finishes, bring the results down and make the compare sheet: the 19:32 stored desk against the clean stereo desk, grey and coloured.
+    3. If the stereo desk is clearly better, make it the stored demo result. If colour comes in, ask the lead first. Otherwise keep the 19:32 desk.
+    4. Stop at 00:30 if it isn't done.
+  - Lane A has stopped working here; write `Q back (time)` on the board.
 - [ ] **Q3, the second thing (only if Q2 is green and before Tue 9 AM):** the same for one more thing the builder names. The lead will ask them.
