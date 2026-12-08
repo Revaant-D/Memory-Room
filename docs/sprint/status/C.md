@@ -277,3 +277,19 @@ Append-only. Newest entry at the bottom. Shape: see README §4. Only lane C writ
 - Calls I made: Used the final JPEG-textured stereo replay in a disposable database. Cut out the waiting time between submitting the real tile and opening the result.
 - REQUEST to A: Merge 25cce5a. G1 and F4 are complete on C.
 - Next: F5 visual pass.
+
+## 2026-12-08 02:58-06:00 · F5 video appearance · READY TO MERGE
+- What: Softened the furniture highlights. Built captions have a dedicated row below the 3D image. The desk stand-in link is visible in both overview and walk.
+- Commit: b134856. All 26 viewer and 13 browser tests passed (171.69 s for the browser suite). The real replay test checks both link modes and the caption bounds.
+- How to see it: Private sprint/e2e/F5-before-{overview,walk,built}.png and F5-after-{overview,walk,built}.png. Shot 11 uses the revised appearance.
+- Calls I made: Kept separate version captions in comparison mode, where memory patches are disabled. The full-frame shot includes the caption.
+- REQUEST to A: Merge b134856; mark F5 and the original grey-room F4 complete.
+- Next: F6 needs A10 and A12 for final-package verification.
+
+## 2026-12-08 02:58-06:00 · F6 lighting on current packages · READY TO MERGE; final package check BLOCKED
+- What: Verified the real textured stereo desk and the older painted-shell preview. The official A10 shell and A12 bed and dresser have not landed.
+- Commit: b134856. Viewer 26 and Chrome 13 passed. Compared matched before/after screenshots for the textured desk and the preview shell.
+- How to see it: Private sprint/e2e/F5-{before,after}-built.png and F6-{before,after}-painted-preview.png.
+- Calls I made: Chose neutral hemisphere lighting and a softer directional light. The photo textures retain their colours and objects retain depth cues.
+- REQUEST to A: Notify C when A10 and A12 are installed. Final F6 verification and the polished-room F4 recordings depend on them.
+- Next: Check each package on delivery, then refresh every shot after A12. F2 morning and pre-push repeats are still due.
