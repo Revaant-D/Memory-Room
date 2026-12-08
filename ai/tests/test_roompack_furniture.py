@@ -12,7 +12,7 @@ from trimesh.visual.material import PBRMaterial
 from trimesh.visual.texture import TextureVisuals
 
 from roompack.check import check_package, read_glb_json
-from roompack.furniture import LABEL, REQUESTS, live_furniture, put_scanned
+from roompack.furniture import LABEL, REQUESTS, box_mesh, live_furniture, put_built, put_scanned
 
 SAMPLE = Path(__file__).resolve().parents[2] / "demo" / "sample-package"
 
@@ -148,6 +148,54 @@ class PutScannedTest(unittest.TestCase):
         put_scanned(self.pkg, {"bed": self.bed}, note="n")
         b = json.loads((self.pkg / "room.json").read_text(encoding="utf-8"))
         self.assertEqual(a, b)
+
+
+class PutBuiltTest(unittest.TestCase):
+    """M3: a stored close-up result (the built desk) put into a package directly, as the app does when
+    the result is replayed: its glb in the package, its entry replacing the stand-in, its request done."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.pkg = Path(self.tmp.name) / "pkg"
+        shutil.copytree(SAMPLE, self.pkg)
+        room = json.loads((self.pkg / "room.json").read_text(encoding="utf-8"))
+        objects = Path(self.tmp.name) / "objects.json"
+        lo = room["bounds"]["min"]
+        objects.write_text(json.dumps(objects_room(lo)), encoding="utf-8")
+        live_furniture(self.pkg, objects)
+        glb = Path(self.tmp.name) / "d.glb"
+        scene = trimesh.Scene()
+        scene.add_geometry(box_mesh({"center": [0, 0, 0], "size": [1, 0.7, 0.6], "yaw_deg": 0}), node_name="desk", geom_name="desk")
+        glb.write_bytes(scene.export(file_type="glb", include_normals=True))
+        self.thing = {"id": "desk", "label": "desk", "kind": "mesh", "status": "built",
+                      "box": {"center": [lo[0] + 2.6, 0.35, lo[2] + 1.0], "size": [1, 0.7, 0.6], "yaw_deg": 0},
+                      "file": "things/desk.glb", "needs_closeup": False,
+                      "built_from": {"frames": 166, "used": 160, "taken_at": "2026-12-07"}}
+        self.result = Path(self.tmp.name) / "r.json"
+        self.result.write_text(json.dumps({"ok": True, "thing": self.thing,
+                                           "glb_b64": __import__("base64").b64encode(glb.read_bytes()).decode(),
+                                           "recorded": {"backup": "C:\somewhere\private"}}), encoding="utf-8")
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_the_built_desk_replaces_its_stand_in(self):
+        put_built(self.pkg, self.result)
+        r = json.loads((self.pkg / "room.json").read_text(encoding="utf-8"))
+        self.assertEqual(check_package(self.pkg)[0], [])
+        desk = next(t for t in r["things"] if t["id"] == "desk")
+        self.assertEqual(desk, self.thing)
+        self.assertTrue((self.pkg / "things" / "desk.glb").is_file())
+        req = next(q for q in r["capture_requests"] if q["target"] == "thing:desk")
+        self.assertEqual(req["status"], "done")
+        self.assertEqual(next(q for q in r["capture_requests"] if q["target"] == "thing:bed")["status"], "open")
+        self.assertNotIn("private", (self.pkg / "room.json").read_text(encoding="utf-8"))
+
+    def test_twice_gives_the_same_room(self):
+        put_built(self.pkg, self.result)
+        a = (self.pkg / "room.json").read_text(encoding="utf-8")
+        put_built(self.pkg, self.result)
+        self.assertEqual(a, (self.pkg / "room.json").read_text(encoding="utf-8"))
 
 
 if __name__ == "__main__":

@@ -167,6 +167,33 @@ def put_scanned(package, scans, note):
     return boxes
 
 
+def put_built(package, result_json):
+    """M3: put a stored close-up result (lane Q's `build_thing`, such as the built desk) into a package
+    directly, as the app does when it replays the result: the glb written at the thing's `file`, its
+    entry replacing the stand-in with the same id, and its close-up request marked done. Only the
+    result's `thing` and glb are used (not its log or `recorded`, which hold local paths)."""
+    import base64
+    import re
+    package = Path(package)
+    result = json.loads(Path(result_json).read_text(encoding="utf-8"))
+    thing = result["thing"]
+    if not result.get("ok") or thing.get("status") != "built" or not re.fullmatch(r"things/[A-Za-z0-9_-]+\.glb", thing.get("file", "")):
+        raise ValueError("not a built thing with a safe file")
+    target = package / thing["file"]
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_bytes(base64.b64decode(result["glb_b64"]))
+    room = json.loads((package / "room.json").read_text(encoding="utf-8"))
+    things = [thing if t.get("id") == thing["id"] else t for t in room.get("things", [])]
+    if not any(t.get("id") == thing["id"] for t in room.get("things", [])):
+        things.append(thing)
+    room["things"] = things
+    for q in room.get("capture_requests", []):
+        if q.get("target") == f"thing:{thing['id']}":
+            q["status"] = "done"
+    (package / "room.json").write_text(json.dumps(room, indent=1), encoding="utf-8")
+    return thing["id"]
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--objects", type=Path, default=OBJECTS)
