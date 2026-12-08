@@ -361,7 +361,8 @@ def pick_masks(view_index, in_region, masks_per_view, min_px=20, min_frac=0.5, m
 def thing_from_masks(Pg, shell, view_index, masks_per_view, focus_g, vox=0.04, min_views=3):
     """The thing from SAM's masks, the MaskClustering way (lane A's roompack.objects.merge_masks, imported):
     each mask's non-shell points become voxels; masks from different frames that share most of their
-    voxels both ways are one object. The thing is the object nearest the focus point, joined with the
+    voxels both ways are one object. The thing is the object the frames hold in their middle half, weighted
+    by its closeness to the focus point (1 / (1 + (d / 0.5 m)^2)), joined with the
     objects whose footprint box (grown 8 cm) holds most of it, or that lie mostly within its own, and reach its top (a desk's frame, legs
     and drawers; not the laptop on it, nor the chair in front or under it). Returns per point True for the thing's,
     or None when no object is found."""
@@ -390,7 +391,26 @@ def thing_from_masks(Pg, shell, view_index, masks_per_view, focus_g, vox=0.04, m
     objs = np.array([table[int(k)] for k in keys])
     g = np.stack([keys // 1_000_000, (keys // 1_000) % 1_000, keys % 1_000], 1)
     centres = lo + (g + 0.5) * vox
-    near = objs[np.argmin(np.linalg.norm(centres - focus_g, axis=1))]
+    # the thing is the object the frames hold in their middle, near where the cameras look
+    gp = np.floor((Pg - lo) / vox).astype(np.int64)
+    pk = gp[:, 0] * 1_000_000 + gp[:, 1] * 1_000 + gp[:, 2]
+    ok = (gp >= 0).all(1) & (gp < 1000).all(1) & ~shell
+    point_obj = np.full(len(Pg), -1)
+    point_obj[ok] = [table.get(int(k), -1) for k in pk[ok]]
+    n_obj = int(objs.max()) + 1
+    central = np.zeros(n_obj)
+    for index in view_index:
+        H, W = index.shape
+        mid = index[H // 4:H - H // 4, W // 4:W - W // 4]
+        o = point_obj[mid[mid >= 0]]
+        central += np.bincount(o[o >= 0], minlength=n_obj)
+    dist = np.full(n_obj, np.inf)
+    for o in np.unique(objs):
+        dist[o] = np.linalg.norm(centres[objs == o] - focus_g, axis=1).min()
+    score = central / (1 + (dist / 0.5) ** 2)
+    near = int(np.argmax(score))
+    if score[near] <= 0:
+        return None
     chosen = {near}
 
     def share_inside(pts, box_pts, grow=0.08):
@@ -414,9 +434,6 @@ def thing_from_masks(Pg, shell, view_index, masks_per_view, focus_g, vox=0.04, m
         if not added:
             break
     keep_keys = set(keys[np.isin(objs, list(chosen))].tolist())
-    gp = np.floor((Pg - lo) / vox).astype(np.int64)
-    pk = gp[:, 0] * 1_000_000 + gp[:, 1] * 1_000 + gp[:, 2]
-    ok = (gp >= 0).all(1) & (gp < 1000).all(1) & ~shell
     out = np.zeros(len(Pg), bool)
     out[ok] = np.isin(pk[ok], list(keep_keys))
     return out
@@ -964,9 +981,10 @@ def run_job(job: dict, *, infer, masks_start=None, place=None, backend: str = "m
 
 
 def pack_gpu_steps(d: dict) -> bytes:
-    """The GPU steps' outputs as one npz (points as float16), to rerun the maths on the laptop."""
+    """The GPU steps' outputs as one npz, to rerun the maths on the laptop (points as float32: float16 moved
+    voxels enough to change which object was chosen)."""
     arrays = {"c2w": np.asarray(d["c2w"]), "view_wh": np.asarray(d["view_wh"]), "frame_wh": np.asarray(d["frame_wh"]),
-              "points": np.stack([v["points"] for v in d["views"]]).astype(np.float16),
+              "points": np.stack([v["points"] for v in d["views"]]).astype(np.float32),
               "valid": np.stack([v["valid"] for v in d["views"]]),
               "depth": np.stack([v["depth"] for v in d["views"]]).astype(np.float16),
               "placed_idx": np.array([i for i, _ in d["placed"]], int).reshape(-1),
