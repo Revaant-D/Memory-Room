@@ -570,5 +570,5 @@ $env:ROOM_PACKAGES_SOURCE = "C:\Users\revaa\MemoryRoom\sprint\packages"
 
 ## 2026-12-08 13:35 · M3 prep: the built desk can go into the demo package directly · DONE (prep; nothing live changed)
 - What: `roompack.furniture.put_built(package, result_json)` (`see the commit before this entry`), for the lead's recommendation (no desk video in `demo/`; the built desk in the demo package directly): writes the stored result's glb at `things/desk.glb`, replaces the `desk` stand-in with the built entry, marks `req-desk` done; uses only the result's `thing` and glb, so the local path in `recorded.backup` stays out. Dry run on a copy of the live 29 Nov package with the real stored desk: `roompack.check` OK; desk built from 160 of 166 frames, 7 Dec; `req-bed` and `req-dresser` stay open; no local path in `room.json`; `things/` adds 7.6 MB.
-- Tests: **AI 504 OK**.
+- Tests: **AI 503 OK**.
 - Waiting for the builder's answers (desk video, blur) to do M3's copy.
