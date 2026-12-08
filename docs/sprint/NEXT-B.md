@@ -98,3 +98,4 @@ Details for each are in lane-B.md and PLAN.md. Tick an item off by editing it to
   - path handling for the stored glb (no user-controlled path parts);
   - the error messages (no backend detail).
   A test for each gap found. READY TO MERGE.
+- [ ] **B20, small (from the lead, 7 Dec 19:48): the demo note must give the true reason.** The close-ups job page says "stored real result, replayed: no Modal key on this machine". But this laptop has a Modal token: it replays because `AI_BACKEND=demo`. Say "replayed in demo mode (`AI_BACKEND=demo`)" when that is the reason, and "no Modal key" only when a key is really missing. Check every page that shows the note (memories, videos, close-ups). A test for each reason. READY TO MERGE.
