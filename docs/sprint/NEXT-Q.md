@@ -62,5 +62,12 @@ Work through the items in order without stopping between them. Commit and write 
   - **Remove `closeup_mvs.py` and its test from the branch** (git rm; its probe history stays in your status).
   - Check: `git grep -n -E "colmap/colmap|delaunay|SiftGPU|use_gpu" -- ai/` finds nothing except comments that explain the exclusion.
   - Tests pass, then READY TO MERGE.
+- [ ] **Q8, FIRST (the lead, Tue 02:30; small, laptop only, no Modal): make the stored desk load fast.** Lane A's merge found the reveal of the 29 MB glb (PNG texture) takes up to about 47 s in the browser; the demo and the video need it in a few seconds. Without changing the geometry's look or its place:
+  - the texture as **JPEG** (quality about 88), at 4096 px unless 8192 is visibly sharper in the app;
+  - fewer triangles if needed (about 100,000; keep the legs and the edges);
+  - **target: the glb under about 8 MB** (say the size reached);
+  - back up the current stored result first (`~/MemoryRoom/sprint/closeup/stored-demo-result-before-*.json`), store the new one under the same name, keep its labels (TEST note, `fit.guessed`, `desk-top-filled`) and `frame_sha256s` rule as now;
+  - a before/after picture from the app's own viewer (port 8002), not your preview renderer;
+  - if code changes (`closeup_texture.py`), tests, then READY TO MERGE. Lane A's e2e desk test waits up to 60 s now; say the new reveal time.
 - [x] **DESK DECIDED (the builder in lane Q's chat, Tue 01:25 "Yes" and 01:45 "go ahead with texture and clean-up"):** the 166-frame stereo desk, textured, in its own colours, is the tile's stored result. Done (`be38451`). Next for Q: keep the stored result stable (no swaps without the lead); answer the builder's verdict on the texture if it comes through the lead.
 - [ ] **Q3, the second thing (only if Q2 is green and before Tue 9 AM):** the same for one more thing the builder names. The lead will ask them.
