@@ -557,3 +557,8 @@ $env:ROOM_PACKAGES_SOURCE = "C:\Users\revaa\MemoryRoom\sprint\packages"
 - What: tried fading each photo out over 15 cm before the end of what it sees (the picture's edge or something in front), against the ceiling's hard-edged patches (`dca0239`, `feather`, tested). Result: the ceiling barely changes, and wall 5 gets a blurry dark ghost at its top and a smudge by the door frame (`~/MemoryRoom/sprint/painted/20261208-a13-feather-tried-not-used.jpg`). **Not used** (`FEATHER_M = 0`); A13's first round stays live. The ceiling's patches need the builder's ceiling photos.
 - Still no new photos (09:50): `room-photos-1208/`, `room-details-1208/` empty.
 - Tests: paint tests 19 OK.
+
+## 2026-12-08 10:36 · Merged B23 part 1 and Q's 80-frame budget · DONE
+- What: on the lead's word, merged `sprint/b-app` up to `97c1f65` (`abf3323`: B23 part 1, the painted room in README, README_AI and evaluation test 16; lane A checked its numbers against its own runs: they match) and `sprint/q-closeup` up to `d724d2b` (`a6f78c1`: the close-up start command samples at most 80 frames, the lead's Modal budget; no new licence-grep hits). Authors all the builder's.
+- Tests: **Django 302 OK** (both); **AI 501 OK** (Q). Documents and a Modal-side default only, so no browser run.
+- Still no new photos from the builder (A13 rounds, A10b, A12).
