@@ -304,3 +304,14 @@ Append-only. Newest entry at the bottom. Shape: see README §4. Only lane B writ
 - Calls I made: "no Modal key" is an addition to the demo reason, not a replacement (demo mode is always the reason the app replays).
 - REQUEST to A: none.
 - Next: queue empty. READY TO MERGE.
+
+## 2026-12-07 22:55 · B21: the documents catch up with the close-ups · DONE
+- What (real facts only, from `status/Q.md`, the code and the stored result):
+  - **README:** the feature "Add close-ups: the AI rebuilds a thing in its place" (it works end to end, the lead's 19:48 check), and walk-through **step 4b**: My room · 29 Nov → the desk's **Add close-ups** → **Use these close-ups** → "Building the desk…" about half a minute → "Built the desk from 45 of 46 close-ups" (replayed) → **See it in the room** ("Built from 45 close-ups, 7 Dec", the viewer's own label).
+  - **README_AI:** "Close-ups build a thing": frames (40 + 6), MapAnything with the Apache weights, SAM 2.1 beside it, the flat-topped thing found by its geometry (the clutter on it left out), placement through `place_memory` and a similarity fit set level on the floor, **the stand-in check as the code does it** (over 20 cm from the stand-in → fit to the stand-in box; CONTRACT says the opposite and lane Q asked the lead), labelled guesses; the numbers (45 of 46; 5 placed, rms 6.2 cm; 8.6 cm from the 29 Nov box; 1.00 × 0.74 m top, 0.61 m high, 4 of 4 legs; 31% of the top guessed; job 159–261 s); the limits (rough shape; two encodings 16 cm apart; a 4K run with no legs). Dense stereo named as being tried, **not the result**, so the PatchMatch patent note isn't added yet. SAM 2.1's row now names the close-ups too.
+  - **evaluation.md:** **§2c Test 15** (inputs, the four runs in one table, quality 5 of 10 as our judgement, what wasn't measured); **F9** the clutter built as the desk (fixed); **F10** the same desk differs between encodings (open); **§4 E** before → after (geometry fix, then the top's cut-off 0.5 → 0.35: tops 0.94/0.78/1.04 → 1.02/0.89/1.04 m).
+  - **deployment:** `memory-room-closeup` (two L4 functions, 32 GB and 16 GB), about 520 L4-seconds a job ≈ $0.11 ($0.35 at 3.3×, estimate); Modal's billing shows **$1.30** for all of lane Q's runs on 7 Dec (measured).
+- Commit: 97d7f5e.  Tests: `manage.py test` → 294 run, OK (documents only).
+- Calls I made: the stored stand-in rule is documented as the code runs it; no score was given by lane Q, so test 15's 5/10 is marked as our judgement.
+- REQUEST to Q/lead: if the clean dense-stereo desk becomes the result, tell me and I'll add COLMAP 4.2.1 (SiftGPU, LSD, CGAL off) and the PatchMatch patent limitation to README_AI.
+- Next: queue empty. READY TO MERGE.
