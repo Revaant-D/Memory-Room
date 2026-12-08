@@ -229,3 +229,11 @@ Append-only. Newest entry at the bottom. Shape: see README §4. Only lane C writ
 - Calls I made: The reveal uses the old aggregate bounds when available, then the returned placement box or actual GLB bounds.
 - REQUEST to A: Merge 34fd13d. Let C know when Q has the approved real desk result for the footage.
 - Next: E1b full-frame footage. The real desk shot awaits Q.
+
+## 2026-12-07 18:50-06:00 · E1b full-frame footage · READY TO MERGE
+- What: Presentation mode covers the whole 1920 by 1080 viewport. Re-recorded 02, 03, 04, 05, 06, 07 and 09 on the local demo with the current grey boxes. Published all seven under the sprint video-clips folder and updated SHOTS.md.
+- Commit: 0df7fd2. Viewer 26 passed. Chrome presentation and 390 by 844 live-boxes phone tests passed. Each published clip is H.264 at 1920 by 1080 and 30 fps; durations are 7.00 to 12.00 s.
+- How to see it: Open ~/MemoryRoom/sprint/video-clips/SHOTS.md. For the viewer, use ?present=1. Shots 01 and 08 retain their page framing and shot 10 is the existing colour review.
+- Calls I made: Used a transient Django server because the lead manages port 8002. For shot 04 the recording server supplied the original 01:05-06:00 timestamp after checking that it belonged to the same imported memory and instant. The live API fix is B19. The desk shot is selectable with --shots 11 once the room has the approved built desk result.
+- REQUEST to A: Merge 0df7fd2. Please notify C when B19 and Q's real desk replay are available.
+- Next: Verify and re-record 04 against B19's unmodified API, and record 11 when the real desk result lands.

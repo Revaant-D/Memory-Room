@@ -66,6 +66,17 @@ class SampleJourney(BrowserJourney):
         self.start_browser()
         sample_journey(self.page)
 
+    def test_presentation_viewer_covers_the_app_header(self):
+        self.start_browser(viewport={"width": 1920, "height": 1080})
+        page = self.page
+        viewer = open_sample(page)
+        page.goto(page.url + "?present=1")
+        expect(viewer).to_have_attribute("data-state", "ready")
+        self.assertEqual(viewer.get_by_label("3D room", exact=True).bounding_box(),
+                         {"x": 0, "y": 0, "width": 1920, "height": 1080})
+        viewer.get_by_role("button", name="Walk", exact=True).click()
+        expect(viewer).to_have_attribute("data-mode", "walk")
+
     def test_closeup_request_and_built_thing_reveal(self):
         self.start_browser(reduced_motion="no-preference")
         page = self.page
