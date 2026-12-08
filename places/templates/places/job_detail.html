@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block title %}{% if waiting %}Placing…{% elif job.refused %}Not placed{% else %}{{ job.get_status_display }}{% endif %} · Memory Room{% endblock %}
+{% block title %}{% if waiting %}Placing…{% elif job.refused %}Not placed{% elif job.kind == "build_thing" and job.status == "failed" %}Not built{% else %}{{ job.get_status_display }}{% endif %} · Memory Room{% endblock %}
 
 {% block head %}
   {# While the job runs, the page asks again every 2 seconds. #}
@@ -13,7 +13,20 @@
     <img class="photo-large" src="{% url 'memory_image' job.memory.pk %}" alt="">
   {% endif %}
 
-  {% if job.kind == "build_room" %}
+  {% if job.kind == "build_thing" %}
+    {% if waiting %}
+      <h1>Building the {{ thing_label }}…</h1>
+      <p class="status" role="status">The AI is building the {{ thing_label }} from your close-ups, in {{ version.label }}.</p>
+    {% elif job.status == "done" %}
+      <h1>Built the {{ thing_label }} from {{ job.result.thing.built_from.used }} of {{ job.result.thing.built_from.frames }} close-ups</h1>
+      {% if job.backend == "demo" %}<p class="meta">Built by the AI on Modal (stored real result, replayed: no Modal key on this machine).</p>{% endif %}
+      <p class="actions"><a class="act" href="{{ version.get_absolute_url }}?thing={{ job.input.thing_id }}">See it in the room</a></p>
+    {% else %}
+      <h1>The {{ thing_label }} wasn't built</h1>
+      <p>{{ job.message }}</p>
+      <p class="actions"><a class="act" href="{% url 'closeup_add' version.pk job.input.thing_id %}">Add more close-ups</a></p>
+    {% endif %}
+  {% elif job.kind == "build_room" %}
     {% if waiting %}
       <h1>Building the room…</h1>
       <p class="status" role="status">{{ version.label }}</p>

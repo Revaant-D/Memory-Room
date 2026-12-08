@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+
+{% block title %}Close-ups of the {{ label }} · {{ place.name }} · Memory Room{% endblock %}
+
+{% block main %}
+  <main class="column column--wide">
+    <a class="back" href="{{ version.get_absolute_url }}">{{ version.label }}</a>
+    <h1>Close-ups of the {{ label }}</h1>
+    <p class="meta">In {{ place.name }}, the {{ label }} is a stand-in box for now. Close-ups let the AI build it as it really is.</p>
+    <p><strong>What to capture:</strong> Walk slowly all the way round the {{ label }}, starting a step back so all of it is in view. Then go round once more, lower down. One video, or a few photos from all round it.</p>
+
+    {% if limit_message %}<p class="notice" role="alert">{{ limit_message }}</p>{% endif %}
+
+    {% if tiles %}
+      <h2>Try the sample close-ups</h2>
+      {% for name in tiles %}
+        <form method="post">
+          {% csrf_token %}
+          <button class="act" type="submit" name="try_this" value="{{ name }}">Use these close-ups</button>
+        </form>
+      {% endfor %}
+      <h2>Or your own</h2>
+    {% endif %}
+
+    <form method="post" enctype="multipart/form-data">
+      {% csrf_token %}
+      {% include "includes/form_fields.html" %}
+      <p class="actions"><button class="act" type="submit">Build it</button></p>
+    </form>
+  </main>
+{% endblock %}
