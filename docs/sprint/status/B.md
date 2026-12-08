@@ -329,3 +329,10 @@ Append-only. Newest entry at the bottom. Shape: see README §4. Only lane B writ
 - Calls I made: none.
 - REQUEST to A: none.
 - Next: B23 after lane A merges the polished room (about 10–11 AM). Until then, nothing queued.
+
+## 2026-12-08 10:45 · B23, first part (the painted room) · DOING · READY TO MERGE (this part)
+- What: started B23 before Q9 lands, with what is live. **README_AI:** new section "The painted room" (A10/A10b/A13: 70 photos, 2.5/3 mm texels, 9.4 M texels, things as occluders, gains from overlaps 0.73–1.33, two-band blend, 4 min on the laptop, CPU only; coverage floor 72%, ceiling 100%, walls 61–100%; feathering tried and left off; the gaps and the 18 Nov version left grey, with the reason); step 1 says the shell is painted; the objects section says the builder decided not to present the grey shapes. **README:** a "painted room" feature; the objects bullet "tried, not presented"; the limitation "the room is grey" replaced by the painted room's gaps and seams; step 4b and the close-ups bullet give the stored desk's real "160 of 166" (they still said 45 of 46) and say it is the offline stereo desk marked TEST. **Evaluation:** test 16, the painted room (rounds A3 → A13, quality 6, our judgement from lane A's pictures).
+- Commit: bd42411.  Tests: `manage.py test` → 302 run, OK (documents only).
+- Calls I made: started before the polished room's merge because the shell is live and Q9 only adds the bed and dresser; the rest of B23 (the scanned bed and dresser, the offline GPU cost, what a person's own run would take) waits for Q9's numbers.
+- REQUEST to A: none.
+- Next: B23's second part when Q9 is merged.
