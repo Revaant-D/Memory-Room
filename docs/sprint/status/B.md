@@ -336,3 +336,11 @@ Append-only. Newest entry at the bottom. Shape: see README §4. Only lane B writ
 - Calls I made: started before the polished room's merge because the shell is live and Q9 only adds the bed and dresser; the rest of B23 (the scanned bed and dresser, the offline GPU cost, what a person's own run would take) waits for Q9's numbers.
 - REQUEST to A: none.
 - Next: B23's second part when Q9 is merged.
+
+## 2026-12-08 13:40 · B23 · DONE · READY TO MERGE
+- What: B23's second part, now that Q9 is cut (the lead, 13:00). **README_AI:** new section "How the room you see was made, and what your own would take": built offline with extra help: stage 1 (about 8 min on an L4, ~$0.06–0.20 estimate), the painting (4 min, laptop CPU), the desk by dense stereo (about 1.7 h, **$5.18 billed** for the 166-picture run, texturing $0.21 across attempts; development around it: the 60-picture run $1.57, the unused official-image probe $2.89, the MapAnything runs $1.56); the bed and dresser stay stand-ins (no footage in time); what a person's own room would take. "What the AI can't do yet" gains the stereo route and the stand-ins. **README:** a "How the presented room was made" feature line. **Deployment:** the billed figures replace "no dollar figure", with the 100-a-day cost.
+- Billed figures: `modal billing report --start 2026-12-07 --end 2026-12-09 --json` (read-only, the builder's workspace; UTC days); the 166-picture run is app `ap-dQp3SzSoCPPTpGGa9gUsfu` (Q's 23:56 entry), the 60-picture run `ap-QIIiBmLqaSSrJ3BGOFWBgO`. Whole workspace 7 Dec 00:00 UTC → 13:30 CST: $22.12.
+- Commit: dce1f82.  Tests: `manage.py test` → 302 run, OK (documents only).
+- Calls I made: the billed figures are used as they are (no 3.3× factor: they are the bill); roompack's $8.13 not attributed to any step, since its runs are mixed.
+- REQUEST to A: none. The open request for the billed figure is answered by this entry.
+- Next: B7 depends on the safety push (cut at 2 PM if no word); queue otherwise empty.
