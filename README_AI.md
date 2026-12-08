@@ -90,7 +90,7 @@ A thing the room only saw from across the room (the real room's desk) is a label
 
 **The real numbers** (the stored result): built from **160 of 166** pictures (taken 2026-12-07); placed by **5 wide photos at 3.23 cm** rms, **7.1 cm** from the 29 Nov stand-in box (box centres); the desk's box **0.97 × 0.58 m, 0.64 m tall**; **all four legs to the floor**, the wood grain, the metal frame and the side panel real; **29% of the top guessed (labelled)**; **6,093 s** (about 1.7 hours) for the stereo run on Modal, then 127 s for the colours.
 
-**Limits seen:** a real cable hanging under the desk is kept; a small stray piece remains at one end; the run takes about 1.7 hours, so it is a batch job, not a wait on a page; the website's job doesn't run this route yet; the textured file is large (28 MB with a PNG texture; making it load faster is in hand, lane Q's Q8). Accuracy isn't tape-measured (evaluation test 15).
+**Limits seen:** a real cable hanging under the desk is kept; a small stray piece remains at one end; the run takes about 1.7 hours, so it is a batch job, not a wait on a page; the website's job doesn't run this route yet; the textured file was 28 MB with an 8192 px PNG texture; re-encoded as a 4096 px JPEG it is 7.9 MB, and the desk's reveal in the app's viewer took 3.1 s instead of 4.1 s (measured, lane Q's Q8; about 2 s of that is the viewer's own fly-in). Accuracy isn't tape-measured (evaluation test 15).
 
 ## The model-choice table
 
