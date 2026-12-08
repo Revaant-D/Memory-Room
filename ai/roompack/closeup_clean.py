@@ -109,6 +109,27 @@ def show_proof():
 
 # ---------------------------------------------------------------- the pipeline (on the shared volume)
 
+def pick_frames(names: list, sharpness: dict, keep: int) -> list:
+    """The sharpest video frame in each of `keep` equal stretches of the walk (so they spread round the
+    thing), in order; every non-video image (the wide photos) is kept."""
+    video = sorted(n for n in names if n.startswith("video/"))
+    others = [n for n in names if not n.startswith("video/")]
+    if len(video) <= keep:
+        return sorted(video) + sorted(others)
+    edges = [round(i * len(video) / keep) for i in range(keep + 1)]
+    chosen = [max(video[a:b], key=lambda n: sharpness.get(n, 0.0)) for a, b in zip(edges, edges[1:]) if b > a]
+    return chosen + sorted(others)
+
+
+def sharpness_of(path) -> float:
+    """A cheap focus measure: the variance of the edges of the picture at a quarter size."""
+    import numpy as np
+    from PIL import Image, ImageFilter
+    with Image.open(path) as im:
+        g = im.convert("L")
+        g = g.resize((max(1, g.width // 4), max(1, g.height // 4)))
+        return float(np.asarray(g.filter(ImageFilter.FIND_EDGES), float).var())
+
 def pair_list(names: list, neighbours: int = 12) -> list:
     """Which images to match: each video frame with its next `neighbours` frames (the video is a walk round
     the thing), and every wide photo with every image (they tie the walk together and to the room)."""
@@ -126,7 +147,7 @@ def pair_list(names: list, neighbours: int = 12) -> list:
 
 
 @app.function(image=image, cpu=32.0, memory=64 * 1024, timeout=3 * 60 * 60, volumes={"/work": work})
-def sparse_clean(src_run: str, run: str, feature_side: int = 3200) -> dict:
+def sparse_clean(src_run: str, run: str, feature_side: int = 3200, keep_frames: int = 0) -> dict:
     """CPU SIFT, the pair list, and incremental mapping, on the frames of `src_run` copied into `run`."""
     import shutil
     work.reload()
@@ -135,7 +156,14 @@ def sparse_clean(src_run: str, run: str, feature_side: int = 3200) -> dict:
     t0 = time.time()
     images = base / "images"
     if not images.exists():
-        shutil.copytree(ROOT / src_run / "images", images)
+        src = ROOT / src_run / "images"
+        all_names = sorted(str(p.relative_to(src)).replace("\\", "/") for p in src.rglob("*.jpg"))
+        sharp = {n: sharpness_of(src / n) for n in all_names if n.startswith("video/")} if keep_frames else {}
+        picked = pick_frames(all_names, sharp, keep_frames) if keep_frames else all_names
+        for n in picked:
+            (images / n).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(src / n, images / n)
+        log.append(f"frames: {len(picked)} of {len(all_names)} (keep_frames={keep_frames})")
         work.commit()
     names = sorted(str(p.relative_to(images)).replace("\\", "/") for p in images.rglob("*.jpg"))
     db, sparse = base / "db.db", base / "sparse"
@@ -228,12 +256,12 @@ def test(src_run: str = "desk-4k-1", run: str = "desk-clean-1", stereo_side: int
 
 
 @app.function(image=image, cpu=1.0, memory=4 * 1024, timeout=6 * 60 * 60, volumes={"/work": work})
-def pipeline(src_run: str, run: str, box: dict, stereo_side: int = 2000) -> dict:
+def pipeline(src_run: str, run: str, box: dict, stereo_side: int = 2000, keep_frames: int = 0) -> dict:
     """The whole clean run on Modal, so nothing on the laptop has to stay up (its background processes get
     stopped when memory is short): sparse, dense, cut; the cut meshes and the fit land on the volume in
     /work/<run>/out/, to be fetched with `modal volume get`."""
     import json
-    s = sparse_clean.remote(src_run, run)
+    s = sparse_clean.remote(src_run, run, keep_frames=keep_frames)
     d = dense_clean.remote(run, s["model"], stereo_side)
     r = cut_clean.remote(run, s["model"], box)
     work.reload()
@@ -248,10 +276,10 @@ def pipeline(src_run: str, run: str, box: dict, stereo_side: int = 2000) -> dict
 
 
 @app.local_entrypoint()
-def go(src_run: str = "desk-4k-1", run: str = "desk-clean-1", stereo_side: int = 2000):
+def go(src_run: str = "desk-4k-1", run: str = "desk-clean-2", stereo_side: int = 1600, keep_frames: int = 60):
     """Start `pipeline` on Modal and return at once (run with --detach)."""
     import json
     box = json.loads((HOME / "sprint" / "results" / "builder-room-2026-11-29" / "things" /
                       "1d7f027cae3b48db97b875d87d67ea94bbba0ce2e2f7e5070b822e693c6e9fa8.json").read_text())["thing"]["box"]
-    call = pipeline.spawn(src_run, run, box, stereo_side)
+    call = pipeline.spawn(src_run, run, box, stereo_side, keep_frames)
     print("pipeline started:", call.object_id, flush=True)

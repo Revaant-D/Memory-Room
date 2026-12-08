@@ -21,6 +21,20 @@ class PairListTest(unittest.TestCase):
         self.assertTrue(all(a != b for a, b in pairs))
 
 
+class PickFramesTest(unittest.TestCase):
+    def test_sharpest_in_each_stretch_and_every_photo(self):
+        from roompack.closeup_clean import pick_frames
+        names = [f"video/f{i:03d}.jpg" for i in range(12)] + ["photos/a.jpg"]
+        sharp = {f"video/f{i:03d}.jpg": (10 if i in (1, 5, 10) else 1) for i in range(12)}
+        self.assertEqual(pick_frames(names, sharp, 3),
+                         ["video/f001.jpg", "video/f005.jpg", "video/f010.jpg", "photos/a.jpg"])
+
+    def test_fewer_frames_than_asked_keeps_them_all(self):
+        from roompack.closeup_clean import pick_frames
+        names = ["video/f000.jpg", "video/f001.jpg", "photos/a.jpg"]
+        self.assertEqual(pick_frames(names, {}, 60), names[:2] + ["photos/a.jpg"])
+
+
 class BuildRecipeTest(unittest.TestCase):
     def test_the_recipe_switches_off_what_the_licences_exclude(self):
         recipe = " ".join(str(c) for c in image._deferred_commands) if hasattr(image, "_deferred_commands") else ""
