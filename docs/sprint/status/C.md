@@ -261,3 +261,11 @@ Append-only. Newest entry at the bottom. Shape: see README §4. Only lane C writ
 - Calls I made: Used the existing real 19:32 stored replay, an isolated SQLite database and temporary media. The developer's app on 8002 was untouched.
 - REQUEST to A: Merge b477fd1. Please notify C when the lead has selected the final desk for F4.
 - Next: F4 is blocked on that selection while Q compares the clean stereo run. F5 follows F4. F2 still needs the two Tuesday reruns.
+
+## 2026-12-07 23:08-06:00 · G1 review fixes · READY TO MERGE
+- What: Implemented seven fixes covering staged package replacement, GLB persistence and validation, ordered replay hashes, EXIF offsets, manifest diagnostics and stale placement forms.
+- Commit: 228f8d7. Seven regression cases failed first. Django 300, AI 468, viewer 26 and browser 13 passed. Object writer tests also passed after the rollback cleanup refinement.
+- How to see it: Run the Django, AI and viewer suites and tests/e2e/run.py with the sprint fixtures.
+- Calls I made: The legacy desk replay has no ordered frame hashes in its JSON or recorded metadata. Left the file intact under the approved compatibility rule. New Django Modal job results carry frame_sha256s.
+- REQUEST to A: Merge 228f8d7. Q owns the offline writer and should preserve job.frame_sha256s on future stored replays.
+- Next: F4 and F5 await the lead's final desk selection. Tuesday fresh-clone reruns remain due.
