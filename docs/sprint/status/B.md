@@ -351,3 +351,10 @@ Append-only. Newest entry at the bottom. Shape: see README §4. Only lane B writ
 - Calls I made: acted on the lead's standing rule without a new queue item; if the builder pushes and deploys later, it's two lines to change back (README top line, deployment status).
 - REQUEST to A: none.
 - Next: queue empty.
+
+## 2026-12-08 14:45 · B24 · DONE · READY TO MERGE
+- What: B24's wording on top of the 14:15 cut (`6bf80d6`, already merged): README's top line says the submission runs locally, in demo mode by default (real AI with `AI_BACKEND=modal`), and that the hosted demo is prepared (`render.yaml`, the Blueprint steps) but not deployed for this submission, with the reason (it would have shown the sample room only, and pushing waited on the builder); deployment.md's status says the same.
+- Commit: 68422b4.  Tests: `manage.py test` → 302 run, OK (documents only).
+- Calls I made: none.
+- REQUEST to A: none.
+- Next: queue empty.
