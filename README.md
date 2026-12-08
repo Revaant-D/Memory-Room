@@ -6,7 +6,7 @@ A Django web app for INFO 490, Project 2, by Revaant Daga (final submission, 8 D
 
 ## Try it in 5 minutes
 
-**Hosted demo: being deployed** (the made-up sample room, in demo mode; its address goes here once it is live, see [`docs/deployment.md`](docs/deployment.md)). The full app runs on your machine from these steps (the AI runs on Modal; see [Demo mode and the real AI](#demo-mode-and-the-real-ai)).
+**Not hosted online:** the graded deployment is local, the web app on your machine and the AI on Modal (why: [`docs/deployment.md`](docs/deployment.md#the-graded-deployment-the-web-app-locally-the-ai-on-modal)). A hosted demo of the made-up sample room is ready to deploy (`render.yaml`) but isn't live. The full app runs on your machine from these steps (the AI runs on Modal; see [Demo mode and the real AI](#demo-mode-and-the-real-ai)).
 
 **1. Install and start it** (about 2 minutes; any Python 3.12 or newer):
 
@@ -231,11 +231,12 @@ Made when the app runs, never in git: `.venv/`, `db.sqlite3`, `.secret_key`, `me
 
 - **Rooms are built offline**, by `ai/stage1` and `ai/roompack`, and loaded with `load_demo`. Uploading photos as a new version on the website doesn't build a room yet: demo mode attaches the room built offline and labels the version "replayed, built offline".
 - **The painted room has gaps and seams:** the floor under the furniture and the walls behind the bed and dresser stay plain grey (no photo sees them; the walls behind the bed are 61% painted), and the ceiling shows hard-edged patches where each photo's view ends. The viewer labels it "Painted (rough preview)". The 18 Nov version is grey ("Shape from N photos · painting in progress").
+- **Not hosted online:** the web app runs locally; a hosted demo of the sample room is ready (`render.yaml`, steps in `docs/deployment.md`) but wasn't deployed by the sprint's cut line.
 - **Demo mode replays stored results** for the sample photos only; any other photo needs `AI_BACKEND=modal`.
 - **Scale is approximate** (not tape-checked).
 - **Jobs run in a thread** inside the web server: a job running when the server stops is shown as failed ("The server restarted while this job was running"). Why there is no task queue: [`README_AI.md`](README_AI.md#the-workflow).
 - **One machine, one process:** SQLite and local files suit the demo, not many users ([`docs/deployment.md`](docs/deployment.md) says what changes at scale). Jobs are tracked in the server process, so the app must run as one process; under several worker processes, one worker would show another's running job as failed.
-- **Security limits we know of** (from our own review of `places/`): the login form has no rate limit of its own (Django's password hashing slows guessing, nothing more); the demo user is shared, so anyone who can reach the site while `DEMO_LOGIN` is on can use and change the demo rooms (`load_demo` puts them back; set `DEMO_LOGIN=0` anywhere public); a new version may be up to 80 photos of 20 MB plus a 500 MB video in one request, and close-ups of a thing up to a 1 GB video plus 10 photos (or 40 photos alone), which a public site caps further (the hosted demo sets 100 MB); debug pages are on by default for local use, and a deployed site must set `DJANGO_DEBUG=0`.
+- **Security limits we know of** (from our own review of `places/`): the login form has no rate limit of its own (Django's password hashing slows guessing, nothing more); the demo user is shared, so anyone who can reach the site while `DEMO_LOGIN` is on can use and change the demo rooms (`load_demo` puts them back; set `DEMO_LOGIN=0` anywhere public); a new version may be up to 80 photos of 20 MB plus a 500 MB video in one request, and close-ups of a thing up to a 1 GB video plus 10 photos (or 40 photos alone), which a public site caps further (`render.yaml`, for a hosted demo, sets 100 MB); debug pages are on by default for local use, and a deployed site must set `DJANGO_DEBUG=0`.
 
 ## License
 

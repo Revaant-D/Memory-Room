@@ -54,7 +54,7 @@ Every requirement and "Evaluation Focus" line of the assignment's Parts 1–6 (P
 
 | # | Requirement | Where (checked) | Status | Fix / owner |
 |---|---|---|---|---|
-| 5.1 | Deployed on a hosting platform, supporting the primary workflow; or a local deployment with a clear justification | the AI is deployed on Modal; the web app: `render.yaml` ready, **"being deployed"** (`docs/deployment.md` "The hosted demo", exact steps); local deployment and its justification in "The graded deployment" | partly (until live) | builder (deploy after the noon push, steps in `docs/deployment.md`); B puts the address in README and deployment |
+| 5.1 | Deployed on a hosting platform, supporting the primary workflow; or a local deployment with a clear justification | the AI is deployed on Modal; the web app is a **local deployment with its justification** (`docs/deployment.md` "The graded deployment": privacy of real rooms, and a grader runs it from a clone with no accounts); a hosted demo is ready but not deployed (`render.yaml`, "A hosted demo (ready, not deployed)"; cut at Tue 2 PM, no push) | met (the local route; updated Tue 14:10) | — |
 | 5.2 | Infrastructure: CPU, GPU, RAM, storage, database, AI inference | `docs/deployment.md` "The resources needed" and the comparison table's hardware row | met | — |
 | 5.3 | Two deployment approaches compared on hardware, monthly cost, latency, maintenance, scalability, privacy | `docs/deployment.md` "Two ways to host it" (managed host + Modal vs one GPU VM), every factor, measured or estimated | met | — |
 | 5.4 | 10,000 daily users: infrastructure, bottleneck, AI cost, performance, architecture changes, assumptions | `docs/deployment.md` "10,000 daily active users" | met | — |
@@ -73,5 +73,5 @@ Every requirement and "Evaluation Focus" line of the assignment's Parts 1–6 (P
 
 ## Routed
 
-- **→ builder (through the lead):** deploy the hosted demo after the noon push (`docs/deployment.md`, "The hosted demo").
+- **→ builder (through the lead):** ~~deploy the hosted demo after the noon push~~ cut at Tue 2 PM (no push); 5.1 rests on the local deployment and its justification.
 - **→ A:** `.gitignore` gains `CLAUDE.md`, `AGENTS.md`, `First-draft.md`.
