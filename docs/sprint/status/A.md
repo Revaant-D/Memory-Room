@@ -537,3 +537,4 @@ $env:ROOM_PACKAGES_SOURCE = "C:\Users\revaa\MemoryRoom\sprint\packages"
 - **→ Lead (for the builder): the command is `/code-review ultra review/ultra-2-base`, typed in lane A's chat while it is on `shell-and-things`** (as review 1). The free review 2 of 3. Findings go to `docs/sprint/reviews/ultra-2.md`, fixes to the owners' queues, the rest to README limitations.
 - Still waiting for the builder's captures (A10b, A12): folders empty at 08:51.
 - Commit: this entry and CALLS 50.
+- **Superseded (09:0x, the lead):** ultra review 2 was already running (launched by the builder at about 08:55 from the lead's session, base `review2-base` at `73047ee`, 78 files). Lane A's branches `review/ultra-2-base` and `review/ultra-2` are deleted; the lead files the findings in `reviews/ultra-2.md` and puts lane A's fixes at the top of `NEXT-A.md`.
