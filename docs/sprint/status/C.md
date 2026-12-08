@@ -269,3 +269,11 @@ Append-only. Newest entry at the bottom. Shape: see README §4. Only lane C writ
 - Calls I made: The legacy desk replay has no ordered frame hashes in its JSON or recorded metadata. Left the file intact under the approved compatibility rule. New Django Modal job results carry frame_sha256s.
 - REQUEST to A: Merge 228f8d7. Q owns the offline writer and should preserve job.frame_sha256s on future stored replays.
 - Next: F4 and F5 await the lead's final desk selection. Tuesday fresh-clone reruns remain due.
+
+## 2026-12-08 02:51-06:00 · F4 textured desk reveal · READY TO MERGE
+- What: Recorded shot 11 and updated SHOTS.md. Recorded shot 04 against the merged capture-time API.
+- Commit: 25cce5a. Viewer 26 passed. Shot 11 verified at 1920x1080 H.264, 30 fps, 12.00 s. Shot 04 showed the 1:05 am pill.
+- How to see it: See video-clips/11-built-desk-reveal.mp4 in the private sprint folder.
+- Calls I made: Used the final JPEG-textured stereo replay in a disposable database. Cut out the waiting time between submitting the real tile and opening the result.
+- REQUEST to A: Merge 25cce5a. G1 and F4 are complete on C.
+- Next: F5 visual pass.
