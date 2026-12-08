@@ -610,4 +610,4 @@ $env:ROOM_PACKAGES_SOURCE = "C:\Users\revaa\MemoryRoom\sprint\packages"
 ## 2026-12-08 16:54 · Merged B's README for M3's clone · DONE
 - What: `sprint/b-app` up to `c233a3f` (READY TO MERGE at 16:45: README and README_AI fitted to M3's clone: the desk arrives built, the bed and dresser are stand-ins, no sample video and why, the blur notes; "The real room in the repository" replaces the outside-git instructions; documents only). Authors the builder's.
 - Tests: **Django 302 OK**.
-- `sprint-final` stays at `b7da8a6` (M3's data commit); this documents-only merge comes after it. → Lead: move the tag to this merge if you want the README in the tagged state.
+- **`sprint-final` moved to this merge, `c2a6a5e`** (local, not pushed), so the tagged state has the README that matches `demo/`; M3's data stays the one commit `b7da8a6` underneath.
