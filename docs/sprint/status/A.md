@@ -431,3 +431,9 @@ $env:ROOM_PACKAGES_SOURCE = "C:\Users\revaa\MemoryRoom\sprint\packages"
 - Tests on that tree (BROWSER RUN marked on the board): viewer 26 OK; Django 256 OK; **e2e 11 OK** (with the live packages).
 - Calls I made: none.
 - Next: merge Q when it says READY TO MERGE.
+
+## 2026-12-07 19:05 · Merges (B19 memories keep their UTC offset, migration 0007; C E1b full-frame recording); 8002 restarted · DONE
+- What: trial-merged and committed B up to `8a1bf85` (`b9377a5`; Django 265 OK, no missing migrations) and C up to `d750b08` (`b4dfba9`; BROWSER RUN on the board while e2e ran). Applied migration 0007 and started 8002 with the three sprint folders (it had been stopped for low memory): `/`, `/versions/3/`, Add a photo, "In numbers", the desk's close-up page all 200.
+- Tests: viewer 26 OK; Django 265 OK; **e2e 12 OK**.
+- **The desk box, for lane Q (the lead's question):** not 90° off. `roompack.objects`' box puts its first size along the footprint's long axis: **1.03 m long** (Q's 1.05 agrees), **0.72 m deep** (Q: 0.57; the footprint takes in what stands in front of and on the desk's edge, seen from above), **0.60 m tall** between the voxel centres (the live stand-in, grown to the voxels' faces: 0.68 m; Q: 0.79, which is nearer a real desk). The yaw (−13.6°) is the long axis's angle and is skewed by the same extra footprint; the desk stands along the wall, so about 0° is likely. Trust Q's placed frames where they agree.
+- Next: merge Q when ready.
