@@ -1,6 +1,6 @@
 # Evaluation: placing a photo in the room (the AI job)
 
-**Status: 7 Dec 2026, 08:20 (updated 17:45; test 15's stereo desk added 8 Dec, 02:45).** Every planned test has run, including the builder's 3 new photos (test 11) and the builder's own photo of another room (test 12c). Every number below comes from a run of this repository's code, and the run's log is kept in `~/MemoryRoom/sprint/eval/` (named in each table).
+**Status: 7 Dec 2026, 08:20 (updated 17:45; test 15's stereo desk added 8 Dec, 02:45; test 16, the painted room, 10:40).** Every planned test has run, including the builder's 3 new photos (test 11) and the builder's own photo of another room (test 12c). Every number below comes from a run of this repository's code, and the run's log is kept in `~/MemoryRoom/sprint/eval/` (named in each table).
 
 ## 1. What is measured
 
@@ -152,6 +152,24 @@ The first four rows are the website's `build_thing` route (MapAnything and SAM 2
 **Quality (1–10), the stereo desk: 7** (our judgement, from lane Q's pictures `~/MemoryRoom/sprint/closeup/20261208-desk-textured.jpg` and `…-desk-166-frames-compare.jpg`). It looks like the real desk: its own wood grain and colours, the thin metal frame, all four legs down to the floor, the side panel, and the flat papers on its top; placed more tightly (3.23 cm against 6.2 cm). Against it: the top's edges are ragged where things standing on it were cut away, the filled parts (29%) are plain flat patches, parts of the band under the top are missing, a real cable hangs under it and a small stray piece remains; and one run takes about 1.7 hours.
 
 **Not measured:** a tape-measured desk (sizes are against an estimate by eye); a thing other than the desk; the job started from the website on Modal (the demo replays the stored real result; lane Q ran it from the laptop with the app's own frames).
+
+## 2d. Test 16: the painted room
+
+**What was tested.** Lane A's painter (`ai/roompack/paint.py`; README_AI "The painted room") on the 29 Nov room: the 70 capture photos painted onto the walls, floor and ceiling, with the furniture's boxes as occluders. The numbers are lane A's runs of 8 Dec (`docs/sprint/status/A.md`; pictures in `~/MemoryRoom/sprint/painted/`, outside git, since they show the room).
+
+| Round | Texels | Coverage (floor / ceiling / walls) | Time | What changed, as seen in the pictures |
+|---|---|---|---|---|
+| A3 (7 Dec) | – | – | – | the bed, dresser and desk clutter smeared onto the floor and walls |
+| A10 (03:20) | 4 mm walls, 5 mm floor and ceiling; 3.6 M | 72% / 100% / 61–100% | 4 min | the furniture kept off the shell (things as occluders) |
+| A10b (04:25) | 2.5 mm walls, 3 mm floor and ceiling; 9.4 M | unchanged | 8 min | sharper: the carpet's grain, the poster, the door handle, printed papers |
+| **A13 (09:21, live)** | **the same** | **72% / 100% / 61–100%** | **4 min** | **gains solved from overlaps (0.73–1.33) and a two-band blend: walls 5 and 7 and the door wall visibly more even** |
+| A13 + feathering (09:59) | the same | the same | – | the ceiling barely changed, wall 5 blurred: left off |
+
+All on the laptop, CPU only; `roompack.check` OK on each live package; e2e 13 OK with the painting live.
+
+**Quality (1–10): 6** (our judgement, from `20261208-a10-grey-vs-painted-views.jpg` and `20261208-a13-textures-live-vs-cleaner.jpg`). It reads as the builder's room: the poster, the light strip, the door and its handle, the carpet, the things on the floor, in their real colours and places. Against it: the ceiling is a patchwork of hard-edged areas at different brightness, the floor under the furniture and the walls behind the bed and dresser are plain grey (shown, not guessed), and there are thin streaks at the bed's edge.
+
+**Not measured:** a number for colour accuracy or seam strength (judged from pictures only); the builder's new room photos, which haven't arrived yet (A10b's extra-photo path was tried only on the three placed held-back photos: their gains 0.97–1.17, 0–6% of texels changed).
 
 ## 3. Failures
 
