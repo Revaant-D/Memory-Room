@@ -408,3 +408,13 @@ $env:ROOM_PACKAGES_SOURCE = "C:\Users\revaa\MemoryRoom\sprint\packages"
 - Default copy `~/MemoryRoom/sprint/things/` (rough, named) is being rebuilt; lane P's rescore of `7c8214c` will say whether the chair is found (lane A's 17:19 entry said the rescue was aimed at it; P's v2 says still missed).
 - → Lead (for the builder): which style for the furniture (picture above)?
 - Next: the desk's stand-in box and req-desk into the live packages (NEXT-A, after the cap); merges as lanes get ready.
+
+## 2026-12-07 18:08 · LIVE: the furniture as grey boxes (the builder's choice) · DONE
+- **The builder (18:04, via the lead): "Box, grey, no small things", live now.** `ai/roompack/furniture.py` (`9b72e63`, 4 tests) writes into both live packages (backed up first to `~/MemoryRoom/sprint/packages-backup-1806/`):
+  - **bed** (1.81 × 0.80 × 1.20 m) and **dresser** (0.75 × 0.80 × 0.30 m): `kind: box`, `status: seen`, nodes in `things.glb`, in the shell's own grey (0.82, roughness 0.9), flat faces, standing on the floor; sizes are roompack.objects' oriented boxes grown to their voxels' faces, less a 3 cm gap. The dresser is thin because only its front was seen (lane P: about 0.45 m deep by eye); kept as measured.
+  - **desk**: `kind: box`, `status: stand_in`, `needs_closeup: true`, drawn by the viewer (dashed, "desk · Stand-in · needs a close-up"), plus `req-desk` ("Seen only from across the room. Close-ups let the AI build it properly."): lane Q's `build_thing` replaces it.
+  - no small things; the label line "Furniture: simple blocks at each object's measured place and size; shapes come from close-ups."; the 18 Nov version adds "Furniture borrowed from the 29 Nov photos, assumed unchanged."
+- Checked: `roompack.check` OK on both; `load_demo` reloaded them into the app on 8002 (the app keeps its own copy of each package); `/api/versions/3|4/room.json` list bed, dresser (seen), desk (stand_in), `things_file`, `req-desk`; `things.glb` served (200). `add_url` on the request comes with lane B's B16.
+- Picture: `~/MemoryRoom/sprint/things-proto/11-live-boxes.jpg` (the same three views).
+- Calls I made: CALLS 42 (below).
+- Next: merge lane Q, B16, C's E3 as they get ready.
