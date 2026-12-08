@@ -116,3 +116,4 @@ Details for each are in lane-B.md and PLAN.md. Tick an item off by editing it to
   - **`docs/deployment.md`:** the close-up job's real GPU and time (L40S, about 1.5–2 h for 166 frames) and Modal spend from `status/Q.md`.
   - READY TO MERGE.
 - [ ] **NOTE (the lead, Tue 09:05): keep out of `places/models.py` and `places/views.py` until lane C's G2 (ultra review 2's fixes) is merged.**
+- [ ] **B24, small (the lead, Tue 14:05): B7 is cut** (no push by 2 PM). In `docs/deployment.md` and the README, say plainly that the submission runs locally in demo mode. Say the hosted demo is prepared (`render.yaml`, the Blueprint steps) but was not deployed for this submission, and give the reason: the hosted copy would be the sample room only, and pushing waited on the builder. Real facts only. READY TO MERGE.
