@@ -4,7 +4,7 @@ import json
 import re
 import struct
 from concurrent.futures import ThreadPoolExecutor
-from hashlib import sha256
+from hashlib import file_digest, sha256
 from io import StringIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -294,6 +294,51 @@ class DemoJourney(BrowserJourney):
                   if item["kind"] == "photo" and item["placement"]["status"] == "placed"]
         self.assertTrue(placed, "My room has no placed photo to step into.")
         self.step_into(viewer, placed[0]["id"], "03-placed-photo.png")
+
+    def test_real_desk_closeups_replay_and_reveal(self):
+        video = Path(settings.TRY_THESE_DIR) / "closeup-desk.mp4"
+        if not video.is_file():
+            self.skipTest(f"The desk close-up video is missing from TRY_THESE_DIR ({video.parent}).")
+        if not any(video.parent.glob("closeup-desk-wide-*.jpg")):
+            self.skipTest(f"The desk's wide anchor photos are missing from TRY_THESE_DIR ({video.parent}).")
+        with video.open("rb") as source:
+            digest = file_digest(source, "sha256").hexdigest()
+        replay = Path(settings.DEMO_RESULTS_DIR) / PACKAGE_ID / "things" / f"{digest}.json"
+        if not replay.is_file():
+            self.skipTest(f"The desk close-up replay is missing from DEMO_RESULTS_DIR ({replay}).")
+        result = json.loads(replay.read_text(encoding="utf-8"))
+        self.assertTrue(result["ok"], "The stored result did not build the desk.")
+        expected = result["thing"]
+        counts = expected["built_from"]
+
+        viewer = self.open_my_room(page_options={"reduced_motion": "no-preference"})
+        page = self.page
+        before = self.manifest()
+        desk = next(thing for thing in before["things"] if thing["id"] == "desk")
+        self.assertEqual(desk["status"], "stand_in")
+        request = next(item for item in before["capture_requests"] if item["target"] == "thing:desk")
+        self.assertEqual(request["status"], "open")
+        stand_in = viewer.locator(".rv-stand-in").filter(has_text=request["reason"])
+        expect(stand_in).to_be_visible()
+        stand_in.get_by_role("link", name="Add close-ups", exact=True).click()
+        expect(page.get_by_role("heading", name="Close-ups of the desk", exact=True)).to_be_visible()
+        page.get_by_role("button", name="Use these close-ups", exact=True).click(timeout=120_000)
+
+        heading = f"Built the {expected['label']} from {counts['used']} of {counts['frames']} close-ups"
+        expect(page.get_by_role("heading", name=heading, exact=True)).to_be_visible(timeout=30_000)
+        expect(page.get_by_text("stored real result, replayed", exact=False)).to_be_visible()
+        with page.expect_response(lambda response: urlsplit(response.url).path.endswith("/" + expected["file"])) as glb:
+            page.get_by_role("link", name="See it in the room", exact=True).click()
+        self.assertTrue(glb.value.ok, f"The built desk GLB returned HTTP {glb.value.status}.")
+        self.assertEqual(glb.value.headers["content-type"], "model/gltf-binary")
+        expect(viewer).to_have_attribute("data-thing-reveal", "complete")
+        expect(viewer).to_have_attribute("data-built-things", "1")
+        expect(viewer.locator(".rv-built-thing")).to_contain_text(f"Built from {counts['used']} close-ups")
+        expect(stand_in).to_have_count(0)
+        after = self.manifest()
+        self.assertEqual([thing for thing in after["things"] if thing["id"] == "desk"], [expected])
+        closed = next(item for item in after["capture_requests"] if item["id"] == request["id"])
+        self.assertEqual(closed["status"], "done")
 
     def test_real_room_memory_traces_and_projection(self):
         viewer = self.open_my_room()
