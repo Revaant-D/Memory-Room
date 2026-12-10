@@ -117,6 +117,39 @@ def run_build(tag: str = "capture-1210a-v2b", lamp_w: float = 0.05, things: str 
             print("got", e.path)
 
 
+@app.function(volumes={M: VOL}, cpu=8, memory=32768, timeout=3600)
+def paint_nov():
+    """The 29 Nov package copy (P1/work/package) repainted with P1's painter, the live painter's occluders."""
+    import json
+    import sys
+    import time
+    sys.path.insert(0, "/root/ai")
+    os.chdir("/root/ai")
+    from roompack import paint as P
+    from roompack.check import check_package
+    from exp.p1 import paint_v2
+    from exp.p1.common import PACKAGE, THINGS_RESULTS, TOP_ONLY, ON_TOP, GROW, WORK
+    t0 = time.time()
+    room = json.loads((PACKAGE / "room.json").read_text(encoding="utf-8"))
+    things = P.things_with_built_boxes(room, THINGS_RESULTS)
+    folder, coverage = paint_v2.paint(PACKAGE, WORK / "painted-v2", things=things, top_only=TOP_ONLY, on_top=ON_TOP,
+                                      grow=GROW, lamp_w=0.05)
+    errors, _ = check_package(folder)
+    VOL.commit()
+    return {"folder": str(folder), "coverage": coverage, "errors": errors, "seconds": round(time.time() - t0)}
+
+
+@app.local_entrypoint()
+def run_paint_nov():
+    print(paint_nov.remote())
+    for e in VOL.listdir("experiments/P1/work/painted-v2", recursive=True):
+        if e.type == modal.volume.FileEntryType.FILE:
+            dst = LOCAL / e.path
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            dst.write_bytes(b"".join(VOL.read_file(e.path)))
+            print("got", e.path)
+
+
 @app.local_entrypoint()
 def upload():
     with VOL.batch_upload(force=True) as b:

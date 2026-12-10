@@ -50,8 +50,15 @@ def step_stage1(prepared, slot, log_file):
     subprocess.run([PY, "-m", "modal", "volume", "put", "--force", "memory-room-step1", str(prepared), f"/inputs/{slot}"],
                    check=True, cwd=ai, env=env)
     with open(log_file, "w", encoding="utf-8") as fh:
-        subprocess.run([PY, "-u", "-m", "modal", "run", "--detach", "-m", "stage1.modal_app::solve", "--name", f"{slot}-60"],
-                       check=True, cwd=ai, env=env, stdout=fh, stderr=subprocess.STDOUT)
+        # stage 1's own solve; on a capture whose depth fits collapse its last step (level_walls) fails in a
+        # diagnostic, so the step is always rerun with X1's two robustness rules (exp.x1.stage1_fix), which
+        # leave a capture without that failure unchanged
+        solved = subprocess.run([PY, "-u", "-m", "modal", "run", "--detach", "-m", "stage1.modal_app::solve",
+                                 "--name", f"{slot}-60"], cwd=ai, env=env, stdout=fh, stderr=subprocess.STDOUT)
+        fh.write(f"\n[x1] stage 1 solve exit code {solved.returncode}; rerunning level_walls with the fixes\n")
+        fh.flush()
+        subprocess.run([PY, "-u", "-m", "modal", "run", "-m", "exp.x1.stage1_fix::level_walls_fixed",
+                        "--solve", f"{slot}-60"], check=True, cwd=ai, env=env, stdout=fh, stderr=subprocess.STDOUT)
 
 
 def step_things(package, records, aligned):
@@ -67,6 +74,17 @@ def step_things(package, records, aligned):
     room_file.write_text(json.dumps(room, indent=1), encoding="utf-8")
     (Path(package) / "things-rule.json").write_text(json.dumps(info, indent=1), encoding="utf-8")
     return things, info
+
+
+def label_room(folder, notes, ceiling):
+    """Write what the build decided by rule into room.json (notes, the ceiling's height rule)."""
+    f = Path(folder) / "room.json"
+    room = json.loads(f.read_text(encoding="utf-8"))
+    room["notes"] = list(room.get("notes", [])) + notes
+    for s in room["surfaces"]:
+        if s["kind"] == "ceiling":
+            s["height_rule"] = "photo agreement (exp.x1.ceiling_fit)" if ceiling == "photo" else "track points (roompack.build)"
+    f.write_text(json.dumps(room, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
 
 
 def step_paint(package, out, records, photos, aligned, painter="v2", lamp_w=1.0, things=()):
@@ -95,7 +113,7 @@ def step_paint(package, out, records, photos, aligned, painter="v2", lamp_w=1.0,
 
 def run(capture, out, slot="room2", skip_stage1=False, records=None, photos=None, aligned=None,
         package_id=None, captured_at=None, label=None, shell="w1", painter="v2", lamp_w=1.0, things="rule",
-        ceiling="tracks", pose_check=False):
+        ceiling="tracks", pose_check=False, dng=False, pictures=False):
     from .aligned import make_aligned
     from .records import fetch
     from .shell import build_shell
@@ -104,6 +122,7 @@ def run(capture, out, slot="room2", skip_stage1=False, records=None, photos=None
     work = out / "work"
     work.mkdir(parents=True, exist_ok=True)
     timings, t = {}, time.time()
+    t_start = time.time()
 
     def mark(name):
         nonlocal t
@@ -126,11 +145,24 @@ def run(capture, out, slot="room2", skip_stage1=False, records=None, photos=None
         aligned = work / "aligned.npz"
         make_aligned(records, aligned)
         mark("aligned")
+    notes = []
+    if dng:
+        from exp.p1.dng import convert
+        names = [q.name for q in Path(photos).glob("*.jpg")]
+        scale = convert(Path(capture) / "room-photos", names, work / "dng")
+        photos = work / "dng"
+        notes.append("Painted from the capture's DNG (RAW) copies, decoded at the prepared photos' geometry with no "
+                     f"phone tone mapping (exp.p1.dng; one exposure scale for the capture, {scale:.3f}).")
+        mark("dng")
     if pose_check:
         from .pose_check import check
         info = check(records, aligned, work / "aligned-checked.npz")
         aligned = work / "aligned-checked.npz"
         print(f"pose check: dropped {info['dropped']} ({info['kept']} of {info['of']} kept)", flush=True)
+        if info["dropped"]:
+            worst = info["disagreement_deg"]
+            notes.append("Photos left out because their solved camera disagrees with the first pass by more than "
+                         f"{10:.0f} degrees (exp.x1.pose_check): " + ", ".join(f"{n} ({worst.get(n, 0):.1f} deg)" for n in info["dropped"]))
         mark("pose check")
     pid = package_id or f"x1-{Path(capture).name}"
     grey = out / "grey"
@@ -145,6 +177,9 @@ def run(capture, out, slot="room2", skip_stage1=False, records=None, photos=None
             override = {"height": res["best_height"], "source": "photo agreement (exp.x1.ceiling_fit)",
                         "settings": res["settings"], "rows": res["rows"]}
             mark("ceiling fit")
+            notes.append(f"Ceiling height {res['best_height']:.2f} m chosen by photo agreement (exp.x1.ceiling_fit: the plane "
+                         "where the photos agree best, 2.00-2.80 m); the track points' rule gave "
+                         f"{diag['ceiling_y']:.2f} m. Measured from the photos, not tape-checked.")
             folder, room, diag = build_shell_w1(records, grey, pid, captured_at or "unknown",
                                                 label or f"X1: {Path(capture).name}", records.name,
                                                 ceiling_override=override)
@@ -158,13 +193,20 @@ def run(capture, out, slot="room2", skip_stage1=False, records=None, photos=None
         mark("things")
     painted, coverage, errors = step_paint(folder, out / "painted", records, photos, aligned, painter, lamp_w, found)
     mark("paint+check")
+    label_room(painted, notes, ceiling)
+    from roompack.check import check_package
+    errors, _ = check_package(painted)
+    if pictures:
+        from .pictures import run as pictures_run
+        pictures_run(painted, records, photos, aligned, out / "pictures")
+        mark("pictures")
     rec = {"capture": str(capture), "records": str(records), "photos": str(photos), "aligned": str(aligned),
-           "package": str(painted), "timings_s": timings, "coverage": coverage, "check_errors": errors,
+           "package": str(painted), "timings_s": timings, "wall_clock_s": round(time.time() - t_start, 1), "coverage": coverage, "check_errors": errors,
            "shell": shell, "painter": painter, "lamp_w": lamp_w, "things": things, "n_things": len(found), "ceiling": ceiling,
-           "ceiling_y": room["ceiling_y"], "pose_check": bool(pose_check),
+           "ceiling_y": room["ceiling_y"], "pose_check": bool(pose_check), "dng": bool(dng),
            "sides": diag.get("x1_sides") or diag.get("edges")}
     (out / "x1-run.json").write_text(json.dumps(rec, indent=1), encoding="utf-8")
-    print("check:", "OK" if not errors else errors)
+    print("check:", "OK" if not errors else errors, f"; wall clock {rec['wall_clock_s']} s", flush=True)
     return rec
 
 
@@ -185,11 +227,14 @@ def main(argv=None):
     ap.add_argument("--lamp-w", type=float, default=1.0)
     ap.add_argument("--things", choices=("rule", "none"), default="rule")
     ap.add_argument("--pose-check", action="store_true", help="drop photos whose re-solved pose disagrees with pass 1")
+    ap.add_argument("--dng", action="store_true", help="paint from the capture's DNG copies (room-photos/*.dng)")
+    ap.add_argument("--pictures", action="store_true", help="render 4 views beside the real photos")
     ap.add_argument("--ceiling", choices=("tracks", "photo"), default="tracks",
                     help="the ceiling height: roompack's track rule, or photo agreement (exp.x1.ceiling_fit)")
     a = ap.parse_args(argv)
     run(a.capture, a.out, a.slot, a.skip_stage1, a.records, a.photos, a.aligned, a.package_id, a.captured_at, a.label,
-        a.shell, a.painter, a.lamp_w, a.things, a.ceiling, a.pose_check)
+        a.shell, a.painter, a.lamp_w, a.things, a.ceiling, a.pose_check, a.dng,
+        a.pictures)
 
 
 if __name__ == "__main__":
