@@ -148,6 +148,10 @@ class VersionUploadForm(forms.Form):
             f"JPEG, PNG or WebP, up to {settings.MAX_PHOTOS_PER_UPLOAD} at a time. "
             "About 60–80 photos all round the room work best."
         )
+        if settings.BUILD_ROOM_LIVE and settings.AI_BACKEND == "modal":
+            self.fields["quick"] = forms.BooleanField(
+                label="Quick shape only", required=False,
+                help_text="A grey, unpainted shape from about 24 of the photos, in about 3 minutes.")
 
     def clean_photos(self):
         photos = self.cleaned_data.get("photos") or []
@@ -162,6 +166,9 @@ class VersionUploadForm(forms.Form):
         if settings.BUILD_ROOM_LIVE and settings.AI_BACKEND == "modal" and not self.errors:
             if cleaned.get("video") or len(cleaned.get("photos") or []) < 3:
                 raise forms.ValidationError("For a live room build, upload at least three photos with camera focal metadata.")
+            if cleaned.get("quick") and any(
+                    not p.name.lower().endswith((".jpg", ".jpeg")) for p in cleaned.get("photos") or []):
+                raise forms.ValidationError("The quick shape takes JPEG photos only.")
         if not self.errors and not cleaned.get("photos") and not cleaned.get("video"):
             raise forms.ValidationError("Add photos or a video of the room.")
         return cleaned

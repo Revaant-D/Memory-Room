@@ -150,23 +150,24 @@ def create_place_memory_job(memory, version, focal_35mm=None, count=True):
     )
 
 
-def create_build_room_job(version):
-    """A queued build_room job for a version whose capture files are uploaded."""
+def create_build_room_job(version, quick=False):
+    """A queued build_room job for a version whose capture files are uploaded.
+
+    quick: the live build's quick grey shape (places.live_build, ai/exp/q1), when the live setting is on.
+    """
     files = list(version.capture_files.all())
     JobStart.objects.create(owner=version.place.owner, kind="build_room")
     version.status = "building"
     version.save(update_fields=["status"])
-    return Job.objects.create(
-        kind="build_room",
-        version=version,
-        backend=settings.AI_BACKEND,
-        input={
-            "job": "build_room",
-            "version_id": str(version.pk),
-            "photo_paths": [f.file.name for f in files if f.kind == "photo"],
-            "video_paths": [f.file.name for f in files if f.kind == "video"],
-        },
-    )
+    payload = {
+        "job": "build_room",
+        "version_id": str(version.pk),
+        "photo_paths": [f.file.name for f in files if f.kind == "photo"],
+        "video_paths": [f.file.name for f in files if f.kind == "video"],
+    }
+    if quick:
+        payload["quick"] = True
+    return Job.objects.create(kind="build_room", version=version, backend=settings.AI_BACKEND, input=payload)
 
 
 def backend_input(job):

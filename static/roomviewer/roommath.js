@@ -7,7 +7,11 @@
     };
 }
 
-export function levelLabel(level, cameras) {
+export function levelLabel(level, cameras, note) {
+    // A quick build (ai/exp/q1) says how it was made: "Quick shape, built in N min from N photos."
+    if (typeof note === "string" && note.startsWith("Quick shape")) {
+        return note.split(". ")[0] + " · grey, not painted";
+    }
     if (level === "painted") return "Painted (rough preview)";
     if (level === "filled") return "Filled (labelled)";
     const count = cameras.filter(camera => camera.role === "capture").length;

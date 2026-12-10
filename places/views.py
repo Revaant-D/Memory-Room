@@ -174,7 +174,7 @@ def version_add(request, pk):
                 CaptureFile.objects.create(version=version, file=photo, kind="photo")
             if video:
                 CaptureFile.objects.create(version=version, file=video, kind="video")
-            job = jobs.create_build_room_job(version)
+            job = jobs.create_build_room_job(version, quick=bool(form.cleaned_data.get("quick")))
         jobs.start_job(job)
         return redirect("job_detail", pk=job.pk)
     return render(request, "places/version_form.html", {"place": place, "form": form})

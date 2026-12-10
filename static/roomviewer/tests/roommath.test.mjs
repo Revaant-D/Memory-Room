@@ -22,6 +22,9 @@ test("level labels use the number of capture cameras", () => {
     const cameras = [{ role: "capture" }, { role: "capture" }, { role: "memory" }];
     assert.equal(levelLabel("grey", cameras), "Shape from 2 photos · painting in progress");
     assert.equal(levelLabel("painted", []), "Painted (rough preview)");
+    assert.equal(levelLabel("grey", cameras, "Quick shape, built in 3 min from 24 photos. Grey: not painted."),
+        "Quick shape, built in 3 min from 24 photos · grey, not painted");
+    assert.equal(levelLabel("grey", cameras, "Outline by rule."), "Shape from 2 photos · painting in progress");
     assert.equal(levelLabel("filled", []), "Filled (labelled)");
 });
 

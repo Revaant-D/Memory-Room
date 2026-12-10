@@ -77,6 +77,65 @@ class LiveBuildTests(TempMediaMixin, TestCase):
         self.assertEqual(job.status, "failed")
         self.assertFalse(self.version.package_dir)
 
+    @override_settings(AI_BACKEND="modal", BUILD_ROOM_LIVE=True)
+    def test_quick_build_sends_a_spread_of_shrunk_photos_and_labels_the_room_with_its_time(self):
+        for i in range(3, 30):
+            CaptureFile.objects.create(version=self.version, kind="photo", file=ContentFile(b"jpeg", f"{i}.jpg"))
+        transport = MagicMock()
+        builder = transport.Cls.from_name.return_value.return_value
+        builder.build.spawn.return_value.object_id = "fc-quick"
+        job = jobs.create_build_room_job(self.version, quick=True)
+        self.assertTrue(job.input["quick"])
+        with patch.dict("sys.modules", modal=transport), \
+                patch("ai.exp.q1.pick.shrink", side_effect=lambda data: b"small" + data):
+            jobs.run_job(job)
+        job = Job.objects.get(pk=job.pk)
+        transport.Cls.from_name.assert_called_once_with("memory-room-quick-build", "QuickBuild")
+        photos, label, _, package_id, ceiling, _ = builder.build.spawn.call_args.args
+        self.assertEqual(len(photos), 24)
+        self.assertEqual(photos[0], ("photo-0000.jpg", b"smalljpeg"))
+        self.assertEqual(photos[-1][0], "photo-0029.jpg")
+        self.assertEqual((label, ceiling), ("New capture", "photo"))
+        key = job.result["build_key"]
+        self.assertEqual(package_id, "live-" + key)
+        self.assertEqual((job.status, job.result["call_id"], job.result["quick"]), ("running", "fc-quick", True))
+        transport.Volume.from_name.assert_not_called()
+
+        with patch.object(live_build, "poll_remote", return_value=(None, live_build.QUICK_MESSAGE)) as poll:
+            jobs.fail_if_orphaned(job)
+            poll.assert_called_once_with("fc-quick", key, quick=True)
+        manifest = {"package_id": "live-" + key, "shell": {"file": "shell.glb", "note": "pending"},
+                    "frame": {"id": "live-" + key}, "version": {"label": "New capture"}, "things": [], "notes": []}
+        fixture = Path(__file__).resolve().parents[2] / "demo/sample-package/shell.glb"
+        output = {"files": {"room.json": json.dumps(manifest).encode(), "shell.glb": fixture.read_bytes(),
+                            "build.json": b"{}"}, "photos_usable": 24}
+        with patch.object(live_build, "poll_remote", return_value=(output, "")):
+            jobs.fail_if_orphaned(job)
+        self.version.refresh_from_db()
+        self.assertEqual(self.version.status, "ready")
+        room = json.loads((self.media_root / self.version.package_dir / "room.json").read_bytes())
+        self.assertRegex(room["shell"]["note"], r"^Quick shape, built in \d+ min from 24 photos\. Grey")
+        self.assertEqual(room["version"]["quick"]["photos"], 24)
+        self.assertFalse((self.media_root / self.version.package_dir / "build.json").exists())
+
+    @override_settings(AI_BACKEND="modal", BUILD_ROOM_LIVE=True)
+    def test_the_quick_option_shows_only_with_the_live_setting_and_takes_jpeg_only(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from places.forms import VersionUploadForm
+        self.assertIn("quick", VersionUploadForm().fields)
+        with override_settings(BUILD_ROOM_LIVE=False):
+            self.assertNotIn("quick", VersionUploadForm().fields)
+        import io
+        from PIL import Image
+        buffer = io.BytesIO()
+        Image.new("RGB", (64, 48), (90, 90, 90)).save(buffer, "PNG")
+        png = buffer.getvalue()
+        files = [SimpleUploadedFile(f"{i}.png", png, "image/png") for i in range(3)]
+        from django.utils.datastructures import MultiValueDict
+        form = VersionUploadForm({"label": "x", "quick": "on"}, MultiValueDict({"photos": files}))
+        self.assertFalse(form.is_valid())
+        self.assertIn("JPEG photos only", str(form.errors))
+
     @override_settings(AI_BACKEND="modal", BUILD_ROOM_LIVE=False)
     def test_live_build_disabled_does_not_spawn(self):
         with patch.object(live_build, "spawn") as spawn:

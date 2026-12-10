@@ -210,6 +210,21 @@ def run(capture, out, slot="room2", skip_stage1=False, records=None, photos=None
     return rec
 
 
+QUICK_REFUSED = (("records", None), ("photos", None), ("aligned", None), ("dng", False), ("pictures", False),
+                 ("tone", False), ("skip_stage1", False), ("painter", "v2"), ("shell", "w1"), ("things", "rule"),
+                 ("lamp_w", 1.0), ("pose_check", False))
+
+
+def quick_from_args(a):
+    """--quick: the flags that apply to the quick build are passed on; the full build's own flags are refused
+    (the quick build always runs the pose check and never paints)."""
+    for flag, default in QUICK_REFUSED:
+        if getattr(a, flag) != default:
+            raise SystemExit(f"--{flag.replace('_', '-')} does not apply to --quick (a grey, unpainted shape)")
+    from exp.q1.run import run_quick
+    return run_quick(a.capture, a.out, a.package_id, a.label, a.captured_at, a.ceiling)
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("capture")
@@ -232,7 +247,12 @@ def main(argv=None):
     ap.add_argument("--tone", action="store_true", help="P1's display tone mapping (round 5)")
     ap.add_argument("--ceiling", choices=("tracks", "photo"), default="tracks",
                     help="the ceiling height: roompack's track rule, or photo agreement (exp.x1.ceiling_fit)")
+    ap.add_argument("--quick", action="store_true",
+                    help="Q1's quick grey shape (exp.q1): about 24 photos picked by spread, stage 1's quick solve in a "
+                         "warm Modal container, W1's outline, the ceiling (--ceiling), furniture boxes, no painting")
     a = ap.parse_args(argv)
+    if a.quick:
+        return quick_from_args(a)
     run(a.capture, a.out, a.slot, a.skip_stage1, a.records, a.photos, a.aligned, a.package_id, a.captured_at, a.label,
         a.shell, a.painter, a.lamp_w, a.things, a.ceiling, a.pose_check, a.dng,
         a.pictures, tone=a.tone)
