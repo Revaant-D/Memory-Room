@@ -1,0 +1,154 @@
+{
+ "settings": {
+  "stride": 2,
+  "floor_gap": 0.1,
+  "top_m": 1.6,
+  "wall_gap": 0.15,
+  "cell_m": 0.05,
+  "min_views": 3,
+  "min_area_m2": 0.12,
+  "low_pct": 2,
+  "contact_m": 0.2,
+  "top_pct": 95,
+  "floor_band": 0.05,
+  "floor_hidden_max": 0.5,
+  "fill_min": 0.6,
+  "close_cells": 1,
+  "large_m2": 0.5
+ },
+ "photos_used": 56,
+ "photos_skipped_unscaled": [
+  "20261210_024633.jpg",
+  "20261210_024634.jpg",
+  "20261210_024638.jpg",
+  "20261210_024640.jpg",
+  "20261210_024647.jpg",
+  "20261210_024727.jpg",
+  "20261210_024729.jpg",
+  "20261210_024740.jpg",
+  "20261210_024813.jpg"
+ ],
+ "points": 266218,
+ "components": [
+  {
+   "component": 3,
+   "part": 0,
+   "area_m2": 0.023,
+   "fill": 1.0,
+   "points": 2387,
+   "low_m": 0.129,
+   "top_m": 1.455,
+   "floor_seen_under": 0.0,
+   "centre_xz": [
+    0.375,
+    -0.317
+   ],
+   "furniture": false
+  },
+  {
+   "component": 5,
+   "part": 0,
+   "area_m2": 0.088,
+   "fill": 0.648,
+   "points": 14180,
+   "low_m": 0.121,
+   "top_m": 1.472,
+   "floor_seen_under": 0.429,
+   "centre_xz": [
+    0.7,
+    0.923
+   ],
+   "furniture": false
+  },
+  {
+   "component": 7,
+   "part": 0,
+   "area_m2": 0.195,
+   "fill": 0.56,
+   "points": 12556,
+   "low_m": 0.113,
+   "top_m": 1.253,
+   "floor_seen_under": 0.577,
+   "centre_xz": [
+    2.118,
+    1.469
+   ],
+   "furniture": true
+  },
+  {
+   "component": 8,
+   "part": 0,
+   "area_m2": 0.008,
+   "fill": 0.75,
+   "points": 270,
+   "low_m": 0.102,
+   "top_m": 0.199,
+   "floor_seen_under": 1.0,
+   "centre_xz": [
+    0.141,
+    1.55
+   ],
+   "furniture": false
+  },
+  {
+   "component": 9,
+   "part": 0,
+   "area_m2": 0.01,
+   "fill": 1.0,
+   "points": 188,
+   "low_m": 0.1,
+   "top_m": 0.137,
+   "floor_seen_under": 0.5,
+   "centre_xz": [
+    0.4,
+    1.658
+   ],
+   "furniture": false
+  },
+  {
+   "component": 10,
+   "part": 0,
+   "area_m2": 0.748,
+   "fill": 0.619,
+   "points": 65413,
+   "low_m": 0.412,
+   "top_m": 0.823,
+   "floor_seen_under": 0.462,
+   "centre_xz": [
+    -0.002,
+    2.591
+   ],
+   "furniture": true
+  },
+  {
+   "component": 11,
+   "part": 0,
+   "area_m2": 0.753,
+   "fill": 0.654,
+   "points": 125630,
+   "low_m": 0.34,
+   "top_m": 0.829,
+   "floor_seen_under": 0.764,
+   "centre_xz": [
+    1.355,
+    2.546
+   ],
+   "furniture": true
+  },
+  {
+   "component": 13,
+   "part": 0,
+   "area_m2": 0.013,
+   "fill": 1.0,
+   "points": 510,
+   "low_m": 0.104,
+   "top_m": 1.425,
+   "floor_seen_under": 0.0,
+   "centre_xz": [
+    2.275,
+    2.983
+   ],
+   "furniture": false
+  }
+ ]
+}
