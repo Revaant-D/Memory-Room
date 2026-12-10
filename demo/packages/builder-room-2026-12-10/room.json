@@ -15,8 +15,25 @@
  },
  "frame": {
   "id": "records",
-  "aligned_to": null,
-  "transform_to_reference": null
+  "aligned_to": "photos-60",
+  "transform_to_reference": [
+   -1.0763216,
+   0.0077677,
+   -0.0257871,
+   2.0322206,
+   0.0077844,
+   1.0766302,
+   -0.0006016,
+   -0.0090085,
+   0.0257821,
+   -0.0007879,
+   -1.0763495,
+   2.2922162,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ]
  },
  "units": "approx_m",
  "bounds": {
@@ -3231,6 +3248,7 @@
   "Painted from the capture's DNG (RAW) copies, decoded at the prepared photos' geometry with no phone tone mapping (exp.p1.dng; one exposure scale for the capture).",
   "Photos left out because their solved camera disagrees with the first pass by more than 10 degrees (exp.x1.pose_check): 20261210_024813.jpg (36.6 deg)",
   "Ceiling height 2.08 m chosen by photo agreement (exp.x1.ceiling_fit: the plane where the photos agree best, 2.00-2.80 m); the track points' rule gave 2.62 m. Measured from the photos, not tape-checked.",
-  "Memories: placed in this room by the place_memory job (X1, 10 Dec): the 7 held-out 10 Dec photos (those refused stay unplaced), and the 29 Nov held-back photos and 18 Nov video frames it placed (T2)."
+  "Memories: placed in this room by the place_memory job (X1, 10 Dec): the 7 held-out 10 Dec photos (those refused stay unplaced), and the 29 Nov held-back photos and 18 Nov video frames it placed (T2).",
+  "Aligned to the 29 Nov room (photos-60) by a similarity fitted on 23 of 28 29 Nov photos the AI placed in this room (leave-one-out median 5.9 cm), so Compare can keep the viewpoint. Furniture moved between the captures."
  ]
 }
