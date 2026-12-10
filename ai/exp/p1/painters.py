@@ -26,6 +26,10 @@ photo switches, and that band carries everything below BAND_M = 20 cm):
     (i) = (h) with the detail band narrowed to BAND_I_M: only texture finer than 5 cm comes from the best photo,
         everything coarser from the weighted mean of all photos that see the texel.
 
+Round 4 (designed after round 3's pictures: straight-edged patches remain, which look like photo-frame borders):
+    (j) = (i) with each photo's weight fading in over EDGE_J_PX pixels from its frame edge instead of the live
+        painter's EDGE_PX (120 px), so a photo enters the blend gradually rather than at its border.
+
 Every setting is a module constant, set before scoring and not tuned on the score.
 """
 import numpy as np
@@ -49,6 +53,19 @@ LAMP_W = 0.05                  # (e, f, h) weight factor for lamp-in-frame photo
 ROUND2_VARIANTS = ("g", "h")
 ROUND3_VARIANTS = ("i",)
 BAND_I_M = 0.05                # (i) the two-band split, metres
+ROUND4_VARIANTS = ("j",)
+EDGE_J_PX = 400.0              # (j) the edge fade, prepared-photo pixels
+IMG_WH = (1536, 2048)          # the prepared photos' size (both captures)
+
+
+def wide_edge_weights(obs):
+    """The live weight with its edge factor (EDGE_PX) replaced by a fade over EDGE_J_PX."""
+    w, h = IMG_WH
+    u, v = obs["u"].astype(np.float64), obs["v"].astype(np.float64)
+    edge = np.minimum.reduce([u, w - 1 - u, v, h - 1 - v])
+    old = np.clip(edge / P.EDGE_PX, 0.05, 1.0) ** 2
+    new = np.clip(edge / EDGE_J_PX, 0.02, 1.0) ** 2
+    return (obs["wgt"] / old * new).astype(np.float32)
 CLIP_SRGB = 245                # (g, h) a sample with a channel at or above this is clipped
 CLIP_W = 0.01                  # (g, h) weight factor for clipped samples
 LUMA = np.array([0.2126, 0.7152, 0.0722], np.float32)

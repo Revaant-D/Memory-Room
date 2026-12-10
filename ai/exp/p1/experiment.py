@@ -101,7 +101,7 @@ def paint_all(scene, cache, views, n_views, variants=V.VARIANTS, lamp_views=()):
     `lamp_views`: the photos whose frame holds the lamp (variants e and f weight them V.LAMP_W)."""
     t0 = time.time()
     gains = gains_for(cache, views, n_views) if "a" in variants else None
-    mb = V.fit_camera(cache["fit_obs"], views, n_views) if ({"b", "c", "e", "g", "h", "i"} & set(variants)) else None
+    mb = V.fit_camera(cache["fit_obs"], views, n_views) if ({"b", "c", "e", "g", "h", "i", "j"} & set(variants)) else None
     md = (V.fit_camera(cache["fit_obs"], views, n_views, smooth=V.smooth_projector(cache["fit_layout"]))
           if ({"d", "f"} & set(variants)) else None)
     vw = np.ones(n_views)
@@ -134,6 +134,9 @@ def paint_all(scene, cache, views, n_views, variants=V.VARIANTS, lamp_views=()):
             out["g"][sid] = V.paint_g(o, sel, g, mb, xy)
         if "h" in variants:
             out["h"][sid] = V.paint_g(dict(o, wgt=o["wgt"] * vw[o["view"]].astype(np.float32)), sel, g, mb, xy)
+        if "j" in variants:
+            oj = dict(o, wgt=V.wide_edge_weights(o) * vw[o["view"]].astype(np.float32))
+            out["j"][sid] = V.paint_g(oj, sel, g, mb, xy, band_m=V.BAND_I_M)
         if "i" in variants:
             out["i"][sid] = V.paint_g(dict(o, wgt=o["wgt"] * vw[o["view"]].astype(np.float32)), sel, g, mb, xy,
                                       band_m=V.BAND_I_M)

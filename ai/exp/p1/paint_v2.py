@@ -9,7 +9,11 @@ two-band blend, the texture sizes, room.json's notes), with three changes, all m
    field per photo and channel (exp.p1.colour, level "gainc+radial+quad"); every sample is divided by
    its photo's term in linear light, and the blend runs in linear light;
 2. a clipped sample (a channel at or above 245) is never brightened by that division and weighs 1%;
-3. optional: photos whose frame holds the ceiling lamp weigh LAMP_W (set from P1's round 2).
+3. optional: photos whose frame holds the ceiling lamp weigh LAMP_W (set from P1's round 2: 0.05, variant h);
+4. the two-band split at BAND_M = 5 cm instead of 20 cm (P1's round 3, variant i): only texture finer than
+   5 cm comes from the best photo, everything coarser from all photos that see the texel;
+5. each photo's weight fades in over EDGE_PX = 400 px from its frame edge instead of roompack.paint's 120 px
+   (P1's round 4, variant j: softer seams by eye, better walls, ceiling p90 slightly worse; see P1/RESULTS.md).
 Everything else, including the occluder settings, is roompack.paint's.
 """
 import argparse
@@ -33,7 +37,9 @@ from .common import linear_to_srgb, srgb_to_linear
 LEVEL = "gainc+radial+quad"
 FIT_STEP, FIT_BLUR_PX = 0.02, 5
 CLIP_SRGB, CLIP_W = 245, 0.01
-LAMP_W = 1.0                     # 1.0 = off; set from P1's round 2 (variant h vs g)
+LAMP_W = 1.0                     # 1.0 = off; P1's round 2 winner (h) uses 0.05 (X1 passes it)
+BAND_M = 0.05                    # P1's round 3 winner (i); roompack.paint uses 0.2
+EDGE_PX = 400.0                  # P1's round 4 (j); roompack.paint uses 120
 
 
 def log(msg):
@@ -157,6 +163,9 @@ def paint(package=P.PACKAGE, out=P.OUT, things=None, top_only=None, on_top=None,
             clipped = col.max(1) >= CLIP_SRGB
             fac[clipped] = np.minimum(fac[clipped], 1.0)
             lin = srgb_to_linear(col) * fac
+            ih, iw = img.shape[:2]
+            edge = np.minimum.reduce([u, iw - 1 - u, vv, ih - 1 - vv])
+            wgt = wgt / np.clip(edge / P.EDGE_PX, 0.05, 1.0) ** 2 * np.clip(edge / EDGE_PX, 0.02, 1.0) ** 2
             wgt = wgt * vw[v] * np.where(clipped, CLIP_W, 1.0)
             ws, wb = wgt ** P.SHARPEN, wgt ** P.BROAD
             acc_s[idx] += ws[:, None] * lin; w_s[idx] += ws
@@ -164,7 +173,7 @@ def paint(package=P.PACKAGE, out=P.OUT, things=None, top_only=None, on_top=None,
         seen = w_s > 0
         sharp = np.zeros((N, 3)); broad = np.zeros((N, 3))
         sharp[seen] = acc_s[seen] / w_s[seen, None]; broad[seen] = acc_b[seen] / w_b[seen, None]
-        col = P.two_band(sharp.reshape(h, w, 3), broad.reshape(h, w, 3), seen.reshape(h, w), P.BAND_M / step)
+        col = P.two_band(sharp.reshape(h, w, 3), broad.reshape(h, w, 3), seen.reshape(h, w), BAND_M / step)
         srgb = linear_to_srgb(np.clip(col, 0, None)).reshape(-1, 3)
         srgb[~seen] = P.HOLE
         pic = Image.fromarray(np.clip(srgb.reshape(h, w, 3) + 0.5, 0, 255).astype(np.uint8))

@@ -95,7 +95,7 @@ def step_paint(package, out, records, photos, aligned, painter="v2", lamp_w=1.0,
 
 def run(capture, out, slot="room2", skip_stage1=False, records=None, photos=None, aligned=None,
         package_id=None, captured_at=None, label=None, shell="w1", painter="v2", lamp_w=1.0, things="rule",
-        ceiling="tracks"):
+        ceiling="tracks", pose_check=False):
     from .aligned import make_aligned
     from .records import fetch
     from .shell import build_shell
@@ -126,6 +126,12 @@ def run(capture, out, slot="room2", skip_stage1=False, records=None, photos=None
         aligned = work / "aligned.npz"
         make_aligned(records, aligned)
         mark("aligned")
+    if pose_check:
+        from .pose_check import check
+        info = check(records, aligned, work / "aligned-checked.npz")
+        aligned = work / "aligned-checked.npz"
+        print(f"pose check: dropped {info['dropped']} ({info['kept']} of {info['of']} kept)", flush=True)
+        mark("pose check")
     pid = package_id or f"x1-{Path(capture).name}"
     grey = out / "grey"
     if shell == "w1":
@@ -155,7 +161,7 @@ def run(capture, out, slot="room2", skip_stage1=False, records=None, photos=None
     rec = {"capture": str(capture), "records": str(records), "photos": str(photos), "aligned": str(aligned),
            "package": str(painted), "timings_s": timings, "coverage": coverage, "check_errors": errors,
            "shell": shell, "painter": painter, "lamp_w": lamp_w, "things": things, "n_things": len(found), "ceiling": ceiling,
-           "ceiling_y": room["ceiling_y"],
+           "ceiling_y": room["ceiling_y"], "pose_check": bool(pose_check),
            "sides": diag.get("x1_sides") or diag.get("edges")}
     (out / "x1-run.json").write_text(json.dumps(rec, indent=1), encoding="utf-8")
     print("check:", "OK" if not errors else errors)
@@ -178,11 +184,12 @@ def main(argv=None):
     ap.add_argument("--painter", choices=("v2", "live"), default="v2")
     ap.add_argument("--lamp-w", type=float, default=1.0)
     ap.add_argument("--things", choices=("rule", "none"), default="rule")
+    ap.add_argument("--pose-check", action="store_true", help="drop photos whose re-solved pose disagrees with pass 1")
     ap.add_argument("--ceiling", choices=("tracks", "photo"), default="tracks",
                     help="the ceiling height: roompack's track rule, or photo agreement (exp.x1.ceiling_fit)")
     a = ap.parse_args(argv)
     run(a.capture, a.out, a.slot, a.skip_stage1, a.records, a.photos, a.aligned, a.package_id, a.captured_at, a.label,
-        a.shell, a.painter, a.lamp_w, a.things, a.ceiling)
+        a.shell, a.painter, a.lamp_w, a.things, a.ceiling, a.pose_check)
 
 
 if __name__ == "__main__":

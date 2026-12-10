@@ -32,6 +32,7 @@ UPLOADS = [
     "experiments/X1/packages/capture-1210a/records/level_walls-walls.json",
     "experiments/X1/packages/capture-1210a/records/level_walls-room_after.npy",
     "experiments/X1/packages/capture-1210a/records/pass2-cameras.json",
+    "experiments/X1/packages/capture-1210a/records/pass1-cameras.json",
     "experiments/X1/packages/capture-1210a/work/aligned.npz",
     "experiments/X1/packages/capture-1210a-v2/grey/x1v2-capture-1210a",
     "experiments/X1/work/capture-1210a/room2/capture",
@@ -49,6 +50,13 @@ JOBS = {
     "nov-round3": dict(name="scores-round3", variants="h,i"),
     "v2-dng-r3": dict(name="scores-1210a-v2-dng-r3", variants="h,i",
                       other=dict(V2, photos=f"{M}/experiments/P1/work/capture-1210a-dng")),
+    "nov-round4": dict(name="scores-round4", variants="i,j"),
+    "v2c-dng-r4": dict(name="scores-1210a-v2c-dng-r4", variants="i,j",
+                       other=dict(V2, package=f"{M}/experiments/X1/packages/capture-1210a-v2c/grey/x1v2-capture-1210a",
+                                  photos=f"{M}/experiments/P1/work/capture-1210a-dng")),
+    "v2c-dng": dict(name="scores-1210a-v2c-dng", variants="a,h,i",
+                    other=dict(V2, package=f"{M}/experiments/X1/packages/capture-1210a-v2c/grey/x1v2-capture-1210a",
+                               photos=f"{M}/experiments/P1/work/capture-1210a-dng")),
     "v2-dng": dict(name="scores-1210a-v2-dng", variants="a,b,g,h",
                    other=dict(V2, photos=f"{M}/experiments/P1/work/capture-1210a-dng")),
 }
@@ -77,7 +85,8 @@ def score(job: str):
 
 
 @app.function(volumes={M: VOL}, cpu=8, memory=32768, timeout=3600)
-def build(tag: str, lamp_w: float = 0.05, things: str = "rule", ceiling: str = "tracks", inputs: str = "jpg"):
+def build(tag: str, lamp_w: float = 0.05, things: str = "rule", ceiling: str = "tracks", inputs: str = "jpg",
+          pose_check: bool = False):
     """X1 v2 on capture-1210a from its stored records: W1's outline, furniture by rule, P1's painter, check."""
     import sys
     sys.path.insert(0, "/root/ai")
@@ -88,15 +97,16 @@ def build(tag: str, lamp_w: float = 0.05, things: str = "rule", ceiling: str = "
               else f"{M}/experiments/X1/work/capture-1210a/room2/capture")
     rec = run("capture-1210a", out, records=V2["records"], photos=photos,
               aligned=V2["aligned"], package_id="x1v2-capture-1210a", captured_at="2026-12-10",
-              label="X1 v2: 10 Dec photos (session 1)", shell="w1", painter="v2", lamp_w=lamp_w, things=things, ceiling=ceiling)
+              label="X1 v2: 10 Dec photos (session 1)", shell="w1", painter="v2", lamp_w=lamp_w, things=things, ceiling=ceiling,
+              pose_check=pose_check)
     VOL.commit()
     return rec
 
 
 @app.local_entrypoint()
 def run_build(tag: str = "capture-1210a-v2b", lamp_w: float = 0.05, things: str = "rule", ceiling: str = "tracks",
-              inputs: str = "jpg"):
-    rec = build.remote(tag, lamp_w, things, ceiling, inputs)
+              inputs: str = "jpg", pose_check: bool = False):
+    rec = build.remote(tag, lamp_w, things, ceiling, inputs, pose_check)
     print(rec)
     base = f"experiments/X1/packages/{tag}"
     for e in VOL.listdir(base, recursive=True):

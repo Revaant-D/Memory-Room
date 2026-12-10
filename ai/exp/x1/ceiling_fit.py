@@ -28,7 +28,12 @@ def spread_at(scene, base, h):
     s["id"] = "ceiling-cand"
     s["polygon"] = [[p[0], h, p[2]] for p in s["polygon"]]
     scene.surfaces["ceiling-cand"] = s
-    g = scene.grid("ceiling-cand", GRID_M)
+    from roompack import paint as P
+    steps = P.WALL_STEP, P.FLAT_STEP                 # grid() sets these module globals; the painter reads them
+    try:
+        g = scene.grid("ceiling-cand", GRID_M)
+    finally:
+        P.set_steps(*steps)
     depth, scene.depth = scene.depth, None
     try:
         o = scene.observe_all([g])[0]          # the photos were box-blurred once in fit()
