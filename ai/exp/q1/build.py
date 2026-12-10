@@ -24,7 +24,8 @@ def depth_floor_points(records, aligned, n=DEPTH_FLOOR_POINTS, seed=0):
 
     from exp.x1.robust import dropped
 
-    d = np.load(aligned)
+    with np.load(aligned) as z:          # read each array once (an npz entry is re-read on every access)
+        d = {k: z[k] for k in ("names", "points", "valid", "c2w")}
     names = [str(x) for x in d["names"]]
     rows = json.loads((Path(records) / "depth_check-depth_check.json").read_text(encoding="utf-8"))["rows"]
     bad = set(dropped(rows))
@@ -45,6 +46,33 @@ def clip_heights(points, pct=(0.5, 99.5), margin=1.0):
     points = np.asarray(points, float)
     lo, hi = np.percentile(points[:, 2], pct)
     return points[(points[:, 2] >= lo - margin) & (points[:, 2] <= hi + margin)]
+
+
+def clip_tracks(records, pct=(0.5, 99.5), margin=1.0):
+    """Rewrite records/resolve-tracks.npz without the tracks outside the tracks' 0.5-99.5 percentile box plus
+    1 m on each axis (X1's frozen clip rule, exp.x1.stage1_fix). With about 24 photos some tracks triangulate
+    hundreds of metres away; W1's outline walks every camera-to-track ray in 6 cm steps, so a few such rays
+    took its time from 4 s to 85 s (run 2). The original is kept as resolve-tracks-unclipped.npz.
+    Read only by the outline and the shell after this point (the depth fits are already made)."""
+    import numpy as np
+
+    f = Path(records) / "resolve-tracks.npz"
+    with np.load(f) as t:
+        arrays = {k: t[k] for k in t.files}
+    n = sum(1 for k in arrays if k.startswith("xyz"))
+    allxyz = np.concatenate([arrays[f"xyz{i}"] for i in range(n)])
+    lo, hi = np.percentile(allxyz, pct, axis=0)
+    lo, hi = lo - margin, hi + margin
+    dropped = 0
+    for i in range(n):
+        keep = ((arrays[f"xyz{i}"] >= lo) & (arrays[f"xyz{i}"] <= hi)).all(1)
+        dropped += int((~keep).sum())
+        for k in ("idx", "xyz", "uv"):
+            if f"{k}{i}" in arrays:
+                arrays[f"{k}{i}"] = arrays[f"{k}{i}"][keep]
+    f.rename(f.with_name("resolve-tracks-unclipped.npz"))
+    np.savez_compressed(f, **arrays)
+    return {"observations_dropped": dropped, "observations": int(len(allxyz))}
 
 
 def floor_fallback(records, aligned, used, prefer="depth"):
@@ -140,6 +168,9 @@ def _build_package(records, photos, work, package_id, label, captured_at, ceilin
             notes.append("Photos left out because their solved camera disagrees with the first pass by more than "
                          "10 degrees (exp.x1.pose_check): " + ", ".join(f"{n} ({worst.get(n, 0):.1f} deg)" for n in dropped))
         mark("pose check")
+    clipped = clip_tracks(records)
+    print(f"tracks clipped: {clipped}", flush=True)
+    mark("clip tracks")
     grey = work / "grey"
     frame = frame_id or package_id
     used = {}
@@ -195,4 +226,4 @@ def _build_package(records, photos, work, package_id, label, captured_at, ceilin
     return folder, {"timings_s": times, "check_errors": errors, "n_things": len(things), "ceiling": ceiling,
                     "ceiling_y": room["ceiling_y"], "pose_dropped": dropped,
                     "sides": len(diag.get("edges") or []), "cameras": len(room["cameras"]),
-                    "floor_plane": used.get("floor_plane", "tracks")}
+                    "floor_plane": used.get("floor_plane", "tracks"), "tracks_clipped": clipped}

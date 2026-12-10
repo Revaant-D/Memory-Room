@@ -25,7 +25,7 @@ import modal
 from stage1 import pins
 
 APP = "memory-room-quick-build"
-SCALEDOWN_S = 600
+SCALEDOWN_S = 300
 
 app = modal.App(APP)
 weights = modal.Volume.from_name("memory-room-weights")
@@ -48,7 +48,7 @@ image = (
 )
 
 
-@app.cls(image=image, gpu="L4", cpu=8.0, memory=32768, timeout=900, scaledown_window=SCALEDOWN_S,
+@app.cls(image=image, gpu="L4", cpu=8.0, memory=16384, timeout=900, scaledown_window=SCALEDOWN_S,
          volumes={"/weights": weights}, max_containers=1)
 class QuickBuild:
     @modal.enter()

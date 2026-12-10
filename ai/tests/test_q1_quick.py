@@ -82,6 +82,15 @@ class QuickFlagTest(unittest.TestCase):
             build.main(["cap", "out", "--quick", "--ceiling", "photo", "--label", "L", "--package-id", "p"])
         rq.assert_called_once_with("cap", "out", "p", "L", None, "photo")
 
+    def test_quick_defaults_to_the_photo_ceiling_and_the_full_build_to_the_tracks(self):
+        from exp.x1 import build
+        with mock.patch("exp.q1.run.run_quick") as rq:
+            build.main(["cap", "out", "--quick"])
+        self.assertEqual(rq.call_args.args[-1], "photo")
+        with mock.patch.object(build, "run") as full:
+            build.main(["cap", "out"])
+        self.assertEqual(full.call_args.args[14], "tracks")
+
     def test_quick_refuses_the_full_builds_painting_flags(self):
         from exp.x1 import build
         for flag in (["--dng"], ["--pictures"], ["--tone"], ["--painter", "live"], ["--lamp-w", "0.05"]):
@@ -151,6 +160,22 @@ class FloorFallbackTest(unittest.TestCase):
             W1.relevel_matrix(np.zeros((7, 3)), np.zeros((2, 3)))
             restore()
         self.assertEqual((seen, used["floor_plane"]), ([600], "aligned depth points"))
+
+    def test_far_away_tracks_are_dropped_from_the_records_with_their_keypoints(self):
+        from exp.q1.build import clip_tracks
+        rng = np.random.default_rng(1)
+        xyz0 = rng.uniform(0, 3, (500, 3))
+        xyz0[7] = [900.0, 1.0, 1.0]
+        np.savez_compressed(self.dir / "resolve-tracks.npz", idx0=np.arange(500), xyz0=xyz0, uv0=np.zeros((500, 2)),
+                            idx1=np.arange(3), xyz1=np.ones((3, 3)), uv1=np.zeros((3, 2)))
+        info = clip_tracks(self.dir)
+        self.assertEqual(info["observations_dropped"], 1)
+        with np.load(self.dir / "resolve-tracks.npz") as t:
+            self.assertEqual(len(t["xyz0"]), 499)
+            self.assertNotIn(7, t["idx0"])
+            self.assertEqual(len(t["uv0"]), 499)
+            self.assertEqual(len(t["xyz1"]), 3)
+        self.assertTrue((self.dir / "resolve-tracks-unclipped.npz").exists())
 
     def test_a_far_away_track_does_not_reach_the_floor_rule(self):
         from exp.q1.build import clip_heights
