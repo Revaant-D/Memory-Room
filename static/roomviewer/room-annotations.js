@@ -31,7 +31,7 @@ export function roomAnnotations(root, { room, model, builtThings }, caption) {
     const info = describe(overlay, "div", "rv-pane-info");
     const version = describe(info, "strong", "rv-pane-version", room.version.label);
     version.hidden = true;
-    describe(info, "p", "rv-level", levelLabel(room.shell.level, room.cameras));
+    describe(info, "p", "rv-level", levelLabel(room.shell.level, room.cameras, room.shell.note));
     if (room.shell.note?.toLowerCase().includes("assumed unchanged")) {
         describe(info, "p", "rv-shell-note", room.shell.note);
     }

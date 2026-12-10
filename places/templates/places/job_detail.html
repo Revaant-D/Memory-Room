@@ -29,13 +29,13 @@
   {% elif job.kind == "build_room" %}
     {% if waiting %}
       <h1>Building the room…</h1>
-      <p class="status" role="status">{{ version.label }}</p>
+      <p class="status" role="status">{{ version.label }}{% if job.message %} ? {{ job.message }}{% endif %}</p>
     {% elif job.status == "done" %}
       <h1>Room ready</h1>
       {% if job.result.note %}
         <p class="notice">This room is {{ job.result.note }}: demo mode attached the room built from {{ job.result.source_label }}. It wasn't built from the photos you uploaded.</p>
       {% endif %}
-      <p class="actions"><a class="act" href="{{ version.get_absolute_url }}">Open {{ version.label }}</a></p>
+      <p class="actions"><a class="act" href="{{ version.get_absolute_url }}">{% if job.backend == "modal" %}See it in the room{% else %}Open {{ version.label }}{% endif %}</a></p>
     {% else %}
       <h1>The room wasn't built</h1>
       <p>{{ job.message }}</p>

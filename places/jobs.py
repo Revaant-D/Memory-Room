@@ -150,23 +150,24 @@ def create_place_memory_job(memory, version, focal_35mm=None, count=True):
     )
 
 
-def create_build_room_job(version):
-    """A queued build_room job for a version whose capture files are uploaded."""
+def create_build_room_job(version, quick=False):
+    """A queued build_room job for a version whose capture files are uploaded.
+
+    quick: the live build's quick grey shape (places.live_build, ai/exp/q1), when the live setting is on.
+    """
     files = list(version.capture_files.all())
     JobStart.objects.create(owner=version.place.owner, kind="build_room")
     version.status = "building"
     version.save(update_fields=["status"])
-    return Job.objects.create(
-        kind="build_room",
-        version=version,
-        backend=settings.AI_BACKEND,
-        input={
-            "job": "build_room",
-            "version_id": str(version.pk),
-            "photo_paths": [f.file.name for f in files if f.kind == "photo"],
-            "video_paths": [f.file.name for f in files if f.kind == "video"],
-        },
-    )
+    payload = {
+        "job": "build_room",
+        "version_id": str(version.pk),
+        "photo_paths": [f.file.name for f in files if f.kind == "photo"],
+        "video_paths": [f.file.name for f in files if f.kind == "video"],
+    }
+    if quick:
+        payload["quick"] = True
+    return Job.objects.create(kind="build_room", version=version, backend=settings.AI_BACKEND, input=payload)
 
 
 def backend_input(job):
@@ -223,12 +224,19 @@ def fail_if_orphaned(job):
     """Show a job left queued or running by a stopped server as failed (and its
     version, for a build). The update is conditional on the row still being
     queued or running, so a job that finished meanwhile is never overwritten."""
+    if job.kind == "build_room" and job.status == "running" and (job.result or {}).get("call_id"):
+        from places.live_build import poll
+        return poll(job)
     if job.pk in _ACTIVE:
         return job
     stuck = ("queued", "running") if not settings.AI_JOBS_INLINE else ("running",)
     if job.status not in stuck:
         return job
-    changed = Job.objects.filter(pk=job.pk, status__in=stuck).update(
+    unfinished = Job.objects.filter(pk=job.pk, status__in=stuck)
+    if job.kind == "build_room":
+        # A different request may have persisted the remote receipt since this read.
+        unfinished = unfinished.filter(result__isnull=True)
+    changed = unfinished.update(
         status="failed", error_code="server_restarted", message=MESSAGES["server_restarted"],
         finished=timezone.now(),
     )
@@ -245,7 +253,14 @@ def run_job(job):
     job.status = "running"
     job.started = timezone.now()
     job.backend = settings.AI_BACKEND
-    job.save(update_fields=["status", "started", "backend"])
+    if job.kind == "build_room" and job.backend == "modal" and settings.BUILD_ROOM_LIVE:
+        if not Job.objects.filter(pk=job.pk, status="queued").update(
+            status="running", started=job.started, backend=job.backend
+        ):
+            job.refresh_from_db()
+            return job
+    else:
+        job.save(update_fields=["status", "started", "backend"])
     log.info("job %s start kind=%s backend=%s version=%s", job.pk, job.kind, job.backend, job.version_id)
     clock = time.monotonic()
     try:
@@ -278,13 +293,14 @@ def run_job(job):
 def run_build_room(job):
     """Build a version's room.
 
-    The real build (stage 1 and the room package builder) runs offline for now,
-    so the modal backend says it isn't available. The demo backend doesn't
-    build anything: it attaches the room this place already has, built offline,
-    and labels the version "replayed, built offline".
+    With the live setting, spawn X1 and persist the remote receipt. Demo mode
+    attaches the existing offline package and identifies its source version.
     """
     version = job.version
-    if job.backend == "modal":
+    if job.backend == "modal" and settings.BUILD_ROOM_LIVE:
+        from places.live_build import spawn
+        spawn(job)
+    elif job.backend == "modal":
         _finish(job, "failed", error_code="build_not_available")
     else:
         source = (

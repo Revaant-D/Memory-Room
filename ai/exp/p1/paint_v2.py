@@ -135,7 +135,7 @@ def lamp_views(surfs, D, depth, images):
     return out
 
 
-def paint(package=P.PACKAGE, out=P.OUT, things=None, top_only=None, on_top=None, grow=None, lamp_w=LAMP_W, tone=False):
+def paint(package=P.PACKAGE, out=P.OUT, things=None, top_only=None, on_top=None, grow=None, lamp_w=LAMP_W, tone=False, seam=False):
     package = Path(package)
     room = json.loads((package / "room.json").read_text(encoding="utf-8"))
     M = P.levelled_from_package(room["package_id"])
@@ -172,6 +172,7 @@ def paint(package=P.PACKAGE, out=P.OUT, things=None, top_only=None, on_top=None,
         acc_s, w_s = np.zeros((N, 3)), np.zeros(N)
         acc_b, w_b = np.zeros((N, 3)), np.zeros(N)
         n_all, n_clip = np.zeros(N), np.zeros(N)
+        seam_rows = []
         occ = (Xp, cams, boxes) if boxes else None
         for v, img in enumerate(images):
             r = P.view_samples(Xl, x["nl"], v, D, depth, img, occ)
@@ -189,6 +190,8 @@ def paint(package=P.PACKAGE, out=P.OUT, things=None, top_only=None, on_top=None,
             edge = np.minimum.reduce([u, iw - 1 - u, vv, ih - 1 - vv])
             wgt = wgt / np.clip(edge / P.EDGE_PX, 0.05, 1.0) ** 2 * np.clip(edge / EDGE_PX, 0.02, 1.0) ** 2
             wgt = wgt * vw[v] * np.where(clipped, CLIP_W, 1.0)
+            if seam and x['s']['kind'] == 'ceiling':
+                seam_rows.append((idx, np.full(len(idx), v), wgt, lin))
             ws, wb = wgt ** P.SHARPEN, wgt ** P.BROAD
             acc_s[idx] += ws[:, None] * lin; w_s[idx] += ws
             acc_b[idx] += wb[:, None] * lin; w_b[idx] += wb
@@ -197,6 +200,9 @@ def paint(package=P.PACKAGE, out=P.OUT, things=None, top_only=None, on_top=None,
         sharp = np.zeros((N, 3)); broad = np.zeros((N, 3))
         sharp[seen] = acc_s[seen] / w_s[seen, None]; broad[seen] = acc_b[seen] / w_b[seen, None]
         col = P.two_band(sharp.reshape(h, w, 3), broad.reshape(h, w, 3), seen.reshape(h, w), BAND_M / step)
+        if seam_rows:
+            from exp.t3.seam import blend
+            col, seen = blend(*(np.concatenate(parts) for parts in zip(*seam_rows)), (h, w))
         if tone:
             col = local_tone(col, seen.reshape(h, w), step)
             white = (n_clip >= CLIPPED_WHITE * np.maximum(n_all, 1)) & seen
@@ -238,12 +244,13 @@ def main(argv=None):
     ap.add_argument("--on-top", default="desk=0.35")
     ap.add_argument("--grow", default="bed=0.08")
     ap.add_argument("--lamp-w", type=float, default=LAMP_W)
+    ap.add_argument("--seam", action="store_true", help="T3 ceiling label smoothing and boundary feather")
     ap.add_argument("--tone", action="store_true", help="display tone mapping (P1 round 5)")
     a = ap.parse_args(argv)
     room = json.loads((Path(a.package) / "room.json").read_text(encoding="utf-8"))
     things = P.things_with_built_boxes(room, Path(a.results) / room["package_id"] / "things")
     folder, _ = paint(a.package, a.out, things=things, top_only=P.id_numbers(a.top_only),
-                      on_top=P.id_numbers(a.on_top), grow=P.id_numbers(a.grow), lamp_w=a.lamp_w, tone=a.tone)
+                      on_top=P.id_numbers(a.on_top), grow=P.id_numbers(a.grow), lamp_w=a.lamp_w, tone=a.tone, seam=a.seam)
     from roompack.check import check_package
     errors, _ = check_package(folder)
     print("check:", "OK" if not errors else errors)
