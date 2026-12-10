@@ -13,6 +13,7 @@ from roompack.build import (
     load_records,
     record_matrix,
     relevel_matrix,
+    wall_angle_mod90,
     walls_yaw,
     yaw_matrix,
 )
@@ -244,7 +245,20 @@ def infer(records):
     level = record_matrix(r["record"])
     centres = r["c2w"][:, :3, 3]
     tilt, _ = relevel_matrix(apply(level, r["points"]), apply(level, centres))
-    yaw, _ = walls_yaw(r["walls"], tilt)
+    angles = np.array([wall_angle_mod90(w["normal_xy"], tilt) for w in r["walls"]])
+    near = angles[np.abs(angles) < 5]
+    if len(near) and np.any(np.abs(angles - np.median(near)) <= 1):
+        yaw, _ = walls_yaw(r["walls"], tilt)
+    else:
+        # A new capture can start at any heading. Use the same one-degree
+        # agreement band in the strongest family modulo a quarter turn.
+        weights = np.array([w["n_points"] for w in r["walls"]])
+        differences = (angles[:, None] - angles[None, :] + 45) % 90 - 45
+        anchor = np.argmax((np.abs(differences) <= 1).T @ weights)
+        use = np.abs(differences[:, anchor]) <= 1
+        yaw = -angles[anchor] - np.average(
+            differences[use, anchor], weights=weights[use]
+        )
     pre = yaw_matrix(yaw) @ tilt
     matrix = pre @ level
     points = apply(matrix, r["points"])
@@ -260,20 +274,21 @@ def infer(records):
     normals = np.array([line["normal"] for line in lines])
     offsets = np.array([line["offset"] for line in lines])
     lo, hi = np.percentile(points[:, :2], [0.2, 99.8], axis=0)
-    cells = arrangement(
+    lo, hi = (
         np.minimum(lo, cameras.min(0)) - 0.35,
         np.maximum(hi, cameras.max(0)) + 0.35,
-        normals,
-        offsets,
     )
+    cells = arrangement(lo, hi, normals, offsets)
     keys = list(cells)
     lookup = {key: i for i, key in enumerate(keys)}
 
     def locate(xy):
         packed = np.packbits(xy @ normals.T > offsets, axis=1, bitorder="little")
-        return np.array(
+        result = np.array(
             [lookup.get(int.from_bytes(row.tobytes(), "little"), -1) for row in packed]
         )
+        result[((xy < lo) | (xy > hi)).any(axis=1)] = -1
+        return result
 
     votes = np.zeros(len(keys))
     camera_votes = np.bincount(locate(cameras), minlength=len(keys))
@@ -287,8 +302,34 @@ def infer(records):
                 steps = np.ceil(np.maximum(0, dist - 0.03) / 0.06).astype(int)
                 for count in np.unique(steps[steps > 0]):
                     ix = steps == count
-                    fracs = (np.arange(count) + 0.5) / count
                     path = d[ix] * (1 - 0.03 / dist[ix, None])
+                    if count > 4096:
+                        # Count the same midpoint samples between line crossings
+                        # without materializing millions of points on outlier rays.
+                        for ray in path:
+                            denom = normals @ ray
+                            cut = (
+                                offsets[denom != 0] - normals[denom != 0] @ centre
+                            ) / denom[denom != 0]
+                            axes = ray != 0
+                            cut = np.r_[
+                                cut,
+                                (lo[axes] - centre[axes]) / ray[axes],
+                                (hi[axes] - centre[axes]) / ray[axes],
+                            ]
+                            cuts = np.unique(
+                                np.r_[
+                                    0,
+                                    np.ceil(count * cut[(cut > 0) & (cut < 1)] - 0.5),
+                                    count,
+                                ]
+                            ).astype(int)
+                            sample = centre + np.outer((cuts[:-1] + 0.5) / count, ray)
+                            where = locate(sample)
+                            weights = np.diff(cuts) * np.linalg.norm(ray) / count
+                            np.add.at(votes, where[where >= 0], weights[where >= 0])
+                        continue
+                    fracs = (np.arange(count) + 0.5) / count
                     sample = centre + path[:, None, :] * fracs[None, :, None]
                     where = locate(sample.reshape(-1, 2))
                     weight = np.repeat((dist[ix] - 0.03) / count, count)
@@ -351,11 +392,32 @@ def infer(records):
     )
     sides = []
     for a, b in zip(polygon, np.roll(polygon, -1, axis=0)):
-        idx = int(
-            np.argmin(
-                np.maximum(np.abs(normals @ a - offsets), np.abs(normals @ b - offsets))
-            )
+        residual = np.maximum(
+            np.abs(normals @ a - offsets), np.abs(normals @ b - offsets)
         )
+        idx = int(np.argmin(residual))
+        if residual[idx] > 1e-6:
+            # Boundary of the finite arrangement, with no observed wall candidate.
+            t = (b - a) / np.linalg.norm(b - a)
+            n = np.array([-t[1], t[0]])
+            off = float(n @ a)
+            idx = len(lines)
+            lines.append(
+                {
+                    "source": "enclosure",
+                    "id": idx,
+                    "normal": n.tolist(),
+                    "offset": off,
+                    "endpoints": [a.tolist(), b.tolist()],
+                    "length": float(np.linalg.norm(b - a)),
+                    "support": 0,
+                    "camera_distance_median": float(
+                        np.median(np.abs(cameras @ n - off))
+                    ),
+                }
+            )
+            normals = np.vstack([normals, n])
+            offsets = np.append(offsets, off)
         sides.append(idx)
     keep = np.array(sides) != np.roll(sides, 1)
     mid3 = points[(points[:, 2] > 0.12) & (points[:, 2] < ceiling - 0.12)]
@@ -364,7 +426,9 @@ def infer(records):
     for idx, a, b in zip(ids, corners, np.roll(corners, -1, axis=0)):
         coverage = support(a, b, mid)
         vertical = vertical_support(a, b, mid3)
-        evidence = min(coverage, vertical)
+        evidence = (
+            0.0 if lines[idx]["source"] == "enclosure" else min(coverage, vertical)
+        )
         edges.append(
             {
                 "candidate": int(idx),

@@ -47,10 +47,10 @@ def score(corners, hand, drawing):
     }
 
 
-def plot(folder, result, hand):
+def plot(folder, result, hand=None, capture="photos-60", filename="top-down.jpg"):
     points = apply(
         np.array(result["turned_from_resolve"]),
-        load_records(folder / "inputs/photos-60")["points"],
+        load_records(folder / "inputs" / capture)["points"],
     )
     all_vertices = np.vstack([c["vertices"] for c in result["cells"]])
     lo, hi = all_vertices.min(0), all_vertices.max(0)
@@ -71,14 +71,17 @@ def plot(folder, result, hand):
     for x, y, _ in points:
         d.point(px((x, y)), fill="#91968b")
     for poly, color in [(hand, "#c03636"), (result["corners"], "#0066ae")]:
+        if poly is None:
+            continue
         coords = [px(v) for v in poly]
         d.line(coords + coords[:1], fill=color, width=3)
     d.text(
         (22, 16),
-        "Blue: automatic outline   Red: hand outline   Green: inside cells   Gray dots: tracks",
+        "Blue: automatic outline   Green: inside cells   Gray dots: tracks"
+        + ("   Red: hand outline" if hand is not None else ""),
         fill="black",
     )
-    img.save(folder / "top-down.jpg", quality=92)
+    img.save(folder / filename, quality=92)
 
 
 if __name__ == "__main__":
