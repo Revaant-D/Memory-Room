@@ -1,0 +1,135 @@
+"""X1, the spine: a room package from a capture folder with no hand input.
+
+    <ai venv python> -m exp.x1.build <capture folder> <out folder> [--slot room2] [--skip-stage1]
+                                    [--records DIR --photos DIR --aligned FILE]   (dry run on stored records)
+
+Steps (each timed into <out>/x1-run.json):
+  1. prepare: stage 1's photo preparation (upright, at most 2048 px, no EXIF) of <capture>/room-photos;
+  2. stage1: upload to the old account's Volume (inputs/<slot>/) and run stage 1's solve (<slot>-60) on Modal;
+  3. records: fetch the solve into the records layout;
+  4. aligned: each photo's depth along its re-solved rays, levelled (the painter's visibility);
+  5. shell: the fallback outline (exp.x1.shell) until W1;
+  6. paint: roompack.paint on that shell (things: none yet), with this capture's photos and views;
+  7. check: roompack.check.
+Video frames, objects and furniture boxes are not in this version (see RESULTS.md's hand-input table).
+"""
+import argparse
+import json
+import os
+import subprocess
+import sys
+import time
+from functools import partial
+from pathlib import Path
+
+HOME = Path.home() / "MemoryRoom"
+PY = sys.executable
+
+
+def _modal_env(profile=None):
+    env = dict(os.environ, PYTHONUTF8="1", PYTHONIOENCODING="utf-8", PYTHONWARNINGS="ignore")
+    if profile:
+        env["MODAL_PROFILE"] = profile
+    return env
+
+
+def step_prepare(capture, work):
+    out = work / "prepared"
+    subprocess.run([PY, "-m", "stage1", "prepare", "--capture", str(Path(capture) / "room-photos"), "--out", str(out)],
+                   check=True, cwd=Path(__file__).resolve().parents[2])
+    return out
+
+
+def step_stage1(prepared, slot, log_file):
+    ai = Path(__file__).resolve().parents[2]
+    env = _modal_env()
+    subprocess.run([PY, "-m", "modal", "volume", "put", "--force", "memory-room-step1", str(prepared), f"/inputs/{slot}"],
+                   check=True, cwd=ai, env=env)
+    with open(log_file, "w", encoding="utf-8") as fh:
+        subprocess.run([PY, "-u", "-m", "modal", "run", "--detach", "-m", "stage1.modal_app::solve", "--name", f"{slot}-60"],
+                       check=True, cwd=ai, env=env, stdout=fh, stderr=subprocess.STDOUT)
+
+
+def step_paint(package, out, records, photos, aligned):
+    from roompack import build as B
+    from roompack import paint as P
+    from roompack.check import check_package
+
+    import numpy as np
+
+    B.load_records = partial(B.load_records, records)     # paint's frame chain reads this capture's records
+    P.ALIGNED, P.PHOTOS = Path(aligned), Path(photos)
+    # the package's own transform (build.json), not roompack.frame's per-package table (a hand input)
+    pfr = np.asarray(json.loads((Path(package) / "build.json").read_text(encoding="utf-8"))["package_from_resolve"],
+                     float).reshape(4, 4)
+    P.package_from_resolve = lambda package_id: pfr
+    folder, coverage = P.paint(package, out, things=[])
+    errors, _ = check_package(folder)
+    return folder, coverage, errors
+
+
+def run(capture, out, slot="room2", skip_stage1=False, records=None, photos=None, aligned=None,
+        package_id=None, captured_at=None, label=None):
+    from .aligned import make_aligned
+    from .records import fetch
+    from .shell import build_shell
+
+    out = Path(out)
+    work = out / "work"
+    work.mkdir(parents=True, exist_ok=True)
+    timings, t = {}, time.time()
+
+    def mark(name):
+        nonlocal t
+        timings[name] = round(time.time() - t, 1)
+        t = time.time()
+        print(f"{time.strftime('%H:%M:%S')} {name}: {timings[name]} s", flush=True)
+
+    if records is None:
+        prepared = step_prepare(capture, work)
+        photos = prepared / "capture"
+        mark("prepare")
+        if not skip_stage1:
+            step_stage1(prepared, slot, work / f"stage1-{slot}-60.log")
+            mark("stage1")
+        records = work / "records"
+        fetch(f"{slot}-60", records)
+        mark("records")
+    records = Path(records)
+    if aligned is None:
+        aligned = work / "aligned.npz"
+        make_aligned(records, aligned)
+        mark("aligned")
+    pid = package_id or f"x1-{Path(capture).name}"
+    grey = out / "grey"
+    folder, room, diag = build_shell(records, grey, pid, captured_at or "unknown", label or f"X1: {Path(capture).name}",
+                                     records.name)
+    mark("shell")
+    painted, coverage, errors = step_paint(folder, out / "painted", records, photos, aligned)
+    mark("paint+check")
+    rec = {"capture": str(capture), "records": str(records), "photos": str(photos), "aligned": str(aligned),
+           "package": str(painted), "timings_s": timings, "coverage": coverage, "check_errors": errors,
+           "sides": diag.get("x1_sides")}
+    (out / "x1-run.json").write_text(json.dumps(rec, indent=1), encoding="utf-8")
+    print("check:", "OK" if not errors else errors)
+    return rec
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("capture")
+    ap.add_argument("out")
+    ap.add_argument("--slot", default="room2", help="the Volume's input slot (stage 1 knows photos, room2)")
+    ap.add_argument("--skip-stage1", action="store_true", help="the solve <slot>-60 already exists on the Volume")
+    ap.add_argument("--records", help="dry run: stored records instead of steps 1-3")
+    ap.add_argument("--photos", help="dry run: the prepared photos")
+    ap.add_argument("--aligned", help="dry run: a stored aligned views file")
+    ap.add_argument("--package-id")
+    ap.add_argument("--captured-at")
+    ap.add_argument("--label")
+    a = ap.parse_args(argv)
+    run(a.capture, a.out, a.slot, a.skip_stage1, a.records, a.photos, a.aligned, a.package_id, a.captured_at, a.label)
+
+
+if __name__ == "__main__":
+    main()
