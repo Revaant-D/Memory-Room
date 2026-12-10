@@ -212,6 +212,7 @@ ROOM_PACKAGES_SOURCE = os.environ.get("ROOM_PACKAGES_SOURCE", str(BASE_DIR / "de
 # "demo" replays stored results of real runs (no account needed); "modal" runs
 # the real job on Modal (needs `pip install -r requirements-modal.txt` and the
 # MODAL_TOKEN_ID / MODAL_TOKEN_SECRET environment variables).
+BUILD_ROOM_LIVE = os.environ.get("BUILD_ROOM_LIVE") == "1"
 AI_BACKEND = os.environ.get("AI_BACKEND", "demo").strip().lower()
 if AI_BACKEND not in ("demo", "modal"):
     AI_BACKEND = "demo"

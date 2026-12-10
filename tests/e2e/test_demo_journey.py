@@ -1,6 +1,7 @@
 ﻿"""Exercise the real demo package in installed Chrome with an isolated test database."""
 
 import json
+import os
 import re
 import struct
 from concurrent.futures import ThreadPoolExecutor
@@ -28,10 +29,12 @@ PACKAGE_ID = "builder-room-2026-11-29"
 EARLIER_PACKAGE_ID = "builder-room-2026-11-18"
 REPLAY_PHOTO = "held-010718.jpg"
 OTHER_ROOM_PHOTO = "other-room-cc0-lehavre.jpg"
-SCREENSHOTS = Path.home() / "MemoryRoom" / "sprint" / "e2e"
+SCREENSHOTS = Path(os.environ.get("E2E_SCREENSHOTS", Path.home() / "MemoryRoom" / "sprint" / "e2e"))
 
 
 class BrowserJourney(StaticLiveServerTestCase):
+    port = int(os.environ.get("E2E_PORT", "0"))
+
     @classmethod
     def setUpClass(cls):
         media = cls.enterClassContext(TemporaryDirectory(prefix="memory-room-browser-"))
@@ -295,6 +298,51 @@ class DemoJourney(BrowserJourney):
         self.assertTrue(placed, "My room has no placed photo to step into.")
         self.step_into(viewer, placed[0]["id"], "03-placed-photo.png")
 
+    def test_december_room_memory_compare_and_replay(self):
+        package = "builder-room-2026-12-10"
+        if not (Path(settings.ROOM_PACKAGES_SOURCE) / package / "room.json").is_file():
+            self.skipTest("December room package is unavailable.")
+        photo = Path(os.environ.get("E2E_DECEMBER_PHOTO", Path(settings.TRY_THESE_DIR) / "20261210_035222.jpg"))
+        self.assertTrue(photo.is_file(), f"Set E2E_DECEMBER_PHOTO to an original stored placement input: {photo}")
+        digest = sha256(photo.read_bytes()).hexdigest()
+        stored = json.loads((Path(settings.DEMO_RESULTS_DIR) / package / f"{digest}.json").read_text())
+        self.assertEqual(stored["placement"]["status"], "placed")
+
+        self.start_browser()
+        page = self.page
+        page.goto("/")
+        page.get_by_role("button", name="Log in as the demo user").click()
+        page.get_by_role("link", name=re.compile(r"^My room\b")).click()
+        version = page.get_by_role("link", name=re.compile(r"10 Dec"))
+        version.click()
+        december_url = page.url
+        viewer = self.ready_viewer()
+        room = self.manifest()
+        self.assertEqual(room["package_id"], package)
+        expect(page.get_by_role("heading", name=re.compile("10 Dec"))).to_be_visible()
+        self.screenshot("december-room.png")
+        memory = next(item for item in room["memories"] if item["placement"]["status"] == "placed")
+        self.step_into(viewer, memory["id"], "december-step-in.png")
+        picker = viewer.get_by_role("combobox", name="Version to open or compare")
+        november = picker.get_by_role("option", name=re.compile("29 Nov"))
+        target = november.get_attribute("value")
+        picker.select_option(value=target)
+        viewer.get_by_role("button", name="Compare", exact=True).click()
+        expect(viewer.get_by_text("These versions aren't lined up yet; switching only")).to_be_visible()
+        expect(viewer.locator(".rv-pane-version:visible")).not_to_have_count(2)
+        self.screenshot("december-compare.png")
+        viewer.get_by_role("button", name="Switch version").click()
+        expect(picker.get_by_role("option", name=re.compile("10 Dec"))).to_have_count(1)
+        page.goto(december_url)
+        page.get_by_role("link", name="Add a photo", exact=True).click()
+        page.locator('input[type="file"][name="photo"]').set_input_files(str(photo))
+        page.get_by_role("button", name="Place it", exact=True).click()
+        expect(page.get_by_role("heading", name="Placed", exact=True)).to_be_visible(timeout=45000)
+        expect(page.get_by_text("stored real result, replayed", exact=False)).to_be_visible()
+        self.assertTrue(page.get_by_role("link", name="See it in the room").get_attribute("href")
+                        .startswith(urlsplit(december_url).path + "?memory="))
+        self.screenshot("december-stored-job.png")
+
     def test_real_desk_closeups_replay_and_reveal(self):
         video = Path(settings.TRY_THESE_DIR) / "closeup-desk.mp4"
         if not video.is_file():
@@ -310,6 +358,11 @@ class DemoJourney(BrowserJourney):
         self.assertTrue(result["ok"], "The stored result did not build the desk.")
         expected = result["thing"]
         counts = expected["built_from"]
+
+        # The shipped November room already has a desk. This replay journey
+        # starts one build earlier and needs the original open capture request.
+        if prebuild := os.environ.get("E2E_PREBUILD_PACKAGES"):
+            call_command("load_demo", packages=prebuild, stdout=StringIO())
 
         viewer = self.open_my_room(page_options={"reduced_motion": "no-preference"})
         page = self.page

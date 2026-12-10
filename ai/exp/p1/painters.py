@@ -176,7 +176,7 @@ def paint_b(obs, sel, g, model, xy):
     return np.clip(out, 0, None), seen
 
 
-def paint_g(obs, sel, g, model, xy, band_m=None):
+def paint_g(obs, sel, g, model, xy, band_m=None, seam=False):
     """(g) the camera model without brightening clipped samples, which also weigh CLIP_W."""
     x, y = xy
     o = C.Obs(np.zeros(sel.sum(), int), obs["view"][sel], x[sel], y[sel], np.zeros((sel.sum(), 3)))
@@ -190,6 +190,9 @@ def paint_g(obs, sel, g, model, xy, band_m=None):
     w = o2["wgt"]
     idx = np.nonzero(sel)[0]
     w[idx[clipped]] *= CLIP_W
+    if seam:
+        from exp.t3.seam import blend
+        return blend(obs["tex"][sel], obs["view"][sel], w[sel], col, g["shape"])
     out, seen = two_band_blend(o2, sel, len(g["Xl"]), g["shape"], g["step"], col, band_m)
     return np.clip(out, 0, None), seen
 

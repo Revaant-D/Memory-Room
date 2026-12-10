@@ -159,6 +159,9 @@ class VersionUploadForm(forms.Form):
 
     def clean(self):
         cleaned = super().clean()
+        if settings.BUILD_ROOM_LIVE and settings.AI_BACKEND == "modal" and not self.errors:
+            if cleaned.get("video") or len(cleaned.get("photos") or []) < 3:
+                raise forms.ValidationError("For a live room build, upload at least three photos with camera focal metadata.")
         if not self.errors and not cleaned.get("photos") and not cleaned.get("video"):
             raise forms.ValidationError("Add photos or a video of the room.")
         return cleaned
