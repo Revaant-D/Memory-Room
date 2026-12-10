@@ -27,7 +27,7 @@ def paint(scene):
     return seconds
 
 
-def paint_files(evaluated, poisson, base):
+def paint_files(evaluated, poisson, base, flat_images=False):
     import trimesh
 
     start = time.monotonic()
@@ -52,7 +52,8 @@ def paint_files(evaluated, poisson, base):
             if name.startswith("held/"):
                 continue
             dst = inputs / (line[0] + ".jpg")
-            shutil.copyfile(evaluated / "images" / name, dst)
+            source = Path(name).name if flat_images else name
+            shutil.copyfile(evaluated / "images" / source, dst)
             r = Rotation.from_quat([float(line[i]) for i in (2, 3, 4, 1)]).as_matrix()
             dst.with_suffix(".cam").write_text(
                 tex.cam_file(r, np.asarray(line[5:8], float), *cameras[int(line[8])])
@@ -86,7 +87,7 @@ def paint_copy(scene):
     with tempfile.TemporaryDirectory() as tmp:
         with zipfile.ZipFile(base / "scene.zip") as bundle:
             bundle.extractall(tmp)
-        seconds = paint_files(Path(tmp), base / "poisson.ply", base)
+        seconds = paint_files(Path(tmp), base / "poisson.ply", base, flat_images=True)
     capture.commit()
     return seconds
 
