@@ -13,6 +13,14 @@
         against that smooth surface instead of free texels; plus a detail layer: the best view's
         high-pass, kept only where the best and second-best views agree (local NCC > AGREE_NCC).
 
+    (e) = (b), and (f) = (d), with the photos whose frame holds the ceiling lamp weighted LAMP_W
+        (they still paint where no other photo sees; added 10 Dec after D1 put the residual there).
+
+Round 2 (designed after round 1's scores and pictures, scored the same way, reported as round 2):
+    (g) = (b), but a clipped sample (any channel at or above CLIP_SRGB) is never brightened by the camera
+        correction and weighs CLIP_W, so the saturated lamp no longer turns into a glow;
+    (h) = (g) with the lamp-in-frame photos at LAMP_W, as in (e).
+
 Every setting is a module constant, set before scoring and not tuned on the score.
 """
 import numpy as np
@@ -31,6 +39,11 @@ DETAIL_M = 0.02                # (d) the detail layer: high-pass below this sigm
 AGREE_NCC = 0.5                # (d) keep detail where the two best views' high-pass agree this well
 AGREE_WIN_M = 0.03             # (d) NCC window sigma
 VARIANTS = ("a", "b", "c", "d")
+LAMP_VARIANTS = ("e", "f")
+LAMP_W = 0.05                  # (e, f, h) weight factor for lamp-in-frame photos
+ROUND2_VARIANTS = ("g", "h")
+CLIP_SRGB = 245                # (g, h) a sample with a channel at or above this is clipped
+CLIP_W = 0.01                  # (g, h) weight factor for clipped samples
 LUMA = np.array([0.2126, 0.7152, 0.0722], np.float32)
 
 
@@ -135,6 +148,24 @@ def paint_a(obs, sel, g, gains):
 def paint_b(obs, sel, g, model, xy):
     col = corrected(obs, sel, model, xy)
     out, seen = two_band_blend(obs, sel, len(g["Xl"]), g["shape"], g["step"], col)
+    return np.clip(out, 0, None), seen
+
+
+def paint_g(obs, sel, g, model, xy):
+    """(g) the camera model without brightening clipped samples, which also weigh CLIP_W."""
+    x, y = xy
+    o = C.Obs(np.zeros(sel.sum(), int), obs["view"][sel], x[sel], y[sel], np.zeros((sel.sum(), 3)))
+    cam = C.camera_term(model, o)
+    raw = srgb_to_linear(obs["rgb"][sel])
+    clipped = obs["rgb"][sel].max(1) >= CLIP_SRGB
+    fac = np.exp(-cam).astype(np.float32)
+    fac[clipped] = np.minimum(fac[clipped], 1.0)
+    col = raw * fac
+    o2 = dict(obs, wgt=obs["wgt"].copy())
+    w = o2["wgt"]
+    idx = np.nonzero(sel)[0]
+    w[idx[clipped]] *= CLIP_W
+    out, seen = two_band_blend(o2, sel, len(g["Xl"]), g["shape"], g["step"], col)
     return np.clip(out, 0, None), seen
 
 

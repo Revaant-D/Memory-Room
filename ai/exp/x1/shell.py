@@ -20,6 +20,26 @@ RULE_NOTE = ("Outline closed by rule (X1 fallback): the rectangle of the outermo
              "the wall finder found on each side; alcoves, steps and diagonal walls are not modelled (inferred).")
 
 
+def robust_walls_yaw(walls, pre, agree_deg=1.0):
+    """roompack.build.walls_yaw for any starting angle: it only looked at walls already within 5 degrees
+    of an axis, which held for 29 Nov by chance and fails on 10 Dec (walls about 15 degrees off).
+    Angles mod 90 are taken relative to the most-supported wall, the walls within `agree_deg` of
+    their point-weighted median are averaged (weighted by points). Same answer on 29 Nov."""
+    angles = {w["id"]: B.wall_angle_mod90(w["normal_xy"], pre) for w in walls}
+    ref = angles[max(walls, key=lambda w: w["n_points"])["id"]]
+    rel = {k: ((a - ref + 45.0) % 90.0) - 45.0 for k, a in angles.items()}
+    order = sorted(walls, key=lambda w: rel[w["id"]])
+    cum = np.cumsum([w["n_points"] for w in order])
+    med = rel[order[int(np.searchsorted(cum, cum[-1] / 2))]["id"]]
+    used = [w for w in walls if abs(rel[w["id"]] - med) <= agree_deg]
+    mean = ref + float(np.average([rel[w["id"]] for w in used], weights=[w["n_points"] for w in used]))
+    mean = ((mean + 45.0) % 90.0) - 45.0
+    return -mean, {"angles": angles, "used": [w["id"] for w in used], "rule": "x1 robust_walls_yaw"}
+
+
+B.walls_yaw = robust_walls_yaw
+
+
 def auto_sides(records):
     r = B.load_records(records)
     L = B.record_matrix(r["record"])

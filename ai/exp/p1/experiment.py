@@ -96,12 +96,16 @@ def xy_of(scene, o):
 
 # ---------------------------------------------------------------- painting
 
-def paint_all(scene, cache, views, n_views, variants=V.VARIANTS):
-    """{variant: {surface: (texture (h, w, 3) linear, seen (n,))}} from photos `views`."""
+def paint_all(scene, cache, views, n_views, variants=V.VARIANTS, lamp_views=()):
+    """{variant: {surface: (texture (h, w, 3) linear, seen (n,))}} from photos `views`.
+    `lamp_views`: the photos whose frame holds the lamp (variants e and f weight them V.LAMP_W)."""
     t0 = time.time()
     gains = gains_for(cache, views, n_views) if "a" in variants else None
-    mb = V.fit_camera(cache["fit_obs"], views, n_views) if ({"b", "c"} & set(variants)) else None
-    md = V.fit_camera(cache["fit_obs"], views, n_views, smooth=V.smooth_projector(cache["fit_layout"])) if "d" in variants else None
+    mb = V.fit_camera(cache["fit_obs"], views, n_views) if ({"b", "c", "e", "g", "h"} & set(variants)) else None
+    md = (V.fit_camera(cache["fit_obs"], views, n_views, smooth=V.smooth_projector(cache["fit_layout"]))
+          if ({"d", "f"} & set(variants)) else None)
+    vw = np.ones(n_views)
+    vw[list(lamp_views)] = V.LAMP_W
     log(f"  colour models fitted ({time.time() - t0:.0f} s)")
     out = {v: {} for v in variants}
     extra = {"detail_kept": {}}
@@ -119,6 +123,17 @@ def paint_all(scene, cache, views, n_views, variants=V.VARIANTS):
             tex, seen, kept = V.paint_d(o, sel, g, md, xy)
             out["d"][sid] = (tex, seen)
             extra["detail_kept"][sid] = kept
+        if {"e", "f"} & set(variants):
+            ol = dict(o, wgt=o["wgt"] * vw[o["view"]].astype(np.float32))
+            if "e" in variants:
+                out["e"][sid] = V.paint_b(ol, sel, g, mb, xy)
+            if "f" in variants:
+                tex, seen, _ = V.paint_d(ol, sel, g, md, xy)
+                out["f"][sid] = (tex, seen)
+        if "g" in variants:
+            out["g"][sid] = V.paint_g(o, sel, g, mb, xy)
+        if "h" in variants:
+            out["h"][sid] = V.paint_g(dict(o, wgt=o["wgt"] * vw[o["view"]].astype(np.float32)), sel, g, mb, xy)
     log(f"  painted {len(cache['paint_ids'])} surfaces x {len(variants)} variants ({time.time() - t0:.0f} s)")
     return out, dict(gains=gains, mb=mb, md=md, **extra)
 
@@ -325,7 +340,7 @@ def fixed_views(scene, cache, k=4):
     heads = []
     for v in range(scene.n_views):
         f = scene.D["c2w"][v][:3, 2]
-        heads.append(np.degrees(np.arctan2(f[2], f[0])))
+        heads.append(np.degrees(np.arctan2(f[1], f[0])))   # levelled frame: z is up
     picked = []
     for v in np.argsort(-cnt):
         if all(abs((heads[v] - heads[p] + 180) % 360 - 180) >= 60 for p in picked):
@@ -359,9 +374,20 @@ def pictures(scene, cache, paints, views4):
         sheet.save(PICS / f"sheet-view{v:02d}.jpg", quality=88)
 
 
+def lamp_in_frame_views(scene, lamp_l):
+    """Photos whose frame holds the lamp (it projects inside the picture, in front of the camera)."""
+    out = []
+    for v in range(scene.n_views):
+        u, vv, z = scene.project_point(lamp_l, v)
+        h, w = scene.images[v].shape[:2]
+        if z > 0 and 0 <= u < w and 0 <= vv < h:
+            out.append(v)
+    return out
+
+
 # ---------------------------------------------------------------- main
 
-def run(folds=FOLDS, do_pictures=True):
+def run(folds=FOLDS, do_pictures=True, variants=V.VARIANTS, name="scores"):
     t0 = time.time()
     scene = Scene()
     n = scene.n_views
@@ -375,14 +401,16 @@ def run(folds=FOLDS, do_pictures=True):
     og = scene.grid("ceiling", 0.02)
     lamp_l, lamp_p, _ = find_lamp(scene, og, scene.observe(og, blur_px=5))
     log(f"lamp at {np.round(lamp_p, 3).tolist()} (package frame)")
+    lamp_views = lamp_in_frame_views(scene, lamp_l)
+    log(f"photos with the lamp in frame: {[scene.names[v] for v in lamp_views]}")
 
-    errs = {var: {} for var in V.VARIANTS}
+    errs = {var: {} for var in variants}
     for k in range(folds):
         train = [v for v in range(n) if v % folds != k]
         test = [v for v in range(n) if v % folds == k]
         log(f"fold {k}: {len(train)} training photos, {len(test)} held out")
-        paints, _ = paint_all(scene, cache, train, n)
-        for var in V.VARIANTS:
+        paints, _ = paint_all(scene, cache, train, n, variants, lamp_views)
+        for var in variants:
             for v in test:
                 for sid, (b, c) in score_photo(scene, cache, paints[var], v).items():
                     errs[var].setdefault(sid, ([], []))
@@ -391,7 +419,7 @@ def run(folds=FOLDS, do_pictures=True):
 
     table = {}
     walls = [s for s in cache["paint_ids"] if s != "ceiling"]
-    for var in V.VARIANTS:
+    for var in variants:
         row = {}
         for group, ids in (("ceiling", ["ceiling"]), ("walls", walls)):
             b = [x for s in ids if s in errs[var] for x in errs[var][s][0]]
@@ -406,14 +434,14 @@ def run(folds=FOLDS, do_pictures=True):
 
     log("painting from all photos for patchiness, D2, D3 and pictures")
     allv = list(range(n))
-    paints, info = paint_all(scene, cache, allv, n)
-    for var in V.VARIANTS:
+    paints, info = paint_all(scene, cache, allv, n, variants, lamp_views)
+    for var in variants:
         table[var]["patchiness_ceiling"] = patchiness(*paints[var]["ceiling"], cache["grids"]["ceiling"], lamp_p)
         pw = [patchiness(*paints[var][s], cache["grids"][s]) for s in walls]
         table[var]["patchiness_walls_median"] = float(np.median([p for p in pw if p is not None]))
     cov = {sid: coverage(cache, sid, allv) for sid in cache["paint_ids"]}
-    d2 = d2_band_split(scene, cache, info["gains"], info["mb"])
-    d3 = d3_labels(scene, cache, paints["a"]["ceiling"], paints["d"]["ceiling"])
+    d2 = d2_band_split(scene, cache, info["gains"], info["mb"]) if info["gains"] is not None else None
+    d3 = d3_labels(scene, cache, paints["a"]["ceiling"], paints["d"]["ceiling"]) if {"a", "d"} <= set(variants) else None
     views4 = fixed_views(scene, cache)
     if do_pictures:
         pictures(scene, cache, paints, views4)
@@ -424,9 +452,10 @@ def run(folds=FOLDS, do_pictures=True):
                         "ridge": C.RIDGE, "huber": C.HUBER},
            "table": table, "coverage_painted_and_3plus": cov, "detail_kept_d": info["detail_kept"],
            "d2": d2, "d3": d3, "picture_views": [scene.names[v] for v in views4], "picture_view_ids": views4,
+           "lamp_in_frame_photos": [scene.names[v] for v in lamp_views], "variants": list(variants),
            "seconds": time.time() - t0}
-    (EXP / "scores.json").write_text(json.dumps(out, indent=1), encoding="utf-8")
-    log(f"wrote {EXP / 'scores.json'} ({time.time() - t0:.0f} s)")
+    (EXP / f"{name}.json").write_text(json.dumps(out, indent=1), encoding="utf-8")
+    log(f"wrote {EXP / f'{name}.json'} ({time.time() - t0:.0f} s)")
     return out
 
 
@@ -434,8 +463,10 @@ def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--folds", type=int, default=FOLDS)
     ap.add_argument("--skip-pictures", action="store_true")
+    ap.add_argument("--variants", default=",".join(V.VARIANTS))
+    ap.add_argument("--name", default="scores")
     a = ap.parse_args(argv)
-    run(a.folds, not a.skip_pictures)
+    run(a.folds, not a.skip_pictures, tuple(a.variants.split(",")), a.name)
 
 
 if __name__ == "__main__":
