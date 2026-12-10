@@ -11,11 +11,13 @@ from PIL import Image, ImageDraw, ImageOps
 from scipy.spatial.transform import Rotation
 
 
-def panel(thing):
+def panel(thing, variant=""):
     root = Path.home() / "MemoryRoom/experiments/D1"
     folder = root / thing
     fit = np.array(json.loads((folder / "alignment.json").read_text())["matrix"])
     asset = root / "builder-room-2026-12-10/things" / (thing + ".glb")
+    if variant:
+        asset = folder / variant / (thing + ".glb")
     scene = trimesh.load_scene(asset, process=False)
     rays = o3d.t.geometry.RaycastingScene(nthreads=4)
     meshes = {}
@@ -113,8 +115,8 @@ def panel(thing):
             thumb = ImageOps.contain(pic, (376, 322))
             sheet.paste(thumb, (x + (376 - thumb.width) // 2, 36 + 348 * i))
         pen.text((8, 36 + 348 * i + 322), name, fill="black")
-    sheet.save(folder / "four-views.jpg", quality=94)
+    sheet.save(folder / variant / "four-views.jpg", quality=94)
 
 
 if __name__ == "__main__":
-    panel(sys.argv[1])
+    panel(*sys.argv[1:])

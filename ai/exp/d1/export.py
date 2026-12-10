@@ -9,7 +9,7 @@ app = texture.app
 
 
 @app.local_entrypoint()
-def export(thing: str):
+def export(thing: str, variant: str = ""):
 
     from roompack.check import check_package
 
@@ -27,11 +27,19 @@ def export(thing: str):
         target = identify(thing, room)
     run = json.loads((local / "sparse.json").read_text()).get("run", "d1-1210a-" + thing)
     fit = json.loads((local / "alignment.json").read_text())
+    if variant:
+        run += "-" + variant
     reply = texture.texture.remote(
         run, target["box"], target["id"], geom.THING_KINDS[thing], fit
     )
     if not reply["ok"]:
         raise ValueError(reply)
+    if variant:
+        out = local / variant
+        out.mkdir(exist_ok=True)
+        (out / (thing + ".glb")).write_bytes(base64.b64decode(reply.pop("glb_b64")))
+        (out / "texture.json").write_text(json.dumps(reply, indent=2))
+        return
     asset = Path("things") / (thing + ".glb")
     (folder / asset).parent.mkdir(exist_ok=True)
     (folder / asset).write_bytes(base64.b64decode(reply.pop("glb_b64")))
