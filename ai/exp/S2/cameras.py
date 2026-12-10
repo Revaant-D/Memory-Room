@@ -28,7 +28,7 @@ def camera_table(folder):
 
 @app.function(image=clean.image.add_local_python_source("exp.S2"), cpu=16,
               memory=16384, volumes={"/work": clean.work}, timeout=3600)
-def export(run: str, localize: bool):
+def export(run: str, localize: bool, retry_names=()):
     clean.work.reload()
     base = clean.ROOT / run
     model = max((p for p in base.glob("txt-*") if p.is_dir()),
@@ -47,11 +47,15 @@ def export(run: str, localize: bool):
     source = clean.ROOT / "desk-4k-1/images"
     train, held = split(source)
     names = [p.relative_to(source).as_posix() for p in held]
+    if retry_names:
+        if not set(retry_names) <= set(names):
+            raise ValueError("Unexpected evaluation filename")
+        names = list(retry_names)
     (temp / "query.txt").write_text("\n".join(names))
     build = [p.relative_to(source).as_posix() for p in train]
     pairs = []
     for name in names:
-        if name.startswith("photos/"):
+        if name.startswith("photos/") or retry_names:
             matches = build
         else:
             idx = int(Path(name).stem[1:])
@@ -76,9 +80,20 @@ def export(run: str, localize: bool):
 
 
 @app.local_entrypoint()
-def get(current: bool = False):
+def get(current: bool = False, retry: bool = False):
     run = "desk-clean-3" if current else RUN
-    result = export.remote(run, not current)
     dest = Path.home() / "MemoryRoom/experiments/S2" / (run + "-cameras.json")
+    if retry:
+        original = json.loads(dest.read_text())
+        if not original["unplaced"]:
+            return
+        extra = export.remote(run, True, original["unplaced"])
+        # The frozen training model defines both sets of camera coordinates.
+        original["held"].update(extra["held"])
+        original["first_pass_unplaced"] = original["unplaced"]
+        original["unplaced"] = extra["unplaced"]
+        result = original
+    else:
+        result = export.remote(run, not current)
     dest.write_text(json.dumps(result))
     print(dest, len(result["training"]), result.get("unplaced", []))
