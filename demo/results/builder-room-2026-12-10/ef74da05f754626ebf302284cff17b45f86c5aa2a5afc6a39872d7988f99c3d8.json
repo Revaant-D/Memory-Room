@@ -1,0 +1,23 @@
+{
+ "ok": false,
+ "backend": "modal",
+ "error_code": "too_few_matches",
+ "message": "Part of this photo matches the room, but not enough to place it reliably.",
+ "checks": {
+  "inliers": 132,
+  "cells": 4,
+  "f35": 28.28,
+  "inside": true,
+  "split_cm": 7.529547726204839,
+  "split_deg": 2.222459410810303
+ },
+ "seconds": 4.2,
+ "log": "   0.3 s  job 2026-12-10.1; photo 1536x2048; room builder-room-2026-12-10: 71 photos\n   0.5 s  4096 keypoints\n   2.8 s  matched against 71 room photos: 3209 matches\n   2.8 s  661 keypoints tied to the room's 3D points\n   4.2 s  pose: 132 inliers, 1.94 px, f 1673.0 px (28.3 mm), k1 -0.0116; 4 cells; inside True; split 7.5 cm, 2.22 deg\n   4.2 s  verdict: refused (too_few_matches)",
+ "ran_at": "2026-12-10T10:56:17-06:00",
+ "recorded": {
+  "from": "a real run of place_memory on Modal",
+  "file": "20261210_035237.jpg",
+  "at": "2026-12-10T10:56:43-06:00",
+  "run_log": "20261210-105545-held-out-1210.json"
+ }
+}

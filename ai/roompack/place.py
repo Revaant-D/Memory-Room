@@ -38,14 +38,17 @@ import numpy as np
 METHOD = "aliked-lightglue-all71-lensfree-pnp"
 # Bumped with every change to the job, and written in each log: right after a deploy, a warm
 # container of the old version can still answer (seen 7 Dec), and the log must show which ran.
-JOB_VERSION = "2026-12-07.6"
+JOB_VERSION = "2026-12-10.1"
 APP_NAME = "memory-room-roompack"
 FUNCTION_NAME = "place_memory"
 
 # The packages whose room has a stored cache on the Volume (stage 1's features and tracks).
 # The sample packages are made-up rooms with no photos behind them, so they have none.
 REAL_PACKAGE = "builder-room-2026-11-29"
-ROOM_CACHES = {REAL_PACKAGE: "photos-60"}
+ROOM_CACHES = {REAL_PACKAGE: "photos-60",
+               # the 10 Dec room (X1's build from capture-1210a): stage 1's room2-60 features and tracks,
+               # copied unchanged to the new account under their own name (the transform rides along)
+               "builder-room-2026-12-10": "room2-60-v2f"}
 
 MAX_SIDE = 2048
 RANSAC_PX = 4.0          # at a 2048 px long side, scaled with the picture

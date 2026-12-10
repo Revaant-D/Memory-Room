@@ -1,0 +1,92 @@
+{
+ "ok": true,
+ "backend": "modal",
+ "placement": {
+  "status": "placed",
+  "world_from_cam_gl": [
+   -0.9737714,
+   0.0385216,
+   -0.2242439,
+   0.5012203,
+   -0.0023824,
+   0.9837835,
+   0.179344,
+   1.1669871,
+   0.2275161,
+   0.1751743,
+   -0.9578885,
+   1.3682475,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ],
+  "vfov_deg": 64.048,
+  "aspect": 0.5625,
+  "quality": {
+   "method": "aliked-lightglue-all71-lensfree-pnp",
+   "inliers": 507,
+   "reproj_px": 1.304,
+   "agreement_cm": 0.72,
+   "agreement_deg": 0.225
+  },
+  "placed_by": "ai",
+  "lens": {
+   "f_px": 1534.89,
+   "k1": -0.05804,
+   "width": 1080,
+   "height": 1920,
+   "focal_35mm": 30.1,
+   "note": "the solved lens of the picture as sent"
+  },
+  "picture": {
+   "size": [
+    1080,
+    1920
+   ],
+   "f_px": 1534.891,
+   "crop_px": [
+    0.0,
+    0.0
+   ]
+  },
+  "checks": {
+   "inliers": 507,
+   "cells": 9,
+   "f35": 30.15,
+   "inside": true,
+   "split_cm": 0.7238421248755065,
+   "split_deg": 0.22507017633367954
+  },
+  "frame": "room2-60-v2f",
+  "resolve_c2w": [
+   0.998785,
+   -0.0327428,
+   0.0368286,
+   -0.1020765,
+   0.0317411,
+   0.9991187,
+   0.0274633,
+   -0.2105795,
+   -0.0376954,
+   -0.0262609,
+   0.9989442,
+   1.4044768,
+   0.0,
+   0.0,
+   0.0,
+   1.0
+  ]
+ },
+ "picture_b64": null,
+ "seconds": 4.39,
+ "log": "   0.0 s  job 2026-12-10.1; photo 1080x1920; room builder-room-2026-12-10: 71 photos\n   0.2 s  4056 keypoints\n   2.1 s  matched against 71 room photos: 8086 matches\n   2.2 s  959 keypoints tied to the room's 3D points\n   3.7 s  pose: 507 inliers, 1.30 px, f 1534.9 px (30.1 mm), k1 -0.0580; 9 cells; inside True; split 0.7 cm, 0.23 deg\n   3.7 s  verdict: placed\n   4.4 s  picture: undistorted and cropped to 1080x1920, vfov 64.05 deg",
+ "ran_at": "2026-12-10T11:09:42-06:00",
+ "recorded": {
+  "from": "a real run of place_memory on Modal",
+  "file": "v19_frame0836.jpg",
+  "at": "2026-12-10T11:35:07-06:00",
+  "run_log": "20261210-110836-frames-1118.json",
+  "picture": "withheld: it is a photo of the room, which is not committed without the builder's review (M3); the full result is in ~/MemoryRoom/sprint/results/builder-room-2026-12-10/"
+ }
+}
