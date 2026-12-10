@@ -84,7 +84,8 @@ def dense(run: str, model: str) -> dict:
 
 
 @app.function(image=texture_image, cpu=8.0, memory=48 * 1024, timeout=60 * 60, volumes={"/work": work})
-def cut(run: str, source: str, matrix: list, box: dict, above: float, floor_y: float, walls: list) -> dict:
+def cut(run: str, source: str, matrix: list, box: dict, above: float, floor_y: float, walls: list,
+        floor_xz: list | None = None) -> dict:
     """The surface (stereo: dense/meshed-poisson.ply; 2dgs: x2-2dgs/mesh.ply) moved into the package by the
     fit, cut by exp.x2.rules.cut_faces, decimated to 200k faces, stored as /work/<run>/x2-<source>-cut.ply and
     returned with the undistorted cameras and four evenly spaced registered video views for the coverage rule."""
@@ -102,7 +103,7 @@ def cut(run: str, source: str, matrix: list, box: dict, above: float, floor_y: f
     M = np.asarray(matrix, float)
     V = np.asarray(mesh.vertices) @ M[:3, :3].T + M[:3, 3]
     walls_np = [(np.asarray(p, float), np.asarray(n, float), np.asarray(d, float), float(l)) for p, n, d, l in walls]
-    keep = rules.cut_faces(V, mesh.faces, box, above, floor_y, walls_np)
+    keep = rules.cut_faces(V, mesh.faces, box, above, floor_y, walls_np, floor_xz=floor_xz)
     faces_in = int(len(mesh.faces))
     F = np.asarray(mesh.faces)[keep]
     used = np.unique(F)
@@ -213,6 +214,10 @@ def gs2d(run: str, model: str, voxel: float, trunc: float, steps: int) -> dict:
     work.reload()
     t0 = time.time()
     base = ROOT / run
+    settings = {"model": model, "voxel": round(voxel, 9), "trunc": round(trunc, 9), "steps": steps}
+    done = base / "x2-2dgs" / "settings.json"
+    if (base / "x2-2dgs" / "mesh.ply").exists() and done.exists() and json.loads(done.read_text()) == settings:
+        return {"seconds": round(time.time() - t0, 1), "cached": True}
     scene = Path("/tmp/scene")
     shutil.rmtree(scene, ignore_errors=True)
     (scene / "images").mkdir(parents=True)
@@ -234,6 +239,7 @@ def gs2d(run: str, model: str, voxel: float, trunc: float, steps: int) -> dict:
     dest = base / "x2-2dgs"
     dest.mkdir(exist_ok=True)
     shutil.copy2(out / "mesh.ply", dest / "mesh.ply")
+    done.write_text(json.dumps(settings))
     work.commit()
     return {"seconds": round(time.time() - t0, 1), "prior_seconds": round(t_prior, 1), "images": len(names)}
 
@@ -274,7 +280,7 @@ def run_dense(run: str, model: str, out: str):
 @app.local_entrypoint()
 def run_cut(run: str, source: str, args: str, out: str):
     a = json.loads(Path(args).read_text(encoding="utf-8"))
-    _write(out, cut.remote(run, source, a["matrix"], a["box"], a["above"], a["floor_y"], a["walls"]))
+    _write(out, cut.remote(run, source, a["matrix"], a["box"], a["above"], a["floor_y"], a["walls"], a.get("floor_xz")))
 
 
 @app.local_entrypoint()

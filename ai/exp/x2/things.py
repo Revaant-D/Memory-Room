@@ -259,7 +259,8 @@ def build_one(name, folder, ctx: Ctx) -> dict:
     from roompack.closeup_geom import THING_KINDS
     kind = THING_KINDS.get(name, "whole")
     args.write_text(json.dumps({"matrix": fit["matrix"], "box": box, "above": above, "floor_y": ctx.room["floor_y"],
-                                "walls": walls, "thing_id": ids[0], "kind": kind}))
+                                "walls": walls, "thing_id": ids[0], "kind": kind,
+                                "floor_xz": None if rules.floor_polygon(ctx.room) is None else rules.floor_polygon(ctx.room).tolist()}))
     # 4-5. stereo, then 2DGS
     d = modal_step("run_dense", sub / "dense.json", run=run, model=fit["model"])
     rec["dense"] = {"seconds": d["seconds"], "cached": d["cached"]}

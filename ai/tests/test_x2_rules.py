@@ -123,9 +123,11 @@ class CoverageTest(unittest.TestCase):
 class CutTest(unittest.TestCase):
     def setUp(self):
         self.box = {"center": [0.0, 0.3, 0.0], "size": [1.0, 0.6, 2.0], "yaw_deg": 0.0}
+        self.floor = [[-3, 0, -3], [3, 0, -3], [3, 0, 1.0], [-3, 0, 1.0]]
         room = {"surfaces": [{"kind": "wall", "polygon": [[-3, 2, 1.0], [3, 2, 1.0], [3, 0, 1.0], [-3, 0, 1.0]]},
-                             {"kind": "floor", "polygon": [[0, 0, 0]]}]}
+                             {"kind": "floor", "polygon": self.floor}]}
         self.walls = rules.wall_planes(room)
+        self.floor_xz = np.asarray(self.floor, float)[:, [0, 2]]
 
     def tri(self, x, y, z, d=0.005):
         return [[x, y, z], [x + d, y, z], [x, y, z + d]]
@@ -133,7 +135,7 @@ class CutTest(unittest.TestCase):
     def keep(self, *points):
         V = np.array([p for pt in points for p in self.tri(*pt)], float)
         F = np.arange(len(V)).reshape(-1, 3)
-        return rules.cut_faces(V, F, self.box, 0.015, 0.0, self.walls).tolist()
+        return rules.cut_faces(V, F, self.box, 0.015, 0.0, self.walls, floor_xz=self.floor_xz).tolist()
 
     def test_cut(self):
         self.assertEqual(self.keep(
@@ -145,6 +147,33 @@ class CutTest(unittest.TestCase):
             (0.7, 0.4, 0.0),     # 20 cm outside: dropped
             (0.0, 0.7, 0.0),     # 10 cm above the top (allowance 1.5 cm): dropped
         ), [True, False, False, True, True, False, False])
+
+    def test_inward_normal(self):
+        p0, n, d, length = self.walls[0]
+        self.assertEqual(n.tolist(), [0.0, -1.0])
+        self.assertAlmostEqual(length, 6.0)
+
+    def test_wall_as_built_in_front_of_the_shell(self):
+        # the thing's surface puts the wall 15 cm in front of the shell's (a dense vertical sheet at z = 0.85):
+        # it goes, with 5 cm in front of it; the thing's own faces 25 cm from the shell wall stay
+        V, F = [], []
+        for x in np.arange(-0.4, 0.4, 0.02):
+            for y in np.arange(0.2, 0.6, 0.02):
+                k = len(V)
+                V += [[x, y, 0.85], [x + 0.02, y, 0.85], [x, y + 0.02, 0.85]]
+                F.append([k, k + 1, k + 2])
+        k = len(V)
+        V += [[0.0, 0.4, 0.75], [0.005, 0.4, 0.75], [0.0, 0.4, 0.755]]
+        F.append([k, k + 1, k + 2])
+        keep = rules.cut_faces(np.array(V), np.array(F), self.box, 0.015, 0.0, self.walls, floor_xz=self.floor_xz)
+        self.assertFalse(keep[:-1].any())
+        self.assertTrue(keep[-1])
+
+    def test_outside_the_floor_polygon(self):
+        box = {"center": [0.0, 0.3, 0.0], "size": [1.0, 0.6, 2.0], "yaw_deg": 0.0}
+        V = np.array(self.tri(0.0, 0.4, 0.0) + self.tri(0.0, 0.4, 0.0))
+        small = np.array([[-1, -1], [1, -1], [1, -0.5], [-1, -0.5]], float)
+        self.assertFalse(rules.cut_faces(V, [[0, 1, 2]], box, 0.015, 0.0, [], floor_xz=small)[0])
 
     def test_wall_only_within_its_extent(self):
         room = {"surfaces": [{"kind": "wall", "polygon": [[2, 2, 0.0], [3, 2, 0.0], [3, 0, 0.0], [2, 0, 0.0]]}]}

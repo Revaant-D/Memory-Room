@@ -127,7 +127,8 @@ def panel(folder, glb, title=""):
                                      np.rint(u * (pixels.shape[1] - 1)).astype(int)]
             else:
                 attrs = getattr(mesh.visual, "vertex_attributes", {}) or {}
-                rgb = np.asarray(attrs["color"] if "color" in attrs else mesh.visual.to_color().vertex_colors)
+                rgb = np.asarray(attrs["color"] if "color" in attrs else (mesh.visual.vertex_colors if mesh.visual.kind != "texture"
+                                                                          else mesh.visual.to_color().vertex_colors))
                 image[mask] = rgb.reshape(-1)[:3] if rgb.ndim == 1 or len(rgb) == 1 else \
                     np.einsum("ni,nic->nc", weights, rgb[faces][:, :, :3])
         # the box's outline where it projects, so a missing part reads as missing

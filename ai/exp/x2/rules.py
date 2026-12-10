@@ -15,9 +15,9 @@ what worked there with no agent choosing retries:
 - the coverage rule: four evenly spaced registered video views; rays that hit both the thing's box and the
   surface over rays that hit the box; pass when pooled >= 0.50 and 3 of 4 views >= 0.25 (D1's frozen rule);
 - the order: clean stereo + Poisson, then gsplat 2DGS (Apache-2.0) with MoGe-2 priors (MIT), then the stand-in;
-- the cut: faces outside the box grown 8 cm, above its top by more than the kind's allowance, or within 5 cm of
-  the shell's floor or of a wall's plane (inside that wall's extent) are dropped (new in X2; the lead's 14:45
-  rule for the 2DGS bed's wall fragments).
+- the cut: faces outside the box grown 8 cm, above its top by more than the kind's allowance, outside the floor
+  polygon, within 5 cm of the floor, or within 5 cm in front of (or behind) a wall as the thing's own surface
+  puts it (wall_as_built) are dropped (new in X2; the lead's 14:45 rule for the 2DGS bed's wall fragments).
 """
 from __future__ import annotations
 
@@ -228,8 +228,31 @@ def evenly_spaced(names: list, k: int = 4) -> list:
 
 # ------------------------------------------------------------------ the cut
 
+def inside_polygon(xz, poly) -> np.ndarray:
+    """Even-odd test of points (n x 2) against a polygon (m x 2)."""
+    xz, poly = np.asarray(xz, float), np.asarray(poly, float)
+    x, z = xz[:, 0], xz[:, 1]
+    inside = np.zeros(len(xz), bool)
+    for (x1, z1), (x2, z2) in zip(poly, np.roll(poly, -1, 0)):
+        crosses = (z1 > z) != (z2 > z)
+        with np.errstate(divide="ignore", invalid="ignore"):
+            xc = x1 + (z - z1) * (x2 - x1) / (z2 - z1)
+        inside ^= crosses & (x < xc)
+    return inside
+
+
+def floor_polygon(room: dict):
+    for s in room.get("surfaces", []):
+        if s.get("kind") == "floor":
+            return np.asarray(s["polygon"], float)[:, [0, 2]]
+    return None
+
+
 def wall_planes(room: dict) -> list:
-    """Each wall surface as (point on its base, unit normal in x-z, unit direction, length), package frame."""
+    """Each wall surface as (point on its base, unit normal in x-z pointing into the room, unit direction,
+    length), package frame. The inward side is the one whose point 10 cm off the wall's middle lies over the
+    floor polygon (when the package has one)."""
+    floor = floor_polygon(room)
     out = []
     for s in room.get("surfaces", []):
         if s.get("kind") != "wall":
@@ -243,15 +266,40 @@ def wall_planes(room: dict) -> list:
         if length < 1e-6:
             continue
         d = d / length
-        out.append((xz[0], np.array([-d[1], d[0]]), d, length))
+        n = np.array([-d[1], d[0]])
+        if floor is not None and not inside_polygon([xz[0] + d * length / 2 + 0.1 * n], floor)[0]:
+            n = -n
+        out.append((xz[0], n, d, length))
     return out
 
 
+def wall_as_built(centre, normals, areas, wall, margin) -> float:
+    """Where the thing's own surface puts a shell wall (X2, frozen 15:45 after the first 2DGS bed kept wall
+    pieces 10-25 cm in front of the shell's wall): among faces along the wall whose normal is within 25 deg of
+    the wall's normal, the 4 cm band between 10 cm behind and 30 cm in front of the shell wall that holds the
+    most face area; its middle when that area is at least 0.05 m^2, else 0 (the shell wall itself). Returns
+    the inward offset in metres."""
+    p0, n, d, length = wall
+    rel = centre[:, [0, 2]] - p0
+    along, inward = rel @ d, rel @ n
+    nh = normals[:, [0, 2]]
+    parallel = np.abs(nh @ n) > math.cos(math.radians(25))
+    band = parallel & (along >= -margin) & (along <= length + margin) & (inward >= -0.10) & (inward <= 0.30)
+    if not band.any():
+        return 0.0
+    edges = np.arange(-0.10, 0.30 + 1e-9, 0.02)
+    hist = np.histogram(inward[band], bins=edges, weights=areas[band])[0]
+    window = hist[:-1] + hist[1:]
+    i = int(window.argmax())
+    return float(edges[i + 1]) if window[i] >= 0.05 else 0.0
+
+
 def cut_faces(vertices, faces, box: dict, above: float, floor_y: float, walls: list,
-              grow: float | None = None, margin: float | None = None) -> np.ndarray:
+              grow: float | None = None, margin: float | None = None, floor_xz=None) -> np.ndarray:
     """Which faces stay (boolean per face): all three corners over the box grown by `grow` and between the
-    floor and the box's top + `above`; and the face's centre further than `margin` from the floor and from
-    every wall's plane (measured only where the centre lies along that wall, within its ends +- margin)."""
+    floor and the box's top + `above`; the face's centre over the floor polygon (when given), more than
+    `margin` above the floor, and more than `margin` in front of every wall as the thing's own surface puts it
+    (wall_as_built; measured only along that wall, within its ends +- margin)."""
     grow = FROZEN["cut_grow_m"] if grow is None else grow
     margin = FROZEN["cut_plane_margin_m"] if margin is None else margin
     V = np.asarray(vertices, float)
@@ -263,12 +311,20 @@ def cut_faces(vertices, faces, box: dict, above: float, floor_y: float, walls: l
     inside = (np.abs(loc[:, 0]) <= size[0] / 2 + grow) & (np.abs(loc[:, 2]) <= size[2] / 2 + grow)
     inside &= (V[:, 1] >= floor_y - 0.02) & (V[:, 1] <= top + above)
     keep = inside[F].all(1)
-    centre = V[F].mean(1)
+    tri = V[F]
+    centre = tri.mean(1)
     keep &= centre[:, 1] > floor_y + margin
-    for p0, n, d, length in walls:
+    if floor_xz is not None and len(floor_xz) >= 3:
+        keep &= inside_polygon(centre[:, [0, 2]], floor_xz)
+    cross = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0])
+    areas = np.linalg.norm(cross, axis=1) / 2
+    normals = cross / (2 * areas[:, None] + 1e-12)
+    for wall in walls:
+        p0, n, d, length = wall
+        offset = max(0.0, wall_as_built(centre[keep], normals[keep], areas[keep], wall, margin)) if keep.any() else 0.0
         rel = centre[:, [0, 2]] - p0
         along = rel @ d
-        near = (np.abs(rel @ n) < margin) & (along >= -margin) & (along <= length + margin)
+        near = (rel @ n < offset + margin) & (along >= -margin) & (along <= length + margin)
         keep &= ~near
     return keep
 
