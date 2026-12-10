@@ -21,6 +21,11 @@ Round 2 (designed after round 1's scores and pictures, scored the same way, repo
         correction and weighs CLIP_W, so the saturated lamp no longer turns into a glow;
     (h) = (g) with the lamp-in-frame photos at LAMP_W, as in (e).
 
+Round 3 (designed after round 2's pictures: the ceiling's patch edges stay, D3 put them on the detail band's
+photo switches, and that band carries everything below BAND_M = 20 cm):
+    (i) = (h) with the detail band narrowed to BAND_I_M: only texture finer than 5 cm comes from the best photo,
+        everything coarser from the weighted mean of all photos that see the texel.
+
 Every setting is a module constant, set before scoring and not tuned on the score.
 """
 import numpy as np
@@ -42,6 +47,8 @@ VARIANTS = ("a", "b", "c", "d")
 LAMP_VARIANTS = ("e", "f")
 LAMP_W = 0.05                  # (e, f, h) weight factor for lamp-in-frame photos
 ROUND2_VARIANTS = ("g", "h")
+ROUND3_VARIANTS = ("i",)
+BAND_I_M = 0.05                # (i) the two-band split, metres
 CLIP_SRGB = 245                # (g, h) a sample with a channel at or above this is clipped
 CLIP_W = 0.01                  # (g, h) weight factor for clipped samples
 LUMA = np.array([0.2126, 0.7152, 0.0722], np.float32)
@@ -60,8 +67,9 @@ def masked_blur(img, mask, sigma):
     return out / np.maximum(den, 1e-6)[..., None], den
 
 
-def two_band_blend(obs, sel, n_tex, shape, step, col):
+def two_band_blend(obs, sel, n_tex, shape, step, col, band_m=None):
     """The live blend on colours `col` (n, 3) of rows `sel`: (texture (h, w, 3), seen (n_tex,))."""
+    band_m = BAND_M if band_m is None else band_m
     tex, wgt = obs["tex"][sel], obs["wgt"][sel].astype(np.float64)
     ws, wb = wgt ** SHARPEN, wgt ** BROAD
     acc_s = np.stack([np.bincount(tex, ws * col[:, c], n_tex) for c in range(3)], 1)
@@ -72,7 +80,7 @@ def two_band_blend(obs, sel, n_tex, shape, step, col):
     sharp[seen] = acc_s[seen] / w_s[seen, None]
     broad[seen] = acc_b[seen] / w_b[seen, None]
     h, w = shape
-    out = P.two_band(sharp.reshape(h, w, 3), broad.reshape(h, w, 3), seen.reshape(h, w), BAND_M / step)
+    out = P.two_band(sharp.reshape(h, w, 3), broad.reshape(h, w, 3), seen.reshape(h, w), band_m / step)
     return out, seen
 
 
@@ -151,7 +159,7 @@ def paint_b(obs, sel, g, model, xy):
     return np.clip(out, 0, None), seen
 
 
-def paint_g(obs, sel, g, model, xy):
+def paint_g(obs, sel, g, model, xy, band_m=None):
     """(g) the camera model without brightening clipped samples, which also weigh CLIP_W."""
     x, y = xy
     o = C.Obs(np.zeros(sel.sum(), int), obs["view"][sel], x[sel], y[sel], np.zeros((sel.sum(), 3)))
@@ -165,7 +173,7 @@ def paint_g(obs, sel, g, model, xy):
     w = o2["wgt"]
     idx = np.nonzero(sel)[0]
     w[idx[clipped]] *= CLIP_W
-    out, seen = two_band_blend(o2, sel, len(g["Xl"]), g["shape"], g["step"], col)
+    out, seen = two_band_blend(o2, sel, len(g["Xl"]), g["shape"], g["step"], col, band_m)
     return np.clip(out, 0, None), seen
 
 

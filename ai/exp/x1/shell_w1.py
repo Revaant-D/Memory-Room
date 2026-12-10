@@ -23,17 +23,24 @@ STATUS = {"seen": ("seen", "measured"), "partly_seen": ("partly_seen", "measured
 NOTE = "Outline from lane W's automatic method (W1: wall lines, a cell complex voted by camera rays, a min-cut)."
 
 
-def build_shell_w1(records, out, package_id, captured_at, label, frame_id, w1=None):
+def build_shell_w1(records, out, package_id, captured_at, label, frame_id, w1=None, ceiling_override=None):
+    import exp.w1.outline as W1
     from exp.w1.outline import infer
 
     records = Path(records)
-    w = w1 or infer(records)
-    r = B.load_records(records)
+    patched, patched_w1 = B.load_records, W1.load_records   # X1's painter setup may have bound them to a folder
+    B.load_records = W1.load_records = getattr(B, "_unbound_load_records", B.load_records)
+    try:
+        w = w1 or infer(records)
+        r = B.load_records(records)
+    finally:
+        B.load_records, W1.load_records = patched, patched_w1
     turned = np.asarray(w["turned_from_resolve"], float)
     pfr = np.asarray(w["package_from_resolve"], float)
     P = B.apply(turned, r["points"])
     cam_z = B.apply(turned, r["c2w"][:, :3, 3])[:, 2]
-    ceiling = B.ceiling_height(P[:, 2], float(np.median(cam_z)))
+    ceiling_tracks = B.ceiling_height(P[:, 2], float(np.median(cam_z)))
+    ceiling = ceiling_tracks if ceiling_override is None else float(ceiling_override["height"])
     corners = [tuple(map(float, c)) for c in w["corners"]]
     outline_pkg = [(x, -y) for x, y in corners]
     info = []
@@ -77,7 +84,8 @@ def build_shell_w1(records, out, package_id, captured_at, label, frame_id, w1=No
     (folder / "room.json").write_text(json.dumps(room, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
     diag = {"package_id": package_id, "package_from_resolve": [float(v) for v in pfr.reshape(16)],
             "note": "package_pose = package_from_resolve . c2w . diag(1,-1,-1,1); from W1",
-            "ceiling_y": ceiling, "w1_ceiling": w["ceiling"], "w1_ceiling_label": w["ceiling_label"],
+            "ceiling_y": ceiling, "ceiling_tracks_rule": ceiling_tracks, "ceiling_source": (ceiling_override or {}).get("source", "tracks"),
+            "ceiling_fit": ceiling_override, "w1_ceiling": w["ceiling"], "w1_ceiling_label": w["ceiling_label"],
             "corners_turned_frame": corners, "edges": w["edges"], "outline_source": "exp.w1.outline at 55f6970",
             "focal_px": f_px, "image_wh": [w_px, h_px], "k1": r["k1"], "unfit": r["unfit"]}
     (folder / "build.json").write_text(json.dumps(diag, indent=1) + "\n", encoding="utf-8")

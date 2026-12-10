@@ -71,12 +71,14 @@ def step_things(package, records, aligned):
 
 def step_paint(package, out, records, photos, aligned, painter="v2", lamp_w=1.0, things=()):
     from roompack import build as B
+    if not hasattr(B, '_unbound_load_records'):
+        B._unbound_load_records = B.load_records
     from roompack import paint as P
     from roompack.check import check_package
 
     import numpy as np
 
-    B.load_records = partial(B.load_records, records)     # paint's frame chain reads this capture's records
+    B.load_records = partial(getattr(B, '_unbound_load_records', B.load_records), records)     # paint's frame chain reads this capture's records
     P.ALIGNED, P.PHOTOS = Path(aligned), Path(photos)
     # the package's own transform (build.json), not roompack.frame's per-package table (a hand input)
     pfr = np.asarray(json.loads((Path(package) / "build.json").read_text(encoding="utf-8"))["package_from_resolve"],
@@ -92,7 +94,8 @@ def step_paint(package, out, records, photos, aligned, painter="v2", lamp_w=1.0,
 
 
 def run(capture, out, slot="room2", skip_stage1=False, records=None, photos=None, aligned=None,
-        package_id=None, captured_at=None, label=None, shell="w1", painter="v2", lamp_w=1.0, things="rule"):
+        package_id=None, captured_at=None, label=None, shell="w1", painter="v2", lamp_w=1.0, things="rule",
+        ceiling="tracks"):
     from .aligned import make_aligned
     from .records import fetch
     from .shell import build_shell
@@ -129,6 +132,16 @@ def run(capture, out, slot="room2", skip_stage1=False, records=None, photos=None
         from .shell_w1 import build_shell_w1
         folder, room, diag = build_shell_w1(records, grey, pid, captured_at or "unknown",
                                             label or f"X1: {Path(capture).name}", records.name)
+        if ceiling == "photo":
+            from .ceiling_fit import fit
+            from .pictures import setup
+            res = fit(setup(folder, records, photos, aligned))
+            override = {"height": res["best_height"], "source": "photo agreement (exp.x1.ceiling_fit)",
+                        "settings": res["settings"], "rows": res["rows"]}
+            mark("ceiling fit")
+            folder, room, diag = build_shell_w1(records, grey, pid, captured_at or "unknown",
+                                                label or f"X1: {Path(capture).name}", records.name,
+                                                ceiling_override=override)
     else:
         folder, room, diag = build_shell(records, grey, pid, captured_at or "unknown",
                                          label or f"X1: {Path(capture).name}", records.name)
@@ -141,7 +154,8 @@ def run(capture, out, slot="room2", skip_stage1=False, records=None, photos=None
     mark("paint+check")
     rec = {"capture": str(capture), "records": str(records), "photos": str(photos), "aligned": str(aligned),
            "package": str(painted), "timings_s": timings, "coverage": coverage, "check_errors": errors,
-           "shell": shell, "painter": painter, "lamp_w": lamp_w, "things": things, "n_things": len(found),
+           "shell": shell, "painter": painter, "lamp_w": lamp_w, "things": things, "n_things": len(found), "ceiling": ceiling,
+           "ceiling_y": room["ceiling_y"],
            "sides": diag.get("x1_sides") or diag.get("edges")}
     (out / "x1-run.json").write_text(json.dumps(rec, indent=1), encoding="utf-8")
     print("check:", "OK" if not errors else errors)
@@ -164,9 +178,11 @@ def main(argv=None):
     ap.add_argument("--painter", choices=("v2", "live"), default="v2")
     ap.add_argument("--lamp-w", type=float, default=1.0)
     ap.add_argument("--things", choices=("rule", "none"), default="rule")
+    ap.add_argument("--ceiling", choices=("tracks", "photo"), default="tracks",
+                    help="the ceiling height: roompack's track rule, or photo agreement (exp.x1.ceiling_fit)")
     a = ap.parse_args(argv)
     run(a.capture, a.out, a.slot, a.skip_stage1, a.records, a.photos, a.aligned, a.package_id, a.captured_at, a.label,
-        a.shell, a.painter, a.lamp_w, a.things)
+        a.shell, a.painter, a.lamp_w, a.things, a.ceiling)
 
 
 if __name__ == "__main__":

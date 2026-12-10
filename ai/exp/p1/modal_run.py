@@ -46,6 +46,9 @@ JOBS = {
     "nov-round2": dict(name="scores-round2", variants="g,h"),
     "v2-jpg": dict(name="scores-1210a-v2-jpg", variants="a,b,g,h",
                    other=dict(V2, photos=f"{M}/experiments/X1/work/capture-1210a/room2/capture")),
+    "nov-round3": dict(name="scores-round3", variants="h,i"),
+    "v2-dng-r3": dict(name="scores-1210a-v2-dng-r3", variants="h,i",
+                      other=dict(V2, photos=f"{M}/experiments/P1/work/capture-1210a-dng")),
     "v2-dng": dict(name="scores-1210a-v2-dng", variants="a,b,g,h",
                    other=dict(V2, photos=f"{M}/experiments/P1/work/capture-1210a-dng")),
 }
@@ -74,23 +77,26 @@ def score(job: str):
 
 
 @app.function(volumes={M: VOL}, cpu=8, memory=32768, timeout=3600)
-def build(tag: str, lamp_w: float = 0.05, things: str = "rule"):
+def build(tag: str, lamp_w: float = 0.05, things: str = "rule", ceiling: str = "tracks", inputs: str = "jpg"):
     """X1 v2 on capture-1210a from its stored records: W1's outline, furniture by rule, P1's painter, check."""
     import sys
     sys.path.insert(0, "/root/ai")
     os.chdir("/root/ai")
     from exp.x1.build import run
     out = f"{M}/experiments/X1/packages/{tag}"
-    rec = run("capture-1210a", out, records=V2["records"], photos=f"{M}/experiments/X1/work/capture-1210a/room2/capture",
+    photos = (f"{M}/experiments/P1/work/capture-1210a-dng" if inputs == "dng"
+              else f"{M}/experiments/X1/work/capture-1210a/room2/capture")
+    rec = run("capture-1210a", out, records=V2["records"], photos=photos,
               aligned=V2["aligned"], package_id="x1v2-capture-1210a", captured_at="2026-12-10",
-              label="X1 v2: 10 Dec photos (session 1)", shell="w1", painter="v2", lamp_w=lamp_w, things=things)
+              label="X1 v2: 10 Dec photos (session 1)", shell="w1", painter="v2", lamp_w=lamp_w, things=things, ceiling=ceiling)
     VOL.commit()
     return rec
 
 
 @app.local_entrypoint()
-def run_build(tag: str = "capture-1210a-v2b", lamp_w: float = 0.05, things: str = "rule"):
-    rec = build.remote(tag, lamp_w, things)
+def run_build(tag: str = "capture-1210a-v2b", lamp_w: float = 0.05, things: str = "rule", ceiling: str = "tracks",
+              inputs: str = "jpg"):
+    rec = build.remote(tag, lamp_w, things, ceiling, inputs)
     print(rec)
     base = f"experiments/X1/packages/{tag}"
     for e in VOL.listdir(base, recursive=True):

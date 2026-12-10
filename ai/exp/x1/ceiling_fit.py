@@ -18,7 +18,7 @@ import time
 
 import numpy as np
 
-CAND_LO, CAND_HI, CAND_STEP = 2.10, 2.80, 0.02
+CAND_LO, CAND_HI, CAND_STEP = 2.00, 2.80, 0.02   # widened from 2.10 after the 10 Dec curve fell to its lower end
 GRID_M, MIN_VIEWS, BLUR_PX = 0.02, 3, 2
 LUMA = np.array([0.2126, 0.7152, 0.0722], np.float32)
 
@@ -31,7 +31,7 @@ def spread_at(scene, base, h):
     g = scene.grid("ceiling-cand", GRID_M)
     depth, scene.depth = scene.depth, None
     try:
-        o = scene.observe_all([g], blur_px=BLUR_PX)[0]
+        o = scene.observe_all([g])[0]          # the photos were box-blurred once in fit()
     finally:
         scene.depth = depth
     if not len(o["tex"]):
@@ -48,6 +48,8 @@ def spread_at(scene, base, h):
 
 
 def fit(scene):
+    from exp.p1.common import _box_blur
+    scene.images = [np.clip(_box_blur(im, BLUR_PX) + 0.5, 0, 255).astype(np.uint8) for im in scene.images]
     base = scene.surfaces["ceiling"]
     rows = []
     for h in np.arange(CAND_LO, CAND_HI + 1e-9, CAND_STEP):

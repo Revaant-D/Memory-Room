@@ -20,9 +20,11 @@ from PIL import Image
 
 def setup(package, records, photos, aligned):
     from roompack import build as B
+    if not hasattr(B, '_unbound_load_records'):
+        B._unbound_load_records = B.load_records
     from roompack import paint as P
 
-    B.load_records = partial(B.load_records, records)
+    B.load_records = partial(getattr(B, '_unbound_load_records', B.load_records), records)
     P.ALIGNED, P.PHOTOS = Path(aligned), Path(photos)
     pfr = np.asarray(json.loads((Path(package) / "build.json").read_text(encoding="utf-8"))["package_from_resolve"],
                      float).reshape(4, 4)
