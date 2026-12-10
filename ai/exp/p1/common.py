@@ -94,26 +94,39 @@ class Scene:
         """Every visible (texel, photo) pair of grid `g`: a dict of flat arrays
         tex, view, u, v (prepared-photo pixels), cos, dist, wgt (the live painter's weight), rgb (0..255).
         `blur_px` > 0 samples a box-averaged image (a patch, not a pixel)."""
-        out = {k: [] for k in ("tex", "view", "u", "v", "cos", "dist", "wgt", "rgb")}
-        occ = (g["Xp"], self.cams, self.boxes) if self.boxes else None
+        return self.observe_all([g], views, blur_px)[0]
+
+    def observe_all(self, grids, views=None, blur_px=0.0):
+        """observe() for several grids, each photo decoded (and blurred) once."""
+        keys = ("tex", "view", "u", "v", "cos", "dist", "wgt", "rgb")
+        outs = [{k: [] for k in keys} for _ in grids]
         views = range(self.n_views) if views is None else views
         K, k1 = self.D["K"], self.D["k1"]
         for v in views:
             img = self.images[v]
             if blur_px > 0:
                 img = _box_blur(img, blur_px)
-            r = P.view_samples(g["Xl"], g["nl"], v, self.D, self.depth, img, occ)
-            if r is None:
-                continue
-            idx, wgt, col = r
-            u, vv, z, _ = P.project(g["Xl"][idx], self.D["c2w"][v], K, k1)
-            ray = self.D["c2w"][v][:3, 3] - g["Xl"][idx]
-            dist = np.linalg.norm(ray, axis=1)
-            out["tex"].append(idx); out["view"].append(np.full(len(idx), v, np.int16))
-            out["u"].append(u.astype(np.float32)); out["v"].append(vv.astype(np.float32))
-            out["cos"].append(((ray @ g["nl"]) / dist).astype(np.float32)); out["dist"].append(dist.astype(np.float32))
-            out["wgt"].append(wgt.astype(np.float32)); out["rgb"].append(col.astype(np.float32))
-        return {k: np.concatenate(x) if x else np.zeros(0) for k, x in out.items()}
+            for g, out in zip(grids, outs):
+                occ = (g["Xp"], self.cams, self.boxes) if self.boxes else None
+                r = P.view_samples(g["Xl"], g["nl"], v, self.D, self.depth, img, occ)
+                if r is None:
+                    continue
+                idx, wgt, col = r
+                u, vv, z, _ = P.project(g["Xl"][idx], self.D["c2w"][v], K, k1)
+                ray = self.D["c2w"][v][:3, 3] - g["Xl"][idx]
+                dist = np.linalg.norm(ray, axis=1)
+                out["tex"].append(idx); out["view"].append(np.full(len(idx), v, np.int16))
+                out["u"].append(u.astype(np.float32)); out["v"].append(vv.astype(np.float32))
+                out["cos"].append(((ray @ g["nl"]) / dist).astype(np.float32)); out["dist"].append(dist.astype(np.float32))
+                out["wgt"].append(wgt.astype(np.float32)); out["rgb"].append(col.astype(np.float32))
+        res = []
+        for out in outs:
+            d = {k: np.concatenate(x) if x else np.zeros(0) for k, x in out.items()}
+            if len(d["tex"]):
+                d["tex"] = d["tex"].astype(np.int64)
+                d["view"] = d["view"].astype(np.int64)
+            res.append(d)
+        return res
 
     def image_coords(self, u, v):
         """Pixel -> image coords centred on the principal point, scaled by the half-diagonal (r = 1 at a corner)."""
