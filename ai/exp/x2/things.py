@@ -405,7 +405,9 @@ def run_things(capture, package, records, work, captured_at="unknown", only=None
             return build_one(folder.name, folder, ctx)
         except Exception as e:  # noqa: BLE001  (a failed step keeps the stand-in; the run goes on)
             log(folder.name, f"FAILED: {e}")
-            return {"thing": folder.name, "outcome": "stand-in kept", "why": f"step failed: {e}", "request": True}
+            # a processing failure is not the person's: no capture request, only a note (no local paths)
+            return {"thing": folder.name, "outcome": "stand-in kept", "request": False, "error": str(e),
+                    "why": f"a processing step failed ({str(e).split(' failed')[0].split(':')[0].strip()[:40]})"}
 
     if parallel and len(folders) > 1:
         with ThreadPoolExecutor(len(folders)) as pool:
@@ -447,6 +449,9 @@ def write_package(ctx: Ctx, results: list) -> dict:
                 notes.append(f"The {name} was found by rule as {len(ids)} boxes ({', '.join(ids)}); its close-up walk "
                              "looked at all of them, so they were replaced by one built thing (exp.x2.rules.choose_target).")
             requests = [q for q in requests if q.get("id") != f"req-{name}"]
+        elif not r.get("request") and r["outcome"] != "built":
+            notes.append(f"The {name}'s close-up was not built: {r['why']}; its stand-in stays (guessed / inferred). "
+                         "Building again may succeed.")
         elif r.get("request"):
             target = f"thing:{r['target_ids'][0]}" if r.get("target_ids") else f"thing:{name}"
             requests = [q for q in requests if q.get("id") != f"req-{name}"] + [rules.request_for(name, target, r["why"])]
