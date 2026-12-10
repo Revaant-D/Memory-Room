@@ -76,13 +76,27 @@ def _room(package_id: str):
     return _rooms[package_id]
 
 
-def package_transform(package_id: str):
-    """Lane A's re-solve -> package transform (roompack.frame), or None for a package without one."""
+def package_transform(package_id: str, root: Path = ROOT):
+    """Lane A's re-solve -> package transform (roompack.frame), or the one stored beside the room's cache
+    (roompack/<cache>/package_from_resolve.json, written from the package's own build.json), or None."""
+    import numpy as np
+
     from roompack import frame
 
-    if package_id not in frame.PACKAGE_FROM_RESOLVE:
+    if package_id in frame.PACKAGE_FROM_RESOLVE:
+        return lambda c2w: frame.resolve_to_package(c2w, package_id)
+    cache = place.ROOM_CACHES.get(package_id)
+    stored = root / "roompack" / cache / "package_from_resolve.json" if cache else None
+    if stored is None or not stored.exists():
         return None
-    return lambda c2w: frame.resolve_to_package(c2w, package_id)
+    m = np.asarray(json.loads(stored.read_text(encoding="utf-8"))["package_from_resolve"], float).reshape(4, 4)
+
+    def to_package(c2w):
+        out = m @ np.asarray(c2w, float) @ frame.CV_TO_GL
+        u, _, vt = np.linalg.svd(out[:3, :3])
+        out[:3, :3] = u @ vt
+        return out
+    return to_package
 
 
 @app.function(image=image, gpu="L4", timeout=10 * 60, memory=8 * 1024, scaledown_window=5 * 60,
