@@ -51,6 +51,32 @@ Sizes of the big ones, pieces joined, against an estimate by eye: the desk's foo
 
 **Cost:** about 600 GPU-seconds of L4 over two runs, about **$0.10** at list price, about $0.35 at the 3.3× our bills have run (estimate; Modal's Usage page is the real figure).
 
+## The one command: a room from the upload alone (10 Dec 2026)
+
+On 10 Dec the builder filmed the room again, and **one command builds the whole room from that capture folder with no hand input**: `python -m exp.x1.build <capture> <out> --pose-check --ceiling photo --dng --things build --memories <photos folder> …` (from `ai/`; it runs on Modal and the laptop). Every rule below was set once, written down, and frozen before the runs that are reported. Every guess is labelled in the package. Results and numbers: [`docs/evaluation.md`](docs/evaluation.md) and `docs/experiments/` (X1, X2, P1, W1, D1, M1, G1, G2, Q1).
+
+| Step | What it does | Models and tools (licence) |
+| --- | --- | --- |
+| Cameras | Stage 1 (below), unchanged. Then a **pose check** drops a photo whose re-solved rotation is more than 10° from its first pass (one photo on 10 Dec, 36.6° off, which had painted the lamp twice) | MapAnything, `facebook/map-anything-apache` (Apache-2.0); ALIKED + LightGlue (BSD-3 / Apache-2.0); pycolmap CPU (BSD-3) |
+| Walls | **The outline is closed automatically.** Candidate walls from the wall finder and from peaks in the triangulated points; a 2D cell arrangement of their lines; each cell voted inside or outside from where the cameras stood and the rays to the points they saw. Edges with little support are labelled `inferred`. No typed side list (the 29 Nov room's outline was typed by hand) | own code (geometry only) |
+| Ceiling | The height where the photos agree best, trying 2.00–2.80 m (the triangulated points on a textured ceiling read 2.62 m on 10 Dec; the photos and the depth agree on 2.08–2.11 m) | own code |
+| Furniture | Boxes chosen by size and floor contact (a frozen rule; a vision-model veto drops anything it calls clothes) | own code; Qwen3-VL-8B (Apache-2.0) for the veto |
+| Painting | Report 19's camera model per photo (per-channel gain, a shared lens fall-off, a per-photo curve), the lamp photos down-weighted, a 5 cm detail band and a 400 px edge fade, from the raw (DNG) photos | own code |
+| Things | For each `things/<name>/` walk-round: register it against the room's cameras (accepted only at 10 cm RMS or better, with one fixed retry), then **dense stereo** (our own COLMAP 4.2.1 build without SiftGPU, LSD or CGAL; PoissonRecon). If stereo covers less than a set share of the thing, **2DGS** (a surface fitted to the photos); cut to the thing's box and in front of the walls; textured. If nothing passes, the stand-in stays and a close-up request is written | COLMAP from source (BSD-3); PoissonRecon (MIT); gsplat 2DGS (Apache-2.0) with MoGe-2 depth priors (MIT); texrecon / mvs-texturing (BSD-3) |
+| Memories | The build stores its own placement cache, then places every photo of the memories folder with `place_memory`; each photo becomes a memory with the job's own verdict (placed, pinned, or not placed with the reason) | as `place_memory` (below) |
+
+**Measured on the 10 Dec capture:**
+- **Time:** 24.0 min from the upload folder for the room alone; 16.2 min for the room, the things and the memories with the camera solve cached.
+- **Desk:** built by stereo; it lines up with the room to 3.1 cm, but has no legs (the video looked down at it) and 38% of its top is a labelled fill.
+- **Bed:** stereo found 1% of its dark, plain bedding, so it was built by 2DGS (73% coverage).
+- **Dresser:** not built. It stands in the closet, which is outside the wall outline, so it keeps a stand-in and a close-up request.
+- **Memories:** 2 of 7 new photos and 2 of 5 photos from 29 Nov placed.
+- **The same command on the 29 Nov photos:** walls within 0.5 cm median of the hand-made room, floor-area overlap 0.98.
+
+**A quick mode** (`--quick`, and "Quick shape only" on the website when the live build is on) makes a grey, labelled room shape from 24 photos in **105–108 s** (131 s from the website). It is for showing a room being built live, not the final room.
+
+**Building from the website:** with `AI_BACKEND=modal` and `BUILD_ROOM_LIVE=1`, "Add a version" runs this same command on Modal and attaches the finished room. The job is tracked by its Modal call id, so it survives a server restart: 14.5 min measured, from the upload form to the painted room. Demo mode, the default, still attaches the room built offline.
+
 ## How the room you see was made, and what your own would take
 
 **The room a grader opens was built offline, not on the website**, and it had extra help: the builder's close-up video of the desk, and GPU time spent on purpose.
