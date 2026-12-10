@@ -4,23 +4,33 @@ import json
 import shutil
 import tempfile
 import time
+import zipfile
 from pathlib import Path
 
+import modal
 from roompack import closeup_texture as tex
 
 app = tex.app
+capture = modal.Volume.from_name("room-m1-capture", create_if_missing=True)
 
 
 @app.function(
     image=tex.image, cpu=16, memory=49152, timeout=3600, volumes={"/work": tex.work}
 )
 def paint(scene):
+    tex.work.reload()
+    base = tex.ROOT / ("m1-1210a-" + scene)
+    seconds = paint_files(
+        base / "evaluation/undistorted", base / "dense/meshed-poisson.ply", base
+    )
+    tex.work.commit()
+    return seconds
+
+
+def paint_files(evaluated, poisson, base):
     import trimesh
 
     start = time.monotonic()
-    tex.work.reload()
-    base = tex.ROOT / ("m1-1210a-" + scene)
-    evaluated = base / "evaluation/undistorted"
     cameras = tex.read_cameras_txt(evaluated / "txt/cameras.txt")
     # Read the image header and always consume its observation line, including empty ones.
     import numpy as np
@@ -47,7 +57,7 @@ def paint(scene):
             dst.with_suffix(".cam").write_text(
                 tex.cam_file(r, np.asarray(line[5:8], float), *cameras[int(line[8])])
             )
-        mesh = trimesh.load_mesh(base / "dense/meshed-poisson.ply", process=False)
+        mesh = trimesh.load_mesh(poisson, process=False)
         if len(mesh.faces) > tex.TARGET_FACES:
             mesh = mesh.simplify_quadric_decimation(face_count=tex.TARGET_FACES)
         mesh.export(tmp / "mesh.ply")
@@ -65,8 +75,35 @@ def paint(scene):
         textured.export(base / "stereo.glb")
     seconds = time.monotonic() - start
     (base / "texture-seconds.json").write_text(json.dumps(seconds))
-    tex.work.commit()
     return seconds
+
+
+@app.function(
+    image=tex.image, cpu=4, memory=16384, timeout=3600, volumes={"/data": capture}
+)
+def paint_copy(scene):
+    base = Path("/data") / scene
+    with tempfile.TemporaryDirectory() as tmp:
+        with zipfile.ZipFile(base / "scene.zip") as bundle:
+            bundle.extractall(tmp)
+        seconds = paint_files(Path(tmp), base / "poisson.ply", base)
+    capture.commit()
+    return seconds
+
+
+@app.local_entrypoint()
+def from_copy(scene: str):
+    local = Path.home() / "MemoryRoom/experiments/M1" / scene
+    with capture.batch_upload(force=True) as upload:
+        upload.put_file(local / "poisson.ply", f"/{scene}/poisson.ply")
+    call = paint_copy.spawn(scene)
+    (local / "texture-copy-job.txt").write_text(call.object_id)
+    call.get()
+    for name in ("texture-seconds.json", "stereo.glb"):
+        temp = local / (name + ".download")
+        with temp.open("wb") as f:
+            capture.read_file_into_fileobj(f"/{scene}/{name}", f)
+        temp.replace(local / name)
 
 
 @app.local_entrypoint()
