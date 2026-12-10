@@ -135,7 +135,9 @@ def modal_step(step, out, **kw):
             break
         except Exception as e:  # noqa: BLE001
             text = str(e).lower()
-            if attempt < 3 and ("rate limit" in text or "connection" in text or "unavailable" in text):
+            if attempt < 3 and (isinstance(e, (OSError, ConnectionError, TimeoutError)) or any(
+                    k in text for k in ("rate limit", "connection", "unavailable", "getaddrinfo", "timed out",
+                                        "temporarily"))):
                 with open(Path(out).with_suffix(".log"), "a", encoding="utf-8") as fh:
                     fh.write(f"{time.strftime('%H:%M:%S')} retry {attempt + 1}: {e}\n")
                 time.sleep(30 * (attempt + 1))
@@ -151,8 +153,13 @@ def modal_step(step, out, **kw):
 
 def volume_put(local: Path, remote: str):
     env = dict(os.environ, PYTHONUTF8="1", PYTHONIOENCODING="utf-8", PYTHONWARNINGS="ignore")
-    subprocess.run([PY, "-m", "modal", "volume", "put", "--force", VOLUME, str(local), remote], check=True,
-                   cwd=AI, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.STDOUT)
+    for attempt in range(4):
+        r = subprocess.run([PY, "-m", "modal", "volume", "put", "--force", VOLUME, str(local), remote],
+                           cwd=AI, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.STDOUT)
+        if r.returncode == 0:
+            return
+        time.sleep(30 * (attempt + 1))
+    raise RuntimeError(f"volume put to {remote} failed")
 
 
 def upright_copy(src: Path, dest: Path):
@@ -467,6 +474,8 @@ def write_package(ctx: Ctx, results: list) -> dict:
     requests = list(room.get("capture_requests", []))
     for r in results:
         name = r["thing"]
+        if r["outcome"] == "planned":  # development (X2_PLAN_ONLY): nothing to write
+            continue
         if r["outcome"] != "built" and r.get("new_box"):
             # a box made from the walk, nothing built in it: it stays as a labelled stand-in
             room["things"] = [t for t in room["things"] if t["id"] != r["thing_id"]] + [{

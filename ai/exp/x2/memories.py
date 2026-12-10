@@ -38,7 +38,11 @@ def _env():
 
 
 def _modal(*args, log=None, check=True):
-    r = subprocess.run([PY, "-m", "modal", *args], cwd=AI, env=_env(), capture_output=True, text=True)
+    for attempt in range(4):  # retried 30/60/90 s apart (the network or Modal can drop for a moment)
+        r = subprocess.run([PY, "-m", "modal", *args], cwd=AI, env=_env(), capture_output=True, text=True)
+        if r.returncode == 0 or not check:
+            break
+        time.sleep(30 * (attempt + 1))
     if log is not None:
         log.append(f"modal {' '.join(args[:2])}: exit {r.returncode}")
     if check and r.returncode != 0:
@@ -102,7 +106,8 @@ def place_folders(folders, package, records, slot, work) -> dict:
             results = list(fn.map(jobs, return_exceptions=True))
             break
         except Exception as e:  # noqa: BLE001
-            if attempt < 3 and "rate limit" in str(e).lower():
+            if attempt < 3 and (isinstance(e, OSError) or any(k in str(e).lower() for k in (
+                    "rate limit", "connection", "unavailable", "getaddrinfo", "timed out"))):
                 time.sleep(30 * (attempt + 1))
                 continue
             raise
