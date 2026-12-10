@@ -2,7 +2,7 @@
 
 **Your photos, back in the room where you took them.** Give Memory Room photos (and a video) of a room. The AI builds the room in 3D and puts each of your own photos at the exact spot it was taken. You walk around the room, step into a photo, and compare versions of the room over time.
 
-A Django web app for INFO 490, Project 2, by Revaant Daga (final submission, 8 Dec 2026). What the product is and how it differs from the alternatives: [`docs/product-scope.md`](docs/product-scope.md). How the AI works and why each model was chosen: [`README_AI.md`](README_AI.md). Hosting, costs at 10,000 daily users, and security: [`docs/deployment.md`](docs/deployment.md). The first draft (18 Nov), kept as history: [`FIRST_DRAFT.md`](FIRST_DRAFT.md).
+A Django web app for INFO 490, Project 2, by Revaant Daga (final submission, extended to 10 Dec 2026). What the product is and how it differs from the alternatives: [`docs/product-scope.md`](docs/product-scope.md). How the AI works and why each model was chosen: [`README_AI.md`](README_AI.md). Hosting, costs at 10,000 daily users, and security: [`docs/deployment.md`](docs/deployment.md). The first draft (18 Nov), kept as history: [`FIRST_DRAFT.md`](FIRST_DRAFT.md).
 
 ## Try it in 5 minutes
 
@@ -73,7 +73,7 @@ All of these work in the app today:
 
 - **Security, built in:** every page and API call checks the owner; uploads are checked by their content (JPEG, PNG or WebP; HEIC is refused with a message saying how to export as JPEG; 20 MB and 64 megapixels at most, read from the header before anything is decoded); photos are turned upright and their GPS and other personal EXIF removed before they are stored (only the 35 mm focal length, which the AI uses, is kept); room files are served only through owner-checked views, never as public files; each person may start at most 20 AI jobs an hour (HTTP 429 after that); every AI job's start, end, backend, error code and duration is logged, and the API returns a job's answer without the backend's log or internals; secrets come only from environment variables.
 
-**Not built yet** (named honestly): building a new room from photos uploaded on the website (the rooms in the demo were built offline by `ai/stage1` and `ai/roompack`, then loaded; an uploaded version gets the offline room, labelled); placing a photo by hand anywhere in the 3D room (only the "same spot as" fallback exists); playing a video memory in the browser needs a codec the browser has (H.264 plays everywhere; HEVC only where the device decodes it; MPEG-4 Part 2 nowhere), though its frames are placed whatever the codec; painting the room with the photos' colours (the room is shown grey, labelled so).
+**Not built yet** (named honestly): building a new room from photos uploaded on the website (the rooms in the demo were built offline by `ai/stage1` and `ai/roompack`, then loaded; an uploaded version gets the offline room, labelled); placing a photo by hand anywhere in the 3D room (only the "same spot as" fallback exists); playing a video memory in the browser needs a codec the browser has (H.264 plays everywhere; HEVC only where the device decodes it; MPEG-4 Part 2 nowhere), though its frames are placed whatever the codec.
 
 ## What you need
 
@@ -132,6 +132,12 @@ Use `--noreload`: AI jobs run in a background thread, and Django's auto-reloader
 The real room is in `demo/` (8 Dec): its two versions in `demo/packages/` (the 29 Nov room painted, with the built desk; the 18 Nov room grey), its sample photos in `demo/try-these/`, and the stored results in `demo/results/`, so `load_demo` loads **My room** with no settings. Private patches are blurred (see Features). Left out: the desk's close-up video and the 18 Nov video.
 
 The builder's full copies live outside git; three settings point the app at them instead (`ROOM_PACKAGES_SOURCE`, `TRY_THESE_DIR`, `DEMO_RESULTS_DIR`; see [Environment variables](#environment-variables)).
+
+### The room built from the upload alone (10 Dec)
+
+On 10 Dec the builder filmed the room again (`capture-1210a`: 71 photos, 5 room videos, walk-rounds of the desk, bed and dresser). **One command** turned the photos into a checked, painted, labelled room package with no hand input: camera solving (stage 1, on Modal), a pose check that drops a photo whose camera disagrees with the first pass, the walls closed automatically from the measured wall lines (no typed outline), the ceiling height chosen where the photos agree, furniture boxes chosen by size and floor contact, and the painting with a per-photo colour model from the raw (DNG) photos. **Measured: 1,438.5 s (24 min) from the upload folder to the finished package** (`docs/experiments/X1.md`). The command is `python -m exp.x1.build <capture folder> <out folder> …` (from `ai/`; the flags are in `docs/experiments/X1.md`).
+
+It is in `demo/packages/builder-room-2026-12-10/` as the **10 Dec 2026** version of **My room**. What the build guessed is labelled in its `room.json` and in the viewer: walls closed by rule are "inferred", the furniture boxes are stand-ins, the ceiling height says which rule set it. The desk was built from its close-up video by dense stereo and placed by 14 shared room photos (2.5 cm median error when each is held out); its top is real, but the video was filmed from above, so the legs are missing and 38% of the top is a labelled fill. Its memories are photos placed by the same `place_memory` job, including 14 frames of the 18 Nov video placed in the changed room (7.6 cm and 1.2° median against their known positions; `docs/experiments/T2.md`). Every test run on 10 Dec, with its numbers and its failures, is in [`docs/evaluation.md`](docs/evaluation.md) and `docs/experiments/`.
 
 ## Reaching the AI feature
 
@@ -221,6 +227,7 @@ Made when the app runs, never in git: `.venv/`, `db.sqlite3`, `.secret_key`, `me
 
 ## Limitations
 
+- **The 10 Dec room (built from the upload alone):** the desk has no legs (its video was filmed from above); the bed's dark, plain bedding gave dense stereo nothing to match, so the bed stays a stand-in; the chair wasn't filmed. The pipeline's rules were tuned on this room's capture and the 29 Nov one, so another room is the real test. The ceiling still shows soft seams.
 - **Rooms are built offline**, by `ai/stage1` and `ai/roompack`, and loaded with `load_demo`. Uploading photos as a new version on the website doesn't build a room yet: demo mode attaches the room built offline and labels the version "replayed, built offline".
 - **The painted room has gaps and seams:** the floor under the furniture and the walls behind the bed and dresser stay plain grey (no photo sees them; the walls behind the bed are 61% painted), and the ceiling shows hard-edged patches where each photo's view ends. The viewer labels it "Painted (rough preview)". The 18 Nov version is grey ("Shape from N photos · painting in progress").
 - **Not hosted online:** the web app runs locally; a hosted demo of the sample room is ready (`render.yaml`, steps in `docs/deployment.md`) but wasn't deployed by the sprint's cut line.
