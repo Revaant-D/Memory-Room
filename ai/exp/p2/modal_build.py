@@ -87,6 +87,8 @@ def cpu_stage(key, step):
     image=paint_image, cpu=8, memory=32768, timeout=3600, volumes={mount: volume}, single_use_containers=True
 )
 def paint(key, label, captured_at):
+    import json
+    from exp.p2.package import viewer_files
     from exp.x1.build import run
     from exp.p2.records import collect
 
@@ -111,8 +113,8 @@ def paint(key, label, captured_at):
         raise ValueError("The generated room failed package validation.")
     folder = Path(result["package"])
     volume.commit()
-    # The current X1 build emits stand-in things and embeds textures in the shell.
-    return {name: (folder / name).read_bytes() for name in ("room.json", "shell.glb")}
+    room = json.loads((folder / "room.json").read_bytes())
+    return {name: (folder / name).read_bytes() for name in viewer_files(room)}
 
 
 @app.function(image=paint_image, timeout=7200)

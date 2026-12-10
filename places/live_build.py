@@ -13,6 +13,7 @@ from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
 
+from ai.exp.p2.package import viewer_files
 from places.models import Job, Version
 
 log = logging.getLogger(__name__)
@@ -71,8 +72,10 @@ def install(key, output):
     with TemporaryDirectory(dir=root) as temporary:
         folder = Path(temporary) / pid
         folder.mkdir()
-        for filename in ("room.json", "shell.glb"):
-            (folder / filename).write_bytes(output[filename])
+        for filename in viewer_files(manifest):
+            asset = folder / filename
+            asset.parent.mkdir(parents=True, exist_ok=True)
+            asset.write_bytes(output[filename])
         try:
             folder.rename(target)
         except OSError:

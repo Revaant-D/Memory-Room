@@ -47,8 +47,10 @@ class LiveBuildTests(TempMediaMixin, TestCase):
         self.client.force_login(self.user)
         pid = "live-" + key
         manifest = {"package_id": pid, "shell": {"file": "shell.glb"}, "frame": {"id": key}}
+        manifest["things"] = [{"kind": "mesh", "file": "things/desk.glb"}]
         fixture = Path(__file__).resolve().parents[2] / "demo/sample-package/shell.glb"
         result = {"room.json": json.dumps(manifest).encode(), "shell.glb": fixture.read_bytes()}
+        result["things/desk.glb"] = fixture.read_bytes()
         with patch.object(live_build, "poll_remote", return_value=(result, "")):
             response = self.client.get(f"/jobs/{job.pk}/")
         self.assertContains(response, "See it in the room")
@@ -59,6 +61,9 @@ class LiveBuildTests(TempMediaMixin, TestCase):
             (self.media_root / self.version.package_dir / "shell.glb").read_bytes(), result["shell.glb"]
         )
         self.assertEqual(Job.objects.get(pk=job.pk).result["call_id"], "fc-test")
+        self.assertEqual(
+            (self.media_root / self.version.package_dir / "things/desk.glb").read_bytes(), fixture.read_bytes()
+        )
 
     def test_invalid_remote_result_leaves_version_failed_without_package(self):
         job = jobs.create_build_room_job(self.version)
