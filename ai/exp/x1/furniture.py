@@ -179,6 +179,8 @@ def furniture_boxes(package, records, aligned):
                    "floor_seen_under": round(floor_seen, 3), "centre_xz": np.round(cxy.mean(0), 3).tolist()}
             contact = low <= CONTACT_M or floor_seen < FLOOR_HIDDEN_MAX or (LARGE_M2 is not None and area >= LARGE_M2)
             row["furniture"] = bool(area >= MIN_AREA_M2 and contact)
+            row["box"] = dict(center=[float(c[0]), float(room["floor_y"] + top / 2), float(c[2])],
+                              size=[float(size[0]), float(top), float(size[2])], yaw_deg=float(yaw))
             rows.append(row)
             if not row["furniture"]:
                 continue
