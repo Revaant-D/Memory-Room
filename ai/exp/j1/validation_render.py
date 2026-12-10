@@ -5,9 +5,9 @@ import json
 from pathlib import Path
 
 import numpy as np
-from PIL import Image, ImageOps
 from exp.j1.metrics import run
 from exp.j1.render import Renderer, fit_colour
+from PIL import Image, ImageOps
 from roompack.poses import CV_TO_GL
 
 

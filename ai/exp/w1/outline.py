@@ -145,6 +145,99 @@ def support(a, b, points):
     )
 
 
+def vertical_support(a, b, points):
+    """Return length coverage backed by tracks at more than one height."""
+    delta = b - a
+    length = np.linalg.norm(delta)
+    if length < 1e-6:
+        return 0.0
+    tangent = delta / length
+    rel = points[:, :2] - a
+    along = rel @ tangent
+    close = (
+        (np.abs(rel @ [-tangent[1], tangent[0]]) <= 0.05)
+        & (along >= 0)
+        & (along <= length)
+    )
+    xy, heights = along[close], points[close, 2]
+    bins = max(1, int(np.ceil(length / 0.25)))
+    indices = np.minimum(bins - 1, (xy * bins / length).astype(int))
+    covered = 0
+    for i in range(bins):
+        h = heights[indices == i]
+        if len(h) >= 6 and np.ptp(np.percentile(h, [10, 90])) >= 0.45:
+            covered += 1
+    return covered / bins
+
+
+def intersections(ids, normals, offsets):
+    corners = []
+    for i, idx in enumerate(ids):
+        pair = [ids[i - 1], idx]
+        if abs(np.linalg.det(normals[pair])) < 1e-7:
+            return None
+        corners.append(np.linalg.solve(normals[pair], offsets[pair]))
+    return np.array(corners)
+
+
+def merge_jogs(ids, normals, offsets, points):
+    """Replace a shallow jog between similarly oriented runs by the better supported run."""
+    ids = list(ids)
+    evidence_cache = {}
+
+    def boundary_evidence(corners):
+        total = 0.0
+        for a, b in zip(corners, np.roll(corners, -1, axis=0)):
+            key = tuple(np.r_[a, b].round(7))
+            if key not in evidence_cache:
+                delta = b - a
+                length = np.linalg.norm(delta)
+                if length < 1e-7:
+                    return -np.inf
+                tangent = delta / length
+                rel = points[:, :2] - a
+                along = rel @ tangent
+                near = (
+                    (along >= 0)
+                    & (along <= length)
+                    & (np.abs(rel @ [-tangent[1], tangent[0]]) <= 0.025)
+                )
+                density = near.sum() / length
+                evidence_cache[key] = length * (
+                    vertical_support(a, b, points) + 0.20 * np.log1p(density)
+                )
+            total += evidence_cache[key]
+        return (
+            total / np.linalg.norm(corners - np.roll(corners, 1, axis=0), axis=1).sum()
+        )
+
+    while len(ids) > 4:
+        corners = intersections(ids, normals, offsets)
+        choices = []
+        for i in range(len(ids)):
+            runs = ids[i:] + ids[:i]
+            a, b, c, d = np.roll(corners, -i, axis=0)[:4]
+            if np.linalg.norm(c - b) > 0.36 or (b - a) @ (d - c) <= 0:
+                continue
+            if abs(normals[runs[0]] @ normals[runs[2]]) < np.cos(np.radians(10)):
+                continue
+            for retained in [runs[0], runs[2]]:
+                trial = [retained, *runs[3:]]
+                new = intersections(trial, normals, offsets)
+                if new is None:
+                    continue
+                first, last = new[:2]
+                if max(np.linalg.norm(first - a), np.linalg.norm(last - d)) > 0.40:
+                    continue
+                evidence = boundary_evidence(new)
+                if np.isfinite(evidence):
+                    choices.append((-evidence, np.linalg.norm(c - b), retained, trial))
+        if not choices:
+            break
+        ids = min(choices)[-1]
+    return ids, intersections(ids, normals, offsets)
+
+
 def infer(records):
     records = Path(records)
     r = load_records(records)
@@ -265,18 +358,22 @@ def infer(records):
         )
         sides.append(idx)
     keep = np.array(sides) != np.roll(sides, 1)
-    corners = polygon[keep]
+    mid3 = points[(points[:, 2] > 0.12) & (points[:, 2] < ceiling - 0.12)]
+    ids, corners = merge_jogs(np.array(sides)[keep], normals, offsets, mid3)
     edges = []
-    for idx, a, b in zip(np.array(sides)[keep], corners, np.roll(corners, -1, axis=0)):
+    for idx, a, b in zip(ids, corners, np.roll(corners, -1, axis=0)):
         coverage = support(a, b, mid)
+        vertical = vertical_support(a, b, mid3)
+        evidence = min(coverage, vertical)
         edges.append(
             {
                 "candidate": int(idx),
                 "coverage": coverage,
+                "vertical_coverage": vertical,
                 "label": "seen"
-                if coverage >= 0.6
+                if evidence >= 0.6
                 else "partly_seen"
-                if coverage >= 0.2
+                if evidence >= 0.2
                 else "inferred",
             }
         )
