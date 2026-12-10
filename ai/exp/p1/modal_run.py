@@ -86,7 +86,7 @@ def score(job: str):
 
 @app.function(volumes={M: VOL}, cpu=8, memory=32768, timeout=3600)
 def build(tag: str, lamp_w: float = 0.05, things: str = "rule", ceiling: str = "tracks", inputs: str = "jpg",
-          pose_check: bool = False, pictures: bool = False):
+          pose_check: bool = False, pictures: bool = False, tone: bool = False):
     """X1 v2 on capture-1210a from its stored records: W1's outline, furniture by rule, P1's painter, check."""
     import sys
     sys.path.insert(0, "/root/ai")
@@ -100,15 +100,15 @@ def build(tag: str, lamp_w: float = 0.05, things: str = "rule", ceiling: str = "
     rec = run("capture-1210a", out, records=V2["records"], photos=photos,
               aligned=V2["aligned"], package_id="x1v2-capture-1210a", captured_at="2026-12-10",
               label="X1 v2: 10 Dec photos (session 1)", shell="w1", painter="v2", lamp_w=lamp_w, things=things, ceiling=ceiling,
-              pose_check=pose_check, pictures=pictures, extra_notes=notes)
+              pose_check=pose_check, pictures=pictures, extra_notes=notes, tone=tone)
     VOL.commit()
     return rec
 
 
 @app.local_entrypoint()
 def run_build(tag: str = "capture-1210a-v2b", lamp_w: float = 0.05, things: str = "rule", ceiling: str = "tracks",
-              inputs: str = "jpg", pose_check: bool = False, pictures: bool = False):
-    rec = build.remote(tag, lamp_w, things, ceiling, inputs, pose_check, pictures)
+              inputs: str = "jpg", pose_check: bool = False, pictures: bool = False, tone: bool = False):
+    rec = build.remote(tag, lamp_w, things, ceiling, inputs, pose_check, pictures, tone)
     print(rec)
     base = f"experiments/X1/packages/{tag}"
     for e in VOL.listdir(base, recursive=True):
@@ -120,7 +120,7 @@ def run_build(tag: str = "capture-1210a-v2b", lamp_w: float = 0.05, things: str 
 
 
 @app.function(volumes={M: VOL}, cpu=8, memory=32768, timeout=3600)
-def paint_nov():
+def paint_nov(tone: bool = False):
     """The 29 Nov package copy (P1/work/package) repainted with P1's painter, the live painter's occluders."""
     import json
     import sys
@@ -134,17 +134,18 @@ def paint_nov():
     t0 = time.time()
     room = json.loads((PACKAGE / "room.json").read_text(encoding="utf-8"))
     things = P.things_with_built_boxes(room, THINGS_RESULTS)
-    folder, coverage = paint_v2.paint(PACKAGE, WORK / "painted-v2", things=things, top_only=TOP_ONLY, on_top=ON_TOP,
-                                      grow=GROW, lamp_w=0.05)
+    dest = WORK / ("painted-v2-tone" if tone else "painted-v2")
+    folder, coverage = paint_v2.paint(PACKAGE, dest, things=things, top_only=TOP_ONLY, on_top=ON_TOP,
+                                      grow=GROW, lamp_w=0.05, tone=tone)
     errors, _ = check_package(folder)
     VOL.commit()
     return {"folder": str(folder), "coverage": coverage, "errors": errors, "seconds": round(time.time() - t0)}
 
 
 @app.local_entrypoint()
-def run_paint_nov():
-    print(paint_nov.remote())
-    for e in VOL.listdir("experiments/P1/work/painted-v2", recursive=True):
+def run_paint_nov(tone: bool = False):
+    print(paint_nov.remote(tone))
+    for e in VOL.listdir("experiments/P1/work/painted-v2" + ("-tone" if tone else ""), recursive=True):
         if e.type == modal.volume.FileEntryType.FILE:
             dst = LOCAL / e.path
             dst.parent.mkdir(parents=True, exist_ok=True)

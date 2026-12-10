@@ -87,7 +87,7 @@ def label_room(folder, notes, ceiling):
     f.write_text(json.dumps(room, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
 
 
-def step_paint(package, out, records, photos, aligned, painter="v2", lamp_w=1.0, things=()):
+def step_paint(package, out, records, photos, aligned, painter="v2", lamp_w=1.0, things=(), tone=False):
     from roompack import build as B
     if not hasattr(B, '_unbound_load_records'):
         B._unbound_load_records = B.load_records
@@ -104,7 +104,7 @@ def step_paint(package, out, records, photos, aligned, painter="v2", lamp_w=1.0,
     P.package_from_resolve = lambda package_id: pfr
     if painter == "v2":
         from exp.p1 import paint_v2
-        folder, coverage = paint_v2.paint(package, out, things=list(things), lamp_w=lamp_w)
+        folder, coverage = paint_v2.paint(package, out, things=list(things), lamp_w=lamp_w, tone=tone)
     else:
         folder, coverage = P.paint(package, out, things=list(things))
     errors, _ = check_package(folder)
@@ -113,7 +113,7 @@ def step_paint(package, out, records, photos, aligned, painter="v2", lamp_w=1.0,
 
 def run(capture, out, slot="room2", skip_stage1=False, records=None, photos=None, aligned=None,
         package_id=None, captured_at=None, label=None, shell="w1", painter="v2", lamp_w=1.0, things="rule",
-        ceiling="tracks", pose_check=False, dng=False, pictures=False, extra_notes=()):
+        ceiling="tracks", pose_check=False, dng=False, pictures=False, extra_notes=(), tone=False):
     from .aligned import make_aligned
     from .records import fetch
     from .shell import build_shell
@@ -191,7 +191,7 @@ def run(capture, out, slot="room2", skip_stage1=False, records=None, photos=None
     if things == "rule":
         found, _ = step_things(folder, records, aligned)
         mark("things")
-    painted, coverage, errors = step_paint(folder, out / "painted", records, photos, aligned, painter, lamp_w, found)
+    painted, coverage, errors = step_paint(folder, out / "painted", records, photos, aligned, painter, lamp_w, found, tone)
     mark("paint+check")
     label_room(painted, notes, ceiling)
     from roompack.check import check_package
@@ -203,7 +203,7 @@ def run(capture, out, slot="room2", skip_stage1=False, records=None, photos=None
     rec = {"capture": str(capture), "records": str(records), "photos": str(photos), "aligned": str(aligned),
            "package": str(painted), "timings_s": timings, "wall_clock_s": round(time.time() - t_start, 1), "coverage": coverage, "check_errors": errors,
            "shell": shell, "painter": painter, "lamp_w": lamp_w, "things": things, "n_things": len(found), "ceiling": ceiling,
-           "ceiling_y": room["ceiling_y"], "pose_check": bool(pose_check), "dng": bool(dng),
+           "ceiling_y": room["ceiling_y"], "pose_check": bool(pose_check), "dng": bool(dng), "tone": bool(tone),
            "sides": diag.get("x1_sides") or diag.get("edges")}
     (out / "x1-run.json").write_text(json.dumps(rec, indent=1), encoding="utf-8")
     print("check:", "OK" if not errors else errors, f"; wall clock {rec['wall_clock_s']} s", flush=True)
@@ -229,12 +229,13 @@ def main(argv=None):
     ap.add_argument("--pose-check", action="store_true", help="drop photos whose re-solved pose disagrees with pass 1")
     ap.add_argument("--dng", action="store_true", help="paint from the capture's DNG copies (room-photos/*.dng)")
     ap.add_argument("--pictures", action="store_true", help="render 4 views beside the real photos")
+    ap.add_argument("--tone", action="store_true", help="P1's display tone mapping (round 5)")
     ap.add_argument("--ceiling", choices=("tracks", "photo"), default="tracks",
                     help="the ceiling height: roompack's track rule, or photo agreement (exp.x1.ceiling_fit)")
     a = ap.parse_args(argv)
     run(a.capture, a.out, a.slot, a.skip_stage1, a.records, a.photos, a.aligned, a.package_id, a.captured_at, a.label,
         a.shell, a.painter, a.lamp_w, a.things, a.ceiling, a.pose_check, a.dng,
-        a.pictures)
+        a.pictures, tone=a.tone)
 
 
 if __name__ == "__main__":

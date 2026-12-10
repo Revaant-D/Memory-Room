@@ -40,6 +40,27 @@ CLIP_SRGB, CLIP_W = 245, 0.01
 LAMP_W = 1.0                     # 1.0 = off; P1's round 2 winner (h) uses 0.05 (X1 passes it)
 BAND_M = 0.05                    # P1's round 3 winner (i); roompack.paint uses 0.2
 EDGE_PX = 400.0                  # P1's round 4 (j); roompack.paint uses 120
+# Optional display tone mapping (P1 round 5, display only, `tone=True`): per surface, the large-scale (TONE_SIGMA_M)
+# variation of log luminance around the surface's median is scaled by TONE_GAMMA; finer detail and each surface's
+# median brightness are kept. A phone does this kind of local tone mapping; it shrinks the lamp's glow.
+TONE_SIGMA_M, TONE_GAMMA = 0.30, 0.5
+CLIPPED_WHITE = 0.5              # with tone: a texel seen clipped in at least this share of its photos shows white
+LUMA = np.array([0.2126, 0.7152, 0.0722])
+
+
+def local_tone(col, seen, step):
+    """col (h, w, 3) linear, seen (h, w): the texture with its large-scale log-luminance range compressed."""
+    from scipy.ndimage import gaussian_filter
+    if not seen.any():
+        return col
+    L = np.maximum(col @ LUMA, 1e-4)
+    lg = np.where(seen, np.log(L), 0.0)
+    sig = TONE_SIGMA_M / step
+    den = gaussian_filter(seen.astype(np.float64), sig)
+    base = gaussian_filter(lg, sig) / np.maximum(den, 1e-6)
+    ref = float(np.median(base[seen]))
+    gain = np.exp(-(1.0 - TONE_GAMMA) * (base - ref))
+    return np.where(seen[..., None], col * gain[..., None], col)
 
 
 def log(msg):
@@ -114,7 +135,7 @@ def lamp_views(surfs, D, depth, images):
     return out
 
 
-def paint(package=P.PACKAGE, out=P.OUT, things=None, top_only=None, on_top=None, grow=None, lamp_w=LAMP_W):
+def paint(package=P.PACKAGE, out=P.OUT, things=None, top_only=None, on_top=None, grow=None, lamp_w=LAMP_W, tone=False):
     package = Path(package)
     room = json.loads((package / "room.json").read_text(encoding="utf-8"))
     M = P.levelled_from_package(room["package_id"])
@@ -150,6 +171,7 @@ def paint(package=P.PACKAGE, out=P.OUT, things=None, top_only=None, on_top=None,
         N = len(Xl)
         acc_s, w_s = np.zeros((N, 3)), np.zeros(N)
         acc_b, w_b = np.zeros((N, 3)), np.zeros(N)
+        n_all, n_clip = np.zeros(N), np.zeros(N)
         occ = (Xp, cams, boxes) if boxes else None
         for v, img in enumerate(images):
             r = P.view_samples(Xl, x["nl"], v, D, depth, img, occ)
@@ -170,10 +192,15 @@ def paint(package=P.PACKAGE, out=P.OUT, things=None, top_only=None, on_top=None,
             ws, wb = wgt ** P.SHARPEN, wgt ** P.BROAD
             acc_s[idx] += ws[:, None] * lin; w_s[idx] += ws
             acc_b[idx] += wb[:, None] * lin; w_b[idx] += wb
+            n_all[idx] += 1; n_clip[idx] += clipped
         seen = w_s > 0
         sharp = np.zeros((N, 3)); broad = np.zeros((N, 3))
         sharp[seen] = acc_s[seen] / w_s[seen, None]; broad[seen] = acc_b[seen] / w_b[seen, None]
         col = P.two_band(sharp.reshape(h, w, 3), broad.reshape(h, w, 3), seen.reshape(h, w), BAND_M / step)
+        if tone:
+            col = local_tone(col, seen.reshape(h, w), step)
+            white = (n_clip >= CLIPPED_WHITE * np.maximum(n_all, 1)) & seen
+            col = np.where(white.reshape(h, w)[..., None], np.maximum(col, 1.0), col)
         srgb = linear_to_srgb(np.clip(col, 0, None)).reshape(-1, 3)
         srgb[~seen] = P.HOLE
         pic = Image.fromarray(np.clip(srgb.reshape(h, w, 3) + 0.5, 0, 255).astype(np.uint8))
@@ -193,7 +220,10 @@ def paint(package=P.PACKAGE, out=P.OUT, things=None, top_only=None, on_top=None,
     for s in room["surfaces"]:
         s["coverage"] = coverage.get(s["id"], s.get("coverage"))
     room["notes"] = [n for n in room.get("notes", []) if not n.startswith("Grey shape only")]
-    room.setdefault("notes", []).append("Painted with P1's camera-model painter (exp.p1.paint_v2).")
+    room.setdefault("notes", []).append("Painted with P1's camera-model painter (exp.p1.paint_v2)."
+                                        + (" Display tone mapping: each surface's large-scale brightness range halved "
+                                           "(local, like a phone's), so the lamp's glow is not shown at full strength."
+                                           if tone else ""))
     (folder / "room.json").write_text(json.dumps(room, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
     log(f"wrote {folder}; coverage {coverage}")
     return folder, coverage
@@ -208,11 +238,12 @@ def main(argv=None):
     ap.add_argument("--on-top", default="desk=0.35")
     ap.add_argument("--grow", default="bed=0.08")
     ap.add_argument("--lamp-w", type=float, default=LAMP_W)
+    ap.add_argument("--tone", action="store_true", help="display tone mapping (P1 round 5)")
     a = ap.parse_args(argv)
     room = json.loads((Path(a.package) / "room.json").read_text(encoding="utf-8"))
     things = P.things_with_built_boxes(room, Path(a.results) / room["package_id"] / "things")
     folder, _ = paint(a.package, a.out, things=things, top_only=P.id_numbers(a.top_only),
-                      on_top=P.id_numbers(a.on_top), grow=P.id_numbers(a.grow), lamp_w=a.lamp_w)
+                      on_top=P.id_numbers(a.on_top), grow=P.id_numbers(a.grow), lamp_w=a.lamp_w, tone=a.tone)
     from roompack.check import check_package
     errors, _ = check_package(folder)
     print("check:", "OK" if not errors else errors)
