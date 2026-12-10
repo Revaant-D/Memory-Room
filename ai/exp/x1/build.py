@@ -8,8 +8,10 @@ Steps (each timed into <out>/x1-run.json):
   2. stage1: upload to the old account's Volume (inputs/<slot>/) and run stage 1's solve (<slot>-60) on Modal;
   3. records: fetch the solve into the records layout;
   4. aligned: each photo's depth along its re-solved rays, levelled (the painter's visibility);
-  5. shell: the fallback outline (exp.x1.shell) until W1;
-  6. paint: roompack.paint on that shell (things: none yet), with this capture's photos and views;
+  5. shell: lane W's automatic outline (exp.w1.outline, `--shell w1`, the default from v2) or the
+     rectangle fallback (exp.x1.shell, `--shell rect`, v1);
+  6. paint: P1's painter (exp.p1.paint_v2, `--painter v2`, the default from v2) or roompack.paint
+     (`--painter live`, v1), on that shell (things: none yet), with this capture's photos and views;
   7. check: roompack.check.
 Video frames, objects and furniture boxes are not in this version (see RESULTS.md's hand-input table).
 """
@@ -50,7 +52,7 @@ def step_stage1(prepared, slot, log_file):
                        check=True, cwd=ai, env=env, stdout=fh, stderr=subprocess.STDOUT)
 
 
-def step_paint(package, out, records, photos, aligned):
+def step_paint(package, out, records, photos, aligned, painter="v2", lamp_w=1.0):
     from roompack import build as B
     from roompack import paint as P
     from roompack.check import check_package
@@ -63,13 +65,17 @@ def step_paint(package, out, records, photos, aligned):
     pfr = np.asarray(json.loads((Path(package) / "build.json").read_text(encoding="utf-8"))["package_from_resolve"],
                      float).reshape(4, 4)
     P.package_from_resolve = lambda package_id: pfr
-    folder, coverage = P.paint(package, out, things=[])
+    if painter == "v2":
+        from exp.p1 import paint_v2
+        folder, coverage = paint_v2.paint(package, out, things=[], lamp_w=lamp_w)
+    else:
+        folder, coverage = P.paint(package, out, things=[])
     errors, _ = check_package(folder)
     return folder, coverage, errors
 
 
 def run(capture, out, slot="room2", skip_stage1=False, records=None, photos=None, aligned=None,
-        package_id=None, captured_at=None, label=None):
+        package_id=None, captured_at=None, label=None, shell="w1", painter="v2", lamp_w=1.0):
     from .aligned import make_aligned
     from .records import fetch
     from .shell import build_shell
@@ -102,14 +108,20 @@ def run(capture, out, slot="room2", skip_stage1=False, records=None, photos=None
         mark("aligned")
     pid = package_id or f"x1-{Path(capture).name}"
     grey = out / "grey"
-    folder, room, diag = build_shell(records, grey, pid, captured_at or "unknown", label or f"X1: {Path(capture).name}",
-                                     records.name)
+    if shell == "w1":
+        from .shell_w1 import build_shell_w1
+        folder, room, diag = build_shell_w1(records, grey, pid, captured_at or "unknown",
+                                            label or f"X1: {Path(capture).name}", records.name)
+    else:
+        folder, room, diag = build_shell(records, grey, pid, captured_at or "unknown",
+                                         label or f"X1: {Path(capture).name}", records.name)
     mark("shell")
-    painted, coverage, errors = step_paint(folder, out / "painted", records, photos, aligned)
+    painted, coverage, errors = step_paint(folder, out / "painted", records, photos, aligned, painter, lamp_w)
     mark("paint+check")
     rec = {"capture": str(capture), "records": str(records), "photos": str(photos), "aligned": str(aligned),
            "package": str(painted), "timings_s": timings, "coverage": coverage, "check_errors": errors,
-           "sides": diag.get("x1_sides")}
+           "shell": shell, "painter": painter, "lamp_w": lamp_w,
+           "sides": diag.get("x1_sides") or diag.get("edges")}
     (out / "x1-run.json").write_text(json.dumps(rec, indent=1), encoding="utf-8")
     print("check:", "OK" if not errors else errors)
     return rec
@@ -127,8 +139,12 @@ def main(argv=None):
     ap.add_argument("--package-id")
     ap.add_argument("--captured-at")
     ap.add_argument("--label")
+    ap.add_argument("--shell", choices=("w1", "rect"), default="w1")
+    ap.add_argument("--painter", choices=("v2", "live"), default="v2")
+    ap.add_argument("--lamp-w", type=float, default=1.0)
     a = ap.parse_args(argv)
-    run(a.capture, a.out, a.slot, a.skip_stage1, a.records, a.photos, a.aligned, a.package_id, a.captured_at, a.label)
+    run(a.capture, a.out, a.slot, a.skip_stage1, a.records, a.photos, a.aligned, a.package_id, a.captured_at, a.label,
+        a.shell, a.painter, a.lamp_w)
 
 
 if __name__ == "__main__":

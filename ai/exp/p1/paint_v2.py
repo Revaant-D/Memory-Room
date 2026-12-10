@@ -1,0 +1,214 @@
+"""P1's painter for the pipeline: roompack.paint with report 19's camera model in place of the single gain.
+
+    <ai venv python> -m exp.p1.paint_v2 --package <package> --out <folder> [roompack.paint's other options]
+
+Same inputs, outputs and visibility as roompack.paint.paint (the depth check, the things' boxes, the
+two-band blend, the texture sizes, room.json's notes), with three changes, all measured in P1:
+1. colour: one camera model for the room, fitted on 2 cm patches of every surface in log-linear RGB:
+   a gain per photo and channel, one radial fall-off shared by all photos, a ridge-penalised quadratic
+   field per photo and channel (exp.p1.colour, level "gainc+radial+quad"); every sample is divided by
+   its photo's term in linear light, and the blend runs in linear light;
+2. a clipped sample (a channel at or above 245) is never brightened by that division and weighs 1%;
+3. optional: photos whose frame holds the ceiling lamp weigh LAMP_W (set from P1's round 2).
+Everything else, including the occluder settings, is roompack.paint's.
+"""
+import argparse
+import json
+import shutil
+import time
+from pathlib import Path
+
+import numpy as np
+import trimesh
+from PIL import Image
+from trimesh.visual.material import PBRMaterial
+from trimesh.visual.texture import TextureVisuals
+
+from roompack import build as B
+from roompack import paint as P
+
+from . import colour as C
+from .common import linear_to_srgb, srgb_to_linear
+
+LEVEL = "gainc+radial+quad"
+FIT_STEP, FIT_BLUR_PX = 0.02, 5
+CLIP_SRGB, CLIP_W = 245, 0.01
+LAMP_W = 1.0                     # 1.0 = off; set from P1's round 2 (variant h vs g)
+
+
+def log(msg):
+    print(time.strftime("%H:%M:%S"), msg, flush=True)
+
+
+def _image_xy(D, u, v, wh):
+    w, h = wh
+    hd = 0.5 * np.hypot(w, h)
+    return (u + 0.5 - D["K"][0, 2]) / hd, (v + 0.5 - D["K"][1, 2]) / hd
+
+
+def _blur(img, r):
+    from scipy.ndimage import uniform_filter
+    k = int(2 * round(r) + 1)
+    return uniform_filter(img.astype(np.float32), size=(k, k, 1))
+
+
+def fit_room_camera(surfs, D, depth, images, cams, boxes):
+    """The camera model from 2 cm patches of every surface (unclipped, inside the surfaces)."""
+    grids = []
+    for x in surfs:
+        P.set_steps(FIT_STEP, FIT_STEP)
+        X, poly, faces, uv, mask, n = P.surface_grid(x["s"])
+        Xp = X.reshape(-1, 3).astype(np.float32)
+        grids.append(dict(Xp=Xp, Xl=B.apply(x["M"], Xp).astype(np.float32), nl=x["nl"],
+                          mask=(mask if mask is not None else np.ones(X.shape[:2], bool)).ravel()))
+    tex, view, xs, ys, logc, off = [], [], [], [], [], 0
+    wh = images[0].shape[1], images[0].shape[0]
+    for v, img in enumerate(images):
+        bimg = _blur(img, FIT_BLUR_PX)
+        base = 0
+        for g in grids:
+            occ = (g["Xp"], cams, boxes) if boxes else None
+            r = P.view_samples(g["Xl"], g["nl"], v, D, depth, bimg, occ)
+            if r is not None:
+                idx, _, col = r
+                ok = g["mask"][idx] & (col.max(1) <= 250) & (col.min(1) >= 3)
+                u, vv, _, _ = P.project(g["Xl"][idx[ok]], D["c2w"][v], D["K"], D["k1"])
+                x, y = _image_xy(D, u, vv, wh)
+                tex.append(base + idx[ok]); view.append(np.full(ok.sum(), v)); xs.append(x); ys.append(y)
+                logc.append(np.log(np.maximum(srgb_to_linear(col[ok]), 1e-4)))
+            base += len(g["Xl"])
+        off = base
+    o = C.Obs(np.concatenate(tex), np.concatenate(view), np.concatenate(xs), np.concatenate(ys), np.concatenate(logc))
+    model = C.fit(o, LEVEL, len(images), off)
+    log(f"camera model fitted on {len(o)} patches")
+    return model
+
+
+def lamp_views(surfs, D, depth, images):
+    """Photos whose frame holds the ceiling lamp (exp.p1.common.find_lamp's rule on a 2 cm grid)."""
+    from .common import find_lamp
+    ceil = [x for x in surfs if x["s"]["kind"] == "ceiling"]
+    if not ceil:
+        return []
+    P.set_steps(FIT_STEP, FIT_STEP)
+    X, poly, faces, uv, mask, n = P.surface_grid(ceil[0]["s"])
+    Xp = X.reshape(-1, 3).astype(np.float32)
+    g = dict(Xl=B.apply(ceil[0]["M"], Xp).astype(np.float32), Xp=Xp)
+    tex, rgb = [], []
+    for v, img in enumerate(images):
+        r = P.view_samples(g["Xl"], ceil[0]["nl"], v, D, depth, _blur(img, FIT_BLUR_PX), None)
+        if r is not None:
+            tex.append(r[0]); rgb.append(r[2])
+    lamp_l, _, _ = find_lamp(None, g, {"tex": np.concatenate(tex), "rgb": np.concatenate(rgb)})
+    out = []
+    for v, img in enumerate(images):
+        u, vv, z, _ = P.project(lamp_l[None], D["c2w"][v], D["K"], D["k1"])
+        if z[0] > 0 and 0 <= u[0] < img.shape[1] and 0 <= vv[0] < img.shape[0]:
+            out.append(v)
+    return out
+
+
+def paint(package=P.PACKAGE, out=P.OUT, things=None, top_only=None, on_top=None, grow=None, lamp_w=LAMP_W):
+    package = Path(package)
+    room = json.loads((package / "room.json").read_text(encoding="utf-8"))
+    M = P.levelled_from_package(room["package_id"])
+    boxes = P.occluder_boxes(room["things"] if things is None else things, top_only=top_only, on_top=on_top, grow=grow)
+    D = P.load_views()
+    cams = B.apply(np.linalg.inv(M), D["c2w"][:, :3, 3])
+    depth = P.depth_maps(D)
+    images = [np.asarray(Image.open(P.PHOTOS / n).convert("RGB")) for n in D["names"]]
+    wall_step, flat_step = P.WALL_STEP, P.FLAT_STEP
+    surfs = []
+    for s in room["surfaces"]:
+        surfs.append(dict(s=s, M=M, nl=M[:3, :3] @ P.polygon_normal(np.asarray(s["polygon"], float))))
+    model = fit_room_camera(surfs, D, depth, images, cams, boxes)
+    vw = np.ones(len(images))
+    if lamp_w != 1.0:
+        lv = lamp_views(surfs, D, depth, images)
+        vw[lv] = lamp_w
+        log(f"lamp-in-frame photos weighted {lamp_w}: {[D['names'][v] for v in lv]}")
+    wh = images[0].shape[1], images[0].shape[0]
+    folder = Path(out) / room["package_id"]
+    if folder.exists():
+        shutil.rmtree(folder)
+    shutil.copytree(package, folder, ignore=shutil.ignore_patterns("shell.glb"))
+    scene = trimesh.Scene()
+    coverage = {}
+    for x in surfs:
+        step = wall_step if x["s"]["kind"] == "wall" else flat_step
+        P.set_steps(step, step)
+        X, poly, faces, uv, mask, n = P.surface_grid(x["s"])
+        h, w = X.shape[:2]
+        Xp = X.reshape(-1, 3).astype(np.float32)
+        Xl = B.apply(M, Xp).astype(np.float32)
+        N = len(Xl)
+        acc_s, w_s = np.zeros((N, 3)), np.zeros(N)
+        acc_b, w_b = np.zeros((N, 3)), np.zeros(N)
+        occ = (Xp, cams, boxes) if boxes else None
+        for v, img in enumerate(images):
+            r = P.view_samples(Xl, x["nl"], v, D, depth, img, occ)
+            if r is None:
+                continue
+            idx, wgt, col = r
+            u, vv, _, _ = P.project(Xl[idx], D["c2w"][v], D["K"], D["k1"])
+            xx, yy = _image_xy(D, u, vv, wh)
+            o = C.Obs(np.zeros(len(idx), int), np.full(len(idx), v), xx, yy, np.zeros((len(idx), 3)))
+            fac = np.exp(-C.camera_term(model, o))
+            clipped = col.max(1) >= CLIP_SRGB
+            fac[clipped] = np.minimum(fac[clipped], 1.0)
+            lin = srgb_to_linear(col) * fac
+            wgt = wgt * vw[v] * np.where(clipped, CLIP_W, 1.0)
+            ws, wb = wgt ** P.SHARPEN, wgt ** P.BROAD
+            acc_s[idx] += ws[:, None] * lin; w_s[idx] += ws
+            acc_b[idx] += wb[:, None] * lin; w_b[idx] += wb
+        seen = w_s > 0
+        sharp = np.zeros((N, 3)); broad = np.zeros((N, 3))
+        sharp[seen] = acc_s[seen] / w_s[seen, None]; broad[seen] = acc_b[seen] / w_b[seen, None]
+        col = P.two_band(sharp.reshape(h, w, 3), broad.reshape(h, w, 3), seen.reshape(h, w), P.BAND_M / step)
+        srgb = linear_to_srgb(np.clip(col, 0, None)).reshape(-1, 3)
+        srgb[~seen] = P.HOLE
+        pic = Image.fromarray(np.clip(srgb.reshape(h, w, 3) + 0.5, 0, 255).astype(np.uint8))
+        if max(pic.size) > P.MAX_TEX:
+            pic.thumbnail((P.MAX_TEX, P.MAX_TEX), Image.LANCZOS)
+        m = mask.ravel() if mask is not None else np.ones(N, bool)
+        coverage[x["s"]["id"]] = round(float(seen[m].mean()), 3)
+        mat = PBRMaterial(baseColorTexture=pic, metallicFactor=0.0, roughnessFactor=0.95, doubleSided=True)
+        mesh = trimesh.Trimesh(vertices=poly, faces=faces, process=False)
+        mesh.visual = TextureVisuals(uv=uv, material=mat)
+        scene.add_geometry(mesh, node_name=x["s"]["mesh_name"], geom_name=x["s"]["mesh_name"])
+        log(f"{x['s']['id']}: {h}x{w}, coverage {coverage[x['s']['id']]}")
+    P.set_steps(wall_step, flat_step)
+    data = P.jpeg_textures(scene.export(file_type="glb", include_normals=True))
+    (folder / "shell.glb").write_bytes(data)
+    room["shell"] = {**room["shell"], "level": "painted", "note": P.painted_note(room["shell"]["note"])}
+    for s in room["surfaces"]:
+        s["coverage"] = coverage.get(s["id"], s.get("coverage"))
+    room["notes"] = [n for n in room.get("notes", []) if not n.startswith("Grey shape only")]
+    room.setdefault("notes", []).append("Painted with P1's camera-model painter (exp.p1.paint_v2).")
+    (folder / "room.json").write_text(json.dumps(room, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+    log(f"wrote {folder}; coverage {coverage}")
+    return folder, coverage
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--package", default=str(P.PACKAGE))
+    ap.add_argument("--out", required=True)
+    ap.add_argument("--results", default=str(P.HOME / "sprint" / "results"))
+    ap.add_argument("--top-only", default="desk=0.06")
+    ap.add_argument("--on-top", default="desk=0.35")
+    ap.add_argument("--grow", default="bed=0.08")
+    ap.add_argument("--lamp-w", type=float, default=LAMP_W)
+    a = ap.parse_args(argv)
+    room = json.loads((Path(a.package) / "room.json").read_text(encoding="utf-8"))
+    things = P.things_with_built_boxes(room, Path(a.results) / room["package_id"] / "things")
+    folder, _ = paint(a.package, a.out, things=things, top_only=P.id_numbers(a.top_only),
+                      on_top=P.id_numbers(a.on_top), grow=P.id_numbers(a.grow), lamp_w=a.lamp_w)
+    from roompack.check import check_package
+    errors, _ = check_package(folder)
+    print("check:", "OK" if not errors else errors)
+    return 0 if not errors else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

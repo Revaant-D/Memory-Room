@@ -387,11 +387,19 @@ def lamp_in_frame_views(scene, lamp_l):
 
 # ---------------------------------------------------------------- main
 
-def run(folds=FOLDS, do_pictures=True, variants=V.VARIANTS, name="scores"):
+def run(folds=FOLDS, do_pictures=True, variants=V.VARIANTS, name="scores", other=None):
+    """`other`: dict(package, records, photos, aligned) to run on another package (X1's), else the 29 Nov copy."""
+    global PICS
     t0 = time.time()
-    scene = Scene()
+    if other:
+        from exp.x1.pictures import setup
+        scene = setup(other["package"], other["records"], other["photos"], other["aligned"])
+        cache_file = WORK / f"cache-{name}.pkl"
+        PICS = EXP / f"pictures-{name}"
+    else:
+        scene = Scene()
+        cache_file = WORK / "cache.pkl"
     n = scene.n_views
-    cache_file = WORK / "cache.pkl"
     if cache_file.exists():
         cache = pickle.loads(cache_file.read_bytes())
         log(f"cache read from {cache_file}")
@@ -465,8 +473,11 @@ def main(argv=None):
     ap.add_argument("--skip-pictures", action="store_true")
     ap.add_argument("--variants", default=",".join(V.VARIANTS))
     ap.add_argument("--name", default="scores")
+    for k in ("package", "records", "photos", "aligned"):
+        ap.add_argument(f"--{k}", help="another package (all four together)")
     a = ap.parse_args(argv)
-    run(a.folds, not a.skip_pictures, tuple(a.variants.split(",")), a.name)
+    other = dict(package=a.package, records=a.records, photos=a.photos, aligned=a.aligned) if a.package else None
+    run(a.folds, not a.skip_pictures, tuple(a.variants.split(",")), a.name, other)
 
 
 if __name__ == "__main__":
