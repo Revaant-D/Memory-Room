@@ -76,18 +76,73 @@ def cache_put(key, run):
         CACHE.write_text(json.dumps(index, indent=1))
 
 
+APP_NAME = "memory-room-x2-things"
+_deployed = []
+
+
+def ensure_deployed():
+    """Deploy exp.x2.modal_things once per build (its current code), so each step is a plain function call:
+    one `modal run` per step created an app each time and hit Modal's app-create rate limit in test run 1."""
+    with _lock:
+        if _deployed:
+            return
+        env = dict(os.environ, PYTHONUTF8="1", PYTHONIOENCODING="utf-8", PYTHONWARNINGS="ignore")
+        log_file = CACHE.parent.parent / "deploy.log"
+        with open(log_file, "a", encoding="utf-8") as fh:
+            for attempt in range(4):
+                r = subprocess.run([PY, "-m", "modal", "deploy", "-m", "exp.x2.modal_things"], cwd=AI, env=env,
+                                   stdout=fh, stderr=subprocess.STDOUT)
+                if r.returncode == 0:
+                    break
+                time.sleep(30 * (attempt + 1))
+            else:
+                raise RuntimeError(f"modal deploy failed; see {log_file}")
+        _deployed.append(True)
+
+
+def _args(step, kw):
+    if step == "run_sparse":
+        return "sparse", (kw["run"], kw["mode"])
+    if step == "run_dense":
+        return "dense", (kw["run"], kw["model"])
+    if step == "run_gs2d":
+        return "gs2d", (kw["run"], kw["model"], float(kw["voxel"]), float(kw["trunc"]), int(kw["steps"]))
+    a = json.loads(Path(kw["args"]).read_text(encoding="utf-8"))
+    if step == "run_cut":
+        return "cut", (kw["run"], kw["source"], a["matrix"], a["box"], a["above"], a["floor_y"], a["walls"],
+                       a.get("floor_xz"))
+    if step == "run_texture":
+        return "texture", (kw["run"], kw["source"], a["matrix"], a["box"], a["thing_id"], a["kind"])
+    raise ValueError(step)
+
+
 def modal_step(step, out, **kw):
-    """One Modal step as a subprocess; returns its JSON answer."""
-    cmd = [PY, "-u", "-m", "modal", "run", "-m", f"exp.x2.modal_things::{step}"]
-    for k, v in kw.items():
-        cmd += [f"--{k.replace('_', '-')}", str(v)]
-    cmd += ["--out", str(out)]
-    env = dict(os.environ, PYTHONUTF8="1", PYTHONIOENCODING="utf-8", PYTHONWARNINGS="ignore")
-    with open(Path(out).with_suffix(".log"), "w", encoding="utf-8") as fh:
-        r = subprocess.run(cmd, cwd=AI, env=env, stdout=fh, stderr=subprocess.STDOUT)
-    if r.returncode != 0:
-        raise RuntimeError(f"{step} failed (exit {r.returncode}); see {Path(out).with_suffix('.log')}")
-    return json.loads(Path(out).read_text(encoding="utf-8"))
+    """One Modal step: a call of the deployed function (retried up to 3 times, 30/60/90 s apart, only when
+    Modal reports a rate limit or a lost connection); its JSON answer is written to `out` and returned."""
+    import modal
+
+    ensure_deployed()
+    name, args = _args(step, kw)
+    fn = modal.Function.from_name(APP_NAME, name)
+    t0 = time.time()
+    for attempt in range(4):
+        try:
+            answer = fn.remote(*args)
+            break
+        except Exception as e:  # noqa: BLE001
+            text = str(e).lower()
+            if attempt < 3 and ("rate limit" in text or "connection" in text or "unavailable" in text):
+                with open(Path(out).with_suffix(".log"), "a", encoding="utf-8") as fh:
+                    fh.write(f"{time.strftime('%H:%M:%S')} retry {attempt + 1}: {e}\n")
+                time.sleep(30 * (attempt + 1))
+                continue
+            with open(Path(out).with_suffix(".log"), "a", encoding="utf-8") as fh:
+                fh.write(f"{time.strftime('%H:%M:%S')} failed: {e!r}\n")
+            raise RuntimeError(f"{step} failed: {e}") from e
+    with open(Path(out).with_suffix(".log"), "a", encoding="utf-8") as fh:
+        fh.write(f"{time.strftime('%H:%M:%S')} {name} done in {time.time() - t0:.1f} s\n")
+    Path(out).write_text(json.dumps(answer, indent=1), encoding="utf-8")
+    return answer
 
 
 def volume_put(local: Path, remote: str):

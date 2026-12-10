@@ -216,8 +216,12 @@ def gs2d(run: str, model: str, voxel: float, trunc: float, steps: int) -> dict:
     base = ROOT / run
     settings = {"model": model, "voxel": round(voxel, 9), "trunc": round(trunc, 9), "steps": steps}
     done = base / "x2-2dgs" / "settings.json"
-    if (base / "x2-2dgs" / "mesh.ply").exists() and done.exists() and json.loads(done.read_text()) == settings:
-        return {"seconds": round(time.time() - t0, 1), "cached": True}
+    if (base / "x2-2dgs" / "mesh.ply").exists() and done.exists():
+        # the same component and steps, and a fusion voxel within 5% (a fresh room solve changes the scale a
+        # little): the finished mesh is reused
+        old = json.loads(done.read_text())
+        if old["model"] == model and old["steps"] == steps and abs(old["voxel"] / settings["voxel"] - 1) < 0.05:
+            return {"seconds": round(time.time() - t0, 1), "cached": True, "settings": old}
     scene = Path("/tmp/scene")
     shutil.rmtree(scene, ignore_errors=True)
     (scene / "images").mkdir(parents=True)
