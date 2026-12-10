@@ -86,7 +86,7 @@ def score(job: str):
 
 @app.function(volumes={M: VOL}, cpu=8, memory=32768, timeout=3600)
 def build(tag: str, lamp_w: float = 0.05, things: str = "rule", ceiling: str = "tracks", inputs: str = "jpg",
-          pose_check: bool = False):
+          pose_check: bool = False, pictures: bool = False):
     """X1 v2 on capture-1210a from its stored records: W1's outline, furniture by rule, P1's painter, check."""
     import sys
     sys.path.insert(0, "/root/ai")
@@ -95,18 +95,20 @@ def build(tag: str, lamp_w: float = 0.05, things: str = "rule", ceiling: str = "
     out = f"{M}/experiments/X1/packages/{tag}"
     photos = (f"{M}/experiments/P1/work/capture-1210a-dng" if inputs == "dng"
               else f"{M}/experiments/X1/work/capture-1210a/room2/capture")
+    notes = (["Painted from the capture's DNG (RAW) copies, decoded at the prepared photos' geometry with no phone "
+              "tone mapping (exp.p1.dng; one exposure scale for the capture)."] if inputs == "dng" else [])
     rec = run("capture-1210a", out, records=V2["records"], photos=photos,
               aligned=V2["aligned"], package_id="x1v2-capture-1210a", captured_at="2026-12-10",
               label="X1 v2: 10 Dec photos (session 1)", shell="w1", painter="v2", lamp_w=lamp_w, things=things, ceiling=ceiling,
-              pose_check=pose_check)
+              pose_check=pose_check, pictures=pictures, extra_notes=notes)
     VOL.commit()
     return rec
 
 
 @app.local_entrypoint()
 def run_build(tag: str = "capture-1210a-v2b", lamp_w: float = 0.05, things: str = "rule", ceiling: str = "tracks",
-              inputs: str = "jpg", pose_check: bool = False):
-    rec = build.remote(tag, lamp_w, things, ceiling, inputs, pose_check)
+              inputs: str = "jpg", pose_check: bool = False, pictures: bool = False):
+    rec = build.remote(tag, lamp_w, things, ceiling, inputs, pose_check, pictures)
     print(rec)
     base = f"experiments/X1/packages/{tag}"
     for e in VOL.listdir(base, recursive=True):

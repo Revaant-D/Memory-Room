@@ -113,7 +113,7 @@ def step_paint(package, out, records, photos, aligned, painter="v2", lamp_w=1.0,
 
 def run(capture, out, slot="room2", skip_stage1=False, records=None, photos=None, aligned=None,
         package_id=None, captured_at=None, label=None, shell="w1", painter="v2", lamp_w=1.0, things="rule",
-        ceiling="tracks", pose_check=False, dng=False, pictures=False):
+        ceiling="tracks", pose_check=False, dng=False, pictures=False, extra_notes=()):
     from .aligned import make_aligned
     from .records import fetch
     from .shell import build_shell
@@ -145,7 +145,7 @@ def run(capture, out, slot="room2", skip_stage1=False, records=None, photos=None
         aligned = work / "aligned.npz"
         make_aligned(records, aligned)
         mark("aligned")
-    notes = []
+    notes = list(extra_notes)
     if dng:
         from exp.p1.dng import convert
         names = [q.name for q in Path(photos).glob("*.jpg")]
