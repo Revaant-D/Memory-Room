@@ -15,7 +15,7 @@ METHODS = {
     "dn": "DN-Splatter + MoGe-2",
     "pgsr": "PGSR (educational)",
 }
-SCENES = {"room": "Room", "bed-2fps-anchored": "Bed", "dresser-2fps-anchored": "Closet"}
+SCENES = {"room": "Room", "bed-2fps-anchored": "Bed"}
 
 
 def rows(directory):
@@ -46,6 +46,55 @@ def rows(directory):
             ) / 60
         results.append(row)
     return results
+
+
+def block_scores(directory):
+    keys = {
+        Path(row["file"]).stem: (row["source"], row["block"])
+        for row in json.loads((directory / "grid-manifest.json").read_text())
+    }
+    summary = []
+    blocks = []
+    from statistics import median
+
+    for method, name in METHODS.items():
+        source = directory / (method + "-grid-score/views.csv")
+        if not source.exists():
+            continue
+        grouped = {}
+        for row in csv.DictReader(source.open()):
+            grouped.setdefault(keys[row["image"]], []).append(row)
+        per_method = []
+        for (video, block), entries in sorted(grouped.items()):
+            per_method.append(
+                dict(
+                    method=name,
+                    video=video,
+                    block_start_s=block,
+                    scored_frames=len(entries),
+                    psnr_db=median(float(r["psnr_db"]) for r in entries),
+                    lpips=median(float(r["lpips"]) for r in entries),
+                )
+            )
+        blocks.extend(per_method)
+        if per_method:
+            summary.append(
+                dict(
+                    scene=directory.name,
+                    method=name,
+                    scored_blocks=len(per_method),
+                    total_blocks=len(set(keys.values())),
+                    scored_frames=sum(e["scored_frames"] for e in per_method),
+                    median_block_psnr=median(e["psnr_db"] for e in per_method),
+                    median_block_lpips=median(e["lpips"] for e in per_method),
+                )
+            )
+    if blocks:
+        with (directory / "block-scores.csv").open("w", newline="") as stream:
+            writer = csv.DictWriter(stream, fieldnames=blocks[0])
+            writer.writeheader()
+            writer.writerows(blocks)
+    return summary
 
 
 def panel(directory):
@@ -98,8 +147,11 @@ def panel(directory):
 if __name__ == "__main__":
     root = Path.home() / "MemoryRoom/experiments/M1"
     tables = []
+    block_tables = []
     for scene in SCENES:
         tables.extend(rows(root / scene))
+        if (root / scene / "grid-manifest.json").exists():
+            block_tables.extend(block_scores(root / scene))
         panel(root / scene)
     if tables:
         fields = list(dict.fromkeys(k for row in tables for k in row))
@@ -107,3 +159,8 @@ if __name__ == "__main__":
             writer = csv.DictWriter(stream, fieldnames=fields)
             writer.writeheader()
             writer.writerows(tables)
+    if block_tables:
+        with (root / "block-summary.csv").open("w", newline="") as stream:
+            writer = csv.DictWriter(stream, fieldnames=block_tables[0])
+            writer.writeheader()
+            writer.writerows(block_tables)

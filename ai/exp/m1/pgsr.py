@@ -53,6 +53,10 @@ image = (
         "libxi6",
         "libxrandr2",
     )
+    .pip_install("open3d==0.19.0", "numpy<2")
+    .add_local_file(
+        Path(__file__).with_name("pgsr_export.py"), "/opt/pgsr/m1_export.py"
+    )
 )
 
 
@@ -64,7 +68,7 @@ image = (
     timeout=10800,
     volumes={"/data": volume},
 )
-def train(scene):
+def train(scene, render_only=False):
     start = time.monotonic()
     base = Path("/data") / scene
     inputs = Path("/tmp/scene")
@@ -75,6 +79,11 @@ def train(scene):
     shutil.copyfile(inputs / "train-points.txt", inputs / "sparse/points3D.txt")
     output = base / "pgsr"
     output.mkdir(exist_ok=True)
+    if (
+        render_only
+        and not (output / "point_cloud/iteration_30000/point_cloud.ply").is_file()
+    ):
+        raise FileNotFoundError("Final PGSR training checkpoint unavailable")
     for script, args in [
         (
             "train.py",
@@ -87,8 +96,10 @@ def train(scene):
                 "0.05",
             ],
         ),
-        ("render.py", ["--max_depth", "10", "--voxel_size", "0.01", "--skip_test"]),
+        ("m1_export.py", []),
     ]:
+        if render_only and script == "train.py":
+            continue
         with (output / (script + ".log")).open("w") as log:
             try:
                 subprocess.run(
@@ -102,7 +113,7 @@ def train(scene):
                 log.flush()
                 volume.commit()
     seconds = time.monotonic() - start
-    (output / "timing.json").write_text(
+    (output / ("render-time.json" if render_only else "timing.json")).write_text(
         json.dumps({"gpu_process_seconds": seconds, "revision": REVISION})
     )
     volume.commit()
@@ -110,12 +121,15 @@ def train(scene):
 
 
 @app.local_entrypoint()
-def launch(scene: str):
+def launch(scene: str, render_only: bool = False):
     local = Path.home() / "MemoryRoom/experiments/M1" / scene
-    with volume.batch_upload(force=True) as upload:
-        upload.put_file(local / "scene.zip", f"/{scene}/scene.zip")
-    call = train.spawn(scene)
-    (local / "pgsr-job.txt").write_text(call.object_id)
+    if not render_only:
+        with volume.batch_upload(force=True) as upload:
+            upload.put_file(local / "scene.zip", f"/{scene}/scene.zip")
+    call = train.spawn(scene, render_only)
+    (local / ("pgsr-export-job.txt" if render_only else "pgsr-job.txt")).write_text(
+        call.object_id
+    )
     print(call.object_id, flush=True)
 
 

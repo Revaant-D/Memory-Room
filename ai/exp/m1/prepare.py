@@ -1,6 +1,7 @@
 """Extract disjoint time-block splits from the experiment copies."""
 
 import json
+from argparse import ArgumentParser
 from pathlib import Path
 
 import av
@@ -70,6 +71,10 @@ def extract(video, output, interval=2.0):
 
 
 if __name__ == "__main__":
+    parser = ArgumentParser()
+    parser.add_argument("--scene", choices=["bed", "dresser", "room"])
+    parser.add_argument("--two-fps", action="store_true")
+    args = parser.parse_args()
     root = Path.home() / "MemoryRoom/experiments/M1"
     room = root.parent / "J1/inputs/1210a/room-video"
     for scene, folder in [
@@ -77,8 +82,15 @@ if __name__ == "__main__":
         ("dresser", root / "inputs/dresser"),
         ("room", room),
     ]:
-        output = root / scene
-        records = [extract(v, output) for v in sorted(folder.glob("*.mp4"))]
+        if args.scene and args.scene != scene:
+            continue
+        if args.two_fps and scene == "room":
+            continue
+        output = root / (scene + "-2fps" if args.two_fps else scene)
+        records = [
+            extract(v, output, 0.5 if args.two_fps else 2.0)
+            for v in sorted(folder.glob("*.mp4"))
+        ]
         if scene == "room":
             add_anchors(root)
         (output / "split.json").write_text(json.dumps(records, indent=2))

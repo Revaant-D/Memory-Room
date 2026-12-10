@@ -31,6 +31,9 @@ def recover(inputs, output):
     volume = o3d.pipelines.integration.ScalableTSDFVolume(
         voxel, 4 * voxel, o3d.pipelines.integration.TSDFVolumeColorType.RGB8
     )
+    original = o3d.pipelines.integration.ScalableTSDFVolume(
+        0.01, 0.04, o3d.pipelines.integration.TSDFVolumeColorType.RGB8
+    )
     rows = []
     metric = lpips.LPIPS(net="alex").eval().cuda()
     with torch.no_grad():
@@ -97,11 +100,32 @@ def recover(inputs, output):
                     convert_rgb_to_intensity=False,
                 )
                 volume.integrate(rgbd, cam, rt)
+                observed = np.where(
+                    mask & np.isfinite(expected) & (expected > 0), expected, 0
+                )
+                original_rgbd = o3d.geometry.RGBDImage.create_from_color_and_depth(
+                    o3d.geometry.Image(np.ascontiguousarray(color)),
+                    o3d.geometry.Image(np.ascontiguousarray(observed)),
+                    depth_scale=1,
+                    depth_trunc=10.0,
+                    convert_rgb_to_intensity=False,
+                )
+                original.integrate(original_rgbd, cam, rt)
             rows.append(record)
     mesh = volume.extract_triangle_mesh()
+    control_mesh = original.extract_triangle_mesh()
+    if control_mesh.has_triangles():
+        o3d.io.write_triangle_mesh(str(output / "mesh.ply"), control_mesh)
     (output / "depth-audit.json").write_text(
         json.dumps(
-            dict(voxel=voxel, cutoff=cutoff, faces=len(mesh.triangles), views=rows),
+            dict(
+                voxel=voxel,
+                cutoff=cutoff,
+                faces=len(mesh.triangles),
+                original_faces=len(control_mesh.triangles),
+                open3d=o3d.__version__,
+                views=rows,
+            ),
             indent=2,
         )
     )

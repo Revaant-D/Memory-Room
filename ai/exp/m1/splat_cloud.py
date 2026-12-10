@@ -31,6 +31,7 @@ image = (
         "libxi6",
         "libxrandr2",
     )
+    .pip_install("open3d==0.19.0")
     .add_local_python_source("exp")
 )
 

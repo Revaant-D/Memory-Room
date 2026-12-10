@@ -54,6 +54,7 @@ image = (
     )
     .env({"PYTHONPYCACHEPREFIX": "/tmp/dn-pycache"})
     .pip_install("fpsample==0.3.3", "xatlas", "pyngrok", "python-socketio")
+    .pip_install("open3d==0.19.0", "numpy<2")
     .add_local_python_source("exp")
 )
 
@@ -73,7 +74,7 @@ def verify():
     memory=32768,
     volumes={"/data": volume},
 )
-def run(scene):
+def run(scene, export_only=False):
     from exp.m1 import dn_train, priors
 
     start = time.monotonic()
@@ -91,8 +92,8 @@ def run(scene):
     prior_end = time.monotonic()
     output = base / "dn"
     output.mkdir(exist_ok=True)
-    dn_train.fit(inputs, output)
-    (output / "timing.json").write_text(
+    dn_train.fit(inputs, output, export_only)
+    (output / ("render-time.json" if export_only else "timing.json")).write_text(
         json.dumps(
             {
                 "prior_seconds": prior_end - start,
@@ -104,11 +105,14 @@ def run(scene):
 
 
 @app.local_entrypoint()
-def launch(scene: str):
+def launch(scene: str, export_only: bool = False):
     for name in scene.split(","):
         local = Path.home() / "MemoryRoom/experiments/M1" / name
-        with volume.batch_upload(force=True) as upload:
-            upload.put_file(local / "scene.zip", f"/{name}/scene.zip")
-        call = run.spawn(name)
-        (local / "dn-job.txt").write_text(call.object_id)
+        if not export_only:
+            with volume.batch_upload(force=True) as upload:
+                upload.put_file(local / "scene.zip", f"/{name}/scene.zip")
+        call = run.spawn(name, export_only)
+        (local / ("dn-export-job.txt" if export_only else "dn-job.txt")).write_text(
+            call.object_id
+        )
         print(call.object_id, flush=True)

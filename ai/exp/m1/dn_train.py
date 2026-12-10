@@ -10,7 +10,7 @@ from PIL import Image
 from .priors import training_data
 
 
-def fit(inputs, output):
+def fit(inputs, output, export_only=False):
     from dn_splatter.data.normal_nerfstudio import (
         NormalNerfstudio,
         NormalNerfstudioConfig,
@@ -98,9 +98,14 @@ def fit(inputs, output):
     )
     cfg.pipeline.model.use_depth_loss = True
     cfg.pipeline.model.depth_lambda = 0.2
+    if export_only:
+        cfg.load_dir = output / "dn/dn-splatter/frozen/nerfstudio_models"
+        if not list(cfg.load_dir.glob("step-*.ckpt")):
+            raise FileNotFoundError("Final DN-Splatter training checkpoint unavailable")
     trainer = cfg.setup(local_rank=0, world_size=1)
     trainer.setup()
-    trainer.train()
+    if not export_only:
+        trainer.train()
     trainer.pipeline.eval()
     volume = o3d.pipelines.integration.ScalableTSDFVolume(
         0.01, 0.04, o3d.pipelines.integration.TSDFVolumeColorType.RGB8
