@@ -95,7 +95,7 @@ def evaluate(folder, arm, boxes):
         mesh,_ = fit_similarity(mesh,xyz)
     scene = ray_scene(mesh)
     colors, counts = colour(mesh,scene,xyz,rgb,folder,views,photos)
-    mesh.visual.face_colors = colors
+    mesh.visual = trimesh.visual.ColorVisuals(mesh=mesh,face_colors=colors)
     mesh.export(folder/f"{arm}-fitted.ply")
     np.savez_compressed(folder/f"{arm}-faces.npz",geometry_inferred=np.ones(len(mesh.faces),bool),appearance_inferred=counts==0)
     scores = {}

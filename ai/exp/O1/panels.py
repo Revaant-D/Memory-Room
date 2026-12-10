@@ -53,6 +53,9 @@ def tile(im):
 
 def panel(folder):
     views = json.loads((folder/"views.json").read_text())
+    extra_views = folder/"supplemental-views.json"
+    if extra_views.exists():
+        views.update(json.loads(extra_views.read_text()))
     held = sorted(n for n,v in views.items() if v["held"])
     names = held or [sorted(views)[0]]
     dec = folder.name in ("Bag","Shoe")

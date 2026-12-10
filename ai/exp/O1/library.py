@@ -109,3 +109,27 @@ def retrieve():
             (dest/"asset.json").write_text(json.dumps(record,indent=2))
             print(dest.name,uid,flush=True)
             break
+
+@app.local_entrypoint()
+def benchmark():
+    """Time a warm-cache replay against the exact thumbnails in each original ranking."""
+    import time
+    import numpy as np
+    worker = Encoder()
+    start = time.monotonic()
+    worker.embed.remote(["object"],False)
+    setup = time.monotonic()-start
+    for f in sorted(ROOT.glob("*/asset.json")):
+        dest = f.parent
+        manifest = json.loads((dest/"library-candidates.json").read_text())
+        eligible = [u for u,s in manifest["access"].items() if s=="eligible"]
+        start = time.monotonic()
+        query = np.mean(worker.embed.remote([p.read_bytes() for p in sorted(dest.glob("*-cut.png"))],True),axis=0)
+        scores = []
+        for i in range(0,len(eligible),32):
+            pics = [(ROOT/"library"/f"{u}.jpg").read_bytes() for u in eligible[i:i+32]]
+            scores.extend(np.array(worker.embed.remote(pics,True)) @ (query/np.linalg.norm(query)))
+        record = json.loads(f.read_text())
+        rank = list(np.argsort(-np.array(scores))).index(eligible.index(record["uid"]))+1
+        (dest/"library-time.json").write_text(json.dumps(dict(setup_seconds=setup,
+             cached_image_ranking_seconds=time.monotonic()-start,selected_asset_rank=rank)))

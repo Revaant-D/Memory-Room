@@ -15,7 +15,7 @@ image = (modal.Image.from_registry("pytorch/pytorch:2.5.1-cuda12.1-cudnn9-devel"
 
 
 @app.function(image=image,gpu="L4",timeout=1800)
-def fit(points, frames):
+def fit(points, frames, saved=None):
     import cv2
     import torch
     from gsplat import rasterization
@@ -56,7 +56,11 @@ def fit(points, frames):
             pose.contiguous(),K.contiguous(),w,h,packed=False)
         return pred[0],alpha[0,:,:,0]
     train = sorted(n for n in frames if not frames[n][0]["held"])
-    for step in range(400):
+    if saved is not None:
+        prior = np.load(io.BytesIO(saved))
+        means, logs, opacity, quat = (tensor(prior[k]) for k in ("xyz","log_scale","opacity","quat"))
+        rgb = torch.logit(tensor(prior["colour"]).clamp(1e-7,1-1e-7))
+    for step in range(400 if saved is None else 0):
         view = views[train[step%len(train)]]
         pred,alpha = draw(view)
         target,mask = view[4:6]
@@ -111,3 +115,21 @@ def run():
             crop(out,bounds).save(folder/f"splat-{Path(name).stem}-pred.png")
             scores[name] = float((mask&pred).sum()/max(1,(mask|pred).sum()))
         (folder/"splat-scores.json").write_text(json.dumps(dict(iou=scores,fit_and_score_seconds=elapsed),indent=2))
+
+
+@app.local_entrypoint()
+def supplement():
+    from exp.O1.views import ROOT,crop,read_view
+    folder = ROOT/"Shoe"
+    views = json.loads((folder/"supplemental-views.json").read_text())
+    photos = ROOT/"december/photos"
+    batch = {n:(v,(photos/n).read_bytes(),(folder/(Path(n).stem+"-mask.png")).read_bytes()) for n,v in views.items()}
+    _,renders,elapsed = fit.remote((folder/"points.npz").read_bytes(),batch,(folder/"splat.npz").read_bytes())
+    scores = {}
+    for name,(pred,out) in renders.items():
+        mask,pic = read_view(folder,name,photos)
+        bounds = Image.fromarray(pred|mask).getbbox()
+        crop(np.where(mask[:,:,None],pic,160),bounds).save(folder/f"splat-{Path(name).stem}-ref.png")
+        crop(out,bounds).save(folder/f"splat-{Path(name).stem}-pred.png")
+        scores[name] = float((mask&pred).sum()/max(1,(mask|pred).sum()))
+    (folder/"splat-supplement.json").write_text(json.dumps(dict(iou=scores,score_seconds=elapsed),indent=2))
