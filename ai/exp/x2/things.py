@@ -235,8 +235,8 @@ def build_one(name, folder, ctx: Ctx) -> dict:
         retry = sub / "images-lowlight"
         if not (retry / "video").exists():
             shutil.copytree(images, retry, dirs_exist_ok=True)
-            for n in ctx.fitted:
-                upright_copy(ctx.capture / "room-photos" / n, retry / "photos" / n)
+            with ThreadPoolExecutor(8) as pool:
+                list(pool.map(lambda n: upright_copy(ctx.capture / "room-photos" / n, retry / "photos" / n), ctx.fitted))
         run, answer, fit = register(name, ctx, retry, "lowlight", rec, sub)
         rec["registration"] = "lowlight"
         mark("register lowlight")

@@ -101,8 +101,8 @@ def panel(folder, glb, title=""):
     meshes = []
     for node in scene.graph.nodes_geometry:
         matrix, name = scene.graph[node]
-        m = scene.geometry[name].copy()
-        m.apply_transform(matrix)
+        m = scene.geometry[name]  # moved in place: a copy loses the fill part's stored vertex colours
+        m.vertices = trimesh.transform_points(m.vertices, matrix)
         meshes.append(m)
     views = list(_cast(folder, meshes, fit, box))
     sheet = Image.new("RGB", (760, len(views) * 348 + 36), "white")
