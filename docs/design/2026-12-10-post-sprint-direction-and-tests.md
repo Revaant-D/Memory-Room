@@ -243,3 +243,7 @@
 - **12:55, the builder:** present the room built from the NEW recording, the desk included as built (a partial tabletop, labelled). Keep testing all day, and the lead keeps suggesting new tests. **By the end of the day: the complete pipeline built, and a great result.**
   - `demo-1211` has the new room package with the desk (`16f9569`).
   - Queued: W gets bed → dresser → D2 (desk legs from the room's low views) → D3 (desk-top fill from colour) → X2 (things inside the one command). S gets rehearsal → F1 (no box for hanging clothes) → P2 (the website builds a room on Modal, behind a setting) → VC (room video as capture input).
+- **13:30, the builder asked whether the pipeline builds everything.** The honest answer:
+  - **Built by the one command (X1), with no hand input:** the shell, the walls, the paint, the furniture boxes and the memory placement. Its rules were tuned during development and frozen, partly after seeing this capture, so it still needs testing on another room.
+  - **Built by lane W running the recipe step by step:** the desk and the bed, with retry settings chosen by the agent.
+  - **So the end-of-day goal is a clean run:** one command on `capture-1210a` that does room plus things plus placement, with no agent help. Its output is what gets presented (board, 13:30).
