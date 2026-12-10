@@ -50,7 +50,9 @@ def cut(views):
 
 
 @app.function(image=image,gpu="L40S",region="us",timeout=3600)
-def generate(cutouts):
+def generate(cutouts, timings=False):
+    import time
+    started = time.monotonic()
     import sys
     sys.path.insert(0,"/opt/triposg")
     import numpy as np
@@ -65,15 +67,19 @@ def generate(cutouts):
     inference_utils.parallel_zoom=lambda grid,scale:resize_grid(grid,scale).to(grid.dtype)
     weights=snapshot_download("VAST-AI/TripoSG")
     pipe=TripoSGPipeline.from_pretrained(weights,torch_dtype=torch.float16).to("cuda")
+    setup_seconds = time.monotonic() - started
+    seconds = {}
     result={}
     for kind,png in cutouts.items():
+        started = time.monotonic()
         pic=Image.open(io.BytesIO(png)).convert("RGB")
         with torch.autocast(device_type="cuda",dtype=torch.float16):
             xyz,tri=pipe(image=pic,generator=torch.Generator(device="cuda").manual_seed(42),
                          num_inference_steps=50,guidance_scale=7.0,use_flash_decoder=False,
                          dense_octree_depth=6,hierarchical_octree_depth=8).samples[0]
         result[kind]=trimesh.Trimesh(xyz.astype(np.float32),tri,process=False).export(file_type="ply")
-    return result
+        seconds[kind] = time.monotonic() - started
+    return (result, seconds, setup_seconds) if timings else result
 
 
 @app.local_entrypoint()

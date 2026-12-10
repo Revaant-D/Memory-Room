@@ -47,6 +47,16 @@ def rotations():
 def align(kind):
     mesh,_,points=data(kind)
     generated=trimesh.load_mesh(OUT/f"{kind}-generated.ply")
+    generated, transform = fit_similarity(generated, points)
+    errors,_=distances(generated,points)
+    generated.export(OUT/f"{kind}-aligned.ply")
+    (OUT/f"{kind}-fit.json").write_text(json.dumps(dict(transform=transform.tolist(),measured_points=len(points),
+             median_point_to_surface_mm=float(np.median(errors)*1000),
+             p90_point_to_surface_mm=float(np.percentile(errors,90)*1000)),indent=2))
+
+
+
+def fit_similarity(generated, points):
     if len(generated.faces)>100000:
         generated=generated.simplify_quadric_decimation(face_count=100000)
     rng=np.random.default_rng(42)
@@ -80,11 +90,7 @@ def align(kind):
         if best is None or loss<best[0]:
             best=(loss,transform)
     generated.apply_transform(best[1])
-    errors,_=distances(generated,points)
-    generated.export(OUT/f"{kind}-aligned.ply")
-    (OUT/f"{kind}-fit.json").write_text(json.dumps(dict(transform=best[1].tolist(),measured_points=len(points),
-             median_point_to_surface_mm=float(np.median(errors)*1000),
-             p90_point_to_surface_mm=float(np.percentile(errors,90)*1000)),indent=2))
+    return generated, best[1]
 
 
 if __name__=="__main__":

@@ -10,15 +10,17 @@ revision = "f91db411c50efee93d8db7aeb323885650f6f722"
 image = (modal.Image.from_registry("pytorch/pytorch:2.5.1-cuda12.1-cudnn9-devel")
          .apt_install("git", "build-essential", "libgl1", "libglib2.0-0", "ninja-build")
          .env({"CUDA_HOME": "/usr/local/cuda", "CONDA_PREFIX": "/usr/local/cuda",
-               "TORCH_CUDA_ARCH_LIST": "8.0", "FORCE_CUDA": "1", "MAX_JOBS": "4"})
+               "TORCH_CUDA_ARCH_LIST": "8.0", "FORCE_CUDA": "1", "MAX_JOBS": "4", "PIP_CONSTRAINT": "/opt/constraints.txt"})
          .run_commands("git clone -q https://github.com/facebookresearch/sam-3d-objects /opt/sam3d",
                        f"cd /opt/sam3d && git checkout -q {revision}",
-                       "pip install 'numpy<2' wheel packaging ninja setuptools hydra-core==1.3.2 hydra-submitit-launcher einops einops-exts loguru seaborn jaxtyping rich opencv-python-headless==4.10.0.84 timm optree roma fvcore rootutils easydict scikit-image colorama ftfy astor av gdown deprecation orjson randomname simplejson pydot igraph plyfile point-cloud-utils pymeshfix xatlas pycocotools lightning scipy pyvista plotly webdataset wandb tensorboard accelerate safetensors trimesh gradio==5.49.0 spconv-cu121==2.3.8 'huggingface-hub<1' 'transformers<5'",
+                       "printf 'torch==2.5.1+cu121\\ntorchvision==0.20.1+cu121\\nnumpy<2\\nsetuptools<80\\n' > /opt/constraints.txt",
+                       "pip install 'numpy<2' wheel packaging ninja 'setuptools<80' hydra-core==1.3.2 hydra-submitit-launcher einops einops-exts loguru seaborn jaxtyping rich opencv-python-headless==4.10.0.84 timm optree roma fvcore rootutils easydict scikit-image colorama ftfy astor av gdown deprecation orjson randomname simplejson pydot igraph plyfile point-cloud-utils pymeshfix xatlas pycocotools lightning==2.3.3 scipy pyvista plotly webdataset wandb tensorboard accelerate safetensors trimesh gradio==5.49.0 spconv-cu121==2.3.8 'huggingface-hub<1' 'transformers<5'",
                        "pip install --no-build-isolation 'git+https://github.com/facebookresearch/pytorch3d.git@75ebeeaea0908c5527e7b1e305fbc7681382db47'",
                        "pip install kaolin==0.17.0 -f https://nvidia-kaolin.s3.us-east-2.amazonaws.com/torch-2.5.1_cu121.html",
                        "pip install 'git+https://github.com/microsoft/MoGe.git@a8c37341bc0325ca99b9d57981cc3bb2bd3e255b' 'gsplat==1.5.3'",
                        "pip install --no-build-isolation flash-attn==2.8.3",
                        "cd /opt/sam3d && python patching/hydra"))
+image = image.run_commands("pip install open3d==0.18.0 pymeshfix==0.17.0 torchmetrics==1.6.1")
 weights = modal.Volume.from_name("o1-sam3d-weights", create_if_missing=True)
 
 
