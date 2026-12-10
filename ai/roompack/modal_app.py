@@ -72,10 +72,17 @@ _rooms: dict = {}
 def cache_for(package_id: str, root: Path = ROOT):
     """The room cache of a package: the table's entry, or else the cache named from the package id
     (pkg-<package id>, written by the one command's memories step, exp.x2.memories) when it is on the Volume."""
+    import os
+
+    derived = place.derived_cache(package_id)
+    have_derived = (root / "roompack" / derived / "resolve-resolve.json").exists()
+    # the one command's own placement app (exp.x2.place_app) prefers the cache its build just wrote, even
+    # for a package id the hand table also names (e.g. a rebuilt builder-room-2026-12-10 has a new frame)
+    if os.environ.get("ROOM_CACHE_PREFER_DERIVED") == "1" and have_derived:
+        return derived
     if package_id in place.ROOM_CACHES:
         return place.ROOM_CACHES[package_id]
-    derived = place.derived_cache(package_id)
-    return derived if (root / "roompack" / derived / "resolve-resolve.json").exists() else None
+    return derived if have_derived else None
 
 
 def _room(package_id: str):
