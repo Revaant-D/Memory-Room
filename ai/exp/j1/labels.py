@@ -32,7 +32,7 @@ def inputs(root):
     return pairs
 
 
-def judge(pairs, local, batch_size=1):
+def judge(pairs, local, batch_size=1, model_id=None, revision=None):
     import torch
     from transformers import (
         AutoModelForImageTextToText,
@@ -40,8 +40,10 @@ def judge(pairs, local, batch_size=1):
         BitsAndBytesConfig,
     )
 
-    model_id = "Qwen/Qwen3-VL-4B-Instruct" if local else "google/gemma-4-E4B-it"
-    processor = AutoProcessor.from_pretrained(model_id)
+    model_id = model_id or (
+        "Qwen/Qwen3-VL-4B-Instruct" if local else "google/gemma-4-E4B-it"
+    )
+    processor = AutoProcessor.from_pretrained(model_id, revision=revision)
     options = {
         "device_map": {"": 0},
         "dtype": torch.float16 if local else torch.bfloat16,
@@ -53,7 +55,9 @@ def judge(pairs, local, batch_size=1):
             bnb_4bit_use_double_quant=True,
             bnb_4bit_compute_dtype=torch.float16,
         )
-    model = AutoModelForImageTextToText.from_pretrained(model_id, **options).eval()
+    model = AutoModelForImageTextToText.from_pretrained(
+        model_id, revision=revision, **options
+    ).eval()
     processor.tokenizer.padding_side = "left"
     for group in batched(dialogues(pairs), batch_size):
         keys, conversations = zip(*group)
