@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <link rel="icon" href="data:,"><meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>December room inferred clutter</title>
+
+    <style>
+        html,body,#viewer {width:100%;height:100%;margin:0;background:#222b37;color:white;font:16px system-ui}
+        #controls {position:fixed;left:1rem;bottom:1rem;padding:.75rem 1rem;background:#17202bee;border-radius:.5rem}
+        button {font:inherit;cursor:pointer;margin:.25rem} #status {margin:.25rem 0}
+    </style>
+    <script type="importmap">
+{ "imports": {
+    "three": "/static/roomviewer/vendor/three/build/three.module.js",
+    "@sparkjsdev/spark": "/spark.js",
+    "three/addons/": "/static/roomviewer/vendor/three/examples/jsm/"
+} }
+    </script>
+    <script type="module" src="/viewer.js"></script>
+</head>
+<body>
+    <main id="viewer"></main>
+    <section id="controls" aria-label="Splat controls">
+        <p id="status" role="status">Loading December room...</p>
+        <button id="desk">Desk</button><button id="shelf">Shelf</button>
+        <label><input id="toggle" type="checkbox" checked> Show stand-in (splat)</label>
+    </section>
+</body>
+</html>
