@@ -17,7 +17,14 @@ def export(thing: str):
     local = ROOT / thing
     manifest = folder / "room.json"
     room = json.loads(manifest.read_text())
-    target = identify(thing, room)
+    if thing == "dresser":
+        measured = json.loads((local / "target.json").read_text())
+        target = next((item for item in room["things"] if item["id"] == thing), None)
+        if target is None:
+            target = {key: measured[key] for key in ("id", "label", "box")}
+            room["things"].append(target)
+    else:
+        target = identify(thing, room)
     run = "d1-1210a-" + thing
     fit = json.loads((local / "alignment.json").read_text())
     reply = texture.texture.remote(

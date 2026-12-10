@@ -31,8 +31,14 @@ def prepare(thing):
 
 
 @app.local_entrypoint()
-def sparse(thing: str):
-    images = prepare(thing)
+def sparse(thing: str, use_prepared: bool = False):
+    images = ROOT / thing / "images" if use_prepared else prepare(thing)
+    expected = json.loads((images.parent / "inputs.json").read_text())
+    if any(
+        len(list((images / sub).glob("*.jpg"))) != expected[key]
+        for sub, key in (("video", "video_frames"), ("photos", "photos"))
+    ):
+        raise ValueError("Prepared frame counts disagree with the input manifest")
     run = "d1-1210a-" + thing
     with clean.work.batch_upload(force=True) as upload:
         upload.put_directory(images, "/" + run + "-src/images")
