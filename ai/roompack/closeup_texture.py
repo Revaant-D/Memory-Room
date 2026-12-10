@@ -192,7 +192,7 @@ def clean_thing(mesh, rect, target_faces: int = TARGET_FACES, kind: str = "flat_
 
 
 @app.function(image=image, cpu=16.0, memory=64 * 1024, timeout=2 * 60 * 60, volumes={"/work": work})
-def texture(run: str, box: dict, thing_id: str = "desk", kind: str = "flat_top") -> dict:
+def texture(run: str, box: dict, thing_id: str = "desk", kind: str = "flat_top", alignment: dict | None = None) -> dict:
     """The clean-up, the texture from COLMAP's undistorted frames, and the glb in the package (with the top's
     unseen holes as a flat, labelled part). Results also land on the volume in /work/<run>/textured/."""
     import base64
@@ -207,12 +207,29 @@ def texture(run: str, box: dict, thing_id: str = "desk", kind: str = "flat_top")
     log = []
     t0 = time.time()
     base = ROOT / run
-    M, fit = closeup_geom.similarity_from_photos(base, "0")
+    if alignment is None:
+        M, fit = closeup_geom.similarity_from_photos(base, "0")
+    else:
+        M, fit = np.asarray(alignment["matrix"]), alignment
     if M is None:
         return {"ok": False, "why": fit["why"], "report": fit["report"]}
     log.append(f"{time.time() - t0:6.1f} s  placed: {fit['kept']} photos, rms {fit['rms_cm']} cm")
     rect = (box["center"], box["size"], box["yaw_deg"])
-    mesh = trimesh.load(base / "out" / "thing-meshed-poisson.ply", process=False)
+    if alignment is None:
+        mesh = trimesh.load(base / "out" / "thing-meshed-poisson.ply", process=False)
+    else:
+        from roompack.closeup import in_rect
+
+        mesh = trimesh.load_mesh(base / "dense/meshed-poisson.ply", process=False)
+        mesh.apply_transform(M)
+        vertices = np.asarray(mesh.vertices)
+        top = box["center"][1] + box["size"][1] / 2
+        inside = in_rect(vertices, rect, 0.08) & (vertices[:, 1] >= -0.02)
+        inside &= vertices[:, 1] <= top + alignment["above"]
+        faces = np.flatnonzero(inside[mesh.faces].all(1))
+        if not len(faces):
+            raise ValueError("No reconstructed triangles inside the package furniture box")
+        mesh = mesh.submesh([faces], append=True)
     mesh.metadata = {}
     clean, info = clean_thing(mesh, rect, kind=kind)
     del mesh
