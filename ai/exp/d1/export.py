@@ -25,7 +25,7 @@ def export(thing: str):
             room["things"].append(target)
     else:
         target = identify(thing, room)
-    run = "d1-1210a-" + thing
+    run = json.loads((local / "sparse.json").read_text()).get("run", "d1-1210a-" + thing)
     fit = json.loads((local / "alignment.json").read_text())
     reply = texture.texture.remote(
         run, target["box"], target["id"], geom.THING_KINDS[thing], fit

@@ -11,8 +11,6 @@ from .stereo import LOCAL, app, clean, register
     image=clean.image, cpu=24, memory=49152, timeout=7200, volumes={"/work": clean.work}
 )
 def recover_sparse(scene):
-    from PIL import Image, ImageOps
-
     clean.work.reload()
     begin = time.monotonic()
     run = "m1-1210a-" + scene + "-anchored"
@@ -23,6 +21,12 @@ def recover_sparse(scene):
         shutil.copytree(original / "images", base / "images")
         shutil.copytree(room / "images/wide", base / "images/wide")
         shutil.copytree(original / "held", base / "held")
+    return enhanced_model(base, begin)
+
+
+def enhanced_model(base, begin):
+    from PIL import Image, ImageOps
+
     names = []
     enhanced = base / "enhanced"
     for path in sorted((base / "images").rglob("*.jpg")):

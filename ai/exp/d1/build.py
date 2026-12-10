@@ -45,6 +45,10 @@ def sparse(thing: str, use_prepared: bool = False):
     call = clean.sparse_clean.spawn(run + "-src", run, 2400, 60)
     (images.parent / "sparse-call.txt").write_text(call.object_id)
     result = call.get()
+    save_sparse(images, run, result)
+
+
+def save_sparse(images, run, result):
     (images.parent / "sparse.json").write_text(json.dumps(result, indent=2))
     for model in result["registered"]:
         path = images.parent / ("txt-" + model)
@@ -106,7 +110,7 @@ def align(thing):
 @app.local_entrypoint()
 def dense(thing: str):
     local = ROOT / thing
-    run = "d1-1210a-" + thing
+    run = json.loads((local / "sparse.json").read_text()).get("run", "d1-1210a-" + thing)
     fit = align(thing)
     (local / "alignment.json").write_text(json.dumps(fit, indent=2))
     if not (ROOT / "proof.json").exists():
