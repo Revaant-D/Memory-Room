@@ -8,10 +8,10 @@ import open3d as o3d
 import trimesh
 from scipy.spatial import cKDTree
 
-from exp.S2.current import ROOT, sampled_cloud
-from exp.S2.parts import components, flat_patch, gates, prism, prism_project, ransac
+from exp.S2.current import ROOT, panel, sampled_cloud
+from exp.S2.parts import box_sdf, components, flat_patch, gates, plane, prism, prism_project, ransac
 from exp.S2.smooth import bilateral
-from exp.S2.visibility import camera, load_mask, ray_scene, silhouette
+from exp.S2.visibility import camera, label, load_mask, ray_scene, silhouette
 from roompack.closeup_geom import desk_only
 
 
@@ -61,7 +61,6 @@ def fit(mesh, pts, top_height):
                 continue
             p = aligned[ids]
             mid, half = prism(p, sigma)
-            from exp.S2.parts import box_sdf
             key = f"{kind}-{group}"
             tests[key] = gates(p, box_sdf(p, mid, half), sigma)
             tests[key].update(center_local=mid.tolist(), half_extent_m=half.tolist(), axes=rotation.tolist())
@@ -77,12 +76,21 @@ def projected(mesh, support, sigma):
     return eligible, v[eligible]
 
 
-def evaluate():
+def evaluate(prior=None):
     work = ROOT/"training"
     info = json.loads((ROOT/"inputs/result.json").read_text())["thing"]["box"]
     mesh, cleaning = clean(work/"thing-meshed-poisson.ply", info)
     pts, _ = sampled_cloud(work/"thing-fused.ply")
     pts, top, sigma, patch, tests, supports = fit(mesh, pts, cleaning["h_top"])
+    output = ROOT
+    variant_name = "category"
+    if prior:
+        from exp.S2.priors import apply
+        votes = json.loads((ROOT.parent/"S1"/f"votes-{prior}.json").read_text())
+        tests,supports = apply(votes["nov-desk"],tests,supports,sigma)
+        output = ROOT.parent/"S2b"/prior
+        output.mkdir(parents=True,exist_ok=True)
+        variant_name = "description"
     views = json.loads((ROOT/"lane-s-desk-blocks-v1-cameras.json").read_text())
     held = json.loads((ROOT/"split.json").read_text())["held"]
     masks, cams = {}, {}
@@ -99,28 +107,36 @@ def evaluate():
             scores[name] = float((pred & mask).sum()/(pred | mask).sum()) if mask.any() else None
         return scores
 
-    def metrics(obj, scores):
+    def metrics(obj, scores, name):
         d, _ = distances(obj, pts)
         surface, _ = trimesh.sample.sample_surface(obj, 100000, seed=42)
         back = cKDTree(pts).query(surface, workers=2)[0]
         baseline_ids = cKDTree(mesh.vertices).query(top, workers=2)[1]
         heights = obj.vertices[baseline_ids]
-        from exp.S2.parts import plane
         c,n = plane(heights)
+        count,near = label(obj,pts,sigma,views["training"],np.array(views["package_from_sparse"]),
+                           ROOT/"masks",np.zeros(len(obj.faces),bool))
+        seen=count>=2
+        np.savez_compressed(output/f"training-{name}-faces.npz",seen=seen,distance_m=near)
+        if name in ("description","category"):
+            panel(output/f"training-{name}-four-views.jpg",obj,
+                  np.tile([176,160,142],(len(obj.faces),1)),seen)
         return dict(point_to_mesh_mean_mm=float(d.mean()*1000), point_to_mesh_p50_mm=float(np.median(d)*1000),
                     point_to_mesh_p90_mm=float(np.percentile(d,90)*1000),
                     symmetric_mean_chamfer_mm=float((d.mean()+back.mean())*500),
-                    top_rms_mm=float(np.sqrt(np.mean(((heights-c)@n)**2))*1000), iou=scores)
+                    top_rms_mm=float(np.sqrt(np.mean(((heights-c)@n)**2))*1000),
+                    seen_area_share=float(obj.area_faces[seen].sum()/obj.area),
+                    inferred_area_share=float(obj.area_faces[~seen].sum()/obj.area),iou=scores)
 
     baseline = ious(mesh)
     def passes(scores):
         return all(scores.get(k) is not None and scores[k]>=0.85 and scores[k]>=baseline[k]-0.01 for k in held)
 
-    variants = {"none": metrics(mesh, baseline)}
-    for name, obj in [("bilateral", bilateral(mesh)), ("taubin", mesh.copy())]:
+    variants = {"none": metrics(mesh, baseline, "none")}
+    for name, obj in ([] if prior else [("bilateral", bilateral(mesh)), ("taubin", mesh.copy())]):
         if name == "taubin":
             trimesh.smoothing.filter_taubin(obj, lamb=0.5, nu=0.53, iterations=4)
-        variants[name] = metrics(obj, ious(obj))
+        variants[name] = metrics(obj, ious(obj), name)
     final = mesh.copy()
     for key, test in tests.items():
         test["accepted"] = False
@@ -132,12 +148,16 @@ def evaluate():
             test.update(iou=scores, accepted=bool(eligible.any() and passes(scores)))
             if test["accepted"]:
                 final = candidate
-    variants["category"] = metrics(final, ious(final))
-    mesh.export(work/"baseline.ply")
-    final.export(work/"category.ply")
-    (ROOT/"scores.json").write_text(json.dumps(dict(noise_m=sigma, patch=patch, cleaning=cleaning,
+    variants[variant_name] = metrics(final, ious(final), variant_name)
+    if not prior:
+        mesh.export(work/"baseline.ply")
+    final.export((output if prior else work)/f"{variant_name}.ply")
+    (output/"scores.json").write_text(json.dumps(dict(noise_m=sigma, patch=patch, cleaning=cleaning,
         evaluated_points=len(pts), missing_poses=views["unplaced"], tests=tests, variants=variants), indent=2))
 
 
 if __name__ == "__main__":
-    evaluate()
+    import argparse
+    parser=argparse.ArgumentParser()
+    parser.add_argument("--prior", choices=["4b","8b"])
+    evaluate(parser.parse_args().prior)
