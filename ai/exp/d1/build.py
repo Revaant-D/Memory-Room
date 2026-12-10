@@ -65,19 +65,25 @@ def align(thing):
     build = json.loads((ROOT / PACKAGE / "build.json").read_text())
     transform = np.asarray(build["package_from_resolve"]).reshape(4, 4)
     known = {
-        name: (transform @ pose)[:3, 3]
+        "photos/" + name: (transform @ pose)[:3, 3]
         for name, pose in zip(solve["names"], np.asarray(solve["cam2world"]))
     }
+    placed = local / "video-placements.json"
+    if placed.exists():
+        for name, result in json.loads(placed.read_text()).items():
+            placement = result.get("placement") or {}
+            if placement.get("status") == "placed":
+                known[name] = np.asarray(placement["world_from_cam_gl"]).reshape(4, 4)[:3, 3]
     fits = []
     for model in json.loads((local / "sparse.json").read_text())["registered"]:
         poses = geom.colmap_c2w(local / ("txt-" + model) / "images.txt")
-        names = [n for n in poses if n.startswith("photos/") and Path(n).name in known]
+        names = [n for n in poses if n in known]
         videos = sum(n.startswith("video/") for n in poses)
         if len(names) < 3 or videos < 4:
             continue
         while True:
             source = np.array([poses[n][:3, 3] for n in names])
-            target = np.array([known[Path(n).name] for n in names])
+            target = np.array([known[n] for n in names])
             scale, rotation, translation = geom.umeyama(source, target)
             residuals = np.linalg.norm(
                 scale * source @ rotation.T + translation - target, axis=1
