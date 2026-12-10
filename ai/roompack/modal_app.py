@@ -69,10 +69,19 @@ def room_paths(cache: str, root: Path = ROOT):
 _rooms: dict = {}
 
 
+def cache_for(package_id: str, root: Path = ROOT):
+    """The room cache of a package: the table's entry, or else the cache named from the package id
+    (pkg-<package id>, written by the one command's memories step, exp.x2.memories) when it is on the Volume."""
+    if package_id in place.ROOM_CACHES:
+        return place.ROOM_CACHES[package_id]
+    derived = place.derived_cache(package_id)
+    return derived if (root / "roompack" / derived / "resolve-resolve.json").exists() else None
+
+
 def _room(package_id: str):
     """Loaded once per container (about 150 MB of descriptors), then kept."""
     if package_id not in _rooms:
-        _rooms[package_id] = place.load_room(*room_paths(place.ROOM_CACHES[package_id]))
+        _rooms[package_id] = place.load_room(*room_paths(cache_for(package_id)))
     return _rooms[package_id]
 
 
@@ -85,7 +94,7 @@ def package_transform(package_id: str, root: Path = ROOT):
 
     if package_id in frame.PACKAGE_FROM_RESOLVE:
         return lambda c2w: frame.resolve_to_package(c2w, package_id)
-    cache = place.ROOM_CACHES.get(package_id)
+    cache = cache_for(package_id, root)
     stored = root / "roompack" / cache / "package_from_resolve.json" if cache else None
     if stored is None or not stored.exists():
         return None
@@ -117,6 +126,9 @@ def place_memory(job: dict) -> dict:
         return {b: m for (_, b), m in found.items()}
 
     rooms = {pid: (lambda pid=pid: _room(pid)) for pid in place.ROOM_CACHES}
+    pid = job.get("package_id", "")
+    if pid not in rooms and cache_for(pid):
+        rooms[pid] = lambda: _room(pid)
     to_package = package_transform(job.get("package_id", ""))
     return place.run_job(job, rooms=rooms, extract=extract, match=match, to_package=to_package)
 

@@ -50,6 +50,13 @@ ROOM_CACHES = {REAL_PACKAGE: "photos-60",
                # copied unchanged to the new account under their own name (the transform rides along)
                "builder-room-2026-12-10": "room2-60-v2f"}
 
+
+
+def derived_cache(package_id: str) -> str:
+    """The room cache name a package gets without a table entry (exp.x2.memories writes it)."""
+    return "pkg-" + "".join(c if c.isalnum() or c in "-_" else "-" for c in package_id)
+
+
 MAX_SIDE = 2048
 RANSAC_PX = 4.0          # at a 2048 px long side, scaled with the picture
 RANSAC_MIN_TRIALS = 2000  # the default stops too early when the lens is free (see solve_pose)
@@ -394,7 +401,7 @@ def run_job(job: dict, *, rooms: dict, extract, match, to_package=None, backend:
         "picture": {"size": list(info["size"]), "f_px": round(info["f_px"], 3),
                     "crop_px": [round(float(c), 2) for c in info["crop_px"]]},
         "checks": checks,
-        "frame": ROOM_CACHES[package_id] if package_id in ROOM_CACHES else None,
+        "frame": ROOM_CACHES.get(package_id) or (derived_cache(package_id) if to_package is not None else None),
         "resolve_c2w": _row_major(ans["c2w"]),
     }
     return done({"ok": True, "backend": backend, "placement": placement,

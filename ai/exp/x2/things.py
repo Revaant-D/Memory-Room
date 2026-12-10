@@ -105,6 +105,10 @@ def _args(step, kw):
         return "sparse", (kw["run"], kw["mode"])
     if step == "run_dense":
         return "dense", (kw["run"], kw["model"])
+    if step == "run_points":
+        return "points", (kw["run"], kw["model"])
+    if step == "run_status":
+        return "status", (kw["run"],)
     if step == "run_gs2d":
         return "gs2d", (kw["run"], kw["model"], float(kw["voxel"]), float(kw["trunc"]), int(kw["steps"]))
     a = json.loads(Path(kw["args"]).read_text(encoding="utf-8"))
@@ -226,9 +230,10 @@ def walk_views(sparse_answer: dict, fit: dict) -> list:
 # ------------------------------------------------------------------ one thing
 
 class Ctx:
-    def __init__(self, capture, package, records, work, captured_at):
+    def __init__(self, capture, package, records, work, captured_at, gpu_budget=None):
         self.capture, self.package, self.records, self.work = Path(capture), Path(package), Path(records), Path(work)
         self.captured_at = captured_at
+        self.gpu_budget, self.gpu_estimated = gpu_budget, 0.0
         solve = json.loads((self.records / "resolve-resolve.json").read_text())
         unfit = {r["name"] for r in solve["unfit"]}
         self.fitted = [n for n in solve["names"] if n not in unfit]
@@ -301,11 +306,24 @@ def build_one(name, folder, ctx: Ctx) -> dict:
     rec["fit"] = {k: fit[k] for k in ("model", "videos", "kept", "rms_cm", "scale")}
     # 3. the target
     boxes = [t for t in ctx.room["things"] if t.get("kind") == "box" and t.get("status") == "stand_in"]
-    ids, box, scores = rules.choose_target(boxes, walk_views(answer, fit))
+    views = walk_views(answer, fit)
+    ids, box, scores = rules.choose_target(boxes, views)
     rec["attention"] = {k: round(v, 3) for k, v in scores.items()}
+    floor_xz = rules.floor_polygon(ctx.room)
     if not ids:
-        return dict(rec, outcome="stand-in kept", why="the registered walk looks at no stand-in box", request=True)
+        # no stand-in looked at: the thing's box from the walk itself (rules.box_from_walk)
+        pts = modal_step("run_points", sub / "points.json", run=run, model=fit["model"])
+        M = np.asarray(fit["matrix"], float)
+        xyz = np.asarray(pts["xyz"], float) @ M[:3, :3].T + M[:3, 3]
+        box, info = rules.box_from_walk(xyz, views, ctx.room["floor_y"], floor_xz)
+        rec["box_from_walk"] = info
+        mark("box from the walk")
+        if box is None:
+            return dict(rec, outcome="stand-in kept", request=True,
+                        why="the registered walk looks at no stand-in box and too few of its points gather where it points")
+        ids, rec["new_box"] = [], True
     rec["target_ids"], rec["box"] = ids, box
+    rec["thing_id"] = ids[0] if ids else name
     if os.environ.get("X2_PLAN_ONLY"):  # development: stop before any GPU step
         return dict(rec, outcome="planned")
     above = FROZEN["cut_above_m"].get(name, FROZEN["cut_above_default_m"])
@@ -314,15 +332,22 @@ def build_one(name, folder, ctx: Ctx) -> dict:
     from roompack.closeup_geom import THING_KINDS
     kind = THING_KINDS.get(name, "whole")
     args.write_text(json.dumps({"matrix": fit["matrix"], "box": box, "above": above, "floor_y": ctx.room["floor_y"],
-                                "walls": walls, "thing_id": ids[0], "kind": kind,
+                                "walls": walls, "thing_id": rec["thing_id"], "kind": kind,
                                 "floor_xz": None if rules.floor_polygon(ctx.room) is None else rules.floor_polygon(ctx.room).tolist()}))
-    # 4-5. stereo, then 2DGS
+    # 4-5. stereo, then 2DGS (an optional budget guard skips uncached GPU steps that would pass it)
+    n_images = len(poses(answer["images_txt"][fit["model"]]))
+    cached = modal_step("run_status", sub / "status.json", run=run)
+    if not guard(ctx, rec, "dense", cached["dense"], n_images):
+        return dict(rec, outcome="stand-in kept", request=False, why="not built: the build's GPU budget would be passed")
     d = modal_step("run_dense", sub / "dense.json", run=run, model=fit["model"])
     rec["dense"] = {"seconds": d["seconds"], "cached": d["cached"]}
     mark("stereo")
     chosen = None
     for source in ("stereo", "2dgs"):
         if source == "2dgs":
+            if not guard(ctx, rec, "gs2d", cached["gs2d"]):
+                return dict(rec, outcome="stand-in kept", request=False,
+                            why="not built: the build's GPU budget would be passed")
             g = modal_step("run_gs2d", sub / "gs2d.json", run=run, model=fit["model"],
                            voxel=FROZEN["gs2d_voxel_m"] / fit["scale"], trunc=FROZEN["gs2d_trunc_m"] / fit["scale"],
                            steps=FROZEN["gs2d_steps"])
@@ -364,6 +389,20 @@ def build_one(name, folder, ctx: Ctx) -> dict:
     return rec
 
 
+def guard(ctx, rec, step, is_cached, images=0) -> bool:
+    """True when the step may run: it is cached, there is no budget, or its estimate fits what is left."""
+    if is_cached or ctx.gpu_budget is None:
+        return True
+    est = rules.gpu_estimate_usd(step, images)
+    with _lock:
+        if ctx.gpu_estimated + est > ctx.gpu_budget:
+            rec.setdefault("budget", []).append({"step": step, "estimate_usd": round(est, 2), "skipped": True})
+            return False
+        ctx.gpu_estimated += est
+    rec.setdefault("budget", []).append({"step": step, "estimate_usd": round(est, 2), "skipped": False})
+    return True
+
+
 def save_views(view_dir: Path, c: dict, fit: dict, box: dict):
     view_dir.mkdir(parents=True, exist_ok=True)
     (view_dir / "cut.ply").write_bytes(base64.b64decode(c["ply_b64"]))
@@ -377,10 +416,10 @@ def save_views(view_dir: Path, c: dict, fit: dict, box: dict):
 
 # ------------------------------------------------------------------ all things, into the package
 
-def build_all(capture, package, records, work, captured_at="unknown", only=None, parallel=True) -> dict:
+def build_all(capture, package, records, work, captured_at="unknown", only=None, parallel=True, gpu_budget=None) -> dict:
     """Build every filmed thing and write them into the package."""
     t0 = time.time()
-    results = run_things(capture, package, records, work, captured_at, only, parallel)
+    results = run_things(capture, package, records, work, captured_at, only, parallel, gpu_budget)
     return finish(capture, package, records, work, captured_at, results, t0)
 
 
@@ -393,8 +432,9 @@ def finish(capture, package, records, work, captured_at, results, t0) -> dict:
     return summary
 
 
-def run_things(capture, package, records, work, captured_at="unknown", only=None, parallel=True) -> list:
-    ctx = Ctx(capture, package, records, work, captured_at)
+def run_things(capture, package, records, work, captured_at="unknown", only=None, parallel=True,
+               gpu_budget=None) -> list:
+    ctx = Ctx(capture, package, records, work, captured_at, gpu_budget)
     root = Path(capture) / "things"
     folders = sorted(p for p in root.iterdir() if p.is_dir() and any(p.iterdir())) if root.exists() else []
     if only:
@@ -427,6 +467,14 @@ def write_package(ctx: Ctx, results: list) -> dict:
     requests = list(room.get("capture_requests", []))
     for r in results:
         name = r["thing"]
+        if r["outcome"] != "built" and r.get("new_box"):
+            # a box made from the walk, nothing built in it: it stays as a labelled stand-in
+            room["things"] = [t for t in room["things"] if t["id"] != r["thing_id"]] + [{
+                "id": r["thing_id"], "label": f"{name} (box from its close-up walk)", "kind": "box",
+                "status": "stand_in", "box": r["box"], "file": None, "needs_closeup": True,
+                "found_by": "x2-walk-box", "box_from_walk": r.get("box_from_walk"),
+                "notes": "guessed / inferred: a box round the close-up walk's points where the phone pointed, "
+                         "by rule (exp.x2.rules.box_from_walk); not a model of the thing"}]
         if r["outcome"] == "built":
             dest = ctx.package / "things" / f"{name}.glb"
             dest.parent.mkdir(exist_ok=True)
@@ -438,13 +486,19 @@ def write_package(ctx: Ctx, results: list) -> dict:
                           "registration": r["registration"], "room_anchors": r["fit"]["kept"],
                           "fit_rms_cm": round(r["fit"]["rms_cm"], 2)}
             cov = r[f"{r['method']}_coverage"]
-            entry = rules.thing_entry(ids[0], name, r["box"], r["method"], f"things/{name}.glb", built_from,
+            entry = rules.thing_entry(r["thing_id"], name, r["box"], r["method"], f"things/{name}.glb", built_from,
                                       {k: cov[k] for k in ("pooled", "views_with_box", "views_at_least_0_25")},
                                       r["texture"]["filled_share"])
-            things = [t for t in room["things"] if t["id"] not in ids]
-            at = next(i for i, t in enumerate(room["things"]) if t["id"] == ids[0])
-            things.insert(min(at, len(things)), entry)
-            room["things"] = things
+            if ids:
+                things = [t for t in room["things"] if t["id"] not in ids]
+                at = next(i for i, t in enumerate(room["things"]) if t["id"] == ids[0])
+                things.insert(min(at, len(things)), entry)
+                room["things"] = things
+            else:
+                entry["box_from_walk"] = r.get("box_from_walk")
+                room["things"] = [t for t in room["things"] if t["id"] != r["thing_id"]] + [entry]
+                notes.append(f"The {name} had no stand-in found by rule; its box was made from its close-up walk "
+                             "(the walk's points where it pointed, exp.x2.rules.box_from_walk; guessed / inferred).")
             if len(ids) > 1:
                 notes.append(f"The {name} was found by rule as {len(ids)} boxes ({', '.join(ids)}); its close-up walk "
                              "looked at all of them, so they were replaced by one built thing (exp.x2.rules.choose_target).")
@@ -453,7 +507,7 @@ def write_package(ctx: Ctx, results: list) -> dict:
             notes.append(f"The {name}'s close-up was not built: {r['why']}; its stand-in stays (guessed / inferred). "
                          "Building again may succeed.")
         elif r.get("request"):
-            target = f"thing:{r['target_ids'][0]}" if r.get("target_ids") else f"thing:{name}"
+            target = f"thing:{r['target_ids'][0]}" if r.get("target_ids") else f"thing:{r.get('thing_id', name)}"
             requests = [q for q in requests if q.get("id") != f"req-{name}"] + [rules.request_for(name, target, r["why"])]
             notes.append(f"The {name}'s close-up did not build it: {r['why']}; its stand-in stays (guessed / inferred) "
                          "and a capture request is open.")

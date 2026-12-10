@@ -70,6 +70,28 @@ def sparse(run: str, mode: str) -> dict:
             "seconds": round(time.time() - t0, 1), "log": out.get("log", [])}
 
 
+@app.function(image=colmap_image, cpu=2.0, memory=8 * 1024, timeout=10 * 60, volumes={"/work": work})
+def points(run: str, model: str, most: int = 60000) -> dict:
+    """The registered component's sparse points (COLMAP frame), at most `most` (every k-th)."""
+    work.reload()
+    xyz = []
+    for line in (ROOT / run / f"txt-{model}" / "points3D.txt").read_text().splitlines():
+        if line and not line.startswith("#"):
+            f = line.split()
+            xyz.append([float(f[1]), float(f[2]), float(f[3])])
+    step = max(1, len(xyz) // most)
+    return {"xyz": xyz[::step], "total": len(xyz)}
+
+
+@app.function(image=colmap_image, cpu=1.0, memory=2 * 1024, timeout=5 * 60, volumes={"/work": work})
+def status(run: str) -> dict:
+    """Which finished GPU results a run already holds (for the optional budget guard)."""
+    work.reload()
+    base = ROOT / run
+    return {"dense": (base / "dense" / "meshed-poisson.ply").exists(),
+            "gs2d": (base / "x2-2dgs" / "mesh.ply").exists()}
+
+
 @app.function(image=colmap_image, gpu="L40S", cpu=8.0, memory=64 * 1024, timeout=3 * 60 * 60,
               volumes={"/work": work})
 def dense(run: str, model: str) -> dict:

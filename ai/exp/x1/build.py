@@ -115,7 +115,7 @@ def step_paint(package, out, records, photos, aligned, painter="v2", lamp_w=1.0,
 
 def run(capture, out, slot="room2", skip_stage1=False, records=None, photos=None, aligned=None,
         package_id=None, captured_at=None, label=None, shell="w1", painter="v2", lamp_w=1.0, things="rule",
-        ceiling="tracks", pose_check=False, dng=False, pictures=False, extra_notes=(), tone=False):
+        ceiling="tracks", pose_check=False, dng=False, pictures=False, extra_notes=(), tone=False, memories=(), things_gpu_budget=None):
     from .aligned import make_aligned
     from .records import fetch
     from .shell import build_shell
@@ -200,7 +200,14 @@ def run(capture, out, slot="room2", skip_stage1=False, records=None, photos=None
         from exp.x2.things import run_things
         x2_t0 = time.time()
         things_job = ThreadPoolExecutor(1).submit(run_things, capture, folder, records, out / "things-work",
-                                                  captured_at or "unknown")
+                                                  captured_at or "unknown", None, True, things_gpu_budget)
+    memories_job = None
+    if memories:
+        # X2: this build's placement cache, then every photo placed by the job (beside the painting too)
+        from concurrent.futures import ThreadPoolExecutor
+        from exp.x2.memories import place_folders
+        memories_job = ThreadPoolExecutor(1).submit(place_folders, list(memories), folder, records, slot,
+                                                    out / "memories-work")
     painted, coverage, errors = step_paint(folder, out / "painted", records, photos, aligned, painter, lamp_w, found, tone)
     mark("paint+check")
     label_room(painted, notes, ceiling)
@@ -212,6 +219,14 @@ def run(capture, out, slot="room2", skip_stage1=False, records=None, photos=None
                        things_job.result(), x2_t0)
         timings["things (X2, beside the paint; its own wall clock)"] = built["wall_clock_s"]
         mark("things built (wait after paint)")
+    placed = None
+    if memories_job is not None:
+        from exp.x2.memories import write_memories
+        got = memories_job.result()
+        placed = write_memories(painted, got)
+        placed.update(seconds=got["seconds"], cache=got["cache"], cache_seconds=got["cache_seconds"])
+        timings["memories (beside the paint; its own wall clock)"] = got["seconds"]
+        mark("memories written")
     from roompack.check import check_package
     errors, _ = check_package(painted)
     if pictures:
@@ -223,6 +238,7 @@ def run(capture, out, slot="room2", skip_stage1=False, records=None, photos=None
            "shell": shell, "painter": painter, "lamp_w": lamp_w, "things": things, "n_things": len(found), "ceiling": ceiling,
            "ceiling_y": room["ceiling_y"], "pose_check": bool(pose_check), "dng": bool(dng), "tone": bool(tone),
            "sides": diag.get("x1_sides") or diag.get("edges"),
+           "memories": placed,
            "things_built": None if built is None else {r["thing"]: {"outcome": r["outcome"], "method": r.get("method"),
                                                                      "why": r.get("why"), "times_s": r.get("times_s")}
                                                        for r in built["things"]}}
@@ -248,6 +264,10 @@ def main(argv=None):
     ap.add_argument("--lamp-w", type=float, default=1.0)
     ap.add_argument("--things", choices=("rule", "none", "build"), default="rule",
                     help="rule: furniture boxes by rule; build: also build each filmed thing (exp.x2, Modal)")
+    ap.add_argument("--things-gpu-budget", type=float, default=None,
+                    help="X2: skip uncached GPU steps whose estimated cost would pass this many USD (default: none)")
+    ap.add_argument("--memories", action="append", default=[],
+                    help="a folder of photos to place as memories in this build's frame (X2; repeatable)")
     ap.add_argument("--pose-check", action="store_true", help="drop photos whose re-solved pose disagrees with pass 1")
     ap.add_argument("--dng", action="store_true", help="paint from the capture's DNG copies (room-photos/*.dng)")
     ap.add_argument("--pictures", action="store_true", help="render 4 views beside the real photos")
@@ -257,7 +277,8 @@ def main(argv=None):
     a = ap.parse_args(argv)
     run(a.capture, a.out, a.slot, a.skip_stage1, a.records, a.photos, a.aligned, a.package_id, a.captured_at, a.label,
         a.shell, a.painter, a.lamp_w, a.things, a.ceiling, a.pose_check, a.dng,
-        a.pictures, tone=a.tone)
+        a.pictures, tone=a.tone, memories=a.memories,
+        things_gpu_budget=a.things_gpu_budget)
 
 
 if __name__ == "__main__":

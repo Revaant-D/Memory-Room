@@ -58,6 +58,13 @@ FROZEN = {
     "gs2d_voxel_m": 0.01,
     "gs2d_trunc_m": 0.04,
     "texture_faces": 200_000,
+    # 17:00 additions (frozen before test run 3)
+    "walk_box_radius_m": 0.75,
+    "walk_box_min_points": 50,
+    "walk_box_trim": 0.02,
+    "walk_box_max_height_m": 2.0,
+    "gpu_usd_per_dense_image": 0.025,
+    "gpu_usd_gs2d": 0.65,
 }
 
 REQUEST = ("Walk round the {name} slowly, keeping all of it in the frame, in good light; then film it once "
@@ -177,13 +184,14 @@ def choose_target(boxes: list, views: list) -> tuple:
 
 
 def merge_boxes(boxes: list) -> dict:
-    """One floor-standing box round several: the minimum-area rectangle of their corners, floor to the
-    highest top."""
+    """One floor-standing box round several: the minimum-area rectangle of their corners, from the lowest
+    bottom to the MEDIAN of their tops (frozen 17:00: one false tall box merged on top of the 10 Dec bed set the
+    whole bed's height at 1.42 m; the median keeps one outlier from setting it)."""
     if len(boxes) == 1:
         return {k: (list(v) if isinstance(v, (list, tuple)) else v) for k, v in boxes[0].items()}
     pts = np.vstack([box_footprint(b) for b in boxes])
     lo = min(b["center"][1] - b["size"][1] / 2 for b in boxes)
-    hi = max(b["center"][1] + b["size"][1] / 2 for b in boxes)
+    hi = float(np.median([b["center"][1] + b["size"][1] / 2 for b in boxes]))
     from scipy.spatial import ConvexHull
     hull = pts[ConvexHull(pts).vertices]
     best = None
@@ -202,6 +210,54 @@ def merge_boxes(boxes: list) -> dict:
     yaw = math.degrees(math.atan2(-a[1], a[0]))
     return {"center": [float(cxz[0]), float((lo + hi) / 2), float(cxz[1])],
             "size": [float(u.max() - u.min()), float(hi - lo), float(w.max() - w.min())], "yaw_deg": float(yaw)}
+
+
+def gaze_centre(views: list) -> np.ndarray:
+    """The point nearest (least squares) to the optical axes of the walk's views (package-frame OpenCV
+    camera-to-world): where the person kept pointing the phone."""
+    A = np.zeros((3, 3))
+    rhs = np.zeros(3)
+    for c2w, *_ in views:
+        c2w = np.asarray(c2w, float)
+        d = c2w[:3, 2] / np.linalg.norm(c2w[:3, 2])
+        P = np.eye(3) - np.outer(d, d)
+        A += P
+        rhs += P @ c2w[:3, 3]
+    return np.linalg.lstsq(A, rhs, rcond=None)[0]
+
+
+def box_from_walk(points, views: list, floor_y: float, floor_xz=None):
+    """A box for a filmed thing that has no stand-in (frozen 17:00): the walk's registered sparse points
+    (package frame) within 0.75 m (in x-z) of the walk's gaze centre, 5 cm to 2 m above the floor and over the
+    floor polygon; at least 50 of them; the outer 2% trimmed on each axis; their minimum-area footprint, from
+    the floor to their top. None when too few points qualify. Returns (box, info)."""
+    P = np.asarray(points, float).reshape(-1, 3)
+    g = gaze_centre(views)
+    ok = np.linalg.norm(P[:, [0, 2]] - g[[0, 2]], axis=1) <= FROZEN["walk_box_radius_m"]
+    ok &= (P[:, 1] > floor_y + 0.05) & (P[:, 1] < floor_y + FROZEN["walk_box_max_height_m"])
+    if floor_xz is not None and len(floor_xz) >= 3:
+        ok &= inside_polygon(P[:, [0, 2]], floor_xz)
+    Q = P[ok]
+    info = {"gaze_centre": [round(float(v), 3) for v in g], "points_near": int(len(Q))}
+    if len(Q) < FROZEN["walk_box_min_points"]:
+        return None, info
+    t = FROZEN["walk_box_trim"]
+    lo, hi = np.quantile(Q, t, axis=0), np.quantile(Q, 1 - t, axis=0)
+    Q = Q[((Q >= lo) & (Q <= hi)).all(1)]
+    base = {"center": [0, 0, 0], "size": [1, 1, 1], "yaw_deg": 0.0}
+    corners = [{**base, "center": [float(x), 0.0, float(z)], "size": [1e-3, 1e-3, 1e-3]} for x, _, z in Q]
+    box = merge_boxes(corners[:1] + corners[1:]) if len(corners) > 1 else None
+    top = float(Q[:, 1].max())
+    box["center"][1] = (floor_y + top) / 2
+    box["size"][1] = top - floor_y
+    info["points_used"] = int(len(Q))
+    return box, info
+
+
+def gpu_estimate_usd(step: str, images: int = 0) -> float:
+    """A rough cost of an uncached GPU step (from the measured D1 and X2 runs: desk dense $1.82 for 77
+    images, bed dense $0.92 for 41, bed 2DGS $0.63), used only by the optional budget guard."""
+    return FROZEN["gpu_usd_per_dense_image"] * images if step == "dense" else FROZEN["gpu_usd_gs2d"]
 
 
 # ------------------------------------------------------------------ the coverage rule

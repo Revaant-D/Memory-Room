@@ -98,6 +98,43 @@ class TargetTest(unittest.TestCase):
         self.assertEqual(rules.footprint_gap(b[0]["box"], b[0]["box"]), 0.0)
 
 
+class MergeAndWalkBoxTest(unittest.TestCase):
+    def test_merged_top_is_the_median(self):
+        boxes = [{"center": [0, 0.335, 0], "size": [1, 0.67, 1], "yaw_deg": 0},
+                 {"center": [1, 0.71, 0], "size": [1, 1.42, 1], "yaw_deg": 0},      # a false tall box
+                 {"center": [2, 0.295, 0], "size": [1, 0.59, 1], "yaw_deg": 0}]
+        m = rules.merge_boxes(boxes)
+        self.assertAlmostEqual(m["center"][1] + m["size"][1] / 2, 0.67)
+        self.assertAlmostEqual(m["center"][1] - m["size"][1] / 2, 0.0)
+
+    def test_gaze_centre(self):
+        target = np.array([1.0, 0.5, 2.0])
+        views = [(look_at([target[0] + 2 * math.cos(a), 1.5, target[2] + 2 * math.sin(a)], target), K, 640, 480)
+                 for a in np.linspace(0, math.pi, 8)]
+        np.testing.assert_allclose(rules.gaze_centre(views), target, atol=1e-6)
+
+    def test_box_from_walk(self):
+        rng = np.random.default_rng(1)
+        thing = rng.uniform([0.6, 0.0, 1.7], [1.4, 0.8, 2.3], (500, 3))       # a 0.8 x 0.8 x 0.6 m chest
+        far = rng.uniform([3.0, 0.0, 3.0], [4.0, 2.0, 4.0], (500, 3))          # elsewhere in the room
+        floor = rng.uniform([0.0, -0.01, 1.0], [2.0, 0.01, 3.0], (300, 3))     # the floor under it
+        target = np.array([1.0, 0.4, 2.0])
+        views = [(look_at([target[0] + 2 * math.cos(a), 1.5, target[2] + 2 * math.sin(a)], target), K, 640, 480)
+                 for a in np.linspace(0, math.pi, 8)]
+        box, info = rules.box_from_walk(np.vstack([thing, far, floor]), views, 0.0)
+        self.assertGreater(info["points_used"], 300)
+        self.assertAlmostEqual(box["center"][0], 1.0, delta=0.05)
+        self.assertAlmostEqual(box["center"][2], 2.0, delta=0.05)
+        self.assertAlmostEqual(box["size"][1], 0.8, delta=0.05)
+        self.assertLess(max(box["size"][0], box["size"][2]), 0.85)
+        none, info = rules.box_from_walk(far[:10], views, 0.0)
+        self.assertIsNone(none)
+
+    def test_gpu_estimate(self):
+        self.assertAlmostEqual(rules.gpu_estimate_usd("dense", 77), 1.925)
+        self.assertAlmostEqual(rules.gpu_estimate_usd("gs2d"), 0.65)
+
+
 class CoverageTest(unittest.TestCase):
     def test_d1_rule(self):
         # the bed's stereo (D1): little of the box covered
