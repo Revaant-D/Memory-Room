@@ -10,10 +10,12 @@ Steps (each timed into <out>/x1-run.json):
   4. aligned: each photo's depth along its re-solved rays, levelled (the painter's visibility);
   5. shell: lane W's automatic outline (exp.w1.outline, `--shell w1`, the default from v2) or the
      rectangle fallback (exp.x1.shell, `--shell rect`, v1);
-  6. paint: P1's painter (exp.p1.paint_v2, `--painter v2`, the default from v2) or roompack.paint
-     (`--painter live`, v1), on that shell (things: none yet), with this capture's photos and views;
-  7. check: roompack.check.
-Video frames, objects and furniture boxes are not in this version (see RESULTS.md's hand-input table).
+  6. things: furniture boxes by size and floor contact (exp.x1.furniture, `--things rule`, the default from
+     v2), from the same aligned depth, written into room.json as labelled stand-ins (`--things none`: v1);
+  7. paint: P1's painter (exp.p1.paint_v2, `--painter v2`, the default from v2) or roompack.paint
+     (`--painter live`, v1), on that shell with the things' boxes as occluders, this capture's photos and views;
+  8. check: roompack.check.
+Video frames and per-object models are not in this version (see RESULTS.md's hand-input table).
 """
 import argparse
 import json
@@ -52,7 +54,22 @@ def step_stage1(prepared, slot, log_file):
                        check=True, cwd=ai, env=env, stdout=fh, stderr=subprocess.STDOUT)
 
 
-def step_paint(package, out, records, photos, aligned, painter="v2", lamp_w=1.0):
+def step_things(package, records, aligned):
+    from .furniture import furniture_boxes
+    things, info = furniture_boxes(package, records, aligned)
+    room_file = Path(package) / "room.json"
+    room = json.loads(room_file.read_text(encoding="utf-8"))
+    room["things"] = things
+    room.setdefault("notes", [])
+    if isinstance(room["notes"], list):
+        room["notes"].append(f"{len(things)} furniture boxes found by rule (size and floor contact; exp.x1.furniture); "
+                             "each is a guessed / inferred stand-in, not a model of the thing")
+    room_file.write_text(json.dumps(room, indent=1), encoding="utf-8")
+    (Path(package) / "things-rule.json").write_text(json.dumps(info, indent=1), encoding="utf-8")
+    return things, info
+
+
+def step_paint(package, out, records, photos, aligned, painter="v2", lamp_w=1.0, things=()):
     from roompack import build as B
     from roompack import paint as P
     from roompack.check import check_package
@@ -67,15 +84,15 @@ def step_paint(package, out, records, photos, aligned, painter="v2", lamp_w=1.0)
     P.package_from_resolve = lambda package_id: pfr
     if painter == "v2":
         from exp.p1 import paint_v2
-        folder, coverage = paint_v2.paint(package, out, things=[], lamp_w=lamp_w)
+        folder, coverage = paint_v2.paint(package, out, things=list(things), lamp_w=lamp_w)
     else:
-        folder, coverage = P.paint(package, out, things=[])
+        folder, coverage = P.paint(package, out, things=list(things))
     errors, _ = check_package(folder)
     return folder, coverage, errors
 
 
 def run(capture, out, slot="room2", skip_stage1=False, records=None, photos=None, aligned=None,
-        package_id=None, captured_at=None, label=None, shell="w1", painter="v2", lamp_w=1.0):
+        package_id=None, captured_at=None, label=None, shell="w1", painter="v2", lamp_w=1.0, things="rule"):
     from .aligned import make_aligned
     from .records import fetch
     from .shell import build_shell
@@ -116,11 +133,15 @@ def run(capture, out, slot="room2", skip_stage1=False, records=None, photos=None
         folder, room, diag = build_shell(records, grey, pid, captured_at or "unknown",
                                          label or f"X1: {Path(capture).name}", records.name)
     mark("shell")
-    painted, coverage, errors = step_paint(folder, out / "painted", records, photos, aligned, painter, lamp_w)
+    found = []
+    if things == "rule":
+        found, _ = step_things(folder, records, aligned)
+        mark("things")
+    painted, coverage, errors = step_paint(folder, out / "painted", records, photos, aligned, painter, lamp_w, found)
     mark("paint+check")
     rec = {"capture": str(capture), "records": str(records), "photos": str(photos), "aligned": str(aligned),
            "package": str(painted), "timings_s": timings, "coverage": coverage, "check_errors": errors,
-           "shell": shell, "painter": painter, "lamp_w": lamp_w,
+           "shell": shell, "painter": painter, "lamp_w": lamp_w, "things": things, "n_things": len(found),
            "sides": diag.get("x1_sides") or diag.get("edges")}
     (out / "x1-run.json").write_text(json.dumps(rec, indent=1), encoding="utf-8")
     print("check:", "OK" if not errors else errors)
@@ -142,9 +163,10 @@ def main(argv=None):
     ap.add_argument("--shell", choices=("w1", "rect"), default="w1")
     ap.add_argument("--painter", choices=("v2", "live"), default="v2")
     ap.add_argument("--lamp-w", type=float, default=1.0)
+    ap.add_argument("--things", choices=("rule", "none"), default="rule")
     a = ap.parse_args(argv)
     run(a.capture, a.out, a.slot, a.skip_stage1, a.records, a.photos, a.aligned, a.package_id, a.captured_at, a.label,
-        a.shell, a.painter, a.lamp_w)
+        a.shell, a.painter, a.lamp_w, a.things)
 
 
 if __name__ == "__main__":
