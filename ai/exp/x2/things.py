@@ -1,0 +1,443 @@
+"""X2: build each filmed thing inside the one command, by a fixed chain with frozen fallbacks (exp.x2.rules).
+
+For each non-empty <capture>/things/<name>/ (the person's answer to that thing's close-up request; the folder
+name is the request's target):
+  1. sample the first video (the app's sampler, 2/s, at most 80) and the folder's photos, with every third fitted
+     room photo as anchors;
+  2. register on Modal (standard pass); fit the anchors' camera centres to the room's (exp.x2.rules.fit_component);
+     if no component passes the 10 cm gate, the low-light pass with every fitted room photo; if that fails too,
+     the stand-in stays and a capture request is written;
+  3. the target: the stand-in box(es) the registered walk looks at (rules.choose_target);
+  4. clean COLMAP stereo + Poisson; cut to the box and away from the shell's walls and floor; the coverage rule;
+  5. if stereo covers too little: gsplat 2DGS on the same registered frames; cut; the coverage rule;
+  6. texture the first surface that passes (mvs-texturing), the four-view picture, and replace the stand-in
+     (status built, method, built_from); if none passes, the stand-in stays and a capture request is written.
+
+Modal steps run as `modal run -m exp.x2.modal_things::<step>` subprocesses (MODAL_PROFILE from the
+environment). A run on the Volume is named from the sha256 of its input frames and settings, so the same input
+reuses the work already done (cache index: ~/MemoryRoom/experiments/X2/cache/index.json).
+
+    python -m exp.x2.things <capture> <package folder> <records> <work folder> [--captured-at D] [--only desk,bed]
+    python -m exp.x2.things seed       (index lane W's D1 runs by the same content key, after checking the bytes)
+"""
+from __future__ import annotations
+
+import argparse
+import base64
+import hashlib
+import json
+import os
+import shutil
+import subprocess
+import sys
+import threading
+import time
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+import numpy as np
+
+from exp.x2 import rules
+from exp.x2.rules import FROZEN
+
+AI = Path(__file__).resolve().parents[2]
+HOME = Path.home() / "MemoryRoom"
+PY = sys.executable
+GPU_PY = HOME / "venvs" / "gpu" / "Scripts" / "python.exe"
+CACHE = HOME / "experiments" / "X2" / "cache" / "index.json"
+VOLUME = "memory-room-closeup-mvs"
+SETTINGS = {"standard": "sift2400-keep60-v1", "lowlight": "eq-sift-pt0.002-n20-v1"}
+_lock = threading.Lock()
+
+
+def log(name, msg):
+    print(f"{time.strftime('%H:%M:%S')} [{name}] {msg}", flush=True)
+
+
+def content_key(folder: Path, mode: str) -> str:
+    h = hashlib.sha256(SETTINGS[mode].encode())
+    for p in sorted(Path(folder).rglob("*.jpg")):
+        h.update(p.relative_to(folder).as_posix().encode())
+        h.update(hashlib.sha256(p.read_bytes()).digest())
+    return h.hexdigest()
+
+
+def cache_get(key):
+    if CACHE.exists():
+        return json.loads(CACHE.read_text()).get(key)
+    return None
+
+
+def cache_put(key, run):
+    with _lock:
+        CACHE.parent.mkdir(parents=True, exist_ok=True)
+        index = json.loads(CACHE.read_text()) if CACHE.exists() else {}
+        index[key] = run
+        CACHE.write_text(json.dumps(index, indent=1))
+
+
+def modal_step(step, out, **kw):
+    """One Modal step as a subprocess; returns its JSON answer."""
+    cmd = [PY, "-u", "-m", "modal", "run", "-m", f"exp.x2.modal_things::{step}"]
+    for k, v in kw.items():
+        cmd += [f"--{k.replace('_', '-')}", str(v)]
+    cmd += ["--out", str(out)]
+    env = dict(os.environ, PYTHONUTF8="1", PYTHONIOENCODING="utf-8", PYTHONWARNINGS="ignore")
+    with open(Path(out).with_suffix(".log"), "w", encoding="utf-8") as fh:
+        r = subprocess.run(cmd, cwd=AI, env=env, stdout=fh, stderr=subprocess.STDOUT)
+    if r.returncode != 0:
+        raise RuntimeError(f"{step} failed (exit {r.returncode}); see {Path(out).with_suffix('.log')}")
+    return json.loads(Path(out).read_text(encoding="utf-8"))
+
+
+def volume_put(local: Path, remote: str):
+    env = dict(os.environ, PYTHONUTF8="1", PYTHONIOENCODING="utf-8", PYTHONWARNINGS="ignore")
+    subprocess.run([PY, "-m", "modal", "volume", "put", "--force", VOLUME, str(local), remote], check=True,
+                   cwd=AI, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.STDOUT)
+
+
+def upright_copy(src: Path, dest: Path):
+    from PIL import Image, ImageOps
+    with Image.open(src) as im:
+        ImageOps.exif_transpose(im).convert("RGB").save(dest, "JPEG", quality=95)
+
+
+# ------------------------------------------------------------------ the camera geometry
+
+def read_cameras(text: str) -> dict:
+    """COLMAP cameras.txt -> {id: (w, h, K)} for the models the registration uses (OPENCV, SIMPLE_RADIAL,
+    PINHOLE, SIMPLE_PINHOLE): the distortion is ignored (only used to aim at the stand-ins)."""
+    out = {}
+    for line in text.splitlines():
+        if not line or line.startswith("#"):
+            continue
+        f = line.split()
+        cid, model, w, h, p = f[0], f[1], int(f[2]), int(f[3]), list(map(float, f[4:]))
+        if model in ("SIMPLE_RADIAL", "SIMPLE_PINHOLE", "RADIAL", "SIMPLE_RADIAL_FISHEYE"):
+            fx = fy = p[0]
+            cx, cy = p[1], p[2]
+        else:
+            fx, fy, cx, cy = p[:4]
+        out[cid] = (w, h, [[fx, 0, cx], [0, fy, cy], [0, 0, 1]])
+    return out
+
+
+def poses(images_txt: str) -> dict:
+    """{name: (OpenCV camera-to-world 4 x 4, camera id)} from COLMAP's images.txt text."""
+    from scipy.spatial.transform import Rotation
+    out = {}
+    for l in rules.image_headers(images_txt):
+        f = l.split()
+        qw, qx, qy, qz, tx, ty, tz = map(float, f[1:8])
+        R = Rotation.from_quat([qx, qy, qz, qw]).as_matrix()
+        m = np.eye(4)
+        m[:3, :3] = R.T
+        m[:3, 3] = -R.T @ np.array([tx, ty, tz])
+        out[f[9]] = (m, f[8])
+    return out
+
+
+def fits_for(sparse_answer: dict, known: dict) -> list:
+    fits = []
+    for model, text in sparse_answer["images_txt"].items():
+        p = poses(text)
+        video = sum(n.startswith("video/") for n in p)
+        fit = rules.fit_component({n: m[:3, 3] for n, (m, _) in p.items()}, known, video)
+        if fit:
+            fit["model"] = model
+            fits.append(fit)
+        else:
+            fits.append({"model": model, "videos": video, "kept": 0, "rms_cm": None, "rejected": "too few anchors or views"})
+    return fits
+
+
+def walk_views(sparse_answer: dict, fit: dict) -> list:
+    """The registered video views of the fitted component in the package frame, for choosing the target."""
+    M = np.asarray(fit["matrix"], float)
+    s = fit["scale"]
+    cams = read_cameras(sparse_answer["cameras_txt"][fit["model"]])
+    out = []
+    for n, (c2w, cid) in poses(sparse_answer["images_txt"][fit["model"]]).items():
+        if not n.startswith("video/"):
+            continue
+        m = np.eye(4)
+        m[:3, :3] = (M[:3, :3] / s) @ c2w[:3, :3]
+        m[:3, 3] = M[:3, :3] @ c2w[:3, 3] + M[:3, 3]
+        w, h, K = cams[cid]
+        out.append((m, K, w, h))
+    return out
+
+
+# ------------------------------------------------------------------ one thing
+
+class Ctx:
+    def __init__(self, capture, package, records, work, captured_at):
+        self.capture, self.package, self.records, self.work = Path(capture), Path(package), Path(records), Path(work)
+        self.captured_at = captured_at
+        solve = json.loads((self.records / "resolve-resolve.json").read_text())
+        unfit = {r["name"] for r in solve["unfit"]}
+        self.fitted = [n for n in solve["names"] if n not in unfit]
+        P = np.asarray(json.loads((self.package / "build.json").read_text())["package_from_resolve"], float).reshape(4, 4)
+        self.known = {"photos/" + n: (P @ np.asarray(c))[:3, 3] for n, c in zip(solve["names"], solve["cam2world"])
+                      if n not in unfit}
+        self.room = json.loads((self.package / "room.json").read_text(encoding="utf-8"))
+
+
+def register(name, ctx, images, mode, rec, sub):
+    key = content_key(images, mode)
+    run = cache_get(key) or f"x2-{name}-{mode[:3]}-{key[:10]}"
+    rec[f"{mode}_run"] = run
+    rec[f"{mode}_cached"] = bool(cache_get(key))
+    if not cache_get(key):
+        log(name, f"{mode}: uploading {sum(1 for _ in images.rglob('*.jpg'))} images as {run}")
+        volume_put(images, f"/{run}-src/images" if mode == "standard" else f"/{run}/images")
+    answer = modal_step("run_sparse", sub / f"sparse-{mode}.json", run=run, mode=mode)
+    cache_put(key, run)
+    fits = fits_for(answer, ctx.known)
+    best = rules.best_fit([f for f in fits if f.get("rms_cm") is not None])
+    rec[f"{mode}_fits"] = [{k: v for k, v in f.items() if k not in ("names", "matrix")} for f in fits]
+    rec[f"{mode}_seconds"] = answer["seconds"]
+    return run, answer, best
+
+
+def build_one(name, folder, ctx: Ctx) -> dict:
+    t0 = time.time()
+    sub = ctx.work / name
+    sub.mkdir(parents=True, exist_ok=True)
+    rec = {"thing": name, "source": f"things/{name}", "times_s": {}}
+    tmark = [time.time()]
+
+    def mark(step):
+        rec["times_s"][step] = round(time.time() - tmark[0], 1)
+        tmark[0] = time.time()
+        log(name, f"{step}: {rec['times_s'][step]} s")
+
+    videos = sorted(p for p in folder.iterdir() if p.suffix.lower() in (".mp4", ".mov"))
+    photos = sorted(p for p in folder.iterdir() if p.suffix.lower() in (".jpg", ".jpeg"))
+    if not videos:
+        return dict(rec, outcome="stand-in kept", why="no video in the folder")
+    # 1. sampling
+    images = sub / "images"
+    if not (images / "video").exists():
+        from roompack import closeup_geom
+        anchors = [ctx.capture / "room-photos" / n for n in ctx.fitted[::FROZEN["anchor_stride_standard"]]]
+        manifest = closeup_geom.prepare_frames(videos[0], photos + anchors, images, FROZEN["sample_per_second"],
+                                               FROZEN["sample_most"])
+        (sub / "inputs.json").write_text(json.dumps(dict(manifest, video=videos[0].name, photos=[p.name for p in photos],
+                                                         anchors=[a.name for a in anchors]), indent=1))
+    rec["inputs"] = json.loads((sub / "inputs.json").read_text())
+    mark("sample")
+    # 2. registration, with the frozen retry
+    run, answer, fit = register(name, ctx, images, "standard", rec, sub)
+    rec["registration"] = "standard"
+    mark("register standard")
+    if fit is None:
+        retry = sub / "images-lowlight"
+        if not (retry / "video").exists():
+            shutil.copytree(images, retry, dirs_exist_ok=True)
+            for n in ctx.fitted:
+                upright_copy(ctx.capture / "room-photos" / n, retry / "photos" / n)
+        run, answer, fit = register(name, ctx, retry, "lowlight", rec, sub)
+        rec["registration"] = "lowlight"
+        mark("register lowlight")
+    if fit is None:
+        return dict(rec, outcome="stand-in kept", why="registration failed the 10 cm fit gate in both passes",
+                    request=True)
+    rec["fit"] = {k: fit[k] for k in ("model", "videos", "kept", "rms_cm", "scale")}
+    # 3. the target
+    boxes = [t for t in ctx.room["things"] if t.get("kind") == "box" and t.get("status") == "stand_in"]
+    ids, box, scores = rules.choose_target(boxes, walk_views(answer, fit))
+    rec["attention"] = {k: round(v, 3) for k, v in scores.items()}
+    if not ids:
+        return dict(rec, outcome="stand-in kept", why="the registered walk looks at no stand-in box", request=True)
+    rec["target_ids"], rec["box"] = ids, box
+    if os.environ.get("X2_PLAN_ONLY"):  # development: stop before any GPU step
+        return dict(rec, outcome="planned")
+    above = FROZEN["cut_above_m"].get(name, FROZEN["cut_above_default_m"])
+    walls = [[p.tolist(), n.tolist(), d.tolist(), length] for p, n, d, length in rules.wall_planes(ctx.room)]
+    args = sub / "cut-args.json"
+    from roompack.closeup_geom import THING_KINDS
+    kind = THING_KINDS.get(name, "whole")
+    args.write_text(json.dumps({"matrix": fit["matrix"], "box": box, "above": above, "floor_y": ctx.room["floor_y"],
+                                "walls": walls, "thing_id": ids[0], "kind": kind}))
+    # 4-5. stereo, then 2DGS
+    d = modal_step("run_dense", sub / "dense.json", run=run, model=fit["model"])
+    rec["dense"] = {"seconds": d["seconds"], "cached": d["cached"]}
+    mark("stereo")
+    chosen = None
+    for source in ("stereo", "2dgs"):
+        if source == "2dgs":
+            g = modal_step("run_gs2d", sub / "gs2d.json", run=run, model=fit["model"],
+                           voxel=FROZEN["gs2d_voxel_m"] / fit["scale"], trunc=FROZEN["gs2d_trunc_m"] / fit["scale"],
+                           steps=FROZEN["gs2d_steps"])
+            rec["gs2d"] = g
+            mark("2dgs")
+        c = modal_step("run_cut", sub / f"cut-{source}.json", run=run, source=source, args=args)
+        view_dir = sub / source
+        if not c["ok"]:
+            rec[f"{source}_cut"] = {"ok": False, "why": c["why"]}
+            mark(f"cut {source}")
+            continue
+        save_views(view_dir, c, fit, box)
+        cov = json.loads(subprocess.run([str(GPU_PY), "-m", "exp.x2.views", "coverage", str(view_dir)], cwd=AI,
+                                        capture_output=True, text=True, check=True).stdout.strip().splitlines()[-1])
+        rec[f"{source}_cut"] = {k: c[k] for k in ("faces_before", "faces_kept", "faces_final")}
+        rec[f"{source}_coverage"] = cov
+        mark(f"cut+coverage {source}")
+        if cov["passed"]:
+            chosen = source
+            break
+    if chosen is None:
+        return dict(rec, outcome="stand-in kept", why="neither stereo nor 2DGS covered the thing by the rule",
+                    request=True)
+    # 6. texture, picture, package
+    t = modal_step("run_texture", sub / f"texture-{chosen}.json", run=run, source=chosen, args=args)
+    if not t["ok"]:
+        return dict(rec, outcome="stand-in kept", why=f"texture: {t['why']}", request=True)
+    glb = sub / f"{name}.glb"
+    glb.write_bytes(base64.b64decode(t["glb_b64"]))
+    rec["texture"] = {"seconds": t["seconds"], "filled_share": t["filled_share"], "views": t["views"],
+                      "clean": t["clean"]}
+    mark("texture")
+    subprocess.run([str(GPU_PY), "-m", "exp.x2.views", "panel", str(sub / chosen), str(glb),
+                    f"{name}: registered frames (left), the built {name} ({chosen}) from the same cameras (right)"],
+                   cwd=AI, capture_output=True, text=True, check=True)
+    rec["picture"] = str(sub / chosen / "four-views.jpg")
+    mark("picture")
+    rec.update(outcome="built", method=chosen, glb=str(glb), kind=kind, seconds=round(time.time() - t0, 1))
+    return rec
+
+
+def save_views(view_dir: Path, c: dict, fit: dict, box: dict):
+    view_dir.mkdir(parents=True, exist_ok=True)
+    (view_dir / "cut.ply").write_bytes(base64.b64decode(c["ply_b64"]))
+    (view_dir / "cameras.txt").write_text(c["cameras_txt"])
+    (view_dir / "images.txt").write_text(c["images_txt"])
+    (view_dir / "fit.json").write_text(json.dumps({"matrix": fit["matrix"], "box": box}))
+    for n, b in c["refs"].items():
+        (view_dir / "refs" / n).parent.mkdir(parents=True, exist_ok=True)
+        (view_dir / "refs" / n).write_bytes(base64.b64decode(b))
+
+
+# ------------------------------------------------------------------ all things, into the package
+
+def build_all(capture, package, records, work, captured_at="unknown", only=None, parallel=True) -> dict:
+    """Build every filmed thing and write them into the package."""
+    t0 = time.time()
+    results = run_things(capture, package, records, work, captured_at, only, parallel)
+    return finish(capture, package, records, work, captured_at, results, t0)
+
+
+def finish(capture, package, records, work, captured_at, results, t0) -> dict:
+    """Write built things and requests into a package (it may be a later copy, e.g. the painted one, of the
+    package the things were built against: the stand-ins' ids are the same)."""
+    summary = write_package(Ctx(capture, package, records, work, captured_at), results)
+    summary["wall_clock_s"] = round(time.time() - t0, 1)
+    (Path(work) / "x2-things.json").write_text(json.dumps(summary, indent=1, default=str), encoding="utf-8")
+    return summary
+
+
+def run_things(capture, package, records, work, captured_at="unknown", only=None, parallel=True) -> list:
+    ctx = Ctx(capture, package, records, work, captured_at)
+    root = Path(capture) / "things"
+    folders = sorted(p for p in root.iterdir() if p.is_dir() and any(p.iterdir())) if root.exists() else []
+    if only:
+        folders = [p for p in folders if p.name in only]
+
+    def safe(folder):
+        try:
+            return build_one(folder.name, folder, ctx)
+        except Exception as e:  # noqa: BLE001  (a failed step keeps the stand-in; the run goes on)
+            log(folder.name, f"FAILED: {e}")
+            return {"thing": folder.name, "outcome": "stand-in kept", "why": f"step failed: {e}", "request": True}
+
+    if parallel and len(folders) > 1:
+        with ThreadPoolExecutor(len(folders)) as pool:
+            results = list(pool.map(safe, folders))
+    else:
+        results = [safe(f) for f in folders]
+    return results
+
+
+def write_package(ctx: Ctx, results: list) -> dict:
+    from roompack.check import check_package
+
+    room_file = ctx.package / "room.json"
+    old = room_file.read_bytes()
+    room = json.loads(old)
+    notes = list(room.get("notes", []))
+    requests = list(room.get("capture_requests", []))
+    for r in results:
+        name = r["thing"]
+        if r["outcome"] == "built":
+            dest = ctx.package / "things" / f"{name}.glb"
+            dest.parent.mkdir(exist_ok=True)
+            shutil.copy2(r["glb"], dest)
+            ids = r["target_ids"]
+            built_from = {"capture": ctx.capture.name, "date": ctx.captured_at, "source": r["source"],
+                          "video": r["inputs"]["video"], "video_frames_sampled": r["inputs"]["video_frames"],
+                          "photos": len(r["inputs"]["photos"]), "registered_video_views": r["fit"]["videos"],
+                          "registration": r["registration"], "room_anchors": r["fit"]["kept"],
+                          "fit_rms_cm": round(r["fit"]["rms_cm"], 2)}
+            cov = r[f"{r['method']}_coverage"]
+            entry = rules.thing_entry(ids[0], name, r["box"], r["method"], f"things/{name}.glb", built_from,
+                                      {k: cov[k] for k in ("pooled", "views_with_box", "views_at_least_0_25")},
+                                      r["texture"]["filled_share"])
+            things = [t for t in room["things"] if t["id"] not in ids]
+            at = next(i for i, t in enumerate(room["things"]) if t["id"] == ids[0])
+            things.insert(min(at, len(things)), entry)
+            room["things"] = things
+            if len(ids) > 1:
+                notes.append(f"The {name} was found by rule as {len(ids)} boxes ({', '.join(ids)}); its close-up walk "
+                             "looked at all of them, so they were replaced by one built thing (exp.x2.rules.choose_target).")
+            requests = [q for q in requests if q.get("id") != f"req-{name}"]
+        elif r.get("request"):
+            target = f"thing:{r['target_ids'][0]}" if r.get("target_ids") else f"thing:{name}"
+            requests = [q for q in requests if q.get("id") != f"req-{name}"] + [rules.request_for(name, target, r["why"])]
+            notes.append(f"The {name}'s close-up did not build it: {r['why']}; its stand-in stays (guessed / inferred) "
+                         "and a capture request is open.")
+    room["notes"], room["capture_requests"] = notes, requests
+    room_file.write_text(json.dumps(room, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+    errors, summary = check_package(ctx.package)
+    if errors:
+        room_file.write_bytes(old)
+    return {"things": results, "check_errors": errors, "check": summary}
+
+
+# ------------------------------------------------------------------ the cache seed (lane W's D1 runs)
+
+def seed():
+    """Index lane W's D1 runs under the content key of their own input folders (copied in D1/<thing>/), so the
+    same frames reuse them: images/ for the standard pass, enhanced-inputs/ for the low-light pass."""
+    d1 = HOME / "experiments" / "D1"
+    for thing in ("desk", "bed", "dresser"):
+        for mode, folder, run in (("standard", "images", f"d1-1210a-{thing}"),
+                                  ("lowlight", "enhanced-inputs", f"d1-1210a-{thing}-enhanced")):
+            if (d1 / thing / folder).exists():
+                key = content_key(d1 / thing / folder, mode)
+                cache_put(key, run)
+                print(thing, mode, key[:12], "->", run)
+
+
+def main(argv=None):
+    if argv is None:
+        argv = sys.argv[1:]
+    if argv and argv[0] == "seed":
+        return seed()
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("capture")
+    ap.add_argument("package")
+    ap.add_argument("records")
+    ap.add_argument("work")
+    ap.add_argument("--captured-at", default="unknown")
+    ap.add_argument("--only", help="comma-separated thing names")
+    ap.add_argument("--serial", action="store_true")
+    a = ap.parse_args(argv)
+    s = build_all(a.capture, a.package, a.records, a.work, a.captured_at,
+                  a.only.split(",") if a.only else None, not a.serial)
+    print(json.dumps({"outcomes": {r["thing"]: (r["outcome"], r.get("method"), r.get("why")) for r in s["things"]},
+                      "check_errors": s["check_errors"], "wall_clock_s": s["wall_clock_s"]}, indent=1))
+
+
+if __name__ == "__main__":
+    main()

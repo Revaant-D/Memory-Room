@@ -14,7 +14,9 @@ Steps (each timed into <out>/x1-run.json):
      v2), from the same aligned depth, written into room.json as labelled stand-ins (`--things none`: v1);
   7. paint: P1's painter (exp.p1.paint_v2, `--painter v2`, the default from v2) or roompack.paint
      (`--painter live`, v1), on that shell with the things' boxes as occluders, this capture's photos and views;
-  8. check: roompack.check.
+  8. check: roompack.check;
+  9. (--things build, X2) each filmed thing in <capture>/things/<name>/ built by exp.x2.things' frozen chain
+     (registration with a retry, stereo, 2DGS fallback, cut, texture) and put in place of its stand-in.
 Video frames and per-object models are not in this version (see RESULTS.md's hand-input table).
 """
 import argparse
@@ -188,12 +190,28 @@ def run(capture, out, slot="room2", skip_stage1=False, records=None, photos=None
                                          label or f"X1: {Path(capture).name}", records.name)
     mark("shell")
     found = []
-    if things == "rule":
+    if things in ("rule", "build"):
         found, _ = step_things(folder, records, aligned)
         mark("things")
+    things_job = None
+    if things == "build":
+        # X2 runs beside the painting (it needs only the stand-ins, the walls and the cameras of the grey package)
+        from concurrent.futures import ThreadPoolExecutor
+        from exp.x2.things import run_things
+        x2_t0 = time.time()
+        things_job = ThreadPoolExecutor(1).submit(run_things, capture, folder, records, out / "things-work",
+                                                  captured_at or "unknown")
     painted, coverage, errors = step_paint(folder, out / "painted", records, photos, aligned, painter, lamp_w, found, tone)
     mark("paint+check")
     label_room(painted, notes, ceiling)
+    built = None
+    if things_job is not None:
+        # X2: each filmed thing (<capture>/things/<name>/) built by the frozen chain, replacing its stand-in
+        from exp.x2.things import finish
+        built = finish(capture, painted, records, out / "things-work", captured_at or "unknown",
+                       things_job.result(), x2_t0)
+        timings["things (X2, beside the paint; its own wall clock)"] = built["wall_clock_s"]
+        mark("things built (wait after paint)")
     from roompack.check import check_package
     errors, _ = check_package(painted)
     if pictures:
@@ -204,7 +222,10 @@ def run(capture, out, slot="room2", skip_stage1=False, records=None, photos=None
            "package": str(painted), "timings_s": timings, "wall_clock_s": round(time.time() - t_start, 1), "coverage": coverage, "check_errors": errors,
            "shell": shell, "painter": painter, "lamp_w": lamp_w, "things": things, "n_things": len(found), "ceiling": ceiling,
            "ceiling_y": room["ceiling_y"], "pose_check": bool(pose_check), "dng": bool(dng), "tone": bool(tone),
-           "sides": diag.get("x1_sides") or diag.get("edges")}
+           "sides": diag.get("x1_sides") or diag.get("edges"),
+           "things_built": None if built is None else {r["thing"]: {"outcome": r["outcome"], "method": r.get("method"),
+                                                                     "why": r.get("why"), "times_s": r.get("times_s")}
+                                                       for r in built["things"]}}
     (out / "x1-run.json").write_text(json.dumps(rec, indent=1), encoding="utf-8")
     print("check:", "OK" if not errors else errors, f"; wall clock {rec['wall_clock_s']} s", flush=True)
     return rec
@@ -225,7 +246,8 @@ def main(argv=None):
     ap.add_argument("--shell", choices=("w1", "rect"), default="w1")
     ap.add_argument("--painter", choices=("v2", "live"), default="v2")
     ap.add_argument("--lamp-w", type=float, default=1.0)
-    ap.add_argument("--things", choices=("rule", "none"), default="rule")
+    ap.add_argument("--things", choices=("rule", "none", "build"), default="rule",
+                    help="rule: furniture boxes by rule; build: also build each filmed thing (exp.x2, Modal)")
     ap.add_argument("--pose-check", action="store_true", help="drop photos whose re-solved pose disagrees with pass 1")
     ap.add_argument("--dng", action="store_true", help="paint from the capture's DNG copies (room-photos/*.dng)")
     ap.add_argument("--pictures", action="store_true", help="render 4 views beside the real photos")
