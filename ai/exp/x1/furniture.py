@@ -143,7 +143,9 @@ def split_cells(cxy):
     return [g for q in parts for g in split_cells(q)]
 
 
-def furniture_boxes(package, records, aligned):
+def furniture_boxes(package, records, aligned, vision_votes=()):
+    votes = {(r["component"], r["part"]): r for r in vision_votes if r.get("source") == "grid"}
+    geometric_count = 0
     room, poly, pts, used, skipped = collect(package, records, aligned)
     P, view = pts["band"]
     y = P[:, 1] - room["floor_y"]
@@ -184,7 +186,16 @@ def furniture_boxes(package, records, aligned):
             rows.append(row)
             if not row["furniture"]:
                 continue
-            i = len(things) + 1
+            geometric_count += 1
+            i = geometric_count
+            if votes:
+                vote = votes.get((k, g))
+                if vote and vote["box"] == row["box"]:
+                    row["vision_label"] = vote.get("label")
+                    if row["vision_label"] == "clothes":
+                        row["vetoed_id"] = f"furniture-{i}"
+                        row["furniture"] = False
+                        continue
             things.append({"id": f"furniture-{i}", "label": f"furniture {i} (found by rule)", "kind": "box",
                            "status": "stand_in",
                            "box": {"center": [round(c[0], 4), round(room["floor_y"] + top / 2, 4), round(c[2], 4)],
@@ -216,8 +227,10 @@ def main(argv=None):
     ap.add_argument("--aligned", required=True)
     ap.add_argument("--reference", help="a room.json whose things are the reference boxes (tuning only)")
     ap.add_argument("--out")
+    ap.add_argument("--vision-votes", help="T1 result.json for this capture; veto matching clothes boxes")
     a = ap.parse_args(argv)
-    things, info = furniture_boxes(a.package, a.records, a.aligned)
+    votes = json.loads(Path(a.vision_votes).read_text(encoding="utf-8"))["candidates"] if a.vision_votes else ()
+    things, info = furniture_boxes(a.package, a.records, a.aligned, votes)
     for c in info["components"]:
         print(c)
     if a.reference:
