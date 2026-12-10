@@ -16,10 +16,14 @@ def run(photo, model_id):
     started = perf_counter()
     processor = AutoProcessor.from_pretrained(model_id)
     model = AutoModelForImageTextToText.from_pretrained(
-        model_id, device_map={"": 0}, dtype=torch.float16,
+        model_id,
+        device_map={"": 0},
+        dtype=torch.float16,
         quantization_config=BitsAndBytesConfig(
-            load_in_4bit=True, bnb_4bit_quant_type="nf4",
-            bnb_4bit_compute_dtype=torch.float16, bnb_4bit_use_double_quant=True,
+            load_in_4bit=True,
+            bnb_4bit_quant_type="nf4",
+            bnb_4bit_compute_dtype=torch.float16,
+            bnb_4bit_use_double_quant=True,
         ),
     ).eval()
     torch.cuda.synchronize()
@@ -27,23 +31,43 @@ def run(photo, model_id):
     with Image.open(photo) as source:
         image = source.convert("RGB")
     image.thumbnail((896, 896))
-    messages = [{"role": "user", "content": [
-        {"type": "image", "image": image},
-        {"type": "text", "text": "List the large furniture in this photo as JSON."},
-    ]}]
+    messages = [
+        {
+            "role": "user",
+            "content": [
+                {"type": "image", "image": image},
+                {
+                    "type": "text",
+                    "text": "List the large furniture in this photo as JSON.",
+                },
+            ],
+        }
+    ]
     inputs = processor.apply_chat_template(
-        messages, add_generation_prompt=True, tokenize=True,
-        return_dict=True, return_tensors="pt",
+        messages,
+        add_generation_prompt=True,
+        tokenize=True,
+        return_dict=True,
+        return_tensors="pt",
     ).to(model.device)
     with torch.inference_mode():
         output = model.generate(**inputs, do_sample=False, max_new_tokens=160)
     torch.cuda.synchronize()
-    answer = processor.decode(output[0, inputs.input_ids.shape[1]:], skip_special_tokens=True)
-    return dict(photo=photo.name, model=model_id, cuda_available=True,
-                gpu=torch.cuda.get_device_name(), cuda=torch.version.cuda,
-                load_seconds=loaded-started, answer_seconds=perf_counter()-loaded,
-                peak_allocated_mib=torch.cuda.max_memory_allocated()/2**20,
-                peak_reserved_mib=torch.cuda.max_memory_reserved()/2**20, answer=answer)
+    answer = processor.decode(
+        output[0, inputs.input_ids.shape[1] :], skip_special_tokens=True
+    )
+    return {
+        "photo": photo.name,
+        "model": model_id,
+        "cuda_available": True,
+        "gpu": torch.cuda.get_device_name(),
+        "cuda": torch.version.cuda,
+        "load_seconds": loaded - started,
+        "answer_seconds": perf_counter() - loaded,
+        "peak_allocated_mib": torch.cuda.max_memory_allocated() / 2**20,
+        "peak_reserved_mib": torch.cuda.max_memory_reserved() / 2**20,
+        "answer": answer,
+    }
 
 
 if __name__ == "__main__":
