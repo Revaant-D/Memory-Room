@@ -21,10 +21,10 @@ def panel(thing):
     meshes = {}
     for node in scene.graph.nodes_geometry:
         matrix, name = scene.graph[node]
-        mesh = scene.geometry[name].copy()
-        mesh.apply_transform(np.linalg.inv(fit) @ matrix)
+        mesh = scene.geometry[name]
+        vertices = trimesh.transform_points(mesh.vertices, np.linalg.inv(fit) @ matrix)
         idx = rays.add_triangles(
-            o3d.core.Tensor(mesh.vertices.astype(np.float32)),
+            o3d.core.Tensor(vertices.astype(np.float32)),
             o3d.core.Tensor(mesh.faces.astype(np.uint32)),
         )
         meshes[idx] = mesh
@@ -98,9 +98,14 @@ def panel(thing):
                     if mesh.visual.kind == "texture"
                     else mesh.visual
                 )
-                image[mask] = np.einsum(
-                    "ni,nic->nc", weights, colors.vertex_colors[faces][:, :, :3]
-                )
+                attributes = getattr(mesh.visual, "vertex_attributes", {})
+                rgb = np.asarray(attributes["color"] if "color" in attributes else colors.vertex_colors)
+                if rgb.ndim == 1 or len(rgb) == 1:
+                    image[mask] = rgb.reshape(-1)[:3]
+                else:
+                    image[mask] = np.einsum(
+                        "ni,nic->nc", weights, rgb[faces][:, :, :3]
+                    )
         for x, pic in [
             (0, Image.open(folder / "reference" / name)),
             (380, Image.fromarray(image)),
