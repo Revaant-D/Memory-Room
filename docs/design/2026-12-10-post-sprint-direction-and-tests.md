@@ -247,3 +247,12 @@
   - **Built by the one command (X1), with no hand input:** the shell, the walls, the paint, the furniture boxes and the memory placement. Its rules were tuned during development and frozen, partly after seeing this capture, so it still needs testing on another room.
   - **Built by lane W running the recipe step by step:** the desk and the bed, with retry settings chosen by the agent.
   - **So the end-of-day goal is a clean run:** one command on `capture-1210a` that does room plus things plus placement, with no agent help. Its output is what gets presented (board, 13:30).
+- **15:10, the builder:** both Codex accounts hit their limits until about 19:30, so the lead decides what to do. **The clean run, the pipeline only, is at about midnight.** The lead started two helper agents on account 1 (the builder allowed using account 1's credits):
+  - **X2**, things inside the one command with frozen fallbacks (stereo → 2DGS → labelled box), on `exp/x2`;
+  - **Q1**, a quick live build for the presentation (under about 3 min, grey, labelled), then **G1**, the 29 Nov photos through the one command as a test on a second capture, on `exp/q1`.
+- **Answers given to the builder at 15:00:**
+  - the quality judge is poor (keep its numeric scores, and use vision models only at the whole-object level);
+  - vision models are good at naming and describing, bad at geometry and fine comparison, so geometry finds and measures while the vision model labels and chooses (SAM 3 by name is queued as V2; part fitting for the desk legs as D4);
+  - the desk has no legs because the video was from above and the room views give the legs only a few pixels (D2 tests this);
+  - the 29 Nov run is a generalisation test, not a replacement;
+  - a live "quick build" is being made for the presentation.
