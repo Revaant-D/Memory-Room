@@ -238,3 +238,5 @@
   - S does the evaluation section, then clutter splats.
   - The dresser's walk-round shows the closet, and the chair wasn't filmed, so both need new footage.
 - **10:20:** the old Modal account hit its spend limit. All new work runs on the new account.
+- **12:00, the builder:** the new room is **not blurred** (it goes into the public repository as built). The **dresser stands inside the closet**, so `capture-1210a/things/dresser/` is the right footage. No more filming (11:38), so the makeover session, its version test and W1's repeatability check are cancelled. The chair stays a labelled stand-in. The 29 Nov room is not repainted for now.
+- **11:40:** lane X (Claude account 2) ran out of usage until 11 Dec evening. The lead took over from `~/MemoryRoom/experiments/X1/HANDOVER.md`. The demo candidate branch is `demo-1211` (worktree `memory-room-demo`), with `exp/x` merged at `e262879`; all tests green.
