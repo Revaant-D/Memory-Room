@@ -138,25 +138,26 @@ def score(built_dir, ref_dir):
     return out, (Pb, Pr, fb, list(fr.values()), list(fr))
 
 
-def picture(geom, path):
+def picture(geom, path, ref_label="reference outline (hand-made 29 Nov)", built_label="one command (G1)",
+            title="Top view: G1 (red) on the hand-made 29 Nov package (black)"):
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
     Pb, Pr, fb, fr, names = geom
     fig, ax = plt.subplots(figsize=(7, 7))
-    ax.fill(*Pr.T, fc="none", ec="black", lw=2, label="reference outline (hand-made 29 Nov)")
-    ax.fill(*Pb.T, fc="none", ec="tab:red", lw=2, ls="--", label="one command (G1)")
+    ax.fill(*Pr.T, fc="none", ec="black", lw=2, label=ref_label)
+    ax.fill(*Pb.T, fc="none", ec="tab:red", lw=2, ls="--", label=built_label)
     for f, n in zip(fr, names):
         ax.fill(*f.T, fc="0.8", ec="black", alpha=0.6)
         ax.text(*f.mean(0), n, ha="center", fontsize=9)
     for i, f in enumerate(fb):
-        ax.fill(*f.T, fc="none", ec="tab:red", lw=1.5, label="G1 boxes" if i == 0 else None)
+        ax.fill(*f.T, fc="none", ec="tab:red", lw=1.5, label="built boxes (red)" if i == 0 else None)
     ax.set_aspect("equal")
     ax.invert_yaxis()
     ax.set_xlabel("x (m, reference frame)")
     ax.set_ylabel("z (m)")
     ax.legend(loc="lower left", fontsize=8)
-    ax.set_title("Top view: G1 (red) on the hand-made 29 Nov package (black)")
+    ax.set_title(title)
     fig.savefig(path, dpi=110, bbox_inches="tight", pil_kwargs={"quality": 90})
 
 
@@ -166,11 +167,14 @@ def main(argv=None):
     ap.add_argument("reference")
     ap.add_argument("--out", required=True)
     ap.add_argument("--picture")
+    ap.add_argument("--ref-label", default="reference outline (hand-made 29 Nov)")
+    ap.add_argument("--built-label", default="one command (G1)")
+    ap.add_argument("--title", default="Top view: G1 (red) on the hand-made 29 Nov package (black)")
     a = ap.parse_args(argv)
     out, geom = score(a.built, a.reference)
     Path(a.out).write_text(json.dumps(out, indent=1), encoding="utf-8")
     if a.picture:
-        picture(geom, a.picture)
+        picture(geom, a.picture, a.ref_label, a.built_label, a.title)
     print(json.dumps({k: v for k, v in out.items()}, indent=1)[:2500])
 
 
