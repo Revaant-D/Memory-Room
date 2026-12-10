@@ -7,7 +7,7 @@ from pathlib import Path
 
 import modal
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageDraw, ImageOps
 
 ROOT = Path.home() / "MemoryRoom/experiments/D1/dresser"
 app = modal.App("room-december-dresser-masks")
@@ -115,6 +115,21 @@ def locate():
         seen.update(set(ids))
         votes.update(set(ids[mask[y, x]]))
     (output / "scores.json").write_text(json.dumps(scores, indent=2))
+    sheet = Image.new("RGB", (6 * 150, ((len(selected) + 5) // 6) * 208), "white")
+    pen = ImageDraw.Draw(sheet)
+    for index, name in enumerate(selected):
+        with Image.open(ROOT / "images" / name) as original:
+            frame = ImageOps.contain(original.convert("RGB"), (148, 182))
+        if name in scores:
+            with Image.open(output / (Path(name).stem + ".png")) as source_mask:
+                mask = source_mask.convert("L").resize(frame.size, Image.Resampling.NEAREST)
+            tint = Image.blend(frame, Image.new("RGB", frame.size, "lime"), 0.4)
+            frame.paste(tint, mask=mask)
+        x, y = index % 6 * 150, index // 6 * 208
+        sheet.paste(frame, (x, y))
+        caption = f"{scores[name]:.2f}" if name in scores else "no detection"
+        pen.text((x, y + 184), f"{Path(name).stem} {caption}", fill="black")
+    sheet.save(output / "views.jpg", quality=93)
     points = []
     for row in (model / "points3D.txt").read_text().splitlines():
         if row.startswith("#") or not row:
