@@ -19,6 +19,15 @@ def panel(thing, variant=""):
     if variant:
         asset = folder / variant / (thing + ".glb")
     scene = trimesh.load_scene(asset, process=False)
+    manifest = json.loads((root / "builder-room-2026-12-10/room.json").read_text())
+    box = next(item["box"] for item in manifest["things"] if item["label"] == thing)
+    proxy = trimesh.creation.box(extents=box["size"])
+    transform = trimesh.transformations.rotation_matrix(np.radians(box["yaw_deg"]), [0, 1, 0])
+    transform[:3, 3] = box["center"]
+    proxy.apply_transform(np.linalg.inv(fit) @ transform)
+    proxy_rays = o3d.t.geometry.RaycastingScene(nthreads=4)
+    proxy_rays.add_triangles(o3d.core.Tensor(proxy.vertices.astype(np.float32)),
+                             o3d.core.Tensor(proxy.faces.astype(np.uint32)))
     rays = o3d.t.geometry.RaycastingScene(nthreads=4)
     meshes = {}
     for node in scene.graph.nodes_geometry:
@@ -65,15 +74,19 @@ def panel(thing, variant=""):
             pose[:3, 3] = np.array([tx, ty, tz], float)
             views.append((name, cid, pose))
     assert len(views) == 4
+    coverage = {}
+    counts = {}
     for i, (name, cid, pose) in enumerate(sorted(views, key=lambda r: r[0])):
         w, h, K = cameras[cid]
         size = tuple(round(x * 640 / max(w, h)) for x in (w, h))
-        hits = rays.cast_rays(
-            rays.create_rays_pinhole(
+        camera_rays = rays.create_rays_pinhole(
                 np.diag([size[0] / w, size[1] / h, 1]) @ K, pose, *size
-            )
         )
+        hits = rays.cast_rays(camera_rays)
+        projected = np.isfinite(proxy_rays.cast_rays(camera_rays)["t_hit"].numpy())
         ids = hits["geometry_ids"].numpy()
+        coverage[name] = float(np.isin(ids, list(meshes)).mean())
+        counts[name] = [int((projected & np.isin(ids, list(meshes))).sum()), int(projected.sum())]
         image = np.full((size[1], size[0], 3), 32, np.uint8)
         for idx, mesh in meshes.items():
             mask = ids == idx
@@ -116,6 +129,12 @@ def panel(thing, variant=""):
             sheet.paste(thumb, (x + (376 - thumb.width) // 2, 36 + 348 * i))
         pen.text((8, 36 + 348 * i + 322), name, fill="black")
     sheet.save(folder / variant / "four-views.jpg", quality=94)
+    (folder / variant / "view-coverage.json").write_text(json.dumps(coverage, indent=2))
+    numerator, denominator = np.sum(list(counts.values()), axis=0)
+    fraction = float(numerator / denominator) if denominator else 0.0
+    passed = fraction >= 0.5 and sum(total > 0 and hit / total >= 0.25 for hit, total in counts.values()) >= 3
+    (folder / variant / "box-coverage.json").write_text(json.dumps(dict(
+        hit_and_projected_rays=counts, pooled=fraction, passed=bool(passed)), indent=2))
 
 
 if __name__ == "__main__":

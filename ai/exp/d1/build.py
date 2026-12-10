@@ -1,6 +1,7 @@
 """Reconstruct session A furniture from the uploaded close-ups and X1 cameras."""
 
 import json
+import os
 from pathlib import Path
 
 
@@ -8,9 +9,13 @@ import numpy as np
 
 from roompack import closeup_clean as clean, closeup_geom as geom
 
-ROOT = Path.home() / "MemoryRoom/experiments/D1"
+ROOT = Path(os.environ.get("ROOM_FURNITURE_WORK", Path.home() / "MemoryRoom/experiments/D1"))
 PACKAGE = "builder-room-2026-12-10"
 app = clean.app
+
+
+def run_name(thing):
+    return os.environ.get("ROOM_FURNITURE_RUN_PREFIX", "d1-1210a") + "-" + thing
 
 
 def prepare(thing):
@@ -39,13 +44,13 @@ def sparse(thing: str, use_prepared: bool = False):
         for sub, key in (("video", "video_frames"), ("photos", "photos"))
     ):
         raise ValueError("Prepared frame counts disagree with the input manifest")
-    run = "d1-1210a-" + thing
+    run = run_name(thing)
     with clean.work.batch_upload(force=True) as upload:
         upload.put_directory(images, "/" + run + "-src/images")
     call = clean.sparse_clean.spawn(run + "-src", run, 2400, 60)
     (images.parent / "sparse-call.txt").write_text(call.object_id)
     result = call.get()
-    save_sparse(images, run, result)
+    save_sparse(images, run, dict(result, run=run))
 
 
 def save_sparse(images, run, result):
