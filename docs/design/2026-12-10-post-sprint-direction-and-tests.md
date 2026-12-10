@@ -232,3 +232,9 @@
   - Code lives on branches `exp/x`, `exp/w` and `exp/s`, in worktrees `memory-room-x`, `memory-room-w` and `memory-room-s`.
 - **The board is the one shared channel** (the builder, 03:45): `~/MemoryRoom/experiments/BOARD.md`. The lead guides every lane from its "Lead → lanes" section; lanes report only in their own sections.
 - **Start gate:** nothing starts before **05:15 on 10 Dec** (when account 1's daily limit resets). Every lane checks `date` first and waits until then.
+- **10:35, the builder: the new room (capture-1210a, built by the pipeline: X1) becomes the main room of the demo.** The 29 Nov room stays as the earlier version and the fallback. The builder also wants the desk, the bed and the other furniture built in the new room. The lead's routing (board, 10:35):
+  - X puts the room in the app and makes memory placement work for it;
+  - W builds the desk and the bed with the 7 Dec recipe;
+  - S does the evaluation section, then clutter splats.
+  - The dresser's walk-round shows the closet, and the chair wasn't filmed, so both need new footage.
+- **10:20:** the old Modal account hit its spend limit. All new work runs on the new account.
