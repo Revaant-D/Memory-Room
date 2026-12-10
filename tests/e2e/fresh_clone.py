@@ -17,7 +17,8 @@ from sample_journey import CHROME_ARGS, PAGE_OPTIONS, browser_errors, sample_jou
 
 
 HOST = "127.0.0.1"
-PORT = 8803
+PORT = int(os.environ.get("E2E_PORT", "8803"))
+BRANCH = os.environ.get("E2E_BRANCH", "shell-and-things")
 URL = f"http://{HOST}:{PORT}"
 WINDOWS = os.name == "nt"
 GIT = r"C:\Program Files\Git\cmd\git.exe" if WINDOWS else "git"
@@ -105,7 +106,7 @@ def running_server(python, directory, environment):
             wait_for_server(server)
 
         try:
-            timed("README step 1, start Django on port 8803", start)
+            timed(f"README step 1, start Django on port {PORT}", start)
             yield
         except StepFailed:
             print(log_file.read_text(encoding="utf-8", errors="replace")[-6000:], file=sys.stderr)
@@ -145,8 +146,8 @@ def main():
     try:
         with TemporaryDirectory(prefix="memory-room-fresh-") as temporary:
             directory = Path(temporary) / "Memory-Room"
-            timed("README step 1, clone local shell-and-things", lambda: subprocess.run(
-                [GIT, "clone", "--branch", "shell-and-things", str(source_repository()), str(directory)],
+            timed(f"README step 1, clone local {BRANCH}", lambda: subprocess.run(
+                [GIT, "clone", "--branch", BRANCH, str(source_repository()), str(directory)],
                 check=True, env=environment,
             ))
             commit = subprocess.check_output([GIT, "rev-parse", "--short", "HEAD"], cwd=directory, text=True)
@@ -160,6 +161,8 @@ def main():
             timed("README step 1, install requirements.txt", lambda: run(python, "-m", "pip", "install", "-r", "requirements.txt"))
             timed("README step 1, migrate", lambda: run(python, "manage.py", "migrate"))
             timed("README step 1, load_demo", lambda: run(python, "manage.py", "load_demo"))
+            if packages := os.environ.get("E2E_EXTRA_PACKAGES"):
+                timed("Load additional rehearsal packages", lambda: run(python, "manage.py", "load_demo", "--packages", packages))
             timed("Integration check, manage.py test", lambda: run(python, "manage.py", "test"))
             with running_server(python, directory, environment):
                 check_sample()
