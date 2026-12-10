@@ -2,6 +2,7 @@
 
 import io
 import json
+from itertools import batched
 from pathlib import Path
 
 LABELS = (
@@ -31,9 +32,8 @@ def inputs(root):
     return pairs
 
 
-def judge(pairs, local):
+def judge(pairs, local, batch_size=1):
     import torch
-    from PIL import Image
     from transformers import (
         AutoModelForImageTextToText,
         AutoProcessor,
@@ -54,6 +54,30 @@ def judge(pairs, local):
             bnb_4bit_compute_dtype=torch.float16,
         )
     model = AutoModelForImageTextToText.from_pretrained(model_id, **options).eval()
+    processor.tokenizer.padding_side = "left"
+    for group in batched(dialogues(pairs), batch_size):
+        keys, conversations = zip(*group)
+        batch = processor.apply_chat_template(
+            list(conversations),
+            add_generation_prompt=True,
+            enable_thinking=False,
+            tokenize=True,
+            padding=True,
+            return_tensors="pt",
+            return_dict=True,
+        ).to(model.device)
+        with torch.inference_mode():
+            generated = model.generate(**batch, do_sample=False, max_new_tokens=64)
+        answers = processor.batch_decode(
+            generated[:, batch.input_ids.shape[1] :], skip_special_tokens=True
+        )
+        for (photo, rank, swap), answer in zip(keys, answers):
+            yield {"photo": photo, "rank": rank, "swap": swap, "answer": answer}
+
+
+def dialogues(pairs):
+    from PIL import Image
+
     for photo, rank, real, render in pairs:
         for swap in (False, True):
             images = [
@@ -78,27 +102,28 @@ def judge(pairs, local):
                 {"type": "image", "image": panel},
                 {"type": "text", "text": prompt},
             ]
-            batch = processor.apply_chat_template(
-                [{"role": "user", "content": content}],
-                add_generation_prompt=True,
-                enable_thinking=False,
-                tokenize=True,
-                return_tensors="pt",
-                return_dict=True,
-            ).to(model.device)
-            with torch.inference_mode():
-                generated = model.generate(**batch, do_sample=False, max_new_tokens=64)
-            answer = processor.decode(
-                generated[0, batch.input_ids.shape[1] :], skip_special_tokens=True
-            )
-            yield {"photo": photo, "rank": rank, "swap": swap, "answer": answer}
+            yield (photo, rank, swap), [{"role": "user", "content": content}]
 
 
 if __name__ == "__main__":
     import sys
 
     root = Path(sys.argv[1])
-    with (root / "qwen.jsonl").open("w", encoding="utf8") as output:
-        for row in judge(inputs(root), True):
+    path = root / "qwen.jsonl"
+    previous = (
+        [json.loads(line) for line in path.read_text(encoding="utf8").splitlines()]
+        if path.exists()
+        else []
+    )
+    completed = {(r["photo"], r["rank"], r["swap"]) for r in previous}
+    pending = [
+        p
+        for p in inputs(root)
+        if not all((p[0], p[1], swap) in completed for swap in (False, True))
+    ]
+    with path.open("a", encoding="utf8") as output:
+        for row in judge(pending, True, int(sys.argv[2]) if len(sys.argv) > 2 else 1):
+            if (row["photo"], row["rank"], row["swap"]) in completed:
+                continue
             output.write(json.dumps(row) + "\n")
             output.flush()

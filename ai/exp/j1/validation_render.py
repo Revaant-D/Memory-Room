@@ -18,7 +18,7 @@ def evaluate(package, source, out):
     renderer = Renderer(package)
     for row in json.loads((source / "poses.json").read_text()):
         result = row["result"]
-        if not result.get("ok") or result["placement"]["status"] != "placed":
+        if not result.get("ok"):
             continue
         placement = result["placement"]
         lens = placement["lens"]
@@ -54,6 +54,8 @@ def evaluate(package, source, out):
                 {
                     "parameters": params,
                     "fit_pixels": int(seen.sum()),
+                    "pose_status": placement["status"],
+                    "pose_quality": placement["quality"],
                     "file": row["file"],
                 }
             )
