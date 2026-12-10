@@ -230,3 +230,5 @@
   - O1 waits for the SAM 3D access and is the lead's.
 - **Coordination (outside git):** `~/MemoryRoom/experiments/` holds `BOARD.md` (live status), `NEXT-X.md`, `NEXT-W.md`, `NEXT-S.md` (queues kept by the lead), `INDEX.md` (one line per finished test), `GPU.lock` (the laptop GPU's single-user lock), and one folder per test with `RESULTS.md`.
   - Code lives on branches `exp/x`, `exp/w` and `exp/s`, in worktrees `memory-room-x`, `memory-room-w` and `memory-room-s`.
+- **The board is the one shared channel** (the builder, 03:45): `~/MemoryRoom/experiments/BOARD.md`. The lead guides every lane from its "Lead → lanes" section; lanes report only in their own sections.
+- **Start gate:** nothing starts before **05:15 on 10 Dec** (when account 1's daily limit resets). Every lane checks `date` first and waits until then.
