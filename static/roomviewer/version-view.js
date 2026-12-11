@@ -3,9 +3,13 @@ import { button, describe } from "./viewer-dom.js";
 
 export function versionView(toolbar, listen, { setVersion, compareVersion, closeComparison }) {
     const controls = describe(toolbar, "div", "rv-versions");
-    const picker = describe(controls, "select", "rv-version-picker");
+    // The menu lists the other versions only; the one on screen is named on the page and in the key.
+    const field = describe(controls, "label", "rv-version-field");
+    describe(field, "span", "rv-version-caption", "Other version");
+    const picker = describe(field, "select", "rv-version-picker");
     picker.setAttribute("aria-label", "Version to open or compare");
     const switchButton = button(controls, "", "Switch version");
+    switchButton.title = "Open the chosen version instead of this one";
     const compareButton = button(controls, "", "Compare");
     const catalog = new Map();
     let current;
@@ -42,6 +46,7 @@ export function versionView(toolbar, listen, { setVersion, compareVersion, close
     function setComparing(value) {
         comparing = value;
         compareButton.textContent = value ? "Close comparison" : "Compare";
+        compareButton.title = value ? "Back to one room" : "Show the chosen version beside this one, from the same viewpoint";
         compareButton.setAttribute("aria-pressed", String(value));
     }
     setComparing(false);

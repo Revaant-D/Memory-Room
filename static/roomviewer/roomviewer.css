@@ -1,9 +1,25 @@
-﻿.room-viewer {
-    --rv-text: #f5f7fb;
-    --rv-panel: #161e29ed;
-    --rv-border: #adbdd34d;
+﻿/* The room viewer. One visual language for everything over or under the room:
+   - slate glass panels (--rv-panel), one soft radius, the site's Onest type;
+   - pink (--rv-memory) means a memory or the action on it, as on the rest of the site;
+   - amber (--rv-honest) means "not seen as it is": stand-ins (dashed) and guessed surfaces (solid);
+   - the key under the room says what every mark means, so nothing over the room has to. */
+.room-viewer {
+    --rv-text: #eef0f2;
+    --rv-soft: #b4bcc6;
+    --rv-panel: #1d242deb;
+    --rv-panel-solid: #1d242d;
+    --rv-strip: #262e38;
+    --rv-border: #eef0f229;
+    --rv-hover: #eef0f21a;
+    --rv-pressed: #eef0f22e;
+    --rv-memory: #ff6fae;
+    --rv-memory-ink: #2a1220;
+    --rv-honest: #f2c985;
+    --rv-guessed: #bc8a55;
+    --rv-radius: 0.7rem;
     position: relative;
     isolation: isolate;
+    container: room-viewer / inline-size;
     display: grid;
     grid-template: minmax(0, 1fr) auto / minmax(0, 1fr);
     overflow: hidden;
@@ -13,7 +29,7 @@
     min-height: 15rem;
     color: var(--rv-text);
     background: #222b37;
-    font: 0.875rem/1.45 system-ui, sans-serif;
+    font: 0.875rem/1.45 Onest, system-ui, -apple-system, "Segoe UI", sans-serif;
 }
 .room-viewer *, .room-viewer *::before, .room-viewer *::after { box-sizing: border-box; }
 .room-viewer.rv-presentation {
@@ -25,89 +41,234 @@
     z-index: 1000;
 }
 body:has(.rv-presentation) { overflow: hidden; }
-/* Keep the camera and its overlays in one row, with the caption below the picture. */
+/* Keep the camera and its overlays in one row, with the key below the picture. */
 .room-viewer > :not(.rv-built-caption) { grid-area: 1 / 1 / 2 / 2; }
-.rv-built-caption {
-    grid-area: 2 / 1 / 3 / 2;
-    padding: 0.25rem 0.75rem;
-    background: var(--rv-panel);
-}
-.rv-built-caption:empty { display: none; }
 .rv-canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; touch-action: none; }
-.rv-toolbar { position: absolute; z-index: 2; margin: 0; }
-.rv-toolbar { top: 0.75rem; right: 0.75rem; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.5rem; }
-.rv-pane-info, .rv-message, .rv-help {
-    padding: 0.45rem 0.65rem;
-    border: 1px solid var(--rv-border);
-    border-radius: 0.45rem;
-    background: var(--rv-panel);
-}
-.room-viewer .rv-help-button { min-width: 2.25rem; padding-inline: 0.4rem; }
-.rv-help { position: absolute; top: calc(100% + 0.4rem); right: 0; z-index: 1; width: min(19rem, 85vw); }
-.rv-help p { margin: 0; }
-.rv-help p + p { margin-top: 0.35rem; }
-.rv-message { position: absolute; top: 50%; left: 50%; z-index: 6; transform: translate(-50%, -50%); margin: 0; }
+
+/* --- buttons: quiet pills; pink only for the action on a memory --- */
 .room-viewer :is(button, select) {
-    padding: 0.45rem 0.7rem;
+    min-height: 2.25rem;
+    padding: 0.35rem 0.8rem;
     color: inherit;
     font: inherit;
-    border: 1px solid var(--rv-border);
-    border-radius: 0.45rem;
-    background: var(--rv-panel);
+    font-weight: 500;
+    border: 1px solid transparent;
+    border-radius: 999px;
+    background: transparent;
     cursor: pointer;
 }
-.room-viewer button:hover { background: #304461; }
-.room-viewer :focus-visible { outline: 2px solid #a2ddfb; outline-offset: 2px; }
+.room-viewer button:hover { background: var(--rv-hover); }
+.room-viewer button[aria-pressed="true"], .room-viewer button[aria-expanded="true"] {
+    background: var(--rv-pressed);
+    border-color: var(--rv-border);
+}
+.room-viewer :focus-visible { outline: 2px solid var(--rv-memory); outline-offset: 2px; }
 .room-viewer [hidden] { display: none !important; }
 
-.rv-versions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.3rem; }
-.rv-version-picker { max-width: min(13rem, 42vw); }
+/* --- the toolbar: one bar, top right; the version controls are a second group in it --- */
+.rv-toolbar {
+    position: absolute;
+    z-index: 2;
+    top: 0.75rem;
+    right: 0.75rem;
+    max-width: calc(100% - 1.5rem);
+    margin: 0;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.15rem;
+    padding: 0.25rem;
+    border: 1px solid var(--rv-border);
+    border-radius: 1.4rem;
+    background: var(--rv-panel);
+    backdrop-filter: blur(10px);
+}
+.room-viewer .rv-toolbar button { white-space: nowrap; }
+.room-viewer .rv-help-button { min-width: 2.25rem; padding-inline: 0.4rem; }
+.rv-help {
+    position: absolute;
+    top: calc(100% + 0.45rem);
+    right: 0;
+    z-index: 1;
+    width: min(20rem, 85vw);
+    padding: 0.7rem 0.85rem;
+    border: 1px solid var(--rv-border);
+    border-radius: var(--rv-radius);
+    background: var(--rv-panel-solid);
+}
+.rv-help p { margin: 0; }
+.rv-help p + p { margin-top: 0.4rem; }
+.rv-versions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.15rem;
+    margin-left: 0.3rem;
+    padding-left: 0.45rem;
+    border-left: 1px solid var(--rv-border);
+}
+.rv-version-field { display: inline-flex; align-items: center; gap: 0.45rem; padding-left: 0.35rem; }
+.rv-version-caption { color: var(--rv-soft); white-space: nowrap; }
+.room-viewer .rv-version-picker {
+    max-width: min(15rem, 46vw);
+    border-color: var(--rv-border);
+    background: #eef0f20d;
+    text-overflow: ellipsis;
+}
+.room-viewer .rv-version-picker option { background: var(--rv-panel-solid); color: var(--rv-text); }
+
+/* --- messages: loading in the middle; notes after an action at the top, where the buttons are --- */
+.rv-message {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    z-index: 6;
+    max-width: min(26rem, calc(100% - 2rem));
+    margin: 0;
+    padding: 0.6rem 1rem;
+    transform: translate(-50%, -50%);
+    border: 1px solid var(--rv-border);
+    border-radius: var(--rv-radius);
+    background: var(--rv-panel);
+    text-align: center;
+}
+.room-viewer[data-state="ready"] > .rv-message {
+    top: 4.4rem;
+    transform: translateX(-50%);
+    border-left: 3px solid var(--rv-honest);
+    text-align: left;
+}
+
+/* --- the key under the room (the shell's level, what each mark means, what was built) --- */
+.rv-built-caption {
+    grid-area: 2 / 1 / 3 / 2;
+    padding: 0.55rem 0.9rem 0.6rem;
+    border-top: 1px solid var(--rv-border);
+    background: var(--rv-strip);
+}
+.rv-built-caption:empty { display: none; }
 .rv-annotations { position: absolute; z-index: 1; overflow: hidden; pointer-events: none; }
-.rv-pane-info { position: absolute; bottom: 0.75rem; left: 0.75rem; max-width: calc(100% - 1.5rem); }
-.rv-level { margin: 0; }
-.rv-shell-note { max-width: 25rem; margin: 0.2rem 0 0; color: #c3d3e3; }
-.rv-pane-version { display: block; margin-bottom: 0.2rem; }
-.rv-filled-legend { margin: 0.2rem 0 0; }
-.rv-filled-legend::before {
+.rv-pane-info {
+    position: absolute;
+    bottom: 0.75rem;
+    left: 0.75rem;
+    max-width: calc(100% - 1.5rem);
+    padding: 0.55rem 0.75rem;
+    border: 1px solid var(--rv-border);
+    border-radius: var(--rv-radius);
+    background: var(--rv-panel);
+}
+.rv-pane-info > * + * { margin-top: 0.2rem; }
+/* Under the room, the key is one line that wraps, not a box over the room. */
+.rv-built-caption > .rv-pane-info {
+    position: static;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.3rem 1.3rem;
+    max-width: none;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    pointer-events: auto;
+}
+.rv-built-caption > .rv-pane-info > * + * { margin-top: 0; }
+.rv-pane-version { display: block; margin-bottom: 0.15rem; font: 1.05rem/1.2 Gloock, Georgia, serif; }
+.rv-level, .rv-shell-note, .rv-guessed-legend, .rv-filled-legend, .rv-stand-in-legend, .rv-built-thing, .rv-cameras-legend {
+    margin: 0;
+}
+.rv-level { font-weight: 600; }
+.rv-shell-note { max-width: 32rem; color: var(--rv-soft); }
+.rv-built-caption .rv-shell-note { flex-basis: 100%; max-width: none; order: 10; font-size: 0.8rem; }
+.rv-guessed-legend::before, .rv-filled-legend::before, .rv-stand-in-legend::before, .rv-built-thing::before,
+.rv-cameras-legend::before {
     content: "";
     display: inline-block;
-    width: 0.64rem;
-    height: 0.64rem;
-    margin-right: 0.4rem;
-    border-radius: 0.1rem;
-    border: 1px dashed currentColor;
-    background: #9a958d;
+    width: 0.7rem;
+    height: 0.7rem;
+    margin-right: 0.45rem;
+    vertical-align: -0.05rem;
+    border-radius: 0.15rem;
 }
-.rv-guessed-legend { margin: 0.2rem 0 0; }
-.rv-guessed-legend::before {
-    content: "";
-    display: inline-block;
-    width: 0.64rem;
-    height: 0.64rem;
-    margin-right: 0.4rem;
-    border-radius: 0.1rem;
-    background: #bc8a55;
+.rv-guessed-legend::before { background: var(--rv-guessed); }
+.rv-filled-legend::before { border: 1px dashed currentColor; background: #9a958d; }
+.rv-stand-in-legend::before { border: 1.5px dashed var(--rv-honest); }
+.rv-cameras-legend::before { width: 0.45rem; height: 0.45rem; margin-inline: 0.12rem 0.58rem; border-radius: 50%; background: #80adcc; }
+.rv-built-thing::before { background: var(--rv-text); clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); }
+
+/* "What these mean": plain words for each mark, opened from the key. */
+.rv-key-help { position: relative; margin: 0 0 0 auto; }
+.rv-key-help > summary {
+    list-style: none;
+    color: var(--rv-soft);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    text-decoration-color: var(--rv-border);
+    cursor: pointer;
 }
+.rv-key-help > summary::-webkit-details-marker { display: none; }
+.rv-key-help > summary:hover, .rv-key-help[open] > summary { color: var(--rv-text); }
+.rv-key-help dl {
+    position: absolute;
+    right: 0;
+    bottom: calc(100% + 0.75rem);
+    z-index: 8;
+    width: min(26rem, 88vw);
+    margin: 0;
+    padding: 0.8rem 0.95rem;
+    border: 1px solid var(--rv-border);
+    border-radius: var(--rv-radius);
+    background: var(--rv-panel-solid);
+    box-shadow: 0 14px 40px -12px #000a;
+}
+.rv-pane-info:not(.rv-built-caption > *) .rv-key-help { display: none; }
+.rv-key-help dt { font-weight: 600; }
+.rv-key-help dd { margin: 0 0 0.45rem; color: var(--rv-soft); }
+.rv-key-help dd:last-child { margin-bottom: 0; }
+
+/* --- stand-ins: the dashed amber box in the room, and its short name tag --- */
 .rv-stand-in {
     position: absolute;
-    max-width: 12rem;
-    padding: 0.22rem 0.45rem;
+    max-width: 11rem;
+    padding: 0.2rem 0.5rem 0.25rem;
     transform: translate(-50%, -100%);
-    border: 1px dashed #f2c985;
-    border-radius: 0.35rem;
+    border: 1px dashed var(--rv-honest);
+    border-radius: 0.45rem;
     color: #ffe9c6;
     background: var(--rv-panel);
     font-size: 0.75rem;
     line-height: 1.25;
     text-align: center;
 }
-.rv-static-stand-in { position: static; display: block; margin-top: 0.2rem; transform: none; }
-.rv-closeup-reason { display: block; margin-top: 0.2rem; }
-.rv-add-closeups { display: inline-block; margin-top: 0.2rem; color: #e0f3ff; pointer-events: auto; }
-.rv-built-thing { margin: 0.2rem 0 0; color: #d6e4ef; }
-.rv-pane-divider { position: absolute; inset: 0 auto 0 0; width: 1px; background: #b5c8d3; }
-.rv-pane-divider-stacked { inset: 0 0 auto; width: auto; height: 1px; }
+.rv-stand-in-name { display: block; color: var(--rv-text); font-weight: 600; }
+.rv-stand-in-kind { display: block; }
+.rv-stand-in-more { display: none; color: var(--rv-soft); }
+.rv-stand-in:not(.rv-static-stand-in) { pointer-events: auto; cursor: default; }
+.rv-stand-in:not(.rv-static-stand-in):hover { z-index: 1; }
+.rv-stand-in:not(.rv-static-stand-in):hover .rv-stand-in-more { display: block; }
+/* A stand-in waiting for close-ups sits in the key, with the reason and the link. */
+.rv-static-stand-in {
+    position: static;
+    display: block;
+    max-width: 19rem;
+    margin-top: 0.2rem;
+    padding: 0.35rem 0.6rem;
+    transform: none;
+    text-align: left;
+}
+.rv-static-stand-in .rv-stand-in-name, .rv-static-stand-in .rv-stand-in-kind { display: inline; }
+.rv-static-stand-in .rv-stand-in-kind::before { content: " · "; }
+.rv-static-stand-in .rv-stand-in-more { display: inline; }
+.rv-static-stand-in .rv-stand-in-more::before { content: " "; }
+.rv-closeup-reason { display: block; margin-top: 0.1rem; color: var(--rv-soft); }
+.rv-add-closeups { display: inline-block; margin-top: 0.15rem; color: var(--rv-memory); font-weight: 600; pointer-events: auto; }
+.rv-pane-divider { position: absolute; inset: 0 auto 0 0; width: 2px; background: var(--rv-text); opacity: 0.7; }
+.rv-pane-divider-stacked { inset: 0 0 auto; width: auto; height: 2px; }
 
+/* --- memories in the room: the glowing spots, the pill that offers "Step in" --- */
 .rv-trace-targets, .rv-memory-dim, .rv-memory-edges {
     position: absolute;
     inset: 0;
@@ -116,6 +277,7 @@ body:has(.rv-presentation) { overflow: hidden; }
 .rv-trace-targets { z-index: 1; }
 .room-viewer .rv-trace-target {
     position: absolute;
+    min-height: 0;
     padding: 0;
     transform: translate(-50%, -50%);
     border: 0;
@@ -134,15 +296,23 @@ body:has(.rv-presentation) { overflow: hidden; }
     max-width: calc(100% - 1.5rem);
     display: flex;
     align-items: center;
-    gap: 0.65rem;
-    padding: 0.45rem 0.65rem;
+    gap: 0.75rem;
+    padding: 0.35rem 0.4rem 0.35rem 0.9rem;
     transform: translateX(-50%);
     border: 1px solid var(--rv-border);
-    border-radius: 0.65rem;
+    border-radius: 999px;
     background: var(--rv-panel);
+    backdrop-filter: blur(10px);
 }
-.rv-trace-pill small { display: block; color: #c3d3e3; }
-.rv-trace-pill button { flex: none; }
+.rv-trace-pill strong { font-weight: 600; }
+.rv-trace-pill small { display: block; color: var(--rv-soft); }
+.room-viewer .rv-trace-pill button {
+    flex: none;
+    background: var(--rv-memory);
+    color: var(--rv-memory-ink);
+    font-weight: 600;
+}
+.room-viewer .rv-trace-pill button:hover { background: var(--rv-memory); filter: brightness(1.07); }
 .rv-trace-announcement {
     position: absolute;
     width: 1px;
@@ -156,45 +326,56 @@ body:has(.rv-presentation) { overflow: hidden; }
     z-index: 2;
     margin: 0;
     transform: translate(0.6rem, -125%);
-    padding: 0.15rem 0.4rem;
+    padding: 0.15rem 0.5rem;
     border: 1px solid var(--rv-border);
-    border-radius: 0.35rem;
+    border-radius: 999px;
     background: var(--rv-panel);
+    font-weight: 500;
     pointer-events: none;
 }
-.rv-thumbnail { width: 100%; height: 4rem; border-radius: 0.2rem; object-fit: cover; }
+
+/* --- the memories list --- */
+.rv-thumbnail { width: 100%; height: 4rem; border-radius: 0.3rem; object-fit: cover; }
 .rv-memory-list, .rv-memory-panel {
     position: absolute;
-    padding: 0.65rem;
+    padding: 0.7rem;
     border: 1px solid var(--rv-border);
-    border-radius: 0.6rem;
+    border-radius: var(--rv-radius);
     background: var(--rv-panel);
+    backdrop-filter: blur(10px);
 }
 .rv-memory-list {
     z-index: 2;
-    top: 3.6rem;
+    top: 3.9rem;
     right: 0.75rem;
-    width: min(17.5rem, calc(100% - 1.5rem));
-    max-height: calc(100% - 7rem);
+    width: min(18rem, calc(100% - 1.5rem));
+    max-height: calc(100% - 4.7rem);
     overflow: auto;
 }
-.rv-list-group + .rv-list-group:not([hidden]) { margin-top: 0.8rem; }
-.rv-list-group h2 { margin: 0 0 0.4rem; font-size: 0.9rem; }
+.rv-list-group + .rv-list-group:not([hidden]) { margin-top: 0.9rem; padding-top: 0.7rem; border-top: 1px solid var(--rv-border); }
+.rv-list-group h2 { margin: 0 0 0.45rem; font: 1rem/1.2 Gloock, Georgia, serif; font-weight: 400; }
 .room-viewer .rv-list-entry {
     display: grid;
     grid-template-columns: 3.5rem minmax(0, 1fr);
     align-items: center;
-    gap: 0.5rem;
+    gap: 0.6rem;
     width: 100%;
     padding: 0.3rem;
+    border-radius: 0.5rem;
     text-align: left;
+    font-weight: 400;
     overflow-wrap: anywhere;
 }
-.rv-list-entry + .rv-list-entry { margin-top: 0.3rem; }
+.rv-list-entry + .rv-list-entry { margin-top: 0.2rem; }
 .rv-list-entry > :only-child { grid-column: 1 / -1; }
 .rv-list-entry .rv-thumbnail { height: 2.7rem; }
-.rv-list-entry small { display: block; color: #c3d3e3; }
-.rv-memory-status { margin: 0.15rem 0; color: #c3d3e3; }
+.rv-list-entry strong { font-weight: 500; }
+button.rv-list-entry .rv-thumbnail { box-shadow: 0 0 0 2px var(--rv-memory); }
+.rv-list-entry small { display: block; color: var(--rv-soft); }
+div.rv-list-entry { opacity: 0.85; }
+
+/* --- stepping into a memory --- */
+.rv-memory-status { margin: 0.15rem 0; color: var(--rv-soft); }
 .rv-memory-dim { z-index: 3; background: #000; }
 .rv-memory-pictures, .rv-memory-photo, .rv-memory-crossfade, .rv-memory-video, .rv-memory-edges {
     position: absolute;
@@ -206,15 +387,24 @@ body:has(.rv-presentation) { overflow: hidden; }
 .rv-memory-edges { z-index: 5; width: 100%; height: 100%; }
 .rv-memory-dim, .rv-memory-photo, .rv-memory-edges { opacity: 0; transition: opacity 160ms ease; }
 .rv-memory-pictures[data-clip] .rv-memory-photo { transition: none; }
-.rv-memory-panel { z-index: 6; bottom: 0.75rem; right: 0.75rem; max-width: calc(100% - 1.5rem); }
-.rv-memory-title { font-size: 1rem; }
-.rv-memory-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.45rem; margin-top: 0.45rem; }
+.rv-memory-panel {
+    z-index: 6;
+    bottom: 0.75rem;
+    left: 50%;
+    width: max-content;
+    max-width: calc(100% - 1.5rem);
+    transform: translateX(-50%);
+}
+.rv-memory-title { display: block; font: 1.05rem/1.25 Gloock, Georgia, serif; }
+.rv-memory-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem; margin-top: 0.45rem; }
+.room-viewer .rv-memory-actions button { border-color: var(--rv-border); }
 .rv-memory-actions button:disabled { opacity: 0.45; cursor: default; }
-.rv-memory-actions button[aria-pressed="true"] { background: #304461; }
+.room-viewer .rv-memory-actions button[aria-pressed="true"] { background: var(--rv-honest); color: #2b2111; border-color: transparent; }
 .rv-memory-actions button[aria-pressed] { touch-action: none; user-select: none; }
-.rv-opacity { display: inline-flex; gap: 0.4rem; align-items: center; }
-.rv-opacity input { width: 5rem; }
+.rv-opacity { display: inline-flex; gap: 0.45rem; align-items: center; margin-left: 0.3rem; color: var(--rv-soft); }
+.rv-opacity input { width: 5rem; accent-color: var(--rv-memory); }
 
+/* --- the intro line, while the camera glides in --- */
 .rv-intro {
     position: absolute;
     z-index: 6;
@@ -222,14 +412,81 @@ body:has(.rv-presentation) { overflow: hidden; }
     bottom: 4.6rem;
     display: flex;
     align-items: center;
-    gap: 0.7rem;
+    gap: 0.8rem;
     width: max-content;
     max-width: calc(100% - 1.5rem);
-    padding: 0.5rem 0.65rem;
+    padding: 0.35rem 0.4rem 0.35rem 0.95rem;
     transform: translateX(-50%);
     border: 1px solid var(--rv-border);
-    border-radius: 0.55rem;
+    border-radius: 999px;
     background: var(--rv-panel);
+    backdrop-filter: blur(10px);
 }
 .rv-intro p { margin: 0; }
 .rv-intro button { flex: none; }
+.room-viewer .rv-intro button { border-color: var(--rv-border); }
+
+@media (prefers-reduced-motion: reduce) {
+    .rv-memory-dim, .rv-memory-photo, .rv-memory-edges { transition: none; }
+}
+
+/* Two rooms side by side: each pane keeps a short key (its name, how it was made, what is guessed or filled,
+   what is a stand-in); the long notes and the close-up links stay with the single view. */
+.rv-annotations > .rv-pane-info { max-width: min(24rem, calc(100% - 1.5rem)); }
+.rv-annotations > .rv-pane-info :is(.rv-closeup-reason, .rv-add-closeups, .rv-furniture-note, .rv-cameras-legend,
+    .rv-stand-in-legend, .rv-stand-in-more) { display: none; }
+.rv-annotations > .rv-pane-info .rv-static-stand-in { display: inline-block; margin: 0.15rem 0.3rem 0 0; padding: 0.1rem 0.45rem; }
+
+/* --- a narrow viewer (a phone): the bar spans the top, the versions get their own row --- */
+@container room-viewer (max-width: 640px) {
+    .rv-toolbar { left: 0.5rem; right: 0.5rem; top: 0.5rem; max-width: none; justify-content: flex-start; border-radius: 1.1rem; }
+    .rv-versions { flex: 1 1 100%; flex-wrap: nowrap; margin: 0.1rem 0 0; padding: 0.2rem 0 0; border-left: 0; border-top: 1px solid var(--rv-border); }
+    .rv-version-field { flex: 1 1 0; min-width: 0; padding-left: 0; }
+    .rv-version-caption { display: none; }
+    .room-viewer .rv-version-picker { width: 100%; min-width: 0; max-width: none; padding-inline: 0.6rem; }
+    .room-viewer .rv-versions button { flex: none; padding-inline: 0.55rem; }
+    .rv-memory-list { top: 6.3rem; left: 0.5rem; right: 0.5rem; width: auto; max-height: calc(100% - 7rem); }
+    .room-viewer[data-state="ready"] > .rv-message { top: 6.6rem; width: calc(100% - 1rem); }
+    .rv-built-caption { padding: 0.5rem 0.7rem; font-size: 0.8rem; }
+    .rv-built-caption > .rv-pane-info { gap: 0.2rem 0.9rem; }
+    .rv-key-help { margin-left: 0; }
+    .rv-key-help dl { right: auto; left: 0; }
+    /* Stacked rooms: each pane's key shrinks to its name, how it was made and its honesty marks. */
+    .rv-annotations > .rv-pane-info {
+        display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.7rem;
+        bottom: 0.4rem; left: 0.4rem; right: 0.4rem; max-width: none;
+        padding: 0.3rem 0.55rem; font-size: 0.72rem; line-height: 1.35;
+    }
+    .rv-annotations > .rv-pane-info > * + * { margin-top: 0; }
+    .rv-annotations > .rv-pane-info .rv-static-stand-in { margin: 0; padding: 0 0.3rem; }
+    .rv-annotations > .rv-pane-info .rv-pane-version { font-size: 0.9rem; }
+    .rv-annotations > .rv-pane-info .rv-built-thing { display: none; }
+    .rv-memory-panel { bottom: 0.5rem; width: calc(100% - 1rem); }
+    .rv-memory-title { font-size: 0.95rem; }
+    .room-viewer .rv-memory-actions button { min-height: 2rem; padding: 0.25rem 0.7rem; }
+}
+
+/* "What these mean" opens above the whole key, not over it. */
+.rv-built-caption { position: relative; }
+.rv-built-caption .rv-key-help { position: static; }
+.rv-built-caption .rv-key-help dl { right: 0.75rem; bottom: calc(100% + 0.5rem); }
+@container room-viewer (max-width: 640px) {
+    .rv-built-caption .rv-key-help dl { left: 0.5rem; right: 0.5rem; width: auto; }
+}
+
+/* Presentation (?present=1): the room fills the whole screen, so the key floats over its bottom-left corner. */
+.room-viewer.rv-presentation > .rv-built-caption {
+    grid-area: 1 / 1 / 2 / 2;
+    align-self: end;
+    justify-self: start;
+    z-index: 2;
+    max-width: min(34rem, 36%);
+    margin: 0 0 0.75rem 0.75rem;
+    border: 1px solid var(--rv-border);
+    border-radius: var(--rv-radius);
+    background: var(--rv-panel);
+    backdrop-filter: blur(10px);
+}
+@container room-viewer (max-width: 640px) {
+    .room-viewer.rv-presentation > .rv-built-caption { max-width: calc(100% - 1rem); margin: 0 0 0.5rem 0.5rem; }
+}
