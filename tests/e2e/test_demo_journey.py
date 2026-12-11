@@ -298,35 +298,30 @@ class DemoJourney(BrowserJourney):
         self.assertTrue(placed, "My room has no placed photo to step into.")
         self.step_into(viewer, placed[0]["id"], "03-placed-photo.png")
 
-    def test_december_room_memory_compare_and_replay(self):
-        package = "builder-room-2026-12-10"
-        if not (Path(settings.ROOM_PACKAGES_SOURCE) / package / "room.json").is_file():
-            self.skipTest("December room package is unavailable.")
-        photo = Path(os.environ.get("E2E_DECEMBER_PHOTO", Path(settings.TRY_THESE_DIR) / "20261210_035222.jpg"))
-        self.assertTrue(photo.is_file(), f"Set E2E_DECEMBER_PHOTO to an original stored placement input: {photo}")
-        digest = sha256(photo.read_bytes()).hexdigest()
-        stored = json.loads((Path(settings.DEMO_RESULTS_DIR) / package / f"{digest}.json").read_text())
-        self.assertEqual(stored["placement"]["status"], "placed")
+    def december_label(self, package):
+        """The version's label in the menus, read from its package (two 10 Dec versions are listed)."""
+        room_json = Path(settings.ROOM_PACKAGES_SOURCE) / package / "room.json"
+        if not room_json.is_file():
+            self.skipTest(f"The {package} package is unavailable.")
+        return json.loads(room_json.read_text(encoding="utf-8"))["version"]["label"]
 
+    def open_version(self, label):
         self.start_browser()
         page = self.page
         page.goto("/")
         page.get_by_role("button", name="Log in as the demo user").click()
         page.get_by_role("link", name=re.compile(r"^My room\b")).click()
-        version = page.get_by_role("link", name=re.compile(r"10 Dec"))
-        version.click()
-        december_url = page.url
+        page.get_by_role("link", name=label, exact=True).click()
         viewer = self.ready_viewer()
-        room = self.manifest()
-        self.assertEqual(room["package_id"], package)
-        expect(page.get_by_role("heading", name=re.compile("10 Dec"))).to_be_visible()
-        self.screenshot("december-room.png")
-        memory = next(item for item in room["memories"] if item["placement"]["status"] == "placed")
-        self.step_into(viewer, memory["id"], "december-step-in.png")
+        expect(page.get_by_role("heading", name=label, exact=True)).to_be_visible()
+        return viewer
+
+    def compare_with_november(self, viewer, room, prefix):
+        """Compare with 29 Nov; an aligned version must keep the viewpoint in both panes."""
+        page = self.page
         picker = viewer.get_by_role("combobox", name="Version to open or compare")
         november = picker.get_by_role("option", name=re.compile("29 Nov"))
-        target = november.get_attribute("value")
-        picker.select_option(value=target)
+        picker.select_option(value=november.get_attribute("value"))
         alignment = room["frame"].get("transform_to_reference")
         if alignment:
             page.evaluate("""async () => {
@@ -344,7 +339,7 @@ class DemoJourney(BrowserJourney):
             }""")
             viewer.get_by_label("3D room", exact=True).hover(position={"x": 25, "y": 160})
             page.mouse.wheel(0, -240)
-            self.screenshot("december-compare-origin.png")
+            self.screenshot(f"{prefix}-compare-origin.png")
         viewer.get_by_role("button", name="Compare", exact=True).click()
         if alignment:
             expect(viewer.locator(".rv-pane-version:visible")).to_have_count(2)
@@ -358,9 +353,29 @@ class DemoJourney(BrowserJourney):
         else:
             expect(viewer.get_by_text("These versions aren't lined up yet; switching only")).to_be_visible()
             expect(viewer.locator(".rv-pane-version:visible")).not_to_have_count(2)
-        self.screenshot("december-compare.png")
+        self.screenshot(f"{prefix}-compare.png")
+        return picker
+
+    def test_december_room_memory_compare_and_replay(self):
+        package = "builder-room-2026-12-10"
+        label = self.december_label(package)
+        photo = Path(os.environ.get("E2E_DECEMBER_PHOTO", Path(settings.TRY_THESE_DIR) / "20261210_035222.jpg"))
+        self.assertTrue(photo.is_file(), f"Set E2E_DECEMBER_PHOTO to an original stored placement input: {photo}")
+        digest = sha256(photo.read_bytes()).hexdigest()
+        stored = json.loads((Path(settings.DEMO_RESULTS_DIR) / package / f"{digest}.json").read_text())
+        self.assertEqual(stored["placement"]["status"], "placed")
+
+        viewer = self.open_version(label)
+        page = self.page
+        december_url = page.url
+        room = self.manifest()
+        self.assertEqual(room["package_id"], package)
+        self.screenshot("december-room.png")
+        memory = next(item for item in room["memories"] if item["placement"]["status"] == "placed")
+        self.step_into(viewer, memory["id"], "december-step-in.png")
+        picker = self.compare_with_november(viewer, room, "december")
         viewer.get_by_role("button", name="Switch version").click()
-        expect(picker.get_by_role("option", name=re.compile("10 Dec"))).to_have_count(1)
+        expect(picker.get_by_role("option", name=label, exact=True)).to_have_count(1)
         page.goto(december_url)
         page.get_by_role("link", name="Add a photo", exact=True).click()
         page.locator('input[type="file"][name="photo"]').set_input_files(str(photo))
@@ -370,6 +385,26 @@ class DemoJourney(BrowserJourney):
         self.assertTrue(page.get_by_role("link", name="See it in the room").get_attribute("href")
                         .startswith(urlsplit(december_url).path + "?memory="))
         self.screenshot("december-stored-job.png")
+
+    def test_december_clean_run_loads_and_compare_keeps_the_viewpoint(self):
+        package = "builder-room-2026-12-10-clean"
+        label = self.december_label(package)
+        viewer = self.open_version(label)
+        room = self.manifest()
+        self.assertEqual(room["package_id"], package)
+        self.screenshot("clean-room.png")
+        memory = next(item for item in room["memories"] if item["placement"]["status"] == "placed")
+        self.step_into(viewer, memory["id"], "clean-step-in.png")
+        # the menu lists the versions to open or compare: every other ready version of My room
+        picker = viewer.get_by_role("combobox", name="Version to open or compare")
+        others = [json.loads((Path(settings.ROOM_PACKAGES_SOURCE) / p / "room.json").read_text(encoding="utf-8"))
+                  ["version"]["label"] for p in ("builder-room-2026-11-29", "builder-room-2026-11-18",
+                                                  "builder-room-2026-12-10")
+                  if (Path(settings.ROOM_PACKAGES_SOURCE) / p / "room.json").is_file()]
+        for other in others:
+            expect(picker.get_by_role("option", name=other, exact=True)).to_have_count(1)
+        expect(picker.get_by_role("option", name=label, exact=True)).to_have_count(0)
+        self.compare_with_november(viewer, room, "clean")
 
     def test_real_desk_closeups_replay_and_reveal(self):
         video = Path(settings.TRY_THESE_DIR) / "closeup-desk.mp4"
