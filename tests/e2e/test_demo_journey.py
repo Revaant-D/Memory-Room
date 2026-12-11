@@ -327,9 +327,37 @@ class DemoJourney(BrowserJourney):
         november = picker.get_by_role("option", name=re.compile("29 Nov"))
         target = november.get_attribute("value")
         picker.select_option(value=target)
+        alignment = room["frame"].get("transform_to_reference")
+        if alignment:
+            page.evaluate("""async () => {
+                const {Camera, Vector3} = await import("three");
+                const update = Camera.prototype.updateMatrixWorld;
+                window.panePoses = {};
+                Camera.prototype.updateMatrixWorld = function (...args) {
+                    const result = update.apply(this, args);
+                    if (this.isPerspectiveCamera) {
+                        const ahead = new Vector3(0, 0, -1).applyQuaternion(this.quaternion);
+                        window.panePoses[this.uuid] = [...this.position, ...ahead];
+                    }
+                    return result;
+                };
+            }""")
+            viewer.get_by_label("3D room", exact=True).hover(position={"x": 25, "y": 160})
+            page.mouse.wheel(0, -240)
+            self.screenshot("december-compare-origin.png")
         viewer.get_by_role("button", name="Compare", exact=True).click()
-        expect(viewer.get_by_text("These versions aren't lined up yet; switching only")).to_be_visible()
-        expect(viewer.locator(".rv-pane-version:visible")).not_to_have_count(2)
+        if alignment:
+            expect(viewer.locator(".rv-pane-version:visible")).to_have_count(2)
+            poses = page.wait_for_function("Object.values(window.panePoses).length === 2 && Object.values(window.panePoses)").json_value()
+            origin, other = poses
+            for i in range(3):
+                row = alignment[4*i:4*i+4]
+                self.assertAlmostEqual(sum(a*b for a,b in zip(row,origin[:3]))+row[3], other[i], places=4)
+                norm = sum(a*a for a in row[:3])**0.5
+                self.assertAlmostEqual(sum(a*b for a,b in zip(row,origin[3:]))/norm, other[i+3], places=4)
+        else:
+            expect(viewer.get_by_text("These versions aren't lined up yet; switching only")).to_be_visible()
+            expect(viewer.locator(".rv-pane-version:visible")).not_to_have_count(2)
         self.screenshot("december-compare.png")
         viewer.get_by_role("button", name="Switch version").click()
         expect(picker.get_by_role("option", name=re.compile("10 Dec"))).to_have_count(1)

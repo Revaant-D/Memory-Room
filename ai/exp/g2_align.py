@@ -5,6 +5,13 @@ and the same photo's capture camera in the 29 Nov package. Rule (frozen before f
 similarity (Umeyama) on camera centres, refitted three times without pairs over 3x the median residual.
 Leave-one-out position error of the kept pairs is the noise floor.
 Writes transform_to_reference = reference_from_this (29 Nov from 10 Dec), row-major 4x4.
+
+    python -m exp.g2_align <29 Nov package> <10 Dec package> [<package T2 placed into> [<alignment.json>]]
+
+T2 placed the photos in the package it was given. When the 10 Dec package is a rebuild of the same
+capture (a new package_from_resolve), give that earlier package as the third argument: T2's poses are
+moved into this package's frame by this_from_resolve . inverse(t2_from_resolve), both read from the
+packages' build.json, before the fit. The fitting rule does not change.
 """
 import json, sys
 from pathlib import Path
@@ -13,6 +20,18 @@ import numpy as np
 T2 = Path.home() / "MemoryRoom/experiments/T2/20261210-110107-build-1129.json"
 NOV = Path(sys.argv[1]) / "room.json"   # 29 Nov package folder
 DEC = Path(sys.argv[2]) / "room.json"   # 10 Dec package folder (edited in place)
+T2_PACKAGE = Path(sys.argv[3]) if len(sys.argv) > 3 else None   # the package T2 placed into, if not this one
+OUT = Path(sys.argv[4]) if len(sys.argv) > 4 else Path.home() / "MemoryRoom/experiments/G2/alignment.json"
+
+
+def package_from_resolve(folder):
+    return np.array(json.loads((folder / "build.json").read_text(encoding="utf-8"))["package_from_resolve"],
+                    float).reshape(4, 4)
+
+
+BRIDGE = np.eye(4)   # T2's package frame -> this package's frame
+if T2_PACKAGE is not None:
+    BRIDGE = package_from_resolve(DEC.parent) @ np.linalg.inv(package_from_resolve(T2_PACKAGE))
 
 def centre(m16):
     m = np.array(m16, float).reshape(4, 4)
@@ -42,7 +61,8 @@ for row in json.loads(T2.read_text(encoding="utf-8"))["rows"]:
     match = [k for k in nov_cams if stem in k or k in stem]
     if len(match) != 1:
         continue
-    pairs.append((centre(res["placement"]["world_from_cam_gl"])[0], nov_cams[match[0]][0], stem))
+    pose = BRIDGE @ np.array(res["placement"]["world_from_cam_gl"], float).reshape(4, 4)
+    pairs.append((pose[:3, 3], nov_cams[match[0]][0], stem))
 src = np.array([p[0] for p in pairs]); dst = np.array([p[1] for p in pairs])
 keep = np.ones(len(pairs), bool)
 for _ in range(3):
@@ -63,10 +83,13 @@ dec["frame"]["transform_to_reference"] = [round(float(v), 7) for v in m.reshape(
 note = (f"Aligned to the 29 Nov room ({nov['frame']['id']}) by a similarity fitted on {int(keep.sum())} of "
         f"{len(pairs)} 29 Nov photos the AI placed in this room (leave-one-out median "
         f"{100*np.median(loo):.1f} cm), so Compare can keep the viewpoint. Furniture moved between the captures.")
+if T2_PACKAGE is not None:
+    note += (" The photos were placed in an earlier build of the same capture and moved into this build's frame "
+             "by the two builds' package_from_resolve transforms.")
 dec.setdefault("notes", []).append(note)
 DEC.write_text(json.dumps(dec, indent=1), encoding="utf-8")
 out = {"pairs": len(pairs), "kept": int(keep.sum()), "scale": float(c),
        "loo_median_m": float(np.median(loo)), "loo_p90_m": float(np.percentile(loo, 90)),
-       "reference_from_this": m.tolist(), "reference_frame": nov["frame"]["id"]}
+       "reference_from_this": m.tolist(), "reference_frame": nov["frame"]["id"], "t2_bridge": BRIDGE.tolist()}
 print(json.dumps(out, indent=1))
-(Path.home() / "MemoryRoom/experiments/G2/alignment.json").write_text(json.dumps(out, indent=1))
+OUT.write_text(json.dumps(out, indent=1))
