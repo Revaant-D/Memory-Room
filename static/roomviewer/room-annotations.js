@@ -24,6 +24,37 @@ function captureCameras(cameras) {
     return new THREE.Points(geometry, material);
 }
 
+// "dresser (box from its close-up walk)" -> the name to show over the room, and the detail for hover.
+export function thingName(label) {
+    const text = String(label || "Object").trim();
+    const match = /^(.+?)\s*\((.+)\)\s*$/.exec(text);
+    return match ? { name: match[1], detail: match[2] } : { name: text, detail: "" };
+}
+
+function keyHelp(info, room, { guessed, filled, standIns, built }) {
+    const details = describe(info, "details", "rv-key-help");
+    describe(details, "summary", "", "What these mean");
+    const list = describe(details, "dl", "");
+    const term = (title, words) => {
+        describe(list, "dt", "", title);
+        describe(list, "dd", "", words);
+    };
+    if (room.shell.level === "painted") {
+        term("Painted (rough preview)", "Walls, floor and ceiling are coloured from the photos. It is a quick first pass,"
+            + " not the finished look.");
+    }
+    if (guessed) term("Guessed surface", "No photo showed this surface well enough. The AI guessed where it is and"
+        + " tinted it so it isn't mistaken for a seen one.");
+    if (filled) term("Flat colour (filled)", "Parts no photo saw. They are filled with the surface's own average"
+        + " colour so there are no holes; no detail is made up.");
+    if (standIns) term("Stand-in (dashed box)", "A plain box where a piece of furniture is. The AI builds the real piece"
+        + " once it has close-ups of it.");
+    if (built) term("Built from close-ups", "This piece was built in 3D from a short close-up video of it.");
+    term("Blue dots", "Where the phone was for each photo the room was built from.");
+    term("Glowing spots", "Where one of your photos was taken. Click one, or open Memories, to step into it.");
+    return details;
+}
+
 export function roomAnnotations(root, { room, model, builtThings }, caption) {
     const overlay = describe(root, "div", "rv-annotations");
     const divider = describe(overlay, "div", "rv-pane-divider");
@@ -38,17 +69,25 @@ export function roomAnnotations(root, { room, model, builtThings }, caption) {
     const furniture = Array.isArray(room.notes) && room.notes.find(note =>
         typeof note === "string" && /^Furniture:/i.test(note));
     if (furniture) describe(info, "p", "rv-shell-note rv-furniture-note", furniture);
-    if (room.surfaces.some(surface => surface.status === "guessed")) {
-        describe(info, "p", "rv-guessed-legend", "Guessed surface");
-    }
+    const guessed = room.surfaces.some(surface => surface.status === "guessed");
+    if (guessed) describe(info, "p", "rv-guessed-legend", "Guessed surface");
     const filled = fillLegend(room.surfaces);
     if (filled) describe(info, "p", "rv-filled-legend", filled);
+    const anyStandIn = room.things.some(thing => thing.status === "stand_in" && thing.box);
+    if (anyStandIn) describe(info, "p", "rv-stand-in-legend", "Stand-in: not built yet");
+    if (room.cameras.some(camera => camera.role === "capture")) {
+        describe(info, "p", "rv-cameras-legend", "Photo positions");
+    }
     const standIns = [];
     for (const thing of room.things) {
         if (thing.status !== "stand_in") continue;
         const request = captureRequestFor(thing, room.capture_requests);
-        const name = (thing.label || "Object") + " · Stand-in" + (thing.needs_closeup ? " · needs a close-up" : "");
-        const label = describe(overlay, "span", "rv-stand-in", name);
+        const { name, detail } = thingName(thing.label);
+        const label = describe(overlay, "span", "rv-stand-in", "");
+        label.title = (thing.label || "Object") + " · Stand-in" + (thing.needs_closeup ? " · needs a close-up" : "");
+        describe(label, "span", "rv-stand-in-name", name);
+        describe(label, "span", "rv-stand-in-kind", "Stand-in" + (thing.needs_closeup ? " · needs a close-up" : ""));
+        if (detail) describe(label, "span", "rv-stand-in-more", "(" + detail + ")");
         if (request || !thing.box) {
             label.classList.add("rv-static-stand-in");
             info.append(label);
@@ -71,7 +110,9 @@ export function roomAnnotations(root, { room, model, builtThings }, caption) {
             anchor: new THREE.Vector3(center[0], center[1] + size[1] / 2 + 0.06, center[2]) });
     }
     const builtLabels = Array.from(builtThings.values(), ({ thing }) =>
-        describe(caption ?? info, "p", "rv-built-thing", (thing.label || "Object") + " · " + builtThingLabel(thing)));
+        describe(info, "p", "rv-built-thing", (thing.label || "Object") + " · " + builtThingLabel(thing)));
+    keyHelp(info, room, { guessed, filled, standIns: room.things.some(thing => thing.status === "stand_in"),
+        built: builtLabels.length > 0 });
     const projected = new THREE.Vector3();
     const hits = [];
     const ray = new THREE.Raycaster();
@@ -87,10 +128,9 @@ export function roomAnnotations(root, { room, model, builtThings }, caption) {
     function draw(camera, pane, { compared, second, stacked, stepped } = {}) {
         const { x, y, width, height } = pane;
         Object.assign(overlay.style, { left: x + "px", top: y + "px", width: width + "px", height: height + "px" });
-        const labelParent = compared ? info : caption ?? info;
-        for (const label of builtLabels) {
-            if (label.parentElement !== labelParent) labelParent.append(label);
-        }
+        // One room on screen: its key sits under the room. Two rooms: each pane carries its own key.
+        const infoParent = compared ? overlay : caption ?? overlay;
+        if (info.parentElement !== infoParent) infoParent.append(info);
         version.hidden = !compared;
         divider.hidden = !second;
         divider.classList.toggle("rv-pane-divider-stacked", Boolean(stacked));
@@ -111,9 +151,27 @@ export function roomAnnotations(root, { room, model, builtThings }, caption) {
             label.style.left = clamp((projected.x + 1) * width / 2, gutter, width - gutter) + "px";
             label.style.top = Math.max(40, (1 - projected.y) * height / 2) + "px";
         }
+        separateLabels(standIns);
+    }
+
+    // Two tags that would overlap: lift the lower one's neighbour above it, so both stay readable.
+    function separateLabels(entries) {
+        const placed = [];
+        const shown = entries.filter(({ label }) => label && !label.hidden)
+            .map(({ label }) => ({ label, left: parseFloat(label.style.left), top: parseFloat(label.style.top),
+                width: label.offsetWidth, height: label.offsetHeight }))
+            .sort((a, b) => b.top - a.top);
+        for (const tag of shown) {
+            for (const other of placed) {
+                const apart = Math.abs(tag.left - other.left) >= (tag.width + other.width) / 2 + 4;
+                if (!apart && tag.top > other.top - other.height - 4) tag.top = other.top - other.height - 4;
+            }
+            tag.label.style.top = Math.max(tag.height + 4, tag.top) + "px";
+            placed.push(tag);
+        }
     }
     return { prepare, draw, dispose() {
-        for (const label of builtLabels) label.remove();
+        info.remove();
         overlay.remove();
     } };
 }

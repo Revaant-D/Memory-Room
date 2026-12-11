@@ -177,8 +177,29 @@ a.list__name:hover { text-decoration: underline; text-underline-offset: 4px; tex
 .badge--unplaced { color: var(--ink-soft); }
 
 /* --- a version (places/version_detail.html): the 3D room from lane C's viewer --- */
-.column--room { max-width: 80rem; padding-top: 8px; }
-.room-view { position: relative; height: min(66vh, 720px); border-radius: 12px; overflow: hidden; background: var(--field-deep); }
+.column--room { max-width: 90rem; padding: 0 clamp(12px, 3vw, 40px) 28px; }
+/* The room is the page: a one-line head (where you are, which version, what you can do), then the viewer
+   filling the rest of the screen, so its key and buttons are never below the fold. */
+.room-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 6px 24px; margin: 0 0 14px; }
+.room-head__name { min-width: 0; }
+.room-head .back { min-height: 32px; font-size: .92rem; }
+.room-head h1 { font-size: clamp(1.5rem, 3.2vw, 2.1rem); line-height: 1.08; margin: 0; }
+.room-head__side { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; }
+.room-head__side .meta { margin: 0; font-size: .92rem; }
+.room-head__side .quiet { min-height: 0; }
+.column--room > .notice { margin: 0 0 12px; }
+.room-view {
+  position: relative; height: max(24rem, calc(100vh - 11rem)); height: max(24rem, calc(100dvh - 11rem));
+  border-radius: 14px; overflow: hidden; background: var(--field-deep);
+  box-shadow: 0 0 0 1px rgba(238, 240, 242, .1), 0 24px 60px -30px rgba(0, 0, 0, .7);
+}
+@media (max-width: 600px) {
+  .site-top { padding-block: 6px; }
+  .room-head { margin-bottom: 10px; }
+  .room-head__side { width: 100%; justify-content: space-between; }
+  .room-head__side .act { min-height: 40px; padding: 0 16px; }
+  .room-view { height: max(26rem, calc(100dvh - 12.5rem)); border-radius: 10px; margin-inline: -6px; }
+}
 .room-view--empty { display: grid; place-items: center; color: var(--ink-soft); border: 1.5px dashed var(--line-strong); background: none; }
 
 /* A plain note that something is replayed, made up or guessed. */

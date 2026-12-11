@@ -16,14 +16,20 @@
 
 {% block main %}
   <main class="column column--room">
-    <a class="back" href="{{ place.get_absolute_url }}">{{ place.name }}</a>
-    <h1>{{ version.label }}</h1>
-    <p class="meta">{{ version.get_source_display }} · {{ version.get_status_display }}{% if not protected %} · <a class="quiet danger" href="{% url 'version_delete' version.pk %}">Delete this version</a>{% endif %}</p>
+    <header class="room-head">
+      <div class="room-head__name">
+        <a class="back" href="{{ place.get_absolute_url }}">{{ place.name }}</a>
+        <h1>{{ version.label }}</h1>
+      </div>
+      <div class="room-head__side">
+        <p class="meta">{{ version.get_source_display }} · {{ version.get_status_display }}{% if not protected %} · <a class="quiet danger" href="{% url 'version_delete' version.pk %}">Delete this version</a>{% endif %}</p>
+        {% if version.package_dir %}
+          <a class="act" href="{% url 'memory_add' version.pk %}">Add a photo</a>
+        {% endif %}
+      </div>
+    </header>
     {% if replayed_from %}
       <p class="notice">This room is <strong>replayed, built offline</strong>: it is the room built from {{ replayed_from }}, attached by demo mode. It wasn't built from the photos uploaded for this version; building a room from the website isn't available yet.</p>
-    {% endif %}
-    {% if version.package_dir %}
-      <p class="actions version-actions"><a class="act" href="{% url 'memory_add' version.pk %}">Add a photo</a></p>
     {% endif %}
     {% if version.package_dir %}
       <div id="room" class="room-view"
