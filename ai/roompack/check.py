@@ -242,6 +242,10 @@ def check_package(folder):
                 errors.append(f"{label}: polygon leaves bounds")
         if s.get("coverage") is not None and not (_num(s["coverage"]) and 0 <= s["coverage"] <= 1):
             errors.append(f"{label}: coverage must be between 0 and 1")
+        if s.get("filled") is not None and not (_num(s["filled"]) and 0 <= s["filled"] <= 1):
+            errors.append(f"{label}: filled must be between 0 and 1")
+        if s.get("fill_mask") is not None and not (root / s["fill_mask"]).is_file():
+            errors.append(f"{label}: fill_mask {s['fill_mask']!r} is missing")
         if node_names and s.get("mesh_name") not in node_names:
             errors.append(f"{label}: mesh_name {s.get('mesh_name')!r} is not a node in the glb files")
 

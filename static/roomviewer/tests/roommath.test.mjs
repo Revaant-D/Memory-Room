@@ -1,6 +1,6 @@
 ﻿import assert from "node:assert/strict";
 import test from "node:test";
-import { frameMapping, introCaption, levelLabel, packageUrls, photoLayout, poseFromRowMajor, projectCameraPoint,
+import { fillLegend, frameMapping, introCaption, levelLabel, packageUrls, photoLayout, poseFromRowMajor, projectCameraPoint,
     walkStart } from "../roommath.js";
 
 test("package URLs resolve relative to the page and allow a separate manifest", () => {
@@ -106,4 +106,12 @@ test("opening caption distinguishes the real capture from the made-up demo", () 
         "Built by AI from 71 phone photos. Your photos sit where they were taken. Open Memories to step in.");
     assert.equal(introCaption({ ...room, version: { ...room.version, pipeline: "sample-generator" } }, true),
         "Made-up sample room. Open Memories to step into a sample photo.");
+});
+
+test("the fill legend appears only for a package with filled surfaces, with the largest share", () => {
+    assert.equal(fillLegend([{ id: "floor", coverage: 0.6 }]), null);
+    assert.equal(fillLegend([{ id: "floor", filled: 0 }]), null);
+    assert.equal(fillLegend(undefined), null);
+    assert.equal(fillLegend([{ id: "wall-9", filled: 0.818 }, { id: "floor", filled: 0.404 }, { id: "x", filled: "a" }]),
+        "Flat colour: not seen by any photo (filled; up to 82% of a surface)");
 });

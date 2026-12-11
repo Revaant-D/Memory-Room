@@ -1,5 +1,5 @@
 ﻿import * as THREE from "three";
-import { clamp, levelLabel } from "./roommath.js";
+import { clamp, fillLegend, levelLabel } from "./roommath.js";
 import { describe } from "./viewer-dom.js";
 import { builtThingLabel, captureRequestFor, closeupLink } from "./thing-matching.js";
 
@@ -41,6 +41,8 @@ export function roomAnnotations(root, { room, model, builtThings }, caption) {
     if (room.surfaces.some(surface => surface.status === "guessed")) {
         describe(info, "p", "rv-guessed-legend", "Guessed surface");
     }
+    const filled = fillLegend(room.surfaces);
+    if (filled) describe(info, "p", "rv-filled-legend", filled);
     const standIns = [];
     for (const thing of room.things) {
         if (thing.status !== "stand_in") continue;

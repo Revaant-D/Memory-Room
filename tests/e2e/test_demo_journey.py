@@ -399,12 +399,38 @@ class DemoJourney(BrowserJourney):
         picker = viewer.get_by_role("combobox", name="Version to open or compare")
         others = [json.loads((Path(settings.ROOM_PACKAGES_SOURCE) / p / "room.json").read_text(encoding="utf-8"))
                   ["version"]["label"] for p in ("builder-room-2026-11-29", "builder-room-2026-11-18",
-                                                  "builder-room-2026-12-10")
+                                                  "builder-room-2026-12-10", "builder-room-2026-12-10-fill")
                   if (Path(settings.ROOM_PACKAGES_SOURCE) / p / "room.json").is_file()]
         for other in others:
             expect(picker.get_by_role("option", name=other, exact=True)).to_have_count(1)
         expect(picker.get_by_role("option", name=label, exact=True)).to_have_count(0)
+        expect(viewer.locator(".rv-filled-legend")).to_have_count(0)    # not filled: no fill legend
         self.compare_with_november(viewer, room, "clean")
+
+    def test_december_fill_run_labels_the_fill_and_compare_keeps_the_viewpoint(self):
+        package = "builder-room-2026-12-10-fill"
+        label = self.december_label(package)
+        viewer = self.open_version(label)
+        room = self.manifest()
+        self.assertEqual(room["package_id"], package)
+        filled = [s for s in room["surfaces"] if s.get("filled")]
+        self.assertTrue(filled)
+        # the filled colour is labelled: the legend names it, with the largest filled share
+        most = round(100 * max(s["filled"] for s in filled))
+        expect(viewer.locator(".rv-filled-legend")).to_have_text(
+            f"Flat colour: not seen by any photo (filled; up to {most}% of a surface)")
+        self.screenshot("fill-room.png")
+        memory = next(item for item in room["memories"] if item["placement"]["status"] == "placed")
+        self.step_into(viewer, memory["id"], "fill-step-in.png")
+        picker = viewer.get_by_role("combobox", name="Version to open or compare")
+        others = [json.loads((Path(settings.ROOM_PACKAGES_SOURCE) / p / "room.json").read_text(encoding="utf-8"))
+                  ["version"]["label"] for p in ("builder-room-2026-11-29", "builder-room-2026-11-18",
+                                                  "builder-room-2026-12-10", "builder-room-2026-12-10-clean")
+                  if (Path(settings.ROOM_PACKAGES_SOURCE) / p / "room.json").is_file()]
+        for other in others:
+            expect(picker.get_by_role("option", name=other, exact=True)).to_have_count(1)
+        expect(picker.get_by_role("option", name=label, exact=True)).to_have_count(0)
+        self.compare_with_november(viewer, room, "fill")
 
     def test_real_desk_closeups_replay_and_reveal(self):
         video = Path(settings.TRY_THESE_DIR) / "closeup-desk.mp4"
