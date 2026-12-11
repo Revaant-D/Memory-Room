@@ -65,6 +65,9 @@ FROZEN = {
     "walk_box_max_height_m": 2.0,
     "gpu_usd_per_dense_image": 0.025,
     "gpu_usd_gs2d": 0.65,
+    # X3 (lead, 10 Dec, set before any run): a walk box replaces a room-scan stand-in whose footprint overlaps
+    # it by at least this share of the smaller footprint
+    "walk_box_replaces_overlap": 0.5,
 }
 
 REQUEST = ("Walk round the {name} slowly, keeping all of it in the frame, in good light; then film it once "
@@ -163,6 +166,58 @@ def footprint_gap(a: dict, b: dict) -> float:
             pa, pb = A @ n, B @ n
             gap = max(gap, pb.min() - pa.max(), pa.min() - pb.max())
     return float(max(gap, 0.0))
+
+
+def _clip(subject: np.ndarray, clip: np.ndarray) -> np.ndarray:
+    """Sutherland-Hodgman: the part of convex polygon `subject` inside convex polygon `clip` (both (n, 2))."""
+    def area2(poly):
+        return float(np.sum(poly[:, 0] * np.roll(poly[:, 1], -1) - poly[:, 1] * np.roll(poly[:, 0], -1)))
+    if area2(clip) < 0:
+        clip = clip[::-1]
+    out = list(subject)
+    for i in range(len(clip)):
+        a, b = clip[i], clip[(i + 1) % len(clip)]
+        e = b - a
+        side = lambda p: e[0] * (p[1] - a[1]) - e[1] * (p[0] - a[0])  # noqa: E731  (>= 0: inside)
+        src, out = out, []
+        for j in range(len(src)):
+            p, q = src[j], src[(j + 1) % len(src)]
+            sp, sq = side(p), side(q)
+            if sp >= 0:
+                out.append(p)
+            if (sp >= 0) != (sq >= 0):
+                out.append(p + (q - p) * (sp / (sp - sq)))
+        if not out:
+            return np.zeros((0, 2))
+    return np.asarray(out, float)
+
+
+def polygon_area(poly: np.ndarray) -> float:
+    if len(poly) < 3:
+        return 0.0
+    return abs(float(np.sum(poly[:, 0] * np.roll(poly[:, 1], -1) - poly[:, 1] * np.roll(poly[:, 0], -1)))) / 2
+
+
+def footprint_overlap(a: dict, b: dict) -> float:
+    """The area shared by two boxes' floor footprints over the smaller footprint's area (0 to 1)."""
+    A, B = box_footprint(a), box_footprint(b)
+    small = min(polygon_area(A), polygon_area(B))
+    return polygon_area(_clip(A, B)) / small if small > 0 else 0.0
+
+
+def replaced_by_walk_box(things: list, box: dict, keep_ids=()) -> list:
+    """X3: the room-scan stand-ins (furniture boxes by rule, not built, not another walk's box) whose footprint
+    overlaps a filmed thing's walk box by at least FROZEN["walk_box_replaces_overlap"] of the smaller
+    footprint: [(stand-in id, overlap)]."""
+    out = []
+    for t in things:
+        if (t.get("status") != "stand_in" or t.get("kind") != "box" or t.get("found_by") == "x2-walk-box"
+                or t["id"] in keep_ids or not t.get("box")):
+            continue
+        f = footprint_overlap(t["box"], box)
+        if f >= FROZEN["walk_box_replaces_overlap"]:
+            out.append((t["id"], round(f, 3)))
+    return out
 
 
 def choose_target(boxes: list, views: list) -> tuple:

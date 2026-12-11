@@ -239,7 +239,7 @@ def merge_jogs(ids, normals, offsets, points):
     return ids, intersections(ids, normals, offsets)
 
 
-def infer(records):
+def infer(records, walk_folders=()):
     records = Path(records)
     r = load_records(records)
     level = record_matrix(r["record"])
@@ -441,7 +441,8 @@ def infer(records):
                 else "inferred",
             }
         )
-    return {
+    from exp.w1.openings import extend
+    return extend({
         "corners": corners.tolist(),
         "edges": edges,
         "candidates": lines,
@@ -461,12 +462,13 @@ def infer(records):
             }
             for i, p in enumerate(cells.values())
         ],
-    }
+    }, records, cameras, walk_folders)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("records", type=Path)
     parser.add_argument("output", type=Path)
+    parser.add_argument("--walk", type=Path, action="append", default=[])
     args = parser.parse_args()
-    args.output.write_text(json.dumps(infer(args.records), indent=2), encoding="utf8")
+    args.output.write_text(json.dumps(infer(args.records,args.walk), indent=2), encoding="utf8")

@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import argparse
 import base64
+import copy
 import hashlib
 import json
 import os
@@ -245,6 +246,7 @@ class Ctx:
         unfit = {r["name"] for r in solve["unfit"]}
         self.fitted = [n for n in solve["names"] if n not in unfit]
         P = np.asarray(json.loads((self.package / "build.json").read_text())["package_from_resolve"], float).reshape(4, 4)
+        self.pfr = P
         self.known = {"photos/" + n: (P @ np.asarray(c))[:3, 3] for n, c in zip(solve["names"], solve["cam2world"])
                       if n not in unfit}
         self.room = json.loads((self.package / "room.json").read_text(encoding="utf-8"))
@@ -267,22 +269,13 @@ def register(name, ctx, images, mode, rec, sub):
     return run, answer, best
 
 
-def build_one(name, folder, ctx: Ctx) -> dict:
-    t0 = time.time()
-    sub = ctx.work / name
-    sub.mkdir(parents=True, exist_ok=True)
-    rec = {"thing": name, "source": f"things/{name}", "times_s": {}}
-    tmark = [time.time()]
-
-    def mark(step):
-        rec["times_s"][step] = round(time.time() - tmark[0], 1)
-        tmark[0] = time.time()
-        log(name, f"{step}: {rec['times_s'][step]} s")
-
+def sample_and_register(name, folder, ctx: Ctx, rec, mark, sub):
+    """Steps 1-2 of one thing: sample the walk, register it with the frozen retry.
+    Returns (stop, run, answer, fit): `stop` is the thing's result when it ends here, else None."""
     videos = sorted(p for p in folder.iterdir() if p.suffix.lower() in (".mp4", ".mov"))
     photos = sorted(p for p in folder.iterdir() if p.suffix.lower() in (".jpg", ".jpeg"))
     if not videos:
-        return dict(rec, outcome="stand-in kept", why="no video in the folder")
+        return dict(rec, outcome="stand-in kept", why="no video in the folder"), None, None, None
     # 1. sampling
     images = sub / "images"
     if not (images / "video").exists():
@@ -309,8 +302,80 @@ def build_one(name, folder, ctx: Ctx) -> dict:
         mark("register lowlight")
     if fit is None:
         return dict(rec, outcome="stand-in kept", why="registration failed the 10 cm fit gate in both passes",
-                    request=True)
+                    request=True), run, answer, None
     rec["fit"] = {k: fit[k] for k in ("model", "videos", "kept", "rms_cm", "scale")}
+    return None, run, answer, fit
+
+
+# registrations made before the outline (exp.x1.build --openings), reused by build_one when the package frame
+# and the work folder are the same: {(work, name, package_from_resolve bytes): (stop, run, answer, fit, rec)}
+_registered = {}
+
+
+def _walk_key(ctx: Ctx, name):
+    return str(ctx.work.resolve()), name, ctx.pfr.tobytes()
+
+
+_points = {}  # (run, model) -> the run_points answer, so the walk's sparse points are fetched once per build
+
+
+def walk_points(run, model, sub):
+    if (run, model) not in _points:
+        _points[(run, model)] = modal_step("run_points", sub / "points.json", run=run, model=model)
+    return _points[(run, model)]
+
+
+def replaced_before_paint(package, work) -> list:
+    """X3 (--openings with --things build): the walks are registered before the paint, so the walk boxes are
+    known then. For each registered walk that looks at no stand-in, its box by the same rules as build_one
+    (rules.choose_target, rules.box_from_walk), and the room-scan stand-ins that box will replace
+    (rules.replaced_by_walk_box). The painter leaves those out of its occluders; the package itself changes only
+    in the things step (write_package), as without the flag. Returns [{stand_in, thing, overlap}]."""
+    package, work = Path(package), Path(work)
+    room = json.loads((package / "room.json").read_text(encoding="utf-8"))
+    pfr = np.asarray(json.loads((package / "build.json").read_text())["package_from_resolve"], float).reshape(4, 4)
+    boxes = [t for t in room["things"] if t.get("kind") == "box" and t.get("status") == "stand_in"]
+    floor_xz = rules.floor_polygon(room)
+    out = []
+    for (w, name, frame), (stop, run, answer, fit, _) in sorted(_registered.items(), key=lambda kv: kv[0][1]):
+        if w != str(work.resolve()) or frame != pfr.tobytes() or stop is not None or fit is None:
+            continue
+        views = walk_views(answer, fit)
+        ids, _, _ = rules.choose_target(boxes, views)
+        if ids:
+            continue
+        pts = walk_points(run, fit["model"], work / name)
+        M = np.asarray(fit["matrix"], float)
+        xyz = np.asarray(pts["xyz"], float) @ M[:3, :3].T + M[:3, 3]
+        box, _ = rules.box_from_walk(xyz, views, room["floor_y"], floor_xz)
+        if box is None:
+            continue
+        out += [{"stand_in": i, "thing": name, "overlap": f}
+                for i, f in rules.replaced_by_walk_box(room["things"], box, keep_ids={name})]
+    return out
+
+
+def build_one(name, folder, ctx: Ctx) -> dict:
+    t0 = time.time()
+    sub = ctx.work / name
+    sub.mkdir(parents=True, exist_ok=True)
+    rec = {"thing": name, "source": f"things/{name}", "times_s": {}}
+    tmark = [time.time()]
+
+    def mark(step):
+        rec["times_s"][step] = round(time.time() - tmark[0], 1)
+        tmark[0] = time.time()
+        log(name, f"{step}: {rec['times_s'][step]} s")
+
+    pre = _registered.get(_walk_key(ctx, name))
+    if pre is not None:
+        stop, run, answer, fit, done = copy.deepcopy(pre)
+        rec.update(done)
+        log(name, "registration reused from the openings step")
+    else:
+        stop, run, answer, fit = sample_and_register(name, folder, ctx, rec, mark, sub)
+    if stop is not None:
+        return stop
     # 3. the target
     boxes = [t for t in ctx.room["things"] if t.get("kind") == "box" and t.get("status") == "stand_in"]
     views = walk_views(answer, fit)
@@ -319,7 +384,7 @@ def build_one(name, folder, ctx: Ctx) -> dict:
     floor_xz = rules.floor_polygon(ctx.room)
     if not ids:
         # no stand-in looked at: the thing's box from the walk itself (rules.box_from_walk)
-        pts = modal_step("run_points", sub / "points.json", run=run, model=fit["model"])
+        pts = walk_points(run, fit["model"], sub)
         M = np.asarray(fit["matrix"], float)
         xyz = np.asarray(pts["xyz"], float) @ M[:3, :3].T + M[:3, 3]
         box, info = rules.box_from_walk(xyz, views, ctx.room["floor_y"], floor_xz)
@@ -345,7 +410,7 @@ def build_one(name, folder, ctx: Ctx) -> dict:
     n_images = len(poses(answer["images_txt"][fit["model"]]))
     cached = modal_step("run_status", sub / "status.json", run=run)
     if not guard(ctx, rec, "dense", cached["dense"], n_images):
-        return dict(rec, outcome="stand-in kept", request=False, why="not built: the build's GPU budget would be passed")
+        return dict(rec, outcome="stand-in kept", request=False, why="the build's GPU budget would be passed")
     d = modal_step("run_dense", sub / "dense.json", run=run, model=fit["model"])
     rec["dense"] = {"seconds": d["seconds"], "cached": d["cached"]}
     mark("stereo")
@@ -354,7 +419,7 @@ def build_one(name, folder, ctx: Ctx) -> dict:
         if source == "2dgs":
             if not guard(ctx, rec, "gs2d", cached["gs2d"]):
                 return dict(rec, outcome="stand-in kept", request=False,
-                            why="not built: the build's GPU budget would be passed")
+                            why="the build's GPU budget would be passed")
             g = modal_step("run_gs2d", sub / "gs2d.json", run=run, model=fit["model"],
                            voxel=FROZEN["gs2d_voxel_m"] / fit["scale"], trunc=FROZEN["gs2d_trunc_m"] / fit["scale"],
                            steps=FROZEN["gs2d_steps"])
@@ -464,6 +529,83 @@ def run_things(capture, package, records, work, captured_at="unknown", only=None
     return results
 
 
+def volume_get_folder(remote: str, dest: Path, names=("cameras.txt", "images.txt", "points3D.txt")):
+    """Download a few files of a Volume folder (no container: a plain Volume read), retried on network failures."""
+    import modal
+
+    vol = modal.Volume.from_name(VOLUME)
+    dest.mkdir(parents=True, exist_ok=True)
+    for n in names:
+        part = dest / (n + ".part")
+        for attempt in range(4):
+            try:
+                with open(part, "wb") as fh:
+                    for chunk in vol.read_file(f"{remote}/{n}"):
+                        fh.write(chunk)
+                break
+            except Exception:  # noqa: BLE001
+                if attempt == 3:
+                    raise
+                time.sleep(30 * (attempt + 1))
+        part.replace(dest / n)
+
+
+def walk_folder(sub: Path, run: str, fit: dict) -> Path:
+    """The registered walk as exp.w1.openings reads it: alignment.json (the fit, COLMAP -> package frame) and
+    txt-<model>/ (the component's text model, from the Volume)."""
+    dest = sub / "walk"
+    txt = dest / f"txt-{fit['model']}"
+    if not all((txt / n).exists() for n in ("cameras.txt", "images.txt", "points3D.txt")):
+        volume_get_folder(f"{run}/txt-{fit['model']}", txt)
+    (dest / "alignment.json").write_text(json.dumps(
+        {k: fit[k] for k in ("model", "videos", "kept", "rms_cm", "scale", "matrix")}, indent=1))
+    return dest
+
+
+def register_walks(capture, package, records, work, captured_at="unknown", parallel=True) -> list:
+    """X3 (exp.x1.build --openings): sample and register every filmed thing's walk before the outline, exactly as
+    build_one does (the same frozen steps and gate), and write each registered walk as a folder for
+    exp.w1.outline.infer. build_one later reuses these registrations (same work folder and package frame).
+    Returns [{"thing", "folder" (None when the walk did not register), "why"}]."""
+    ctx = Ctx(capture, package, records, work, captured_at)
+    root = Path(capture) / "things"
+    folders = sorted(p for p in root.iterdir() if p.is_dir() and any(p.iterdir())) if root.exists() else []
+
+    def one(folder):
+        name = folder.name
+        sub = ctx.work / name
+        sub.mkdir(parents=True, exist_ok=True)
+        rec = {"thing": name, "source": f"things/{name}", "times_s": {}}
+        tmark = [time.time()]
+
+        def mark(step):
+            rec["times_s"][step] = round(time.time() - tmark[0], 1)
+            tmark[0] = time.time()
+            log(name, f"{step}: {rec['times_s'][step]} s")
+
+        try:
+            stop, run, answer, fit = sample_and_register(name, folder, ctx, rec, mark, sub)
+        except Exception as e:  # noqa: BLE001  (not memoised: the things step tries again and reports it)
+            log(name, f"openings: registration FAILED: {e}")
+            return {"thing": name, "folder": None, "why": f"registration step failed: {str(e)[:120]}"}
+        with _lock:
+            _registered[_walk_key(ctx, name)] = copy.deepcopy((stop, run, answer, fit, rec))
+        if fit is None:
+            return {"thing": name, "folder": None, "why": (stop or {}).get("why", "not registered")}
+        try:
+            dest = walk_folder(sub, run, fit)
+        except Exception as e:  # noqa: BLE001
+            log(name, f"openings: walk download FAILED: {e}")
+            return {"thing": name, "folder": None, "why": f"walk download failed: {str(e)[:120]}"}
+        return {"thing": name, "folder": str(dest), "why": None, "run": run,
+                **{k: fit[k] for k in ("model", "videos", "kept", "rms_cm")}}
+
+    if parallel and len(folders) > 1:
+        with ThreadPoolExecutor(len(folders)) as pool:
+            return list(pool.map(one, folders))
+    return [one(f) for f in folders]
+
+
 def write_package(ctx: Ctx, results: list) -> dict:
     from roompack.check import check_package
 
@@ -472,6 +614,7 @@ def write_package(ctx: Ctx, results: list) -> dict:
     room = json.loads(old)
     notes = list(room.get("notes", []))
     requests = list(room.get("capture_requests", []))
+    replacements = []
     for r in results:
         name = r["thing"]
         if r["outcome"] == "planned":  # development (X2_PLAN_ONLY): nothing to write
@@ -520,12 +663,33 @@ def write_package(ctx: Ctx, results: list) -> dict:
             requests = [q for q in requests if q.get("id") != f"req-{name}"] + [rules.request_for(name, target, r["why"])]
             notes.append(f"The {name}'s close-up did not build it: {r['why']}; its stand-in stays (guessed / inferred) "
                          "and a capture request is open.")
+        if r.get("new_box") and r.get("box"):
+            # X3: the walk box (built or kept as a stand-in) replaces the room scan's stand-ins it overlaps by at
+            # least half of the smaller footprint (rules.replaced_by_walk_box; frozen before any run)
+            gone = rules.replaced_by_walk_box(room["things"], r["box"], keep_ids={r["thing_id"]})
+            if gone:
+                ids = {i for i, _ in gone}
+                room["things"] = [t for t in room["things"] if t["id"] not in ids]
+                requests = [dict(q, target=f"thing:{r['thing_id']}") if q.get("target") in {f"thing:{i}" for i in ids}
+                            else q for q in requests]
+                r["replaced"] = [{"stand_in": i, "thing": r["thing_id"], "overlap": f} for i, f in gone]
+                replacements += r["replaced"]
+                notes.append(f"The {name}'s box from its close-up walk replaced the room scan's stand-in(s) "
+                             + ", ".join(f"{i} (footprints overlap {f:.0%} of the smaller)" for i, f in gone)
+                             + " (exp.x2.rules.replaced_by_walk_box: at least 50%).")
     room["notes"], room["capture_requests"] = notes, requests
     room_file.write_text(json.dumps(room, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
     errors, summary = check_package(ctx.package)
     if errors:
         room_file.write_bytes(old)
-    return {"things": results, "check_errors": errors, "check": summary}
+        for r in results:
+            r.pop("replaced", None)
+        replacements = []
+    elif replacements and (ctx.package / "build.json").exists():
+        bj = json.loads((ctx.package / "build.json").read_text(encoding="utf-8"))
+        bj["walk_box_replacements"] = replacements
+        (ctx.package / "build.json").write_text(json.dumps(bj, indent=1) + "\n", encoding="utf-8")
+    return {"things": results, "check_errors": errors, "check": summary, "walk_box_replacements": replacements}
 
 
 # ------------------------------------------------------------------ the cache seed (lane W's D1 runs)
