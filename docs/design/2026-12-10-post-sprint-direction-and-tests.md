@@ -238,3 +238,26 @@
   - S does the evaluation section, then clutter splats.
   - The dresser's walk-round shows the closet, and the chair wasn't filmed, so both need new footage.
 - **10:20:** the old Modal account hit its spend limit. All new work runs on the new account.
+- **12:00, the builder:** the new room is **not blurred** (it goes into the public repository as built). The **dresser stands inside the closet**, so `capture-1210a/things/dresser/` is the right footage. No more filming (11:38), so the makeover session, its version test and W1's repeatability check are cancelled. The chair stays a labelled stand-in. The 29 Nov room is not repainted for now.
+- **11:40:** lane X (Claude account 2) ran out of usage until 11 Dec evening. The lead took over from `~/MemoryRoom/experiments/X1/HANDOVER.md`. The demo candidate branch is `demo-1211` (worktree `memory-room-demo`), with `exp/x` merged at `e262879`; all tests green.
+- **12:55, the builder:** present the room built from the NEW recording, the desk included as built (a partial tabletop, labelled). Keep testing all day, and the lead keeps suggesting new tests. **By the end of the day: the complete pipeline built, and a great result.**
+  - `demo-1211` has the new room package with the desk (`16f9569`).
+  - Queued: W gets bed → dresser → D2 (desk legs from the room's low views) → D3 (desk-top fill from colour) → X2 (things inside the one command). S gets rehearsal → F1 (no box for hanging clothes) → P2 (the website builds a room on Modal, behind a setting) → VC (room video as capture input).
+- **13:30, the builder asked whether the pipeline builds everything.** The honest answer:
+  - **Built by the one command (X1), with no hand input:** the shell, the walls, the paint, the furniture boxes and the memory placement. Its rules were tuned during development and frozen, partly after seeing this capture, so it still needs testing on another room.
+  - **Built by lane W running the recipe step by step:** the desk and the bed, with retry settings chosen by the agent.
+  - **So the end-of-day goal is a clean run:** one command on `capture-1210a` that does room plus things plus placement, with no agent help. Its output is what gets presented (board, 13:30).
+- **15:10, the builder:** both Codex accounts hit their limits until about 19:30, so the lead decides what to do. **The clean run, the pipeline only, is at about midnight.** The lead started two helper agents on account 1 (the builder allowed using account 1's credits):
+  - **X2**, things inside the one command with frozen fallbacks (stereo → 2DGS → labelled box), on `exp/x2`;
+  - **Q1**, a quick live build for the presentation (under about 3 min, grey, labelled), then **G1**, the 29 Nov photos through the one command as a test on a second capture, on `exp/q1`.
+- **Answers given to the builder at 15:00:**
+  - the quality judge is poor (keep its numeric scores, and use vision models only at the whole-object level);
+  - vision models are good at naming and describing, bad at geometry and fine comparison, so geometry finds and measures while the vision model labels and chooses (SAM 3 by name is queued as V2; part fitting for the desk legs as D4);
+  - the desk has no legs because the video was from above and the room views give the legs only a few pixels (D2 tests this);
+  - the 29 Nov run is a generalisation test, not a replacement;
+  - a live "quick build" is being made for the presentation.
+
+**Evening (10 Dec, about 21:05):**
+- The Codex lanes woke at about 19:45 and stopped again at about 20:20. Before stopping they finished W1b (wall openings: the closet now lies inside the outline, and the dresser gets a box), D4 (desk legs by part fitting: 0 of 4 found, so the desk stays partial and labelled) and G4 (the pipeline writes its own capture requests: 10 requests, chair missed). V2 (SAM 3 furniture) stopped before a result.
+- The lead wired W1b into the one command as `--openings` (`exp/x3`), checked by a local replay at no cloud cost.
+- The builder chose not to open a third Modal account tonight. The midnight clean run therefore uses the current account (about $4 left), with a GPU budget that leaves the dresser as its labelled box and a capture request. What remains is kept for warming the live demo on Friday morning.
