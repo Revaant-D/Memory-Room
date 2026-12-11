@@ -246,6 +246,22 @@ def run(capture, out, slot="room2", skip_stage1=False, records=None, photos=None
     if things in ("rule", "build"):
         found, _ = step_things(folder, records, aligned)
         mark("things")
+    paint_boxes = found
+    if openings and things == "build" and opening_info.get("walks"):
+        # X3: the walk boxes are known before the paint here, so a stand-in a walk box will replace
+        # (exp.x2.rules.replaced_by_walk_box) is not an occluder for the painter; any failure: all boxes, as before
+        try:
+            from exp.x2.things import replaced_before_paint
+            gone = replaced_before_paint(folder, out / "things-work")
+        except Exception as e:  # noqa: BLE001
+            gone = []
+            opening_info["paint_note"] = f"walk boxes before the paint failed ({str(e)[:160]}); all boxes painted around"
+        opening_info["not_painted_around"] = gone
+        drop = {g["stand_in"] for g in gone}
+        paint_boxes = [t for t in found if t["id"] not in drop]
+        if gone:
+            print("paint: left out of the occluders (walk boxes replace them):",
+                  ", ".join(f"{g['stand_in']} by {g['thing']} ({g['overlap']:.2f})" for g in gone), flush=True)
     things_job = None
     if things == "build":
         # X2 runs beside the painting (it needs only the stand-ins, the walls and the cameras of the grey package)
@@ -261,7 +277,7 @@ def run(capture, out, slot="room2", skip_stage1=False, records=None, photos=None
         from exp.x2.memories import place_folders
         memories_job = ThreadPoolExecutor(1).submit(place_folders, list(memories), folder, records, slot,
                                                     out / "memories-work")
-    painted, coverage, errors = step_paint(folder, out / "painted", records, photos, aligned, painter, lamp_w, found, tone)
+    painted, coverage, errors = step_paint(folder, out / "painted", records, photos, aligned, painter, lamp_w, paint_boxes, tone)
     mark("paint+check")
     label_room(painted, notes, ceiling)
     built = None

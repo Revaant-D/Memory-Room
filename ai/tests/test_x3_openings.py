@@ -258,7 +258,7 @@ class WalkBoxReplaces(unittest.TestCase):
 
     def walk_result(self, b, outcome="stand-in kept"):
         return {"thing": "dresser", "outcome": outcome, "new_box": True, "box": b, "thing_id": "dresser",
-                "target_ids": [], "request": False, "why": "not built: the build's GPU budget would be passed"}
+                "target_ids": [], "request": False, "why": "the build's GPU budget would be passed"}
 
     def test_walk_box_kept_as_stand_in_replaces_the_overlapped_stand_in(self):
         things = [stand_in("furniture-1", box(5, 5, 1, 1)), stand_in("furniture-2", box(2.67, 1.54, 0.95, 0.55, 90))]
@@ -286,6 +286,65 @@ class WalkBoxReplaces(unittest.TestCase):
         out, room, bj = self.write([r], things)
         self.assertEqual([t["id"] for t in room["things"]], ["furniture-2"])
         self.assertNotIn("walk_box_replacements", bj)
+
+
+class PaintWithoutReplaced(unittest.TestCase):
+    """With --openings and --things build, a stand-in a walk box will replace is not an occluder for the paint."""
+
+    def run_build(self, openings, before):
+        got, calls = {}, []
+        tmp = Path(tempfile.mkdtemp())
+        (tmp / "records").mkdir()
+        found = [{"id": "furniture-1"}, {"id": "furniture-2"}]
+
+        def shell(records, out, pid, *a, **k):
+            folder = Path(out) / pid
+            folder.mkdir(parents=True, exist_ok=True)
+            return folder, {"ceiling_y": 2.1}, {"edges": [], "ceiling_y": 2.1}
+
+        def paint(package, out, records, photos, aligned, painter, lamp_w, things, tone):
+            got["things"] = [t["id"] for t in things]
+            Path(out).mkdir(parents=True, exist_ok=True)
+            return Path(out), {}, []
+
+        def replaced(package, work):
+            calls.append(work)
+            return before()
+
+        with mock.patch("exp.x1.shell_w1.build_shell_w1", shell), \
+                mock.patch.object(X1, "step_openings", lambda *a: (None, {"outline": "original", "why": "none",
+                                                                          "walks": [{"thing": "dresser", "folder": "w"}],
+                                                                          "openings": []})), \
+                mock.patch.object(X1, "step_things", lambda *a: (found, {})), \
+                mock.patch.object(X1, "step_paint", paint), \
+                mock.patch.object(X1, "label_room", lambda *a: None), \
+                mock.patch("roompack.check.check_package", lambda f: ([], {})), \
+                mock.patch("exp.x2.things.replaced_before_paint", replaced), \
+                mock.patch("exp.x2.things.run_things", lambda *a: []), \
+                mock.patch("exp.x2.things.finish", lambda *a: {"things": [], "wall_clock_s": 0.0,
+                                                               "walk_box_replacements": []}):
+            rec = X1.run("capture", tmp / "out", records=tmp / "records", photos=tmp, aligned=tmp / "a.npz",
+                         things="build", openings=openings)
+        return got["things"], calls, rec
+
+    def test_replaced_stand_in_is_not_painted_around(self):
+        things, calls, rec = self.run_build(True, lambda: [{"stand_in": "furniture-2", "thing": "dresser",
+                                                            "overlap": 0.88}])
+        self.assertEqual(things, ["furniture-1"])
+        self.assertEqual(rec["openings"]["not_painted_around"][0]["stand_in"], "furniture-2")
+        self.assertEqual(rec["n_things"], 2)
+
+    def test_failure_paints_around_every_box(self):
+        def boom():
+            raise RuntimeError("points")
+        things, _, rec = self.run_build(True, boom)
+        self.assertEqual(things, ["furniture-1", "furniture-2"])
+        self.assertIn("failed", rec["openings"]["paint_note"])
+
+    def test_without_the_flag_the_paint_gets_every_box(self):
+        things, calls, rec = self.run_build(False, lambda: self.fail("not called"))
+        self.assertEqual(things, ["furniture-1", "furniture-2"])
+        self.assertEqual(calls, [])
 
 
 if __name__ == "__main__":

@@ -316,6 +316,45 @@ def _walk_key(ctx: Ctx, name):
     return str(ctx.work.resolve()), name, ctx.pfr.tobytes()
 
 
+_points = {}  # (run, model) -> the run_points answer, so the walk's sparse points are fetched once per build
+
+
+def walk_points(run, model, sub):
+    if (run, model) not in _points:
+        _points[(run, model)] = modal_step("run_points", sub / "points.json", run=run, model=model)
+    return _points[(run, model)]
+
+
+def replaced_before_paint(package, work) -> list:
+    """X3 (--openings with --things build): the walks are registered before the paint, so the walk boxes are
+    known then. For each registered walk that looks at no stand-in, its box by the same rules as build_one
+    (rules.choose_target, rules.box_from_walk), and the room-scan stand-ins that box will replace
+    (rules.replaced_by_walk_box). The painter leaves those out of its occluders; the package itself changes only
+    in the things step (write_package), as without the flag. Returns [{stand_in, thing, overlap}]."""
+    package, work = Path(package), Path(work)
+    room = json.loads((package / "room.json").read_text(encoding="utf-8"))
+    pfr = np.asarray(json.loads((package / "build.json").read_text())["package_from_resolve"], float).reshape(4, 4)
+    boxes = [t for t in room["things"] if t.get("kind") == "box" and t.get("status") == "stand_in"]
+    floor_xz = rules.floor_polygon(room)
+    out = []
+    for (w, name, frame), (stop, run, answer, fit, _) in sorted(_registered.items(), key=lambda kv: kv[0][1]):
+        if w != str(work.resolve()) or frame != pfr.tobytes() or stop is not None or fit is None:
+            continue
+        views = walk_views(answer, fit)
+        ids, _, _ = rules.choose_target(boxes, views)
+        if ids:
+            continue
+        pts = walk_points(run, fit["model"], work / name)
+        M = np.asarray(fit["matrix"], float)
+        xyz = np.asarray(pts["xyz"], float) @ M[:3, :3].T + M[:3, 3]
+        box, _ = rules.box_from_walk(xyz, views, room["floor_y"], floor_xz)
+        if box is None:
+            continue
+        out += [{"stand_in": i, "thing": name, "overlap": f}
+                for i, f in rules.replaced_by_walk_box(room["things"], box, keep_ids={name})]
+    return out
+
+
 def build_one(name, folder, ctx: Ctx) -> dict:
     t0 = time.time()
     sub = ctx.work / name
@@ -345,7 +384,7 @@ def build_one(name, folder, ctx: Ctx) -> dict:
     floor_xz = rules.floor_polygon(ctx.room)
     if not ids:
         # no stand-in looked at: the thing's box from the walk itself (rules.box_from_walk)
-        pts = modal_step("run_points", sub / "points.json", run=run, model=fit["model"])
+        pts = walk_points(run, fit["model"], sub)
         M = np.asarray(fit["matrix"], float)
         xyz = np.asarray(pts["xyz"], float) @ M[:3, :3].T + M[:3, 3]
         box, info = rules.box_from_walk(xyz, views, ctx.room["floor_y"], floor_xz)
@@ -371,7 +410,7 @@ def build_one(name, folder, ctx: Ctx) -> dict:
     n_images = len(poses(answer["images_txt"][fit["model"]]))
     cached = modal_step("run_status", sub / "status.json", run=run)
     if not guard(ctx, rec, "dense", cached["dense"], n_images):
-        return dict(rec, outcome="stand-in kept", request=False, why="not built: the build's GPU budget would be passed")
+        return dict(rec, outcome="stand-in kept", request=False, why="the build's GPU budget would be passed")
     d = modal_step("run_dense", sub / "dense.json", run=run, model=fit["model"])
     rec["dense"] = {"seconds": d["seconds"], "cached": d["cached"]}
     mark("stereo")
@@ -380,7 +419,7 @@ def build_one(name, folder, ctx: Ctx) -> dict:
         if source == "2dgs":
             if not guard(ctx, rec, "gs2d", cached["gs2d"]):
                 return dict(rec, outcome="stand-in kept", request=False,
-                            why="not built: the build's GPU budget would be passed")
+                            why="the build's GPU budget would be passed")
             g = modal_step("run_gs2d", sub / "gs2d.json", run=run, model=fit["model"],
                            voxel=FROZEN["gs2d_voxel_m"] / fit["scale"], trunc=FROZEN["gs2d_trunc_m"] / fit["scale"],
                            steps=FROZEN["gs2d_steps"])
