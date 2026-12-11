@@ -1,0 +1,415 @@
+{
+ "package_id": "builder-room-2026-12-10-fill",
+ "package_from_resolve": [
+  -0.9630895628654578,
+  -0.06184029303731304,
+  0.2619814345648962,
+  0.020173654169074462,
+  0.021241222685949742,
+  -0.9876777265324405,
+  -0.15505327784512035,
+  1.1793322432978155,
+  0.268341767823102,
+  -0.14376538758953578,
+  0.952535673333447,
+  0.030487327457168298,
+  0.0,
+  0.0,
+  0.0,
+  1.0
+ ],
+ "note": "package_pose = package_from_resolve . c2w . diag(1,-1,-1,1); from W1",
+ "ceiling_y": 2.08,
+ "ceiling_tracks_rule": 2.69223073059566,
+ "ceiling_source": "photo agreement (exp.x1.ceiling_fit)",
+ "ceiling_fit": {
+  "height": 2.08,
+  "source": "photo agreement (exp.x1.ceiling_fit)",
+  "settings": {
+   "cand": [
+    2.0,
+    2.8,
+    0.02
+   ],
+   "grid_m": 0.02,
+   "min_views": 3,
+   "blur_px": 2
+  },
+  "rows": [
+   {
+    "height": 2.0,
+    "median_spread": 0.14459641778268828,
+    "texels": 23995
+   },
+   {
+    "height": 2.02,
+    "median_spread": 0.13357057709054898,
+    "texels": 24186
+   },
+   {
+    "height": 2.04,
+    "median_spread": 0.11900833658189404,
+    "texels": 24309
+   },
+   {
+    "height": 2.06,
+    "median_spread": 0.10875620807234039,
+    "texels": 24379
+   },
+   {
+    "height": 2.08,
+    "median_spread": 0.10564090464147596,
+    "texels": 24398
+   },
+   {
+    "height": 2.1,
+    "median_spread": 0.10616399274326013,
+    "texels": 24397
+   },
+   {
+    "height": 2.12,
+    "median_spread": 0.10889596673828796,
+    "texels": 24392
+   },
+   {
+    "height": 2.14,
+    "median_spread": 0.11451470922505694,
+    "texels": 24386
+   },
+   {
+    "height": 2.16,
+    "median_spread": 0.12130280371784867,
+    "texels": 24375
+   },
+   {
+    "height": 2.18,
+    "median_spread": 0.12904762743706877,
+    "texels": 24362
+   },
+   {
+    "height": 2.2,
+    "median_spread": 0.1394097712943373,
+    "texels": 24346
+   },
+   {
+    "height": 2.22,
+    "median_spread": 0.14887184464700942,
+    "texels": 24330
+   },
+   {
+    "height": 2.24,
+    "median_spread": 0.15834332892530545,
+    "texels": 24309
+   },
+   {
+    "height": 2.26,
+    "median_spread": 0.16676122935396132,
+    "texels": 24281
+   },
+   {
+    "height": 2.28,
+    "median_spread": 0.17384315797566477,
+    "texels": 24245
+   },
+   {
+    "height": 2.3,
+    "median_spread": 0.18078575916409972,
+    "texels": 24193
+   },
+   {
+    "height": 2.32,
+    "median_spread": 0.18731705454222075,
+    "texels": 24125
+   },
+   {
+    "height": 2.34,
+    "median_spread": 0.19454432880174016,
+    "texels": 24036
+   },
+   {
+    "height": 2.36,
+    "median_spread": 0.20110895161516282,
+    "texels": 23935
+   },
+   {
+    "height": 2.38,
+    "median_spread": 0.20698170047355635,
+    "texels": 23808
+   },
+   {
+    "height": 2.4,
+    "median_spread": 0.21170734398928587,
+    "texels": 23670
+   },
+   {
+    "height": 2.42,
+    "median_spread": 0.2151528862331655,
+    "texels": 23523
+   },
+   {
+    "height": 2.44,
+    "median_spread": 0.21802654342518363,
+    "texels": 23343
+   },
+   {
+    "height": 2.46,
+    "median_spread": 0.2206002464127335,
+    "texels": 23145
+   },
+   {
+    "height": 2.48,
+    "median_spread": 0.222472623394468,
+    "texels": 22950
+   },
+   {
+    "height": 2.5,
+    "median_spread": 0.22369024752349081,
+    "texels": 22751
+   },
+   {
+    "height": 2.52,
+    "median_spread": 0.22403612893393995,
+    "texels": 22536
+   },
+   {
+    "height": 2.54,
+    "median_spread": 0.22284417031991555,
+    "texels": 22322
+   },
+   {
+    "height": 2.56,
+    "median_spread": 0.2226340829756891,
+    "texels": 22112
+   },
+   {
+    "height": 2.58,
+    "median_spread": 0.2231948440195972,
+    "texels": 21899
+   },
+   {
+    "height": 2.6,
+    "median_spread": 0.22312823784568886,
+    "texels": 21676
+   },
+   {
+    "height": 2.62,
+    "median_spread": 0.22472993073855851,
+    "texels": 21438
+   },
+   {
+    "height": 2.64,
+    "median_spread": 0.22626629227998418,
+    "texels": 21233
+   },
+   {
+    "height": 2.66,
+    "median_spread": 0.2273913433885721,
+    "texels": 21030
+   },
+   {
+    "height": 2.68,
+    "median_spread": 0.23016895819121252,
+    "texels": 20824
+   },
+   {
+    "height": 2.7,
+    "median_spread": 0.23362511472745956,
+    "texels": 20603
+   },
+   {
+    "height": 2.72,
+    "median_spread": 0.23590528385098491,
+    "texels": 20378
+   },
+   {
+    "height": 2.74,
+    "median_spread": 0.23867140485066096,
+    "texels": 20154
+   },
+   {
+    "height": 2.76,
+    "median_spread": 0.23957848115992306,
+    "texels": 19887
+   },
+   {
+    "height": 2.78,
+    "median_spread": 0.24136395292907048,
+    "texels": 19601
+   },
+   {
+    "height": 2.8,
+    "median_spread": 0.24133649024764772,
+    "texels": 19315
+   }
+  ]
+ },
+ "w1_ceiling": 2.603336191335293,
+ "w1_ceiling_label": "seen",
+ "corners_turned_frame": [
+  [
+   -1.3307254569070959,
+   -3.186606381313291
+  ],
+  [
+   2.5446090534495505,
+   -3.186606381313291
+  ],
+  [
+   2.5446090534495505,
+   -2.1366063813132907
+  ],
+  [
+   3.0801841222813016,
+   -2.1366063813132907
+  ],
+  [
+   3.0801841222813016,
+   -0.936606381313291
+  ],
+  [
+   2.5446090534495505,
+   -0.936606381313291
+  ],
+  [
+   2.5446090534495505,
+   -0.9282142703321513
+  ],
+  [
+   0.8473321967376415,
+   -0.9282142703321513
+  ],
+  [
+   0.8473321967376415,
+   0.788699
+  ],
+  [
+   -0.24437574807972767,
+   0.788699
+  ],
+  [
+   -0.24437574807972767,
+   -2.303555741236709
+  ],
+  [
+   -1.354727224280821,
+   -2.303555741236709
+  ],
+  [
+   -1.3307254569070959,
+   -2.653338122087518
+  ]
+ ],
+ "edges": [
+  {
+   "candidate": 3,
+   "coverage": 0.9230769230769231,
+   "vertical_coverage": 0.6875,
+   "label": "seen"
+  },
+  {
+   "candidate": 4,
+   "coverage": 0.9130434782608695,
+   "vertical_coverage": 0.6,
+   "label": "seen"
+  },
+  {
+   "candidate": 22,
+   "coverage": 0.0,
+   "vertical_coverage": 0.0,
+   "label": "inferred"
+  },
+  {
+   "candidate": 23,
+   "coverage": 0.0,
+   "vertical_coverage": 0.0,
+   "label": "inferred"
+  },
+  {
+   "candidate": 24,
+   "coverage": 0.0,
+   "vertical_coverage": 0.0,
+   "label": "inferred"
+  },
+  {
+   "candidate": 4,
+   "coverage": 0.9130434782608695,
+   "vertical_coverage": 0.6,
+   "label": "seen"
+  },
+  {
+   "candidate": 0,
+   "coverage": 0.8235294117647058,
+   "vertical_coverage": 0.2857142857142857,
+   "label": "partly_seen"
+  },
+  {
+   "candidate": 12,
+   "coverage": 0.0,
+   "vertical_coverage": 0.0,
+   "label": "inferred"
+  },
+  {
+   "candidate": 21,
+   "coverage": 0.0,
+   "vertical_coverage": 0.0,
+   "label": "inferred"
+  },
+  {
+   "candidate": 1,
+   "coverage": 0.4838709677419355,
+   "vertical_coverage": 0.0,
+   "label": "inferred"
+  },
+  {
+   "candidate": 15,
+   "coverage": 1.0,
+   "vertical_coverage": 0.4,
+   "label": "partly_seen"
+  },
+  {
+   "candidate": 2,
+   "coverage": 1.0,
+   "vertical_coverage": 1.0,
+   "label": "seen"
+  },
+  {
+   "candidate": 5,
+   "coverage": 0.6666666666666666,
+   "vertical_coverage": 0.6666666666666666,
+   "label": "seen"
+  }
+ ],
+ "outline_source": "exp.w1.outline at 55f6970 + exp.w1.openings (W1b, c222a8a): openings confirmed by registered close-up walks",
+ "focal_px": 1418.9562324838469,
+ "image_wh": [
+  1536.0,
+  2048.0
+ ],
+ "k1": 0.024874983439544234,
+ "unfit": [
+  "20261210_024646.jpg",
+  "20261210_024807.jpg",
+  "20261210_024819.jpg",
+  "20261210_024825.jpg",
+  "20261210_024834.jpg",
+  "20261210_024842.jpg"
+ ],
+ "openings": [
+  {
+   "side": 1,
+   "width": 1.2,
+   "depth": 0.5355750688317509,
+   "tracks": 380,
+   "cameras": 18,
+   "walk_cameras": 32,
+   "walk_tracks": 1327
+  }
+ ],
+ "walk_box_replacements": [
+  {
+   "stand_in": "furniture-2",
+   "thing": "dresser",
+   "overlap": 0.88
+  }
+ ]
+}

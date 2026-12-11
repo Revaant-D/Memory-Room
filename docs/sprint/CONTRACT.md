@@ -110,6 +110,7 @@ All paths inside `room.json` are relative to the package folder. **The app serve
   - `partly_seen`;
   - `guessed`: its shape is inferred and no photo covers it. The viewer draws guessed surfaces hatched or tinted.
 - **`surfaces[].mesh_name`:** the name of the node in `shell.glb` that draws this surface, so the viewer can find it.
+- **`surfaces[].filled`** (optional, 11 Dec, `--fill`): the share (0–1) of the surface's texels that no photo saw and that were filled with a smooth colour spread from the surface's own paint (`ai/exp/p1/fill.py`); **`surfaces[].fill_mask`**: a PNG the size of the texture, white where filled; the room-level **`fill`** object names the rule and its constants. The viewer's legend then shows "Flat colour: not seen by any photo (filled; up to N% of a surface)". `shell.level` stays `painted` in this first version.
 - **`things[].kind`:** `outline` (a footprint only), `box`, `mesh` (with `file` set) or `splat` (reserved). **Stand-in boxes are not in `shell.glb`:** the viewer draws them from `things[].box` (dashed, labelled). Only a box the pipeline has measured (`status: seen`) may also appear in a glb, as a node named after the thing's `id`.
 - **`things[].status`:**
   - `stand_in`: a placeholder until a close-up exists. **It must be labelled on screen.**
