@@ -465,3 +465,11 @@ div.rv-list-entry { opacity: 0.85; }
     .rv-memory-title { font-size: 0.95rem; }
     .room-viewer .rv-memory-actions button { min-height: 2rem; padding: 0.25rem 0.7rem; }
 }
+
+/* "What these mean" opens above the whole key, not over it. */
+.rv-built-caption { position: relative; }
+.rv-built-caption .rv-key-help { position: static; }
+.rv-built-caption .rv-key-help dl { right: 0.75rem; bottom: calc(100% + 0.5rem); }
+@container room-viewer (max-width: 640px) {
+    .rv-built-caption .rv-key-help dl { left: 0.5rem; right: 0.5rem; width: auto; }
+}

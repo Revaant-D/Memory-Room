@@ -249,3 +249,27 @@ h3 { font-family: var(--serif); font-weight: 400; font-size: 1.15rem; margin: 26
                    animation: progress 1.4s ease-in-out infinite; }
 @keyframes progress { from { transform: translateX(-100%); } to { transform: translateX(300%); } }
 @media (prefers-reduced-motion: reduce) { .progress::after { animation: none; width: 100%; opacity: .5; } }
+
+/* --- a place's versions: each row is one link to open that room --- */
+.section-note { margin: -4px 0 14px; font-size: .92rem; max-width: 40rem; }
+.versions > li { padding: 0; }
+/* The name is the link; it stretches over the whole row so the row opens the room. */
+.version-row .list__name::after { content: ""; position: absolute; inset: 0; }
+.version-row { position: relative; flex: 1; display: flex; align-items: center; gap: 14px; padding: 12px 4px; text-decoration: none; border-radius: 6px; }
+.version-row:hover, .version-row:focus-within { background: rgba(238, 240, 242, .05); }
+.version-row:hover .list__name { text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1px; }
+.version-row__open { flex: none; display: inline-flex; align-items: center; gap: 8px; color: var(--ink-soft); font-size: .92rem; }
+.version-row__open::after { content: ""; width: 7px; height: 7px; border-right: 1.6px solid; border-top: 1.6px solid; transform: rotate(45deg); }
+.version-row:hover .version-row__open { color: var(--ink); }
+.newest { color: var(--memory); }
+/* Many memories: two columns on a wide screen, so the page isn't one long scroll. */
+@media (min-width: 900px) {
+  .column--wide:has(.memories) { max-width: 64rem; }
+  .memories { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 32px; }
+  .memories > li:last-child { border-bottom: 0; }
+}
+.memories .badge { font-size: .78rem; }
+@media (max-width: 600px) {
+  .room-head h1 { font-size: 1.35rem; }
+  .room-head .back { min-height: 28px; }
+}

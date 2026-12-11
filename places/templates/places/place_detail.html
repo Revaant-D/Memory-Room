@@ -16,12 +16,16 @@
 
     <h2>Versions</h2>
     {% if versions %}
-      <ul class="list">
+      <p class="meta section-note">Each version is the room as it was built from one capture. Open one to walk around it; inside, you can switch to another version or compare two side by side.</p>
+      <ul class="list versions">
         {% for version in versions %}
           <li>
-            <div class="list__main">
-              <a class="list__name" href="{{ version.get_absolute_url }}">{{ version.label }}</a>
-              <span class="meta">{{ version.get_source_display }} · {{ version.get_status_display }}</span>
+            <div class="version-row">
+              <span class="list__main">
+                <a class="list__name" href="{{ version.get_absolute_url }}">{{ version.label }}</a>
+                <span class="meta">{{ version.get_source_display }} · {{ version.get_status_display }}{% if forloop.first %} · <span class="newest">newest</span>{% endif %}</span>
+              </span>
+              <span class="version-row__open" aria-hidden="true">Open</span>
             </div>
           </li>
         {% endfor %}
@@ -33,7 +37,8 @@
 
     <h2>Memories</h2>
     {% if memories %}
-      <ul class="list">
+      <p class="meta section-note">Your photos and video frames, and where the AI put each one in every version.</p>
+      <ul class="list memories">
         {% for memory in memories %}
           <li>
             {% if memory.thumb or memory.shown_file %}
