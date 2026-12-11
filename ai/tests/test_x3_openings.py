@@ -272,6 +272,28 @@ class WalkBoxReplaces(unittest.TestCase):
         self.assertEqual(out["walk_box_replacements"], bj["walk_box_replacements"])
         self.assertTrue(any("replaced the room scan's stand-in" in n for n in room["notes"]))
 
+    def test_budget_skip_needs_no_closeup(self):
+        """A walk filmed and registered but skipped by the GPU budget asks for no more close-ups."""
+        things = [stand_in("furniture-1", box(5, 5, 1, 1), needs_closeup=True, notes="guessed / inferred")]
+        _, room, _ = self.write([self.walk_result(box(0, 0, 0.6, 0.3))], things)
+        dresser = next(t for t in room["things"] if t["id"] == "dresser")
+        self.assertIs(dresser["needs_closeup"], False)
+        self.assertIn("not built: the build's GPU budget would be passed", dresser["notes"])
+        self.assertIs(room["things"][0]["needs_closeup"], True)  # an unrelated stand-in is unchanged
+        # a stand-in found by rule and targeted by the walk: the same
+        r = {"thing": "desk", "outcome": "stand-in kept", "request": False, "thing_id": "furniture-1",
+             "target_ids": ["furniture-1"], "why": "the build's GPU budget would be passed"}
+        _, room, _ = self.write([r], [stand_in("furniture-1", box(5, 5, 1, 1), needs_closeup=True, notes="x")])
+        self.assertIs(room["things"][0]["needs_closeup"], False)
+        self.assertEqual(room["things"][0]["notes"], "x; not built: the build's GPU budget would be passed")
+
+    def test_failed_capture_still_needs_a_closeup(self):
+        r = dict(self.walk_result(box(0, 0, 0.6, 0.3)), request=True, why="too few video views")
+        _, room, _ = self.write([r], [])
+        dresser = next(t for t in room["things"] if t["id"] == "dresser")
+        self.assertIs(dresser["needs_closeup"], True)
+        self.assertNotIn("not built", dresser["notes"])
+
     def test_no_overlap_changes_nothing(self):
         things = [stand_in("furniture-1", box(5, 5, 1, 1))]
         out, room, bj = self.write([self.walk_result(box(0, 0, 0.6, 0.3))], things)

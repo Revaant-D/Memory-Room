@@ -619,14 +619,22 @@ def write_package(ctx: Ctx, results: list) -> dict:
         name = r["thing"]
         if r["outcome"] == "planned":  # development (X2_PLAN_ONLY): nothing to write
             continue
+        # a thing whose walk was filmed but not built for a reason that is not the capture (the GPU budget, a
+        # processing failure: no request) needs no more close-ups: building again may succeed
+        not_built = f"; not built: {r.get('why')}" if r["outcome"] != "built" and not r.get("request") else ""
         if r["outcome"] != "built" and r.get("new_box"):
             # a box made from the walk, nothing built in it: it stays as a labelled stand-in
             room["things"] = [t for t in room["things"] if t["id"] != r["thing_id"]] + [{
                 "id": r["thing_id"], "label": f"{name} (box from its close-up walk)", "kind": "box",
-                "status": "stand_in", "box": r["box"], "file": None, "needs_closeup": True,
+                "status": "stand_in", "box": r["box"], "file": None, "needs_closeup": bool(r.get("request")),
                 "found_by": "x2-walk-box", "box_from_walk": r.get("box_from_walk"),
                 "notes": "guessed / inferred: a box round the close-up walk's points where the phone pointed, "
-                         "by rule (exp.x2.rules.box_from_walk); not a model of the thing"}]
+                         "by rule (exp.x2.rules.box_from_walk); not a model of the thing" + not_built}]
+        elif not_built and r.get("target_ids"):
+            for t in room["things"]:
+                if t["id"] in r["target_ids"] and t.get("status") == "stand_in":
+                    t["needs_closeup"] = False
+                    t["notes"] = (t.get("notes") or "guessed / inferred stand-in") + not_built
         if r["outcome"] == "built":
             dest = ctx.package / "things" / f"{name}.glb"
             dest.parent.mkdir(exist_ok=True)
