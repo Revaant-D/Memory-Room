@@ -75,7 +75,7 @@ On 10 Dec the builder filmed the room again, and **one command builds the whole 
 - **Paint coverage:** floor 0.60, ceiling 0.97, the closet's three walls 0.89–0.93; three walls stay low (0.39, 0.18, 0.21).
 - **Memories:** 2 of the 7 held-out photos placed, 5 not placed with the job's reason.
 - **Cost:** not posted by Modal yet; forecast $0.4–0.5 (estimate).
-- **On the website:** the clean run's package is the version "Your room, 10 Dec (clean run)" of My room (`demo/packages/builder-room-2026-12-10-clean/`, 7 memories). The earlier build of the same capture stays beside it as "My room, 10 Dec: built from the upload alone" (no opening; desk built by a separate run; 23 memories, including the 29 Nov and 18 Nov photos placed by T2).
+- **On the website:** the clean run's package is the version "Your room, 10 Dec (clean run)" of My room (`demo/packages/builder-room-2026-12-10-clean/`, 7 memories). The earlier build of the same capture stays beside it as "Your room, 10 Dec (earlier build)" (no opening; desk built by a separate run; 23 memories, including the 29 Nov and 18 Nov photos placed by T2).
 - **The same command on the 29 Nov photos:** walls within 0.5 cm median of the hand-made room, floor-area overlap 0.98.
 
 **A quick mode** (`--quick`, and "Quick shape only" on the website when the live build is on) makes a grey, labelled room shape from 24 photos in **105–108 s** (131 s from the website). It is for showing a room being built live, not the final room.
