@@ -17,6 +17,12 @@ Steps (each timed into <out>/x1-run.json):
   8. check: roompack.check;
   9. (--things build, X2) each filmed thing in <capture>/things/<name>/ built by exp.x2.things' frozen chain
      (registration with a retry, stereo, 2DGS fallback, cut, texture) and put in place of its stand-in.
+With --openings (X3, opt-in; --shell w1 only), between 5 and 6: every filmed thing's walk is sampled and
+registered first (exp.x2.things.register_walks, the same frozen steps the things step uses, which then reuses
+them), the outline is inferred again with those walks (W1b, exp.w1.openings: a wall opening such as a closet is
+admitted only when room-photo rays through the wall are confirmed by a registered walk), and the shell is rebuilt
+on it before the ceiling fit, the furniture boxes, the painting and the things. No walk registered, no opening
+passed, or any failure there: the original outline is kept, and the run record says why.
 Video frames and per-object models are not in this version (see RESULTS.md's hand-input table).
 """
 import argparse
@@ -113,9 +119,40 @@ def step_paint(package, out, records, photos, aligned, painter="v2", lamp_w=1.0,
     return folder, coverage, errors
 
 
+def step_openings(capture, package, records, work, captured_at="unknown", register=None, infer=None):
+    """X3: the registered close-up walks, then W1b's outline with openings. Returns (w1 or None, info):
+    None keeps the original outline (no walk registered, no opening passed the rule, or a failure)."""
+    if register is None:
+        from exp.x2.things import register_walks as register
+    if infer is None:
+        from .shell_w1 import infer_outline as infer
+    info = {"outline": "original", "why": None, "walks": [], "openings": []}
+    try:
+        walks = register(capture, package, records, work, captured_at)
+    except Exception as e:  # noqa: BLE001
+        info["why"] = f"walk registration failed ({str(e)[:160]}); original outline kept"
+        return None, info
+    info["walks"] = walks
+    folders = [w["folder"] for w in walks if w.get("folder")]
+    if not folders:
+        info["why"] = "no close-up walk registered; original outline kept"
+        return None, info
+    try:
+        w1 = infer(records, folders)
+    except Exception as e:  # noqa: BLE001
+        info["why"] = f"the outline with openings failed ({str(e)[:160]}); original outline kept"
+        return None, info
+    if not w1.get("openings"):
+        info["why"] = "no opening passed the rule (exp.w1.openings); original outline kept"
+        return None, info
+    info.update(outline="with openings", openings=w1["openings"], corners=len(w1["corners"]))
+    return w1, info
+
+
 def run(capture, out, slot="room2", skip_stage1=False, records=None, photos=None, aligned=None,
         package_id=None, captured_at=None, label=None, shell="w1", painter="v2", lamp_w=1.0, things="rule",
-        ceiling="tracks", pose_check=False, dng=False, pictures=False, extra_notes=(), tone=False, memories=(), things_gpu_budget=None):
+        ceiling="tracks", pose_check=False, dng=False, pictures=False, extra_notes=(), tone=False, memories=(), things_gpu_budget=None,
+        openings=False):
     from .aligned import make_aligned
     from .records import fetch
     from .shell import build_shell
@@ -172,6 +209,18 @@ def run(capture, out, slot="room2", skip_stage1=False, records=None, photos=None
         from .shell_w1 import build_shell_w1
         folder, room, diag = build_shell_w1(records, grey, pid, captured_at or "unknown",
                                             label or f"X1: {Path(capture).name}", records.name)
+        w1 = None
+        if openings:
+            # X3: the walks registered first, then the outline with openings (W1b), before anything uses it
+            w1, opening_info = step_openings(capture, folder, records, out / "things-work", captured_at or "unknown")
+            print(f"openings: {opening_info['outline']}"
+                  + (f" ({len(opening_info['openings'])} opening(s), {opening_info['corners']} corners)" if w1 else
+                     f": {opening_info['why']}"), flush=True)
+            mark("openings")
+            if w1 is not None:
+                folder, room, diag = build_shell_w1(records, grey, pid, captured_at or "unknown",
+                                                    label or f"X1: {Path(capture).name}", records.name, w1=w1)
+                mark("shell with openings")
         if ceiling == "photo":
             from .ceiling_fit import fit
             from .pictures import setup
@@ -184,10 +233,14 @@ def run(capture, out, slot="room2", skip_stage1=False, records=None, photos=None
                          f"{diag['ceiling_y']:.2f} m. Measured from the photos, not tape-checked.")
             folder, room, diag = build_shell_w1(records, grey, pid, captured_at or "unknown",
                                                 label or f"X1: {Path(capture).name}", records.name,
-                                                ceiling_override=override)
+                                                w1=w1, ceiling_override=override)
     else:
         folder, room, diag = build_shell(records, grey, pid, captured_at or "unknown",
                                          label or f"X1: {Path(capture).name}", records.name)
+        if openings:
+            opening_info = {"outline": "original", "why": "--openings needs --shell w1; original outline kept",
+                            "walks": [], "openings": []}
+            print("openings:", opening_info["why"], flush=True)
     mark("shell")
     found = []
     if things in ("rule", "build"):
@@ -239,6 +292,7 @@ def run(capture, out, slot="room2", skip_stage1=False, records=None, photos=None
            "ceiling_y": room["ceiling_y"], "pose_check": bool(pose_check), "dng": bool(dng), "tone": bool(tone),
            "sides": diag.get("x1_sides") or diag.get("edges"),
            "memories": placed,
+           **({"openings": opening_info} if openings else {}),
            "things_built": None if built is None else {r["thing"]: {"outcome": r["outcome"], "method": r.get("method"),
                                                                      "why": r.get("why"), "times_s": r.get("times_s")}
                                                        for r in built["things"]}}
@@ -274,11 +328,14 @@ def main(argv=None):
     ap.add_argument("--tone", action="store_true", help="P1's display tone mapping (round 5)")
     ap.add_argument("--ceiling", choices=("tracks", "photo"), default="tracks",
                     help="the ceiling height: roompack's track rule, or photo agreement (exp.x1.ceiling_fit)")
+    ap.add_argument("--openings", action="store_true",
+                    help="X3: register the filmed things' walks first and admit wall openings they confirm "
+                         "(W1b, exp.w1.openings) into the outline; else the original outline is kept")
     a = ap.parse_args(argv)
     run(a.capture, a.out, a.slot, a.skip_stage1, a.records, a.photos, a.aligned, a.package_id, a.captured_at, a.label,
         a.shell, a.painter, a.lamp_w, a.things, a.ceiling, a.pose_check, a.dng,
         a.pictures, tone=a.tone, memories=a.memories,
-        things_gpu_budget=a.things_gpu_budget)
+        things_gpu_budget=a.things_gpu_budget, openings=a.openings)
 
 
 if __name__ == "__main__":

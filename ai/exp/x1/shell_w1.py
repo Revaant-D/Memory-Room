@@ -21,6 +21,22 @@ from roompack.shellglb import write_shell
 
 STATUS = {"seen": ("seen", "measured"), "partly_seen": ("partly_seen", "measured"), "inferred": ("guessed", "inferred")}
 NOTE = "Outline from lane W's automatic method (W1: wall lines, a cell complex voted by camera rays, a min-cut)."
+OPENINGS_NOTE = ("The outline includes {n} wall opening(s) ({widths}) found by rule (exp.w1.openings: room-photo rays "
+                 "seen through the wall, confirmed by a registered close-up walk); each opening's side and back walls "
+                 "are guessed / inferred (its depth is the far points' 95th percentile plus 5 cm).")
+
+
+def infer_outline(records, walks=()):
+    """exp.w1.outline.infer on these records, with W1b's registered close-up walks (exp.w1.openings) when given;
+    roompack.build.load_records unbound from any folder X1's painter setup bound it to."""
+    import exp.w1.outline as W1
+
+    patched, patched_w1 = B.load_records, W1.load_records
+    B.load_records = W1.load_records = getattr(B, "_unbound_load_records", B.load_records)
+    try:
+        return W1.infer(Path(records), [Path(w) for w in walks]) if walks else W1.infer(Path(records))
+    finally:
+        B.load_records, W1.load_records = patched, patched_w1
 
 
 def build_shell_w1(records, out, package_id, captured_at, label, frame_id, w1=None, ceiling_override=None):
@@ -81,6 +97,9 @@ def build_shell_w1(records, out, package_id, captured_at, label, frame_id, w1=No
         "things_file": None, "surfaces": surfaces, "things": [], "cameras": cameras, "memories": [], "capture_requests": [],
         "notes": ["Scale not tape-checked (units are approximate metres).", "Grey shape only: painting is in progress.", NOTE],
     }
+    if w.get("openings"):
+        room["notes"].append(OPENINGS_NOTE.format(n=len(w["openings"]), widths=", ".join(
+            f"{o['width']:.2f} m wide, {o['depth']:.2f} m deep" for o in w["openings"])))
     (folder / "room.json").write_text(json.dumps(room, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
     diag = {"package_id": package_id, "package_from_resolve": [float(v) for v in pfr.reshape(16)],
             "note": "package_pose = package_from_resolve . c2w . diag(1,-1,-1,1); from W1",
@@ -88,5 +107,8 @@ def build_shell_w1(records, out, package_id, captured_at, label, frame_id, w1=No
             "ceiling_fit": ceiling_override, "w1_ceiling": w["ceiling"], "w1_ceiling_label": w["ceiling_label"],
             "corners_turned_frame": corners, "edges": w["edges"], "outline_source": "exp.w1.outline at 55f6970",
             "focal_px": f_px, "image_wh": [w_px, h_px], "k1": r["k1"], "unfit": r["unfit"]}
+    if w.get("openings"):
+        diag["openings"] = w["openings"]
+        diag["outline_source"] += " + exp.w1.openings (W1b, c222a8a): openings confirmed by registered close-up walks"
     (folder / "build.json").write_text(json.dumps(diag, indent=1) + "\n", encoding="utf-8")
     return folder, room, diag

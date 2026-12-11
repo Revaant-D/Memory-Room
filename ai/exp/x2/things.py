@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import argparse
 import base64
+import copy
 import hashlib
 import json
 import os
@@ -245,6 +246,7 @@ class Ctx:
         unfit = {r["name"] for r in solve["unfit"]}
         self.fitted = [n for n in solve["names"] if n not in unfit]
         P = np.asarray(json.loads((self.package / "build.json").read_text())["package_from_resolve"], float).reshape(4, 4)
+        self.pfr = P
         self.known = {"photos/" + n: (P @ np.asarray(c))[:3, 3] for n, c in zip(solve["names"], solve["cam2world"])
                       if n not in unfit}
         self.room = json.loads((self.package / "room.json").read_text(encoding="utf-8"))
@@ -267,22 +269,13 @@ def register(name, ctx, images, mode, rec, sub):
     return run, answer, best
 
 
-def build_one(name, folder, ctx: Ctx) -> dict:
-    t0 = time.time()
-    sub = ctx.work / name
-    sub.mkdir(parents=True, exist_ok=True)
-    rec = {"thing": name, "source": f"things/{name}", "times_s": {}}
-    tmark = [time.time()]
-
-    def mark(step):
-        rec["times_s"][step] = round(time.time() - tmark[0], 1)
-        tmark[0] = time.time()
-        log(name, f"{step}: {rec['times_s'][step]} s")
-
+def sample_and_register(name, folder, ctx: Ctx, rec, mark, sub):
+    """Steps 1-2 of one thing: sample the walk, register it with the frozen retry.
+    Returns (stop, run, answer, fit): `stop` is the thing's result when it ends here, else None."""
     videos = sorted(p for p in folder.iterdir() if p.suffix.lower() in (".mp4", ".mov"))
     photos = sorted(p for p in folder.iterdir() if p.suffix.lower() in (".jpg", ".jpeg"))
     if not videos:
-        return dict(rec, outcome="stand-in kept", why="no video in the folder")
+        return dict(rec, outcome="stand-in kept", why="no video in the folder"), None, None, None
     # 1. sampling
     images = sub / "images"
     if not (images / "video").exists():
@@ -309,8 +302,41 @@ def build_one(name, folder, ctx: Ctx) -> dict:
         mark("register lowlight")
     if fit is None:
         return dict(rec, outcome="stand-in kept", why="registration failed the 10 cm fit gate in both passes",
-                    request=True)
+                    request=True), run, answer, None
     rec["fit"] = {k: fit[k] for k in ("model", "videos", "kept", "rms_cm", "scale")}
+    return None, run, answer, fit
+
+
+# registrations made before the outline (exp.x1.build --openings), reused by build_one when the package frame
+# and the work folder are the same: {(work, name, package_from_resolve bytes): (stop, run, answer, fit, rec)}
+_registered = {}
+
+
+def _walk_key(ctx: Ctx, name):
+    return str(ctx.work.resolve()), name, ctx.pfr.tobytes()
+
+
+def build_one(name, folder, ctx: Ctx) -> dict:
+    t0 = time.time()
+    sub = ctx.work / name
+    sub.mkdir(parents=True, exist_ok=True)
+    rec = {"thing": name, "source": f"things/{name}", "times_s": {}}
+    tmark = [time.time()]
+
+    def mark(step):
+        rec["times_s"][step] = round(time.time() - tmark[0], 1)
+        tmark[0] = time.time()
+        log(name, f"{step}: {rec['times_s'][step]} s")
+
+    pre = _registered.get(_walk_key(ctx, name))
+    if pre is not None:
+        stop, run, answer, fit, done = copy.deepcopy(pre)
+        rec.update(done)
+        log(name, "registration reused from the openings step")
+    else:
+        stop, run, answer, fit = sample_and_register(name, folder, ctx, rec, mark, sub)
+    if stop is not None:
+        return stop
     # 3. the target
     boxes = [t for t in ctx.room["things"] if t.get("kind") == "box" and t.get("status") == "stand_in"]
     views = walk_views(answer, fit)
@@ -462,6 +488,83 @@ def run_things(capture, package, records, work, captured_at="unknown", only=None
     else:
         results = [safe(f) for f in folders]
     return results
+
+
+def volume_get_folder(remote: str, dest: Path, names=("cameras.txt", "images.txt", "points3D.txt")):
+    """Download a few files of a Volume folder (no container: a plain Volume read), retried on network failures."""
+    import modal
+
+    vol = modal.Volume.from_name(VOLUME)
+    dest.mkdir(parents=True, exist_ok=True)
+    for n in names:
+        part = dest / (n + ".part")
+        for attempt in range(4):
+            try:
+                with open(part, "wb") as fh:
+                    for chunk in vol.read_file(f"{remote}/{n}"):
+                        fh.write(chunk)
+                break
+            except Exception:  # noqa: BLE001
+                if attempt == 3:
+                    raise
+                time.sleep(30 * (attempt + 1))
+        part.replace(dest / n)
+
+
+def walk_folder(sub: Path, run: str, fit: dict) -> Path:
+    """The registered walk as exp.w1.openings reads it: alignment.json (the fit, COLMAP -> package frame) and
+    txt-<model>/ (the component's text model, from the Volume)."""
+    dest = sub / "walk"
+    txt = dest / f"txt-{fit['model']}"
+    if not all((txt / n).exists() for n in ("cameras.txt", "images.txt", "points3D.txt")):
+        volume_get_folder(f"{run}/txt-{fit['model']}", txt)
+    (dest / "alignment.json").write_text(json.dumps(
+        {k: fit[k] for k in ("model", "videos", "kept", "rms_cm", "scale", "matrix")}, indent=1))
+    return dest
+
+
+def register_walks(capture, package, records, work, captured_at="unknown", parallel=True) -> list:
+    """X3 (exp.x1.build --openings): sample and register every filmed thing's walk before the outline, exactly as
+    build_one does (the same frozen steps and gate), and write each registered walk as a folder for
+    exp.w1.outline.infer. build_one later reuses these registrations (same work folder and package frame).
+    Returns [{"thing", "folder" (None when the walk did not register), "why"}]."""
+    ctx = Ctx(capture, package, records, work, captured_at)
+    root = Path(capture) / "things"
+    folders = sorted(p for p in root.iterdir() if p.is_dir() and any(p.iterdir())) if root.exists() else []
+
+    def one(folder):
+        name = folder.name
+        sub = ctx.work / name
+        sub.mkdir(parents=True, exist_ok=True)
+        rec = {"thing": name, "source": f"things/{name}", "times_s": {}}
+        tmark = [time.time()]
+
+        def mark(step):
+            rec["times_s"][step] = round(time.time() - tmark[0], 1)
+            tmark[0] = time.time()
+            log(name, f"{step}: {rec['times_s'][step]} s")
+
+        try:
+            stop, run, answer, fit = sample_and_register(name, folder, ctx, rec, mark, sub)
+        except Exception as e:  # noqa: BLE001  (not memoised: the things step tries again and reports it)
+            log(name, f"openings: registration FAILED: {e}")
+            return {"thing": name, "folder": None, "why": f"registration step failed: {str(e)[:120]}"}
+        with _lock:
+            _registered[_walk_key(ctx, name)] = copy.deepcopy((stop, run, answer, fit, rec))
+        if fit is None:
+            return {"thing": name, "folder": None, "why": (stop or {}).get("why", "not registered")}
+        try:
+            dest = walk_folder(sub, run, fit)
+        except Exception as e:  # noqa: BLE001
+            log(name, f"openings: walk download FAILED: {e}")
+            return {"thing": name, "folder": None, "why": f"walk download failed: {str(e)[:120]}"}
+        return {"thing": name, "folder": str(dest), "why": None, "run": run,
+                **{k: fit[k] for k in ("model", "videos", "kept", "rms_cm")}}
+
+    if parallel and len(folders) > 1:
+        with ThreadPoolExecutor(len(folders)) as pool:
+            return list(pool.map(one, folders))
+    return [one(f) for f in folders]
 
 
 def write_package(ctx: Ctx, results: list) -> dict:
