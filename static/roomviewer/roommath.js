@@ -18,6 +18,17 @@ export function levelLabel(level, cameras, note) {
     return "Shape from " + count + " photos · painting in progress";
 }
 
+// A package painted with --fill (ai/exp/p1/fill.py) records each surface's filled share: the legend says so,
+// with the largest share, so filled colour is never shown as if a photo saw it.
+export function fillLegend(surfaces) {
+    const shares = (Array.isArray(surfaces) ? surfaces : [])
+        .map(surface => surface?.filled)
+        .filter(share => typeof share === "number" && Number.isFinite(share) && share > 0);
+    if (!shares.length) return null;
+    const most = Math.round(100 * Math.max(...shares));
+    return "Flat colour: not seen by any photo (filled; up to " + most + "% of a surface)";
+}
+
 export function introCaption(room, hasPhoto) {
     const count = room.cameras.filter(camera => camera.role === "capture").length;
     const sample = room.version.pipeline === "sample-generator";

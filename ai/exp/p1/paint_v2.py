@@ -135,7 +135,8 @@ def lamp_views(surfs, D, depth, images):
     return out
 
 
-def paint(package=P.PACKAGE, out=P.OUT, things=None, top_only=None, on_top=None, grow=None, lamp_w=LAMP_W, tone=False, seam=False):
+def paint(package=P.PACKAGE, out=P.OUT, things=None, top_only=None, on_top=None, grow=None, lamp_w=LAMP_W, tone=False, seam=False,
+          fill=False):
     package = Path(package)
     room = json.loads((package / "room.json").read_text(encoding="utf-8"))
     M = P.levelled_from_package(room["package_id"])
@@ -161,6 +162,25 @@ def paint(package=P.PACKAGE, out=P.OUT, things=None, top_only=None, on_top=None,
     shutil.copytree(package, folder, ignore=shutil.ignore_patterns("shell.glb"))
     scene = trimesh.Scene()
     coverage = {}
+    pending, fill_info = [], {}
+
+    def emit(x, col, seen, mask, poly, faces, uv, h, w, N, seen_for_coverage=None):
+        srgb = linear_to_srgb(np.clip(col, 0, None)).reshape(-1, 3)
+        seen = seen.ravel()
+        srgb[~seen] = P.HOLE
+        pic = Image.fromarray(np.clip(srgb.reshape(h, w, 3) + 0.5, 0, 255).astype(np.uint8))
+        if max(pic.size) > P.MAX_TEX:
+            pic.thumbnail((P.MAX_TEX, P.MAX_TEX), Image.LANCZOS)
+        m = mask.ravel() if mask is not None else np.ones(N, bool)
+        cov = seen if seen_for_coverage is None else seen_for_coverage
+        coverage[x["s"]["id"]] = round(float(cov[m].mean()), 3)
+        mat = PBRMaterial(baseColorTexture=pic, metallicFactor=0.0, roughnessFactor=0.95, doubleSided=True)
+        mesh = trimesh.Trimesh(vertices=poly, faces=faces, process=False)
+        mesh.visual = TextureVisuals(uv=uv, material=mat)
+        scene.add_geometry(mesh, node_name=x["s"]["mesh_name"], geom_name=x["s"]["mesh_name"])
+        log(f"{x['s']['id']}: {h}x{w}, coverage {coverage[x['s']['id']]}")
+        return pic
+
     for x in surfs:
         step = wall_step if x["s"]["kind"] == "wall" else flat_step
         P.set_steps(step, step)
@@ -207,29 +227,48 @@ def paint(package=P.PACKAGE, out=P.OUT, things=None, top_only=None, on_top=None,
             col = local_tone(col, seen.reshape(h, w), step)
             white = (n_clip >= CLIPPED_WHITE * np.maximum(n_all, 1)) & seen
             col = np.where(white.reshape(h, w)[..., None], np.maximum(col, 1.0), col)
-        srgb = linear_to_srgb(np.clip(col, 0, None)).reshape(-1, 3)
-        srgb[~seen] = P.HOLE
-        pic = Image.fromarray(np.clip(srgb.reshape(h, w, 3) + 0.5, 0, 255).astype(np.uint8))
-        if max(pic.size) > P.MAX_TEX:
-            pic.thumbnail((P.MAX_TEX, P.MAX_TEX), Image.LANCZOS)
-        m = mask.ravel() if mask is not None else np.ones(N, bool)
-        coverage[x["s"]["id"]] = round(float(seen[m].mean()), 3)
-        mat = PBRMaterial(baseColorTexture=pic, metallicFactor=0.0, roughnessFactor=0.95, doubleSided=True)
-        mesh = trimesh.Trimesh(vertices=poly, faces=faces, process=False)
-        mesh.visual = TextureVisuals(uv=uv, material=mat)
-        scene.add_geometry(mesh, node_name=x["s"]["mesh_name"], geom_name=x["s"]["mesh_name"])
-        log(f"{x['s']['id']}: {h}x{w}, coverage {coverage[x['s']['id']]}")
+        if fill:
+            # exp.p1.fill needs every surface's observed texels first (the tiny-coverage rule's kind medians)
+            pending.append(dict(x=x, col=np.asarray(col, np.float32).reshape(h, w, 3), seen=seen.reshape(h, w),
+                                mask=mask, poly=poly, faces=faces, uv=uv, h=h, w=w, N=N, step=step))
+            continue
+        emit(x, col, seen, mask, poly, faces, uv, h, w, N)
+    if fill:
+        from . import fill as F
+        kind_med, all_med = F.medians([(e["x"]["s"]["kind"], e["col"], e["seen"]) for e in pending])
+        (folder / "fill").mkdir(exist_ok=True)
+        for e in pending:
+            inside = e["mask"] if e["mask"] is not None else np.ones((e["h"], e["w"]), bool)
+            col, filled, info = F.fill_surface(e["col"], e["seen"], inside, e["x"]["s"]["kind"], e["step"],
+                                               kind_med, all_med)
+            fill_info[e["x"]["s"]["id"]] = info
+            # texels outside the polygon are filled too (never shown; no grey bleeding in at the edges when the
+            # texture is filtered), but the mask and the filled share count only the texels inside it
+            pic = emit(e["x"], col, e["seen"] | filled, e["mask"], e["poly"], e["faces"], e["uv"], e["h"], e["w"],
+                       e["N"], seen_for_coverage=e["seen"].ravel())
+            fm = Image.fromarray(((filled & inside) * 255).astype(np.uint8)).resize(pic.size, Image.NEAREST).convert("1")
+            fm.save(folder / "fill" / f"{e['x']['s']['id']}.png", optimize=True)
+            log(f"{e['x']['s']['id']}: filled {info['filled']} (median from {info['median_from']})")
     P.set_steps(wall_step, flat_step)
     data = P.jpeg_textures(scene.export(file_type="glb", include_normals=True))
     (folder / "shell.glb").write_bytes(data)
     room["shell"] = {**room["shell"], "level": "painted", "note": P.painted_note(room["shell"]["note"])}
     for s in room["surfaces"]:
         s["coverage"] = coverage.get(s["id"], s.get("coverage"))
+        if fill and s["id"] in fill_info:
+            s["filled"] = fill_info[s["id"]]["filled"]
+            if s["filled"] > 0:
+                s["fill_mask"] = f"fill/{s['id']}.png"
     room["notes"] = [n for n in room.get("notes", []) if not n.startswith("Grey shape only")]
     room.setdefault("notes", []).append("Painted with P1's camera-model painter (exp.p1.paint_v2)."
                                         + (" Display tone mapping: each surface's large-scale brightness range halved "
                                            "(local, like a phone's), so the lamp's glow is not shown at full strength."
                                            if tone else ""))
+    if fill:
+        from . import fill as F
+        room["notes"].append(F.NOTE)
+        room["fill"] = {"rule": "exp.p1.fill: push-pull from each surface's own paint; far areas its median colour",
+                        "far_m": F.FAR_M, "min_seen": F.MIN_SEEN}
     (folder / "room.json").write_text(json.dumps(room, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
     log(f"wrote {folder}; coverage {coverage}")
     return folder, coverage

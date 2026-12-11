@@ -95,7 +95,9 @@ def label_room(folder, notes, ceiling):
     f.write_text(json.dumps(room, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
 
 
-def step_paint(package, out, records, photos, aligned, painter="v2", lamp_w=1.0, things=(), tone=False):
+def step_paint(package, out, records, photos, aligned, painter="v2", lamp_w=1.0, things=(), tone=False, fill=False):
+    if fill and painter != "v2":
+        raise ValueError("--fill needs the v2 painter (exp.p1.paint_v2)")
     from roompack import build as B
     if not hasattr(B, '_unbound_load_records'):
         B._unbound_load_records = B.load_records
@@ -112,7 +114,8 @@ def step_paint(package, out, records, photos, aligned, painter="v2", lamp_w=1.0,
     P.package_from_resolve = lambda package_id: pfr
     if painter == "v2":
         from exp.p1 import paint_v2
-        folder, coverage = paint_v2.paint(package, out, things=list(things), lamp_w=lamp_w, tone=tone)
+        folder, coverage = paint_v2.paint(package, out, things=list(things), lamp_w=lamp_w, tone=tone,
+                                          **({"fill": True} if fill else {}))
     else:
         folder, coverage = P.paint(package, out, things=list(things))
     errors, _ = check_package(folder)
@@ -152,7 +155,7 @@ def step_openings(capture, package, records, work, captured_at="unknown", regist
 def run(capture, out, slot="room2", skip_stage1=False, records=None, photos=None, aligned=None,
         package_id=None, captured_at=None, label=None, shell="w1", painter="v2", lamp_w=1.0, things="rule",
         ceiling="tracks", pose_check=False, dng=False, pictures=False, extra_notes=(), tone=False, memories=(), things_gpu_budget=None,
-        openings=False):
+        openings=False, fill=False):
     from .aligned import make_aligned
     from .records import fetch
     from .shell import build_shell
@@ -277,7 +280,8 @@ def run(capture, out, slot="room2", skip_stage1=False, records=None, photos=None
         from exp.x2.memories import place_folders
         memories_job = ThreadPoolExecutor(1).submit(place_folders, list(memories), folder, records, slot,
                                                     out / "memories-work")
-    painted, coverage, errors = step_paint(folder, out / "painted", records, photos, aligned, painter, lamp_w, paint_boxes, tone)
+    painted, coverage, errors = step_paint(folder, out / "painted", records, photos, aligned, painter, lamp_w, paint_boxes, tone,
+                                           **({"fill": True} if fill else {}))
     mark("paint+check")
     label_room(painted, notes, ceiling)
     built = None
@@ -308,6 +312,8 @@ def run(capture, out, slot="room2", skip_stage1=False, records=None, photos=None
            "ceiling_y": room["ceiling_y"], "pose_check": bool(pose_check), "dng": bool(dng), "tone": bool(tone),
            "sides": diag.get("x1_sides") or diag.get("edges"),
            "memories": placed,
+           **({"fill": {s["id"]: s.get("filled") for s in json.loads((Path(painted) / "room.json").read_text(encoding="utf-8"))["surfaces"]}}
+              if fill else {}),
            **({"openings": opening_info} if openings else {}),
            "things_built": None if built is None else {r["thing"]: {"outcome": r["outcome"], "method": r.get("method"),
                                                                      "why": r.get("why"), "times_s": r.get("times_s"),
@@ -322,7 +328,7 @@ def run(capture, out, slot="room2", skip_stage1=False, records=None, photos=None
 
 QUICK_REFUSED = (("records", None), ("photos", None), ("aligned", None), ("dng", False), ("pictures", False),
                  ("tone", False), ("skip_stage1", False), ("painter", "v2"), ("shell", "w1"), ("things", "rule"),
-                 ("lamp_w", 1.0), ("pose_check", False))
+                 ("lamp_w", 1.0), ("pose_check", False), ("fill", False))
 
 
 def quick_from_args(a):
@@ -369,6 +375,9 @@ def main(argv=None):
     ap.add_argument("--openings", action="store_true",
                     help="X3: register the filmed things' walks first and admit wall openings they confirm "
                          "(W1b, exp.w1.openings) into the outline; else the original outline is kept")
+    ap.add_argument("--fill", action="store_true",
+                    help="exp.p1.fill: unseen texels of walls, floor and ceiling get a smooth colour spread inward from "
+                         "the surface's own paint (push-pull), labelled per surface in room.json; off: unchanged")
     a = ap.parse_args(argv)
     if a.quick:
         return quick_from_args(a)
@@ -376,7 +385,7 @@ def main(argv=None):
     run(a.capture, a.out, a.slot, a.skip_stage1, a.records, a.photos, a.aligned, a.package_id, a.captured_at, a.label,
         a.shell, a.painter, a.lamp_w, a.things, a.ceiling, a.pose_check, a.dng,
         a.pictures, tone=a.tone, memories=a.memories,
-        things_gpu_budget=a.things_gpu_budget, openings=a.openings)
+        things_gpu_budget=a.things_gpu_budget, openings=a.openings, fill=a.fill)
 
 
 if __name__ == "__main__":

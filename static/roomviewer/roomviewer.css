@@ -67,6 +67,17 @@ body:has(.rv-presentation) { overflow: hidden; }
 .rv-level { margin: 0; }
 .rv-shell-note { max-width: 25rem; margin: 0.2rem 0 0; color: #c3d3e3; }
 .rv-pane-version { display: block; margin-bottom: 0.2rem; }
+.rv-filled-legend { margin: 0.2rem 0 0; }
+.rv-filled-legend::before {
+    content: "";
+    display: inline-block;
+    width: 0.64rem;
+    height: 0.64rem;
+    margin-right: 0.4rem;
+    border-radius: 0.1rem;
+    border: 1px dashed currentColor;
+    background: #9a958d;
+}
 .rv-guessed-legend { margin: 0.2rem 0 0; }
 .rv-guessed-legend::before {
     content: "";
