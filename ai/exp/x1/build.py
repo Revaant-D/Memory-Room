@@ -294,8 +294,11 @@ def run(capture, out, slot="room2", skip_stage1=False, records=None, photos=None
            "memories": placed,
            **({"openings": opening_info} if openings else {}),
            "things_built": None if built is None else {r["thing"]: {"outcome": r["outcome"], "method": r.get("method"),
-                                                                     "why": r.get("why"), "times_s": r.get("times_s")}
-                                                       for r in built["things"]}}
+                                                                     "why": r.get("why"), "times_s": r.get("times_s"),
+                                                                     **({"replaced": r["replaced"]} if r.get("replaced") else {}),
+                                                                     **({"budget": r["budget"]} if r.get("budget") else {})}
+                                                       for r in built["things"]},
+           **({"walk_box_replacements": built["walk_box_replacements"]} if built and built.get("walk_box_replacements") else {})}
     (out / "x1-run.json").write_text(json.dumps(rec, indent=1), encoding="utf-8")
     print("check:", "OK" if not errors else errors, f"; wall clock {rec['wall_clock_s']} s", flush=True)
     return rec

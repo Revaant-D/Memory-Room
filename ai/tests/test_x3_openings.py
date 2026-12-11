@@ -210,5 +210,83 @@ class Reuse(unittest.TestCase):
         self.assertIn("walk download failed", walks[0]["why"])
 
 
+def box(x, z, sx, sz, yaw=0.0):
+    return {"center": [x, 0.5, z], "size": [sx, 1.0, sz], "yaw_deg": yaw}
+
+
+def stand_in(i, b, **k):
+    return dict({"id": i, "kind": "box", "status": "stand_in", "box": b, "found_by": "x1-size-and-floor-contact"}, **k)
+
+
+class WalkBoxReplaces(unittest.TestCase):
+    def test_overlap_share_of_the_smaller_footprint(self):
+        from exp.x2.rules import footprint_overlap
+        self.assertAlmostEqual(footprint_overlap(box(0, 0, 1, 1), box(0, 0, 1, 1)), 1.0)
+        self.assertAlmostEqual(footprint_overlap(box(0, 0, 1, 1), box(3, 0, 1, 1)), 0.0)
+        self.assertAlmostEqual(footprint_overlap(box(0, 0, 1, 1), box(0.5, 0, 1, 1)), 0.5)
+        # a small box wholly inside a big one: 1 (the smaller footprint's share)
+        self.assertAlmostEqual(footprint_overlap(box(0, 0, 4, 4), box(0.2, 0.1, 0.5, 0.3, 37)), 1.0)
+        # a rotated square on its twin: 45 degrees leaves 2(sqrt2 - 1) = 0.828
+        self.assertAlmostEqual(footprint_overlap(box(0, 0, 1, 1), box(0, 0, 1, 1, 45)), 2 * (2 ** 0.5 - 1), 6)
+        # yaw 90 swaps the footprint's sides
+        self.assertAlmostEqual(footprint_overlap(box(0, 0, 2, 0.5), box(0, 0, 0.5, 2, 90)), 1.0)
+
+    def test_the_threshold_is_half(self):
+        from exp.x2.rules import FROZEN, replaced_by_walk_box
+        self.assertEqual(FROZEN["walk_box_replaces_overlap"], 0.5)
+        walk = box(0, 0, 1, 1)
+        things = [stand_in("a", box(0.49, 0, 1, 1)), stand_in("b", box(0.52, 0, 1, 1)),
+                  stand_in("w", box(0, 0, 1, 1), found_by="x2-walk-box"),
+                  dict(stand_in("built", box(0, 0, 1, 1)), status="built"),
+                  stand_in("self", box(0, 0, 1, 1))]
+        self.assertEqual(replaced_by_walk_box(things, walk, keep_ids={"self"}), [("a", 0.51)])
+
+    def write(self, results, things):
+        tmp = Path(tempfile.mkdtemp())
+        pkg = tmp / "pkg"
+        pkg.mkdir()
+        (pkg / "build.json").write_text(json.dumps({"package_from_resolve": np.eye(4).ravel().tolist()}))
+        (pkg / "room.json").write_text(json.dumps({"things": things, "floor_y": 0.0, "notes": [],
+                                                   "capture_requests": []}))
+        rec = tmp / "records"
+        rec.mkdir()
+        (rec / "resolve-resolve.json").write_text(json.dumps({"names": [], "unfit": [], "cam2world": []}))
+        ctx = T.Ctx(tmp / "cap", pkg, rec, tmp / "work", "d")
+        with mock.patch("roompack.check.check_package", lambda f: ([], {})):
+            out = T.write_package(ctx, results)
+        return out, json.loads((pkg / "room.json").read_text()), json.loads((pkg / "build.json").read_text())
+
+    def walk_result(self, b, outcome="stand-in kept"):
+        return {"thing": "dresser", "outcome": outcome, "new_box": True, "box": b, "thing_id": "dresser",
+                "target_ids": [], "request": False, "why": "not built: the build's GPU budget would be passed"}
+
+    def test_walk_box_kept_as_stand_in_replaces_the_overlapped_stand_in(self):
+        things = [stand_in("furniture-1", box(5, 5, 1, 1)), stand_in("furniture-2", box(2.67, 1.54, 0.95, 0.55, 90))]
+        out, room, bj = self.write([self.walk_result(box(2.82, 1.35, 0.64, 0.30, -90))], things)
+        ids = [t["id"] for t in room["things"]]
+        self.assertEqual(ids, ["furniture-1", "dresser"])
+        self.assertEqual(len(bj["walk_box_replacements"]), 1)
+        got = bj["walk_box_replacements"][0]
+        self.assertEqual((got["stand_in"], got["thing"]), ("furniture-2", "dresser"))
+        self.assertGreaterEqual(got["overlap"], 0.5)
+        self.assertEqual(out["walk_box_replacements"], bj["walk_box_replacements"])
+        self.assertTrue(any("replaced the room scan's stand-in" in n for n in room["notes"]))
+
+    def test_no_overlap_changes_nothing(self):
+        things = [stand_in("furniture-1", box(5, 5, 1, 1))]
+        out, room, bj = self.write([self.walk_result(box(0, 0, 0.6, 0.3))], things)
+        self.assertEqual([t["id"] for t in room["things"]], ["furniture-1", "dresser"])
+        self.assertNotIn("walk_box_replacements", bj)
+        self.assertEqual(out["walk_box_replacements"], [])
+
+    def test_no_walk_box_changes_nothing(self):
+        things = [stand_in("furniture-2", box(0, 0, 1, 1))]
+        r = {"thing": "dresser", "outcome": "stand-in kept", "request": True, "why": "too few points",
+             "thing_id": "dresser", "target_ids": []}
+        out, room, bj = self.write([r], things)
+        self.assertEqual([t["id"] for t in room["things"]], ["furniture-2"])
+        self.assertNotIn("walk_box_replacements", bj)
+
+
 if __name__ == "__main__":
     unittest.main()

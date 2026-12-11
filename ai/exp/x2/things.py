@@ -575,6 +575,7 @@ def write_package(ctx: Ctx, results: list) -> dict:
     room = json.loads(old)
     notes = list(room.get("notes", []))
     requests = list(room.get("capture_requests", []))
+    replacements = []
     for r in results:
         name = r["thing"]
         if r["outcome"] == "planned":  # development (X2_PLAN_ONLY): nothing to write
@@ -623,12 +624,33 @@ def write_package(ctx: Ctx, results: list) -> dict:
             requests = [q for q in requests if q.get("id") != f"req-{name}"] + [rules.request_for(name, target, r["why"])]
             notes.append(f"The {name}'s close-up did not build it: {r['why']}; its stand-in stays (guessed / inferred) "
                          "and a capture request is open.")
+        if r.get("new_box") and r.get("box"):
+            # X3: the walk box (built or kept as a stand-in) replaces the room scan's stand-ins it overlaps by at
+            # least half of the smaller footprint (rules.replaced_by_walk_box; frozen before any run)
+            gone = rules.replaced_by_walk_box(room["things"], r["box"], keep_ids={r["thing_id"]})
+            if gone:
+                ids = {i for i, _ in gone}
+                room["things"] = [t for t in room["things"] if t["id"] not in ids]
+                requests = [dict(q, target=f"thing:{r['thing_id']}") if q.get("target") in {f"thing:{i}" for i in ids}
+                            else q for q in requests]
+                r["replaced"] = [{"stand_in": i, "thing": r["thing_id"], "overlap": f} for i, f in gone]
+                replacements += r["replaced"]
+                notes.append(f"The {name}'s box from its close-up walk replaced the room scan's stand-in(s) "
+                             + ", ".join(f"{i} (footprints overlap {f:.0%} of the smaller)" for i, f in gone)
+                             + " (exp.x2.rules.replaced_by_walk_box: at least 50%).")
     room["notes"], room["capture_requests"] = notes, requests
     room_file.write_text(json.dumps(room, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
     errors, summary = check_package(ctx.package)
     if errors:
         room_file.write_bytes(old)
-    return {"things": results, "check_errors": errors, "check": summary}
+        for r in results:
+            r.pop("replaced", None)
+        replacements = []
+    elif replacements and (ctx.package / "build.json").exists():
+        bj = json.loads((ctx.package / "build.json").read_text(encoding="utf-8"))
+        bj["walk_box_replacements"] = replacements
+        (ctx.package / "build.json").write_text(json.dumps(bj, indent=1) + "\n", encoding="utf-8")
+    return {"things": results, "check_errors": errors, "check": summary, "walk_box_replacements": replacements}
 
 
 # ------------------------------------------------------------------ the cache seed (lane W's D1 runs)
