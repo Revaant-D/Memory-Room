@@ -256,3 +256,8 @@
   - the desk has no legs because the video was from above and the room views give the legs only a few pixels (D2 tests this);
   - the 29 Nov run is a generalisation test, not a replacement;
   - a live "quick build" is being made for the presentation.
+
+**Evening (10 Dec, about 21:05):**
+- The Codex lanes woke at about 19:45 and stopped again at about 20:20. Before stopping they finished W1b (wall openings: the closet now lies inside the outline, and the dresser gets a box), D4 (desk legs by part fitting: 0 of 4 found, so the desk stays partial and labelled) and G4 (the pipeline writes its own capture requests: 10 requests, chair missed). V2 (SAM 3 furniture) stopped before a result.
+- The lead wired W1b into the one command as `--openings` (`exp/x3`), checked by a local replay at no cloud cost.
+- The builder chose not to open a third Modal account tonight. The midnight clean run therefore uses the current account (about $4 left), with a GPU budget that leaves the dresser as its labelled box and a capture request. What remains is kept for warming the live demo on Friday morning.
