@@ -17,9 +17,10 @@
     {% if waiting %}
       <h1>Building the {{ thing_label }}…</h1>
       <p class="status" role="status">The AI is building the {{ thing_label }} from your close-ups, in {{ version.label }}.</p>
+      <div class="progress" aria-hidden="true"></div>
     {% elif job.status == "done" %}
       <h1>Built the {{ thing_label }} from {{ job.result.thing.built_from.used }} of {{ job.result.thing.built_from.frames }} close-ups</h1>
-      {% if job.backend == "demo" %}<p class="meta">Built by the AI on Modal ({{ replay_note }}).</p>{% endif %}
+      {% if job.backend == "demo" %}<p class="meta provenance">Built by the AI on Modal ({{ replay_note }}).</p>{% endif %}
       <p class="actions"><a class="act" href="{{ version.get_absolute_url }}?thing={{ job.input.thing_id }}">See it in the room</a></p>
     {% else %}
       <h1>The {{ thing_label }} wasn't built</h1>
@@ -30,6 +31,7 @@
     {% if waiting %}
       <h1>Building the room…</h1>
       <p class="status" role="status">{{ version.label }}{% if job.message %} ? {{ job.message }}{% endif %}</p>
+      <div class="progress" aria-hidden="true"></div>
     {% elif job.status == "done" %}
       <h1>Room ready</h1>
       {% if job.result.note %}
@@ -44,9 +46,11 @@
   {% elif waiting %}
     <h1>Finding where you took it…</h1>
     <p class="status" role="status">The AI is matching this photo against {{ version.label }}.</p>
+    <div class="progress" aria-hidden="true"></div>
   {% elif placement and placement.status != "unplaced" %}
-    <h1>{% if placement.status == "placed" %}Placed{% else %}Placed roughly{% endif %}</h1>
-    <p class="meta">{{ provenance }}</p>
+    <h1 class="outcome outcome--{{ placement.status }}">{% if placement.status == "placed" %}Placed{% else %}Placed roughly{% endif %}</h1>
+    {% if placement.status == "placed" %}<p class="lede">The AI found where you took it. The photo now sits there in {{ version.label }}.</p>{% endif %}
+    <p class="meta provenance">{{ provenance }}</p>
     {% if placement.status == "pinned" %}
       <p class="notice">The AI is less sure of this one (within about 15 cm and 5°), so it's shown as pinned, not placed.</p>
     {% endif %}
@@ -55,14 +59,14 @@
       <a class="quiet" href="{% url 'memory_add' version.pk %}">Add another</a>
     </p>
   {% elif placement %}
-    <h1>Not placed</h1>
-    <p>The AI couldn't find where this photo was taken. It's kept in the list of photos not in the room.</p>
-    <p class="meta">{{ provenance }}</p>
+    <h1 class="outcome outcome--unplaced">Not placed</h1>
+    <p class="lede">The AI couldn't find where this photo was taken. It's kept in the list of photos not in the room.</p>
+    <p class="meta provenance">{{ provenance }}</p>
     <p class="actions"><a class="act" href="{% url 'memory_add' version.pk %}">Try another photo</a></p>
   {% else %}
-    <h1>{% if job.error_code == "no_stored_result" %}Demo mode can't run this one{% else %}Not placed{% endif %}</h1>
-    <p>{{ job.message }}</p>
-    {% if provenance %}<p class="meta">{{ provenance }}</p>{% endif %}
+    <h1 class="outcome outcome--refused">{% if job.error_code == "no_stored_result" %}Demo mode can't run this one{% else %}Not placed{% endif %}</h1>
+    <p class="lede">{{ job.message }}</p>
+    {% if provenance %}<p class="meta provenance">{{ provenance }}</p>{% endif %}
     <p class="actions">
       <a class="act" href="{% url 'memory_add' version.pk %}">Try another photo</a>
       {% if job.memory %}<a class="quiet danger" href="{% url 'memory_delete' job.memory.pk %}">Delete this photo</a>{% endif %}

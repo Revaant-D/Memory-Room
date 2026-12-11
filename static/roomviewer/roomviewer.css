@@ -19,6 +19,7 @@
     --rv-radius: 0.7rem;
     position: relative;
     isolation: isolate;
+    container: room-viewer / inline-size;
     display: grid;
     grid-template: minmax(0, 1fr) auto / minmax(0, 1fr);
     overflow: hidden;
@@ -83,6 +84,7 @@ body:has(.rv-presentation) { overflow: hidden; }
     background: var(--rv-panel);
     backdrop-filter: blur(10px);
 }
+.room-viewer .rv-toolbar button { white-space: nowrap; }
 .room-viewer .rv-help-button { min-width: 2.25rem; padding-inline: 0.4rem; }
 .rv-help {
     position: absolute;
@@ -107,6 +109,8 @@ body:has(.rv-presentation) { overflow: hidden; }
     padding-left: 0.45rem;
     border-left: 1px solid var(--rv-border);
 }
+.rv-version-field { display: inline-flex; align-items: center; gap: 0.45rem; padding-left: 0.35rem; }
+.rv-version-caption { color: var(--rv-soft); white-space: nowrap; }
 .room-viewer .rv-version-picker {
     max-width: min(15rem, 46vw);
     border-color: var(--rv-border);
@@ -432,3 +436,32 @@ div.rv-list-entry { opacity: 0.85; }
 .rv-annotations > .rv-pane-info :is(.rv-closeup-reason, .rv-add-closeups, .rv-furniture-note, .rv-cameras-legend,
     .rv-stand-in-legend, .rv-stand-in-more) { display: none; }
 .rv-annotations > .rv-pane-info .rv-static-stand-in { display: inline-block; margin: 0.15rem 0.3rem 0 0; padding: 0.1rem 0.45rem; }
+
+/* --- a narrow viewer (a phone): the bar spans the top, the versions get their own row --- */
+@container room-viewer (max-width: 640px) {
+    .rv-toolbar { left: 0.5rem; right: 0.5rem; top: 0.5rem; max-width: none; justify-content: flex-start; border-radius: 1.1rem; }
+    .rv-versions { flex: 1 1 100%; flex-wrap: nowrap; margin: 0.1rem 0 0; padding: 0.2rem 0 0; border-left: 0; border-top: 1px solid var(--rv-border); }
+    .rv-version-field { flex: 1 1 0; min-width: 0; padding-left: 0; }
+    .rv-version-caption { display: none; }
+    .room-viewer .rv-version-picker { width: 100%; min-width: 0; max-width: none; padding-inline: 0.6rem; }
+    .room-viewer .rv-versions button { flex: none; padding-inline: 0.55rem; }
+    .rv-memory-list { top: 6.3rem; left: 0.5rem; right: 0.5rem; width: auto; max-height: calc(100% - 7rem); }
+    .room-viewer[data-state="ready"] > .rv-message { top: 6.6rem; width: calc(100% - 1rem); }
+    .rv-built-caption { padding: 0.5rem 0.7rem; font-size: 0.8rem; }
+    .rv-built-caption > .rv-pane-info { gap: 0.2rem 0.9rem; }
+    .rv-key-help { margin-left: 0; }
+    .rv-key-help dl { right: auto; left: 0; }
+    /* Stacked rooms: each pane's key shrinks to its name, how it was made and its honesty marks. */
+    .rv-annotations > .rv-pane-info {
+        display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.7rem;
+        bottom: 0.4rem; left: 0.4rem; right: 0.4rem; max-width: none;
+        padding: 0.3rem 0.55rem; font-size: 0.72rem; line-height: 1.35;
+    }
+    .rv-annotations > .rv-pane-info > * + * { margin-top: 0; }
+    .rv-annotations > .rv-pane-info .rv-static-stand-in { margin: 0; padding: 0 0.3rem; }
+    .rv-annotations > .rv-pane-info .rv-pane-version { font-size: 0.9rem; }
+    .rv-annotations > .rv-pane-info .rv-built-thing { display: none; }
+    .rv-memory-panel { bottom: 0.5rem; width: calc(100% - 1rem); }
+    .rv-memory-title { font-size: 0.95rem; }
+    .room-viewer .rv-memory-actions button { min-height: 2rem; padding: 0.25rem 0.7rem; }
+}
