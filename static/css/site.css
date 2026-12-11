@@ -203,7 +203,7 @@ a.list__name:hover { text-decoration: underline; text-underline-offset: 4px; tex
   .room-head { margin-bottom: 10px; }
   .room-head__side { width: 100%; justify-content: space-between; }
   .room-head__side .act { min-height: 40px; padding: 0 16px; }
-  .room-view { height: max(26rem, calc(100dvh - 12.5rem)); border-radius: 10px; margin-inline: -6px; }
+  .room-view { height: max(24rem, calc(100dvh - 14.5rem)); border-radius: 10px; margin-inline: -6px; }
 }
 .room-view--empty { display: grid; place-items: center; color: var(--ink-soft); border: 1.5px dashed var(--line-strong); background: none; }
 

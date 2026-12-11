@@ -473,3 +473,20 @@ div.rv-list-entry { opacity: 0.85; }
 @container room-viewer (max-width: 640px) {
     .rv-built-caption .rv-key-help dl { left: 0.5rem; right: 0.5rem; width: auto; }
 }
+
+/* Presentation (?present=1): the room fills the whole screen, so the key floats over its bottom-left corner. */
+.room-viewer.rv-presentation > .rv-built-caption {
+    grid-area: 1 / 1 / 2 / 2;
+    align-self: end;
+    justify-self: start;
+    z-index: 2;
+    max-width: min(34rem, 36%);
+    margin: 0 0 0.75rem 0.75rem;
+    border: 1px solid var(--rv-border);
+    border-radius: var(--rv-radius);
+    background: var(--rv-panel);
+    backdrop-filter: blur(10px);
+}
+@container room-viewer (max-width: 640px) {
+    .room-viewer.rv-presentation > .rv-built-caption { max-width: calc(100% - 1rem); margin: 0 0 0.5rem 0.5rem; }
+}
