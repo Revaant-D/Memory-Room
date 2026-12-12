@@ -18,7 +18,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_http_methods
 from PIL import Image
 
-from places import jobs, stats
+from places import jobs, landing_room, stats
 from places.forms import CloseupForm, MemoryDetailsForm, MemoryUploadForm, PlaceForm, VersionUploadForm
 from places.memories import BadVideo, add_memory_photo, add_memory_video
 from places.models import CaptureFile, Job, Memory, Place, Placement, Version
@@ -34,7 +34,8 @@ def is_video_name(name):
 def home(request):
     """The public landing page, or your places once you are logged in."""
     if not request.user.is_authenticated:
-        return render(request, "places/landing.html", {"demo_login": settings.DEMO_LOGIN})
+        return render(request, "places/landing.html", {"demo_login": settings.DEMO_LOGIN,
+                                                       "landing_room": landing_room.package_dir() is not None})
     places = Place.objects.owned_by(request.user).prefetch_related("versions")
     return render(request, "places/home.html", {"places": places})
 

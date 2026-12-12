@@ -206,6 +206,10 @@ DEMO_SAMPLE_PACKAGES = [BASE_DIR / "demo" / "sample-package", BASE_DIR / "demo" 
 # Where load_demo looks for the real room's packages. "~" is expanded.
 ROOM_PACKAGES_SOURCE = os.environ.get("ROOM_PACKAGES_SOURCE", str(BASE_DIR / "demo" / "packages"))
 
+# The room that floats on the front page (places/landing_room.py): a package folder
+# in ROOM_PACKAGES_SOURCE. Its 3D files are served without a login; empty turns it off.
+LANDING_ROOM_PACKAGE = os.environ.get("LANDING_ROOM_PACKAGE", "builder-room-2026-12-10-fill")
+
 
 # --- The AI jobs (places/jobs.py) -------------------------------------------
 

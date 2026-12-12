@@ -148,6 +148,25 @@ p { margin: 0 0 16px; }
 @keyframes words-in { from { opacity: 0; transform: translateY(10px); } }
 @media (prefers-reduced-motion: reduce) { .landing__words { animation: none; } }
 
+/* The real room turning slowly behind the words (static/landing/landing-room.js). */
+.landing .site-top { z-index: 2; }
+.landing-room { position: fixed; inset: 0; z-index: 0; pointer-events: none; opacity: 0; transition: opacity 1.4s ease; }
+.landing-room.is-ready { opacity: 1; }
+.landing-room canvas { display: block; width: 100%; height: 100%; }
+/* Keep the words readable where they overlap the room. */
+.landing-room::after {
+  content: ""; position: absolute; inset: 0;
+  background: radial-gradient(ellipse 52% 62% at 0% 100%, rgba(62, 71, 82, .92) 0%, rgba(62, 71, 82, .7) 40%, rgba(62, 71, 82, 0) 78%);
+}
+.landing-room__caption {
+  position: fixed; z-index: 1; right: 18px; bottom: 14px; max-width: 19rem; margin: 0;
+  font-size: .78rem; line-height: 1.35; color: var(--ink-soft); text-align: right; opacity: 0; transition: opacity 1.4s ease;
+}
+.landing-room.is-ready ~ .landing-room__caption { opacity: .85; }
+@media (max-width: 700px), (max-aspect-ratio: 11/10) {
+  .landing-room__caption { top: 58px; bottom: auto; }
+}
+
 /* --- your places (places/home.html): each place a plot, the dashed floor of a room --- */
 .places__title { font-size: 1.6rem; margin: 0 0 26px; }
 .plots { display: flex; flex-wrap: wrap; gap: 26px; margin: 0; padding: 0 0 0 18px; list-style: none; }

@@ -1,12 +1,36 @@
 {% extends "base.html" %}
+{% load static %}
 
 {% block body_class %}landing{% endblock %}
+
+{% block head %}
+  {% if landing_room %}
+    {# Pasted word for word from static/roomviewer/importmap.json. It must come before any module script. #}
+    <script type="importmap">
+{ "imports": {
+    "three": "/static/roomviewer/vendor/three/build/three.module.js",
+    "three/addons/": "/static/roomviewer/vendor/three/examples/jsm/"
+} }
+    </script>
+  {% endif %}
+{% endblock %}
 
 {% block top %}
   <header class="site-top"><span class="wordmark">Memory Room</span></header>
 {% endblock %}
 
 {% block main %}
+  {% if landing_room %}
+    <div class="landing-room" aria-hidden="true"
+         data-manifest="{% url 'landing_room_manifest' %}" data-files="{% url 'landing_room_file' 'x' %}">
+      <canvas></canvas>
+    </div>
+    <p class="landing-room__caption">A real room, built by Memory Room from phone photos. Flat-coloured patches are filled guesses.</p>
+    <script type="module">
+      import { mountLandingRoom } from "{% static 'landing/landing-room.js' %}";
+      mountLandingRoom(document.querySelector(".landing-room"));
+    </script>
+  {% endif %}
   <main class="landing__words">
     <h1>Keep the room.</h1>
     <p>Give it photos or a video of a room. The AI builds the room in 3D and puts your photos back where you took them, so you can walk around and step into one.</p>

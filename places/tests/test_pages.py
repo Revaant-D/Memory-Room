@@ -24,8 +24,13 @@ class HomeTests(TestCase):
         self.assertNotContains(response, "Bo&#x27;s kitchen")
 
     def test_home_has_no_old_viewer_import_map(self):
-        response = self.client.get("/")
-        self.assertNotContains(response, "viewer/vendor")
+        # The 3D library loads only where a room is drawn: not on your rooms page,
+        # and on the front page only for its floating room (test_landing_room).
+        with self.settings(LANDING_ROOM_PACKAGE=""):
+            self.assertNotContains(self.client.get("/"), "viewer/vendor")
+        make_user("ana")
+        self.client.login(username="ana", password=PASSWORD)
+        self.assertNotContains(self.client.get("/"), "viewer/vendor")
 
 
 class LoginRequiredTests(TestCase):

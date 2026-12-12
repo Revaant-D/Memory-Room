@@ -2,7 +2,7 @@
 
 from django.urls import path
 
-from places import views
+from places import landing_room, views
 
 urlpatterns = [
     path("", views.home, name="home"),
@@ -17,6 +17,8 @@ urlpatterns = [
     path("versions/<int:pk>/memories/add/", views.memory_add, name="memory_add"),
     path("jobs/<int:pk>/", views.job_detail, name="job_detail"),
     path("try-these/<str:name>", views.try_these_image, name="try_these_image"),
+    path("landing-room/room.json", landing_room.manifest, name="landing_room_manifest"),
+    path("landing-room/files/<path:path>", landing_room.file, name="landing_room_file"),
     path("memories/<int:pk>/edit/", views.memory_edit, name="memory_edit"),
     path("memories/<int:pk>/delete/", views.memory_delete, name="memory_delete"),
     path("memories/<int:pk>/place/<int:version_pk>/", views.memory_place_by_hand, name="memory_place_by_hand"),
