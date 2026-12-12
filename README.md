@@ -6,7 +6,7 @@ A Django web app for INFO 490, Project 2, by Revaant Daga (final submission, ext
 
 ## Try it in 5 minutes
 
-**Not hosted online:** the submission runs locally, in demo mode by default (the web app on your machine; the real AI on Modal when `AI_BACKEND=modal`; why: [`docs/deployment.md`](docs/deployment.md#the-graded-deployment-the-web-app-locally-the-ai-on-modal)). A hosted demo of the same rooms (the real room included) is ready to deploy on Render's free plan from `render.yaml`; the steps are in [`docs/deployment.md`](docs/deployment.md#a-hosted-demo-ready-not-deployed). The full app runs on your machine from these steps (the AI runs on Modal; see [Demo mode and the real AI](#demo-mode-and-the-real-ai)).
+**Live demo: https://memory-room-demo.onrender.com/** (press **Log in as the demo user**). It runs on Render's free plan in demo mode, with the same rooms as below, the real room included; after about 15 minutes with no visitors it sleeps, and the first visit takes about 40 seconds to wake it. Uploads there disappear when it restarts. How it is set up: [`docs/deployment.md`](docs/deployment.md#a-hosted-demo-live-on-render). The full app, with the real AI on Modal when `AI_BACKEND=modal`, runs on your machine from these steps (why both: [`docs/deployment.md`](docs/deployment.md#the-graded-deployment-the-web-app-locally-the-ai-on-modal); see [Demo mode and the real AI](#demo-mode-and-the-real-ai)).
 
 **1. Install and start it** (about 2 minutes; any Python 3.12 or newer):
 
@@ -246,7 +246,7 @@ Made when the app runs, never in git: `.venv/`, `db.sqlite3`, `.secret_key`, `me
 - **The 10 Dec room (built from the upload alone):** the desk has no legs (its video was filmed from above); the bed's dark, plain bedding gave dense stereo nothing to match, so the bed stays a stand-in; the chair wasn't filmed. The pipeline's rules were tuned on this room's capture and the 29 Nov one, so another room is the real test. The ceiling still shows soft seams.
 - **Room construction:** demo mode attaches the existing offline room and identifies its source. The optional live photo build runs X1 on Modal and attaches the checked package to the uploaded version.
 - **The painted room has gaps and seams:** the floor under the furniture and the walls behind the bed and dresser stay plain grey (no photo sees them; the walls behind the bed are 61% painted), and the ceiling shows hard-edged patches where each photo's view ends. The viewer labels it "Painted (rough preview)". The 18 Nov version is grey ("Shape from N photos · painting in progress").
-- **Not hosted online:** the web app runs locally; a hosted demo of the same rooms is ready (`render.yaml`, steps in `docs/deployment.md`).
+- **The hosted demo is demo mode only:** https://memory-room-demo.onrender.com/ replays stored results (no Modal key on the host), sleeps when idle, and loses uploads on restart (Render's free plan); the real AI runs from a local copy with `AI_BACKEND=modal`.
 - **Demo mode replays stored results** for the sample photos only; any other photo needs `AI_BACKEND=modal`.
 - **Scale is approximate** (not tape-checked).
 - **Jobs run in a thread** inside the web server: a job running when the server stops is shown as failed ("The server restarted while this job was running"). Why there is no task queue: [`README_AI.md`](README_AI.md#the-workflow).

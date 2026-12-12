@@ -81,9 +81,9 @@ Every failure becomes a job with a plain message: Modal unreachable or not insta
 - **Private photos sent off the machine.** Only to our own Modal functions, with GPS removed, never to a third-party AI API.
 - **Cost runaway.** Per-user limits, Modal spend alerts, and the 3.3× rule when estimating.
 
-## A hosted demo (ready, not deployed)
+## A hosted demo (live on Render)
 
-**Status: ready; the builder deploys it from Render's dashboard (the steps below).** The graded deployment is still the local one above (the README's "Try it in 5 minutes", with the AI on Modal). The repository has been on GitHub since 11 Dec; the Render account exists, `render.yaml` holds every setting, and the steps below take a few clicks. On 11 Dec the same settings were checked locally on Python 3.12 (`DJANGO_DEBUG=0`, WhiteNoise, `collectstatic`, `load_demo`): the demo login, all five versions of My room, their package files, and a stored placement (placed) and the other-room photo (refused) all worked.
+**Status: live at https://memory-room-demo.onrender.com/** (deployed by the builder from Render's dashboard, 11 Dec, branch `master`). Checked on 11 Dec: the landing page answers (37 s on a cold start), the demo login, all five versions of My room and the sample room, their package files and the static files; HTTP redirects to HTTPS, with HSTS and `X-Frame-Options: DENY`; placing the second sample photo on 29 Nov gives *Placed* (stored real result, replayed); the 3D room renders in a browser with no console errors. The real AI still runs from a local copy with `AI_BACKEND=modal` (the hosted copy holds no Modal key). On 11 Dec the same settings were checked locally on Python 3.12 (`DJANGO_DEBUG=0`, WhiteNoise, `collectstatic`, `load_demo`): the demo login, all five versions of My room, their package files, and a stored placement (placed) and the other-room photo (refused) all worked.
 
 **What is online (the builder's decision, 11 Dec):** the builder's real room, "My room" with its five versions from `demo/packages/`, its sample photos and stored real results, plus the made-up sample room, in demo mode (no Modal). These are the same files the public repository already holds; the builder's other photos and videos stay offline.
 
@@ -93,7 +93,7 @@ Every failure becomes a job with a plain message: Modal unreachable or not insta
 3. Render reads `render.yaml` and shows one web service, `memory-room-demo` (free plan), with its settings already filled in. Press **Apply** (Deploy Blueprint).
 4. Wait for the build (about 3–5 minutes: `pip install`, then `collectstatic`). The first start runs `migrate` and `load_demo`.
 5. Open the service's address (`https://memory-room-demo.onrender.com` unless Render adds a suffix), press **Log in as the demo user**, open **Sample room (made-up test data)**, then a version: the room loads in 3D.
-6. Put the address in this section and in the README.
+6. Put the address in this section and in the README (done: https://memory-room-demo.onrender.com/).
 
 **The settings** (all in `render.yaml`; none is secret except the key, which Render generates):
 
