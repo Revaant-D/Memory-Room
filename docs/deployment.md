@@ -83,15 +83,15 @@ Every failure becomes a job with a plain message: Modal unreachable or not insta
 
 ## A hosted demo (ready, not deployed)
 
-**Status: not deployed for this submission.** The submission runs locally in demo mode. The hosted copy would have shown the made-up sample room only, and pushing the repository waited on the builder; it hadn't happened by the sprint's cut line (Tue 8 Dec, 2 PM), so the graded deployment is the local one above (the README's "Try it in 5 minutes", with the AI on Modal). Everything for a hosted demo is ready: the Render account exists, `render.yaml` holds every setting, and the steps below take a few clicks once the repository is on GitHub.
+**Status: ready; the builder deploys it from Render's dashboard (the steps below).** The graded deployment is still the local one above (the README's "Try it in 5 minutes", with the AI on Modal). The repository has been on GitHub since 11 Dec; the Render account exists, `render.yaml` holds every setting, and the steps below take a few clicks. On 11 Dec the same settings were checked locally on Python 3.12 (`DJANGO_DEBUG=0`, WhiteNoise, `collectstatic`, `load_demo`): the demo login, all five versions of My room, their package files, and a stored placement (placed) and the other-room photo (refused) all worked.
 
-**What is online:** the made-up sample room only, in demo mode: no Modal, no real-room files, nothing of the builder's room.
+**What is online (the builder's decision, 11 Dec):** the builder's real room, "My room" with its five versions from `demo/packages/`, its sample photos and stored real results, plus the made-up sample room, in demo mode (no Modal). These are the same files the public repository already holds; the builder's other photos and videos stay offline.
 
 **The steps** (the builder's, after the push; nothing secret goes into git):
 1. Sign in at https://dashboard.render.com (the account is signed up with GitHub).
-2. **New → Blueprint**, then pick the GitHub repository `Revaant-D/Memory-Room` and the branch **`shell-and-things`**.
+2. **New → Blueprint**, then pick the GitHub repository `Revaant-D/Memory-Room` and the branch **`master`**.
 3. Render reads `render.yaml` and shows one web service, `memory-room-demo` (free plan), with its settings already filled in. Press **Apply** (Deploy Blueprint).
-4. Wait for the build (about 3–5 minutes: `pip install`, then `collectstatic`). The first start runs `migrate` and `load_demo --sample-only`.
+4. Wait for the build (about 3–5 minutes: `pip install`, then `collectstatic`). The first start runs `migrate` and `load_demo`.
 5. Open the service's address (`https://memory-room-demo.onrender.com` unless Render adds a suffix), press **Log in as the demo user**, open **Sample room (made-up test data)**, then a version: the room loads in 3D.
 6. Put the address in this section and in the README.
 
@@ -108,11 +108,10 @@ Every failure becomes a job with a plain message: Modal unreachable or not insta
 | `DEMO_LOGIN` | `1` | the "Log in as the demo user" button |
 | `DEMO_PROTECTED` | `1` | the shared demo user can't rename, edit or delete the demo rooms (ultra review 1, U9) |
 | `MAX_VIDEO_BYTES`, `MAX_MEMORY_VIDEO_BYTES`, `MAX_CLOSEUP_VIDEO_BYTES` | 100 MB, 50 MB, 100 MB | a free instance keeps uploads small |
-| `ROOM_PACKAGES_SOURCE`, `TRY_THESE_DIR`, `DEMO_RESULTS_DIR` | an empty folder | so nothing of the real room can be served |
 
 **How it is built:**
-- **`render.yaml`** (a Render Blueprint): free plan; build `pip install -r requirements.txt -r requirements-deploy.txt` and `collectstatic`; start `migrate`, `load_demo --sample-only`, then `gunicorn config.wsgi --workers 1 --threads 4` (one process, because jobs are tracked in the process that runs them).
+- **`render.yaml`** (a Render Blueprint): free plan; build `pip install -r requirements.txt -r requirements-deploy.txt` and `collectstatic`; start `migrate`, `load_demo`, then `gunicorn config.wsgi --workers 1 --threads 4` (one process, because jobs are tracked in the process that runs them).
 - **`requirements-deploy.txt`:** gunicorn and WhiteNoise (both MIT), only for a deployed site.
 - **Settings from the environment** (`config/deploy.py`): `DJANGO_DEBUG=0`; a generated `DJANGO_SECRET_KEY`; `ALLOWED_HOSTS` and `CSRF_TRUSTED_ORIGINS` include Render's own host name (`RENDER_EXTERNAL_HOSTNAME`); `DJANGO_HTTPS=1` turns on secure cookies, the proxy's HTTPS header, HTTPS redirects and HSTS; `DJANGO_WHITENOISE=1` serves the static files. `manage.py check --deploy` with these settings leaves only the two HSTS warnings about subdomains and the preload list, which don't apply to a host name we don't own.
-- **Privacy:** only the made-up sample room is online. `load_demo --sample-only` makes no "My room", and `ROOM_PACKAGES_SOURCE`, `TRY_THESE_DIR` and `DEMO_RESULTS_DIR` point at an empty folder, so no photo of the builder's room is served. Uploaded photos in the demo answer honestly that demo mode has no stored result for them.
+- **Privacy:** the builder chose on 11 Dec to put their real room online: `load_demo` loads every package in `demo/packages/`, the sample photos in `demo/try-these/` and the stored results in `demo/results/`, all already public in the repository. (Until then `load_demo --sample-only` and three empty-folder settings kept it offline; `load_demo --sample-only` still exists for a host that should show the made-up room only.) Uploaded photos in the demo answer honestly that demo mode has no stored result for them.
 - **The disk is temporary** on Render's free plan: every restart runs `migrate` and `load_demo` again, and uploads disappear.

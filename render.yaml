@@ -1,10 +1,11 @@
-# The hosted demo (B7): Render Blueprint, free plan, demo backend,
-# the made-up sample room only. Render: New > Blueprint > this repository.
+# The hosted demo (B7): Render Blueprint, free plan, demo backend.
+# Render: New > Blueprint > this repository.
 #
-# Privacy: the real room never goes online. Every folder that could hold the
-# builder's room (real packages, the sample photos of the real room, stored
-# results that embed them) points at an empty folder, and load_demo runs with
-# --sample-only. The disk is temporary, so migrate and load_demo run at every start.
+# What goes online (the builder's decision, 11 Dec): the builder's real room
+# ("My room", every version in demo/packages, the sample photos in
+# demo/try-these and the stored real results in demo/results), plus the
+# made-up sample room. These files are already public in this repository.
+# The disk is temporary, so migrate and load_demo run at every start.
 services:
   - type: web
     name: memory-room-demo
@@ -12,7 +13,7 @@ services:
     plan: free
     buildCommand: pip install -r requirements.txt -r requirements-deploy.txt && python manage.py collectstatic --noinput --ignore dev.html --ignore tests
     # One worker process: AI jobs are tracked in the process that runs them.
-    startCommand: python manage.py migrate --noinput && python manage.py load_demo --sample-only && gunicorn config.wsgi --workers 1 --threads 4 --bind 0.0.0.0:$PORT
+    startCommand: python manage.py migrate --noinput && python manage.py load_demo && gunicorn config.wsgi --workers 1 --threads 4 --bind 0.0.0.0:$PORT
     envVars:
       - key: PYTHON_VERSION
         value: "3.12.8"
@@ -38,9 +39,3 @@ services:
         value: "52428800"
       - key: MAX_CLOSEUP_VIDEO_BYTES
         value: "104857600"
-      - key: ROOM_PACKAGES_SOURCE
-        value: /tmp/memory-room-none
-      - key: TRY_THESE_DIR
-        value: /tmp/memory-room-none
-      - key: DEMO_RESULTS_DIR
-        value: /tmp/memory-room-none

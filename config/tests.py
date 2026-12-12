@@ -151,13 +151,14 @@ class DeployHelperTests(SimpleTestCase):
         self.assertEqual(on["SECURE_PROXY_SSL_HEADER"], ("HTTP_X_FORWARDED_PROTO", "https"))
         self.assertGreater(on["SECURE_HSTS_SECONDS"], 0)
 
-    def test_render_blueprint_keeps_the_real_room_offline(self):
-        # The hosted demo shows only the made-up sample room: every folder that
-        # can hold the builder's real room points somewhere empty.
+    def test_render_blueprint_puts_the_real_room_online(self):
+        # The hosted demo shows the builder's real room from demo/ (their decision,
+        # 11 Dec): no folder is pointed elsewhere and load_demo loads every package.
         text = (Path(__file__).resolve().parent.parent / "render.yaml").read_text(encoding="utf-8")
         for name in ("ROOM_PACKAGES_SOURCE", "TRY_THESE_DIR", "DEMO_RESULTS_DIR"):
-            self.assertIn(f"key: {name}", text)
-        self.assertIn("load_demo --sample-only", text)
+            self.assertNotIn(f"key: {name}", text)
+        self.assertNotIn("--sample-only", text)
+        self.assertIn("python manage.py load_demo &&", text)
         self.assertIn("DJANGO_DEBUG", text)
         self.assertIn("--workers 1", text)  # jobs are tracked in one process
         # The viewer's developer page and its tests aren't published (cross-review B, X4).
